@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 7.14)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 7.16)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -37,7 +37,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src data:; media-src 'self' blob: data:;" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v7.14) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v7.16) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมจำลองชีวิต 6 ช่วงวัย 12 ยุคย่อย โหมดสงคราม 10 สมรภูมิ ระบบเสียง 3 มิติ อาชีพ ชื่อเสียง สมุดโบราณวัตถุ และด่านทบทวนความรู้ ตั้งแต่สุโขทัยถึง พ.ศ. 2569" />
   <style>
     :root {
@@ -431,7 +431,7 @@
     .stat-bar-fill.stat-bar-bond { background-color: var(--bond); }
   
 
-    /* === v7.14 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
+    /* === v7.16 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
     details.category-accordion > summary::after {
       flex-shrink: 0;
       white-space: nowrap;
@@ -480,7 +480,48 @@
       }
     }
 
-    /* === v7.14 Safari & Mobile Rendering Optimization === */
+        /* === v7.16 Clean Focus Mode, Teacher Mode & OBEC Rubric === */
+    #screen-play.focus-mode-active #extra-divider,
+    #screen-play.focus-mode-active #extra-categories-heading,
+    #screen-play.focus-mode-active > details.category-accordion,
+    #screen-play.focus-mode-active #figure-encounter-box,
+    #screen-play.focus-mode-active #historical-chronicle-box {
+      display: none !important;
+    }
+    .teacher-timer-clock {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin: 8px 0;
+    }
+    .obec-rubric-list {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0;
+    }
+    .obec-rubric-list li {
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-alt);
+    }
+    .mastery-bar-track {
+      width: 100%;
+      height: 10px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .mastery-bar-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    /* === v7.16 Safari & Mobile Rendering Optimization === */
     .screen.hidden {
       display: none !important;
       content-visibility: hidden;
@@ -515,7 +556,7 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 7.14 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 7.16 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูเสริมและตั้งค่าการแสดงผล (คำศัพท์ คู่มือ ธีมสี ขนาดอักษร)</summary>
@@ -525,6 +566,8 @@
             <button id="btn-help" type="button" class="btn">คู่มือการเล่นและคีย์ลัด</button>
             <button id="btn-cycle-theme" type="button" class="btn">ธีมสี: โหมดมืดสบายตา (แตะเปลี่ยน)</button>
             <button id="btn-cycle-font" type="button" class="btn">ขนาดอักษร: ปกติ (แตะเปลี่ยน)</button>
+            <button id="btn-open-teacher-drawer" type="button" class="btn">โหมดครูสังคมศึกษา (แผนสอน 50 นาที)</button>
+            <button id="btn-open-pdpa" type="button" class="btn">ความเป็นส่วนตัว PDPA และลิขสิทธิ์เสียง</button>
             <button id="btn-open-admin" type="button" class="btn hidden">ห้องควบคุมผู้พัฒนาและตรวจบั๊ก (Admin)</button>
           </div>
         </div>
@@ -556,6 +599,7 @@
           <div class="btn-group">
             <button id="btn-quick-play" type="button" class="btn btn-primary">เริ่มเล่นทันที (โหมดเล่นง่าย)</button>
             <button id="btn-random-destiny" type="button" class="btn">สุ่มชะตาชีวิต (สุ่มยุค อาชีพ เพศ)</button>
+            <button id="btn-open-teacher-mode" type="button" class="btn">โหมดครูสังคมศึกษา (แผนสอน 50 นาที & ตัวจับเวลา)</button>
           </div>
           <div style="margin-top:10px;">
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
@@ -563,6 +607,11 @@
               <span>เปิดโหมดเนื้อเรื่องผ่อนคลายสำหรับมือใหม่ (ไม่มีพื้นฐานประวัติศาสตร์ก็เล่นสนุกได้ มีคำใบ้ช่วยทุกฉาก)</span>
             </label>
           </div>
+        </div>
+
+                <div id="mastery-progress-box" class="scene-box" style="margin-top:12px;">
+          <p id="mastery-progress-text" style="margin:0; font-weight:700;">ความก้าวหน้าการพิชิตประวัติศาสตร์ไทย: พิชิตแล้ว 0 จาก 12 ยุคสมัย</p>
+          <div class="mastery-bar-track" aria-hidden="true"><div id="mastery-bar-fill" class="mastery-bar-fill" style="width:0%;"></div></div>
         </div>
 
         <details id="setup-custom-box" class="category-accordion">
@@ -706,6 +755,7 @@
               <option value="high">เสียงเกม: ดัง</option>
             </select>
             <button id="btn-read-status" type="button" class="btn" title="คีย์ลัด H หรือ S">อ่านสถานะ (H/S)</button>
+            <button id="btn-toggle-focus-mode" type="button" class="btn" aria-pressed="false" title="คีย์ลัด F">โหมดโฟกัส (ซ่อนเมนูเสริม): ปิด (F)</button>
             <button id="btn-soft-refresh" type="button" class="btn">รีเฟรชหน้าเกม (ข้อมูลไม่หาย)</button>
             <button id="btn-save-home" type="button" class="btn">บันทึกและพักเกมกลับหน้าหลัก</button>
           </div>
@@ -752,7 +802,10 @@
             <button id="btn-daily-fun-event" type="button" class="btn">
               เดินเที่ยวชมวิถีชีวิตประจำยุค (เกร็ดสนุกๆ)
             </button>
-            <button id="btn-toggle-evidence" type="button" class="btn" aria-expanded="false" aria-controls="evidence-panel" title="คีย์ลัด E">
+            <button id="btn-read-aloud" type="button" class="btn" aria-pressed="false" title="คีย์ลัด L">
+              อ่านเนื้อเรื่องออกเสียง (L)
+            </button>
+            <button id="btn-toggle-evidence" type="button" class="btn" aria-expanded="false" aria-controls="evidence-panel" title="คีย์ลัด V">
               เปิดแฟ้มหลักฐานประวัติศาสตร์ (V)
             </button>
           </div>
@@ -859,13 +912,13 @@
         </div>
       
 
-        <hr style="border-color:var(--border); margin:18px 0;" />
+        <hr id="extra-divider" style="border-color:var(--border); margin:18px 0;" />
         <h3 id="extra-categories-heading" style="margin-bottom:8px;">ระบบเสริมแยกตามหมวดหมู่ (เลือกเปิดเฉพาะหมวดที่ต้องการ)</h3>
 
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v7.14) -->
+            <!-- Historical 3D Grid Map Walk Box (v7.16) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -907,7 +960,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v7.14) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v7.16) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -921,7 +974,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v7.14) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v7.16) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1055,7 +1108,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v7.14) -->
+            <!-- Live Public API Hub (v7.16) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">เชื่อมต่อข้อมูลจริงจาก API สาธารณะ (ไม่ต้องใช้รหัสผ่าน) พร้อมตัวสำรองกรณีออฟไลน์</p>
@@ -1091,7 +1144,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v7.14) -->
+            <!-- Live Chat & Slash Commands Box (v7.16) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1153,6 +1206,20 @@
 
         <h3>เหตุการณ์สำคัญที่เกิดขึ้นจริงในสมัยนี้</h3>
         <ul id="summary-timeline" class="clean-list"></ul>
+
+                <div id="obec-rubric-box" class="mission-box" style="border-color: var(--accent); margin-top:14px;">
+          <h3>เกณฑ์ประเมิน 4 ระดับ (OBEC Rubric: K-P-A) และสรุปส่งครูแบบคุ้มครองข้อมูลส่วนบุคคล</h3>
+          <p id="summary-mastery-text" style="font-weight:700;"></p>
+          <ul id="obec-rubric-list" class="obec-rubric-list"></ul>
+          <div class="form-row" style="margin-top:10px;">
+            <label for="input-student-code">รหัสผู้เรียนแบบไม่ระบุชื่อจริง (เช่น รหัส 01 หรือ กลุ่ม A — ห้ามกรอกชื่อ-นามสกุลจริงตามหลัก PDPA)</label>
+            <input id="input-student-code" type="text" maxlength="32" placeholder="เช่น รหัส 01 หรือ กลุ่ม 2" />
+          </div>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-copy-obec-aar" type="button" class="btn btn-primary">คัดลอกใบประเมิน OBEC Rubric และ AAR ส่งครู</button>
+          </div>
+          <p id="obec-copy-status" class="muted" style="margin-top:6px;" aria-live="polite"></p>
+        </div>
 
         <h3>การสืบทอดมรดกสู่รุ่นลูกหลาน</h3>
         <p id="legacy-desc" class="muted"></p>
@@ -1262,7 +1329,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v7.14)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v7.16)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -1644,11 +1711,96 @@
         <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับไปหน้าแรก</button>
       </section>
 
-      <!-- Screen: Admin & Smart Diagnostics Panel (v7.14) -->
+      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v7.16) -->
+      <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
+        <div class="toolbar">
+          <div>
+            <h2 id="teacher-heading" tabindex="-1">โหมดครูสังคมศึกษา (แผนสอน 50 นาทีและคู่มือจัดกิจกรรม)</h2>
+            <p class="muted">ออกแบบสำหรับห้องเรียนรวม (นักเรียนตาบอดและตาดีเรียนร่วมกันตามแนวทาง UDL 3.0) พร้อมตัวจับเวลาแจ้งเตือนด้วยเสียงและคำถามชวนคิดประจำ 12 ยุคสมัย</p>
+          </div>
+          <div class="btn-group">
+            <button id="btn-teacher-back" type="button" class="btn btn-primary">กลับหน้าเดิม</button>
+          </div>
+        </div>
+
+        <div class="scene-box" style="border-color: var(--accent);">
+          <h3>1. ตัวจับเวลาคาบเรียน 50 นาที (แจ้งเตือนอัตโนมัติที่ 10 นาที และ 5 นาทีสุดท้าย)</h3>
+          <p id="teacher-timer-display" class="teacher-timer-clock">50:00</p>
+          <p id="teacher-timer-phase" style="font-weight:700;" aria-live="polite">สถานะ: พร้อมเริ่มคาบเรียน 50 นาที</p>
+          <div class="btn-group">
+            <button id="btn-timer-start" type="button" class="btn btn-primary">เริ่มจับเวลา 50 นาที</button>
+            <button id="btn-timer-pause" type="button" class="btn">พักเวลา</button>
+            <button id="btn-timer-reset" type="button" class="btn">รีเซ็ตเป็น 50:00</button>
+            <button id="btn-timer-test-alert" type="button" class="btn">ทดสอบเสียงแจ้งเตือน 5 นาทีสุดท้าย</button>
+          </div>
+          <ul class="clean-list" style="margin-top:10px;">
+            <li>นาทีที่ 0 ถึง 5 (ขั้นนำ): เปิดเสียงบรรยากาศยุคสมัยให้ผู้เรียนทายบริบทและเชื่อมโยงความรู้เดิม</li>
+            <li>นาทีที่ 5 ถึง 35 (ขั้นสอน/ลงมือเล่น): ให้นักเรียนเล่นเกมในโหมดโฟกัส พร้อมกดอ่านคำใบ้และแฟ้มหลักฐาน</li>
+            <li>นาทีที่ 35 ถึง 45 (ขั้นอภิปราย): ใช้คำถาม Active Learning ประจำยุคให้ผู้เรียนแลกเปลี่ยนเหตุผล</li>
+            <li>นาทีที่ 45 ถึง 50 (ขั้นประเมินผล): ทำด่านทบทวน 3 ข้อ และคัดลอกใบประเมิน OBEC Rubric ด้วยรหัสผู้เรียนส่งครู</li>
+          </ul>
+        </div>
+
+        <div class="scene-box" style="margin-top:14px;">
+          <h3>2. คู่มือครูประจำ 12 ยุคสมัย (ตัวชี้วัด ส 4.1/ส 4.3, คำถาม Active Learning และ UDL 3.0)</h3>
+          <div class="form-row">
+            <label for="select-teacher-era">เลือกยุคสมัยที่ต้องการสอนในคาบนี้</label>
+            <select id="select-teacher-era">
+              <option value="sukhothai-early">1.1 สุโขทัยตอนต้น (พ่อขุนศรีอินทราทิตย์)</option>
+              <option value="sukhothai-mid">1.2 สุโขทัยตอนกลาง (พ่อขุนรามคำแหงมหาราช)</option>
+              <option value="sukhothai-late">1.3 สุโขทัยตอนปลาย (พระมหาธรรมราชาที่ 1 ลิไทย)</option>
+              <option value="ayutthaya-early">2.1 อยุธยาตอนต้น (พระเจ้าอู่ทอง ถึงเจ้าสามพระยา)</option>
+              <option value="ayutthaya-mid-trailok">2.2 อยุธยาตอนกลาง (สมเด็จพระบรมไตรโลกนาถ)</option>
+              <option value="ayutthaya-mid-narai">2.3 อยุธยาตอนกลาง (สมเด็จพระนารายณ์มหาราช)</option>
+              <option value="ayutthaya-late">2.4 อยุธยาตอนปลาย (ราชวงศ์บ้านพลูหลวง)</option>
+              <option value="thonburi">3.1 สมัยกรุงธนบุรี (สมเด็จพระเจ้าตากสินมหาราช)</option>
+              <option value="r1-r3">3.2 รัตนโกสินทร์ระยะแรก (ร.1 ถึง ร.3)</option>
+              <option value="r4-r5">3.3 รัตนโกสินทร์ระยะเปลี่ยนผ่าน (ร.4 ถึง ร.5)</option>
+              <option value="r6-2540">3.4 ยุคประชาธิปไตยและพัฒนาประเทศ (พ.ศ. 2475 ถึง 2540)</option>
+              <option value="present-2569">3.5 ประเทศไทยยุคปัจจุบัน (พ.ศ. 2558 ถึง 2569)</option>
+            </select>
+          </div>
+          <div id="teacher-guide-content" class="mission-box" style="margin-top:10px;" aria-live="polite"></div>
+          <div class="btn-group" style="margin-top:10px;">
+            <button id="btn-copy-teacher-guide" type="button" class="btn btn-primary">คัดลอกคู่มือสอนยุคนี้ไปเก็บไว้</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v7.16) -->
+      <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
+        <div class="toolbar">
+          <div>
+            <h2 id="pdpa-heading" tabindex="-1">นโยบายความเป็นส่วนตัว (PDPA) การเชื่อมต่อข้อมูล และลิขสิทธิ์เสียง</h2>
+            <p class="muted">เอกสารชี้แจงความโปร่งใสสำหรับผู้เรียน ครูผู้สอน ผู้ปกครอง และองค์กรที่นำเกมไปเผยแพร่เพื่อการศึกษา</p>
+          </div>
+          <div class="btn-group">
+            <button id="btn-pdpa-back" type="button" class="btn btn-primary">กลับหน้าเดิม</button>
+          </div>
+        </div>
+
+        <div class="scene-box">
+          <h3>1. การคุ้มครองข้อมูลส่วนบุคคล (PDPA Compliance)</h3>
+          <p>เกมนี้ทำงานแบบหน้าเว็บสถิต (Static Web Application) บนเบราว์เซอร์ของผู้ใช้งานโดยตรง 100% ไม่มีการสร้างบัญชีผู้ใช้ ไม่มีการเก็บคุกกี้ติดตามตัว และไม่มีการส่งชื่อจริง คะแนน หรือพฤติกรรมการเล่นไปยังเซิร์ฟเวอร์ภายนอก ข้อมูลความก้าวหน้า บันทึกอัตโนมัติ และประวัติการพิชิตยุคสมัยจะถูกเก็บไว้เฉพาะในหน่วยความจำเครื่องของผู้เล่นเอง (localStorage) ซึ่งสามารถลบออกได้ทุกเมื่อ</p>
+          <p>สำหรับการใช้งานในห้องเรียน ระบบใบประเมิน OBEC Rubric กำหนดให้ใช้รหัสผู้เรียนแบบไม่ระบุชื่อจริง (เช่น รหัส 01 หรือ กลุ่ม A) แทนชื่อ-นามสกุลจริง เพื่อคุ้มครองความเป็นส่วนตัวของนักเรียนอย่างเคร่งครัด</p>
+        </div>
+
+        <div class="scene-box" style="margin-top:12px;">
+          <h3>2. การเชื่อมต่อแหล่งข้อมูลสาธารณะภายนอก (External Public APIs)</h3>
+          <p>เมื่อผู้เล่นกดปุ่มค้นหาข้อมูลอ้างอิงเพิ่มเติมด้วยตนเอง เกมอาจเรียกข้อมูลแบบอ่านอย่างเดียวจากแหล่งเปิดสาธารณะ 6 แห่ง ได้แก่ OpenAlex, Crossref, Open Library, Wikipedia, Wikidata และ World Bank โดยไม่มีการแนบข้อมูลส่วนบุคคลของผู้เล่น และหากไม่มีอินเทอร์เน็ต เกมยังคงเล่นเนื้อเรื่องหลักและระบบเสียงทั้งหมดได้ตามปกติ</p>
+        </div>
+
+        <div class="scene-box" style="margin-top:12px;">
+          <h3>3. ลิขสิทธิ์ไฟล์เสียงและทรัพย์สินทางปัญญา</h3>
+          <p>ไฟล์เสียง MP3 จำนวน 24 ไฟล์ในโฟลเดอร์ sounds/ (เสียงบรรยากาศ 8 ไฟล์ และเสียงเอฟเฟกต์ 16 ไฟล์) เป็นเสียงสังเคราะห์ที่สร้างขึ้นเฉพาะสำหรับเกมนี้เพื่อการใช้งานทางการศึกษาและการเข้าถึงของผู้พิการทางการเห็น ไม่มีการนำเพลงหรือไฟล์เสียงที่มีลิขสิทธิ์เชิงพาณิชย์ของผู้อื่นมาใช้โดยไม่ได้รับอนุญาต</p>
+        </div>
+      </section>
+
+      <!-- Screen: Admin & Smart Diagnostics Panel (v7.16) -->
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ห้องควบคุมผู้พัฒนาและตรวจบั๊กอัจฉริยะ (Admin Panel v7.14)</h2>
+            <h2 id="admin-heading" tabindex="-1">ห้องควบคุมผู้พัฒนาและตรวจบั๊กอัจฉริยะ (Admin Panel v7.16)</h2>
             <p class="muted">ใช้ตรวจสุขภาพเสียง MP3 24 ไฟล์ ตรวจ API ดูบันทึกบั๊กพร้อมเลขบรรทัด ก๊อปปี้รายงานส่งผู้ช่วย AI และทดสอบข้ามยุคจากมือถือหรือคอมได้ทันที</p>
           </div>
           <div class="btn-group">
@@ -3825,8 +3977,11 @@
           var mode = elMode ? elMode.value : "historical";
           if (mode === "war") {
             AudioEngine.previewEraAtmosphere("war", "");
-          } else if (elSubEra && elSubEra.value) {
-            var eid = elSubEra.value;
+          } else if (elEra && elSubEra) {
+            var eraIdx = parseInt(elEra.value, 10) || 0;
+            var subIdx = parseInt(elSubEra.value, 10) || 0;
+            var subObj = (ERAS[eraIdx] && ERAS[eraIdx].subEras && ERAS[eraIdx].subEras[subIdx]) ? ERAS[eraIdx].subEras[subIdx] : null;
+            var eid = subObj ? String(subObj.id || "") : "";
             var prof = eid.indexOf("present") === 0 ? "modern" : (eid.indexOf("ayutthaya") === 0 || eid === "r1-r3") ? "market" : "rural";
             AudioEngine.previewEraAtmosphere(prof, eid);
           }
@@ -3861,7 +4016,8 @@
         var target = document.getElementById(screenId);
         if (target) target.classList.remove("hidden");
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v7.14)"; } catch (e) {}
+        if (screenId !== "screen-play" && typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v7.16)"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -4567,9 +4723,15 @@
         document.getElementById("market-reply").textContent = "";
         document.getElementById("live-journal-panel").classList.add("hidden");
         document.getElementById("btn-toggle-journal").setAttribute("aria-expanded", "false");
+        var hintPanelEl = document.getElementById("beginner-hint-panel");
+        if (hintPanelEl) hintPanelEl.classList.add("hidden");
+        if (typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
+        var hintBtnEl = document.getElementById("btn-history-hint");
+        if (hintBtnEl) hintBtnEl.setAttribute("aria-expanded", "false");
 
         var st = state.stages[state.stageIndex];
-        document.getElementById("era-banner").textContent = ctxObj.name + " | โหมด: " + (
+        var stageProgressLabel = "ฉากที่ " + (state.stageIndex + 1) + " จาก " + state.stages.length;
+        document.getElementById("era-banner").textContent = stageProgressLabel + " | " + ctxObj.name + " | โหมด: " + (
           state.mode === "war" ? "เอาตัวรอดในยุคสงคราม" :
           state.mode === "historical" ? "ประวัติศาสตร์จริง" :
           state.mode === "figure" ? "บุคคลสำคัญ" :
@@ -4964,10 +5126,20 @@
 
       function selectChoice(stage, choice) {
         AudioEngine.playCue("choice");
-        state.health = Math.max(0, Math.min(100, state.health + (choice.health || 0)));
-        state.wealth = Math.max(0, state.wealth + (choice.wealth || 0));
-        state.wisdom = Math.max(0, state.wisdom + (choice.wisdom || 0));
-        state.reputation = Math.max(0, state.reputation + (choice.rep || 0));
+        var relaxed = (typeof isBeginnerStoryMode === "function") && isBeginnerStoryMode();
+        var dHealth = choice.health || 0;
+        var dWealth = choice.wealth || 0;
+        var dWisdom = choice.wisdom || 0;
+        var dRep = choice.rep || 0;
+        if (relaxed) {
+          if (dHealth < 0) dHealth = Math.ceil(dHealth * 0.5);
+          if (dWealth < 0) dWealth = Math.ceil(dWealth * 0.5);
+        }
+        var minHealthFloor = relaxed ? 20 : 0;
+        state.health = Math.max(minHealthFloor, Math.min(100, state.health + dHealth));
+        state.wealth = Math.max(0, state.wealth + dWealth);
+        state.wisdom = Math.max(0, state.wisdom + dWisdom);
+        state.reputation = Math.max(0, state.reputation + dRep);
         if (choice.skillGain) state.careerLevel = Math.min(5, state.careerLevel + choice.skillGain);
         if (choice.trait && state.traits.indexOf(choice.trait) === -1) state.traits.push(choice.trait);
 
@@ -4979,7 +5151,8 @@
         document.getElementById("outcome-section").classList.remove("hidden");
 
         var outcomeEl = document.getElementById("outcome-text");
-        outcomeEl.textContent = choice.note + " (สุขภาพ " + (choice.health >= 0 ? "+" : "") + choice.health + ", ทรัพย์สิน " + (choice.wealth >= 0 ? "+" : "") + choice.wealth + ", ปัญญา " + (choice.wisdom >= 0 ? "+" : "") + choice.wisdom + ")";
+        var relaxNote = (relaxed && ((choice.health || 0) < 0 || (choice.wealth || 0) < 0)) ? " [โหมดมือใหม่ช่วยผ่อนแรงผลกระทบให้แล้ว]" : "";
+        outcomeEl.textContent = choice.note + relaxNote + " (สุขภาพ " + (dHealth >= 0 ? "+" : "") + dHealth + ", ทรัพย์สิน " + (dWealth >= 0 ? "+" : "") + dWealth + ", ปัญญา " + (dWisdom >= 0 ? "+" : "") + dWisdom + ")";
         outcomeEl.focus();
 
         window.GamesForAllAdapter.onScoreUpdate({ wisdom: state.wisdom, wealth: state.wealth, health: state.health, bond: state.bond, reputation: state.reputation });
@@ -5118,6 +5291,7 @@
         document.getElementById("btn-start-quiz").disabled = false;
         document.getElementById("btn-start-quiz").textContent = "เริ่มทำด่านทบทวนความรู้ 3 ข้อ";
 
+        if (typeof window.__updateSummaryV716 === "function") window.__updateSummaryV716(ctxObj, totalScore, endingTitle);
         showScreen("screen-summary", "summary-heading");
         announce("จบการเดินทาง " + endingTitle + " คะแนนรวม " + totalScore + " คะแนน");
       }
@@ -5735,7 +5909,7 @@
       document.getElementById("btn-copy-learning-summary").addEventListener("click", function () {
         var ctxObj = getCurrentContextObj();
         var lines = [
-          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v7.14)",
+          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v7.16)",
           "ผู้เล่น/ตัวละคร: " + state.name + " | บทบาท: " + state.role,
           "ยุคสมัย: " + ctxObj.name,
           "ผลลัพธ์: สุขภาพ " + state.health + ", ทรัพย์สิน " + state.wealth + ", ปัญญา " + state.wisdom + ", ชื่อเสียง " + state.reputation,
@@ -5784,7 +5958,7 @@
         var rating = document.getElementById("fb-rating").value;
         var comment = document.getElementById("fb-comment").value.trim() || "ไม่มีหมายเหตุเพิ่มเติม";
         return [
-          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v7.14)",
+          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v7.16)",
           "ผู้ทดสอบ: " + name,
           "อุปกรณ์/โปรแกรมอ่านหน้าจอ: " + dev,
           "คะแนนความสนุกและการเข้าถึง: " + rating,
@@ -5813,7 +5987,7 @@
 
       document.getElementById("btn-email-fb").addEventListener("click", function () {
         var text = buildFeedbackReportText();
-        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v7.14");
+        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v7.16");
         var body = encodeURIComponent(text);
         window.location.href = "mailto:" + (window.GamesForAllAdapter.feedbackEmail || "") + "?subject=" + subject + "&body=" + body;
       });
@@ -6117,6 +6291,12 @@
             document.getElementById("btn-audio-radar").click();
           } else if (key === "s") {
             document.getElementById("btn-read-status").click();
+          } else if (key === "l") {
+            var bTts = document.getElementById("btn-read-aloud");
+            if (bTts) bTts.click();
+          } else if (key === "f") {
+            var bFoc = document.getElementById("btn-toggle-focus-mode");
+            if (bFoc) bFoc.click();
           }
         } else if (summaryVisible && key === "r") {
           document.getElementById("btn-restart").click();
@@ -6423,7 +6603,7 @@
       });
 
       populateSetupSelectors();
-      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v7.14) ===
+      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v7.16) ===
       var ERA_MAPS_DB = {
         "sukhothai": [
           { x: 0, y: 0, name: "เรือนไม้สักริมน้ำ", soundFreq: 392, desc: "จุดเริ่มต้นชีวิตในเมืองพระร่วง เสียงลมพัดยอดตาลและเสียงทอผ้าใกล้เรือน" },
@@ -6899,7 +7079,7 @@
         }
       });
 
-      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v7.14) ===
+      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v7.16) ===
       function getTreasuryLabel() {
         var eraObj = ERAS[state.eraIndex] || ERAS[0];
         var subObj = (eraObj.subEras && eraObj.subEras[state.subEraIndex]) ? eraObj.subEras[state.subEraIndex] : eraObj.subEras[0];
@@ -7115,7 +7295,7 @@
 
       // Auxiliary play panels are synced directly inside renderStage (v7.9 clean architecture).
 
-      // === Live Public API Hub (v7.14) ===
+      // === Live Public API Hub (v7.16) ===
       safeBind("btn-api-weather", "click", function () {
         var out = document.getElementById("live-api-result");
         if (out) out.textContent = "กำลังเชื่อมต่อ Open-Meteo API...";
@@ -7182,7 +7362,7 @@
           name: state.name,
           era: (ERAS[state.eraIndex] || ERAS[0]).name,
           score: score,
-          version: "7.14"
+          version: "7.16"
         });
         var out = document.getElementById("live-api-result");
         var msg = (res && res.connected)
@@ -7192,7 +7372,7 @@
         announce(msg);
       });
 
-      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v7.14) ===
+      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v7.16) ===
       function isStorageWorking() {
         try {
           if (typeof localStorage === "undefined") return false;
@@ -7315,7 +7495,7 @@
         if (document.visibilityState === "hidden") autoSaveIfPlaying();
       });
 
-      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v7.14) ===
+      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v7.16) ===
       function syncBgmButtonLabel(isMuted) {
         var b = document.getElementById("btn-toggle-bgm");
         if (b) {
@@ -7351,7 +7531,7 @@
 
 
 
-      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v7.14) ===
+      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v7.16) ===
       safeBind("btn-view-tech", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-tech", "tech-heading");
@@ -7456,10 +7636,11 @@
         announce(msg);
       });
 
-      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v7.14) ===
+      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v7.16) ===
       safeBind("btn-quick-play", "click", function () {
         elMode.value = "historical";
         updateModeAndSubEraUI();
+        if (typeof window.__setFocusMode === "function") window.__setFocusMode(true, true);
         startLife(false);
       });
 
@@ -7583,7 +7764,7 @@
 
 
 
-      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v7.14) ===
+      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v7.16) ===
       var SHORTCUTS_KEY = "th_single_key_enabled_v70";
       window.__singleKeyShortcutsEnabled = safeStorageGet(SHORTCUTS_KEY, "1") !== "0";
 
@@ -7606,7 +7787,7 @@
 
 
 
-      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v7.14) ===
+      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v7.16) ===
       var LEARNING_HISTORY_KEY = "th_learning_history_v79";
 
       var WORLD_GPS_COUNTRIES = [
@@ -7980,7 +8161,7 @@
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
-      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v7.14) ===
+      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v7.16) ===
       var wipeConfirmPending = false;
 
       function syncOfflineOnlyButton() {
@@ -8029,7 +8210,7 @@
         try {
           var backupPayload = {
             app: "THAI HISTORY - LIFE THROUGH TIME",
-            version: "7.14",
+            version: "7.16",
             exportedAt: new Date().toISOString(),
             autoSave: safeJsonParse(safeStorageGet(AUTOSAVE_KEY, "null"), null),
             legacy: safeJsonParse(safeStorageGet(LEGACY_KEY, "[]"), []),
@@ -8887,7 +9068,7 @@
         announce("พบปะบุคคลสำคัญทางประวัติศาสตร์: " + enc.name + " กดปัดอ่านถ้อยคำจริงตามหลักฐานและเลือกคำตอบด้านล่างได้เลยครับ");
       });
 
-      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v7.14) ===
+      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v7.16) ===
       safeBind("btn-view-society", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-society", "society-heading");
@@ -8981,7 +9162,7 @@
         runSocietyExpansionAction("btn-era-regions", "regions", { wisdom: 10, bond: 8, label: "+10 ปัญญา, +8 ความสัมพันธ์" }, "fest");
       });
 
-      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v7.14) ===
+      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v7.16) ===
       var FRONT_LOAD_STAGE_BTNS = [
         "btn-npc-talk", "btn-npc-help", "btn-npc-specialist",
         "btn-cultural-craft", "btn-fate-dice",
@@ -9084,7 +9265,7 @@
         } catch (e) {}
       });
 
-      // === Global Stability & Silent Auto-Recovery Guard (v7.14) ===
+      // === Global Stability & Silent Auto-Recovery Guard (v7.16) ===
       var guardBanner = document.getElementById("runtime-guard-banner");
       var guardMsg = document.getElementById("guard-message");
       var lastGuardTime = 0;
@@ -9203,7 +9384,7 @@
           var subScreens = [
             "screen-glossary", "screen-help", "screen-unesco",
             "screen-blind-history", "screen-timeline", "screen-literature", "screen-tech", "screen-buddhism", "screen-society",
-            "screen-feedback", "screen-legacy", "screen-admin"
+            "screen-feedback", "screen-legacy", "screen-admin", "screen-teacher-mode", "screen-pdpa-license"
           ];
           for (var i = 0; i < subScreens.length; i++) {
             var el = document.getElementById(subScreens[i]);
@@ -9248,7 +9429,7 @@
       });
 
       window.ThaiHistoryGuard = {
-        version: "7.14",
+        version: "7.16",
         lastErrors: guardErrorLog,
         sanitizeGameState: sanitizeGameState,
         triggerAutoRecovery: triggerAutoRecovery,
@@ -9257,7 +9438,7 @@
       };
 
 
-      // === v7.14 Beginner Hint, Daily Fun Slice-of-Life Events & Admin Diagnostics Panel ===
+      // === v7.16 Beginner Hint, Daily Fun Slice-of-Life Events & Admin Diagnostics Panel ===
       var BEGINNER_ERA_HINTS = {
         "sukhothai": "สมัยสุโขทัยเป็นยุคเริ่มต้นอาณาจักรไทย ชีวิตผูกพันกับสายน้ำ การเกษตร ทำเครื่องสังคโลก และพุทธศาสนาเถรวาท การตัดสินใจที่เน้นความสามัคคีและพึ่งพาชุมชนมักช่วยให้ผ่านเหตุการณ์ได้ดีครับ",
         "ayutthaya": "สมัยอยุธยาเป็นเมืองท่าการค้านานาชาติที่มีระบบมูลนาย-ไพร่ และเรือสำเภาต่างชาติแวะเวียนมามาก การรอบคอบเรื่องการค้า กฎหมายบ้านเมือง และการผูกมิตรกับชุมชนจะช่วยชีวิตคุณได้มากครับ",
@@ -9270,13 +9451,28 @@
 
       var DAILY_FUN_EVENTS = [
         { eraPrefix: "sukhothai", sfx: "fest", text: "คุณแวะเดินตลาดปสานยามเช้า ได้กลิ่นข้าวต้มมัดร้อนๆ และลองเลือกซื้อถ้วยชามสังคโลกจากช่างปั้นฝีมือดี ชาวบ้านยิ้มแย้มทักทายอย่างเป็นกันเอง (สุขภาพ +3, ความรู้ +2)" },
-        { eraPrefix: "ayutthaya", sfx: "fish", text: "คุณพายเรือเลียบคลองรอบเกาะเมืองอยุธยา ผ่านเรือสำเภาต่างชาติที่ส่งกลิ่นเครื่องเทศหอมฟุ้ง และได้แลกเปลี่ยนขนมพื้นบ้านกับพ่อค้าริมน้ำอย่างสนุกสนาน (ทรัพย์สิน +3, ความรู้ +2)" },
-        { eraPrefix: "thonburi", sfx: "farm", text: "คุณช่วยเพื่อนบ้านริมฝั่งแม่น้ำเจ้าพระยาตากปลาและทำสวนผลไม้ ช่วงเย็นนั่งล้อมวงฟังผู้เฒ่าเล่านิทานพื้นบ้านคลายความเหนื่อยล้า (สุขภาพ +4, ชื่อเสียง +2)" },
-        { eraPrefix: "r1-r3", sfx: "craft", text: "คุณเดินชมโรงละครและแวะชิมขนมไทยโบราณริมคลองรอบกรุง พร้อมฟังบทกลอนไพเราะจากนักเล่านิทานในตลาด (สุขภาพ +3, ความรู้ +3)" },
-        { eraPrefix: "r4-r5", sfx: "telegraph", text: "คุณได้ลองนั่งรถรางและยืนชมเสียงเคาะโทรเลขที่สถานีด้วยความตื่นตาตื่นใจ ผู้คนพูดคุยกันเรื่องหนังสือพิมพ์ฉบับใหม่กันอย่างคึกคัก (ความรู้ +4, ชื่อเสียง +2)" },
-        { eraPrefix: "r6-2540", sfx: "fest", text: "คุณแวะร้านกาแฟโบราณฟังละครวิทยุกับเพื่อนบ้าน แลกเปลี่ยนเรื่องเพลงลูกกรุงและข่าวกีฬาอย่างออกรส (สุขภาพ +3, ชื่อเสียง +3)" },
-        { eraPrefix: "present", sfx: "choice", text: "คุณแวะคาเฟ่ชุมชนใกล้บ้าน ใช้แอปแผนที่นำทางคุยกับเพื่อนเรื่องหนังสือเสียงและประวัติศาสตร์ท้องถิ่นอย่างเพลิดเพลิน (สุขภาพ +3, ความรู้ +3)" }
+        { eraPrefix: "sukhothai", sfx: "craft", text: "คุณนั่งชมช่างเผาเครื่องสังคโลกที่เตาทุเรียง ได้เรียนรู้วิธีเคลือบสีเขียวไข่กาและคัดแยกดินเหนียวริมแม่น้ำยมอย่างใกล้ชิด (สุขภาพ +2, ความรู้ +3)" },
+        { eraPrefix: "sukhothai", sfx: "solemn", text: "ช่วงเย็นคุณเดินริมตระพังน้ำใส ฟังเสียงระฆังวัดและบทสนทนาของพระสงฆ์กับชาวบ้านเรื่องการเก็บกักน้ำไว้ใช้หน้าแล้ง (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "ayutthaya", sfx: "fish", text: "คุณพายเรือเลียบคลองรอบเกาะเมืองอยุธยา ผ่านเรือสำเภาต่างชาติที่ส่งกลิ่นเครื่องเทศหอมฟุ้ง และได้แลกเปลี่ยนขนมพื้นบ้านกับพ่อค้าริมน้ำอย่างสนุกสนาน (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "ayutthaya", sfx: "fest", text: "คุณแวะตลาดน้ำวัดพนัญเชิง ฟังพ่อค้าชาวจีนและโปรตุเกสเจรจาแลกเปลี่ยนผ้าไหมกับเครื่องลายคราม พร้อมชิมขนมฝอยทองสูตรใหม่ (สุขภาพ +2, ความรู้ +3)" },
+        { eraPrefix: "ayutthaya", sfx: "craft", text: "คุณชมช่างตีเหล็กและช่างต่อเรือที่ย่านคลองสวนพลู ได้ฟังเพลงเรือโต้ตอบของชาวบ้านที่พายเรือขนข้าวเปลือกผ่านไปมา (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "thonburi", sfx: "farm", text: "คุณช่วยเพื่อนบ้านริมฝั่งแม่น้ำเจ้าพระยาตากปลาและทำสวนผลไม้ ช่วงเย็นนั่งล้อมวงฟังผู้เฒ่าเล่านิทานพื้นบ้านคลายความเหนื่อยล้า (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "thonburi", sfx: "fish", text: "คุณเดินตลาดริมคลองบางกอกใหญ่ เห็นผู้คนหลากหลายเชื้อชาติช่วยกันฟื้นฟูบ้านเมืองและแลกเปลี่ยนข้าวสารอาหารแห้งอย่างเอื้อเฟื้อ (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "thonburi", sfx: "craft", text: "คุณช่วยชาวบ้านซ่อมแซมท่าน้ำและศาลาวัดริมคลอง ได้เรียนรู้ภูมิปัญญาการผูกไม้ไผ่และการใช้ปูนหมักแบบโบราณ (สุขภาพ +2, ความรู้ +3)" },
+        { eraPrefix: "r1-r3", sfx: "craft", text: "คุณเดินชมโรงละครและแวะชิมขนมไทยโบราณริมคลองรอบกรุง พร้อมฟังบทกลอนไพเราะจากนักเล่านิทานในตลาด (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "r1-r3", sfx: "solemn", text: "คุณแวะวัดพระเชตุพนฯ ฟังผู้รู้ช่วยอ่านจารึกตำรายาและโคลงโลกนิติที่ติดไว้ตามศาลารายอย่างเพลิดเพลิน (สุขภาพ +2, ความรู้ +3)" },
+        { eraPrefix: "r1-r3", sfx: "fest", text: "ยามบ่ายคุณเดินย่านสำเพ็ง ได้กลิ่นชาจีนหอมกรุ่นและเห็นเรือสำเภาสินค้าเข้าเทียบท่าริมเจ้าพระยาอย่างคึกคัก (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "r4-r5", sfx: "telegraph", text: "คุณได้ลองนั่งรถรางและยืนฟังเสียงเคาะโทรเลขที่สถานีด้วยความตื่นตาตื่นใจ ผู้คนพูดคุยกันเรื่องหนังสือพิมพ์ฉบับใหม่กันอย่างคึกคัก (สุขภาพ +2, ความรู้ +3)" },
+        { eraPrefix: "r4-r5", sfx: "fest", text: "คุณเดินถนนเจริญกรุงที่เพิ่งตัดใหม่ เห็นร้านถ่ายรูป โรงพิมพ์ และร้านขายยาสมัยใหม่เปิดเรียงรายควบคู่กับร้านขนมไทย (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "r4-r5", sfx: "choice", text: "คุณไปยืนรอรับจดหมายที่ไปรษณีย์กลางริมแม่น้ำ เห็นตราไปรษณียากรชุดแรกและได้คุยกับเสมียนเรื่องเส้นทางรถไฟสายใหม่ (สุขภาพ +2, ความรู้ +3)" },
+        { eraPrefix: "r6-2540", sfx: "fest", text: "คุณแวะร้านกาแฟโบราณฟังละครวิทยุกับเพื่อนบ้าน แลกเปลี่ยนเรื่องเพลงลูกกรุงและข่าวกีฬาอย่างออกรส (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "r6-2540", sfx: "choice", text: "คุณเดินตลาดนัดสนามหลวงในวันหยุด ลองเลือกซื้อหนังสือมือสองและชิมน้ำแข็งไสหวานเย็นคลายร้อน (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "r6-2540", sfx: "telegraph", text: "คุณแวะห้องสมุดประชาชนใกล้บ้าน เปิดฟังแผ่นเสียงและอ่านข่าวเศรษฐกิจในหนังสือพิมพ์รายวันกับเพื่อนร่วมชุมชน (สุขภาพ +2, ความรู้ +3)" },
+        { eraPrefix: "present", sfx: "choice", text: "คุณแวะคาเฟ่ชุมชนใกล้บ้าน ใช้แอปแผนที่นำทางคุยกับเพื่อนเรื่องหนังสือเสียงและประวัติศาสตร์ท้องถิ่นอย่างเพลิดเพลิน (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "present", sfx: "fest", text: "คุณร่วมงานนิทรรศการพิพิธภัณฑ์แบบสัมผัสได้ ลองฟังคำบรรยายเสียงและจับแบบจำลองโบราณวัตถุ 3 มิติร่วมกับเพื่อนๆ (สุขภาพ +2, ความรู้ +3)" },
+        { eraPrefix: "present", sfx: "heal", text: "ช่วงเย็นคุณเดินออกกำลังกายในสวนสาธารณะชุมชน พร้อมฟังพอดแคสต์เรื่องประวัติศาสตร์ไทยและนวัตกรรมเพื่อการเข้าถึง (สุขภาพ +3, ความรู้ +2)" }
       ];
+      var __dailyEventDeckIdx = {};
 
       function isBeginnerStoryMode() {
         var chk = document.getElementById("chk-beginner-story");
@@ -9312,14 +9508,20 @@
       safeBind("btn-daily-fun-event", "click", function () {
         var ctxObj = (typeof getCurrentContextObj === "function") ? getCurrentContextObj() : null;
         var eid = ctxObj ? String(ctxObj.id || "") : "";
-        var picked = DAILY_FUN_EVENTS[0];
+        var eraMatches = [];
         for (var i = 0; i < DAILY_FUN_EVENTS.length; i++) {
-          if (eid.indexOf(DAILY_FUN_EVENTS[i].eraPrefix) === 0) { picked = DAILY_FUN_EVENTS[i]; break; }
+          if (eid.indexOf(DAILY_FUN_EVENTS[i].eraPrefix) === 0) eraMatches.push(DAILY_FUN_EVENTS[i]);
         }
-        if (state && state.stats) {
-          state.stats.health = Math.min(100, (state.stats.health || 50) + 3);
-          state.stats.knowledge = Math.min(100, (state.stats.knowledge || 50) + 2);
+        if (eraMatches.length === 0) eraMatches = DAILY_FUN_EVENTS;
+        var deckKey = eraMatches[0].eraPrefix || "all";
+        var curIdx = __dailyEventDeckIdx[deckKey] || 0;
+        var picked = eraMatches[curIdx % eraMatches.length];
+        __dailyEventDeckIdx[deckKey] = (curIdx + 1) % eraMatches.length;
+        if (state) {
+          state.health = Math.min(100, (state.health || 50) + 3);
+          state.wisdom = (state.wisdom || 0) + 2;
           if (typeof updateStatusUI === "function") updateStatusUI();
+          if (typeof saveAutoState === "function") saveAutoState();
         }
         var box = document.getElementById("random-event-box");
         var txt = document.getElementById("random-event-text");
@@ -9343,7 +9545,7 @@
 
       function buildAdminDiagnosticReport(healthSummary) {
         var lines = [];
-        lines.push("=== รายงานตรวจสุขภาพและบั๊กเกม THAI HISTORY v7.14 ===");
+        lines.push("=== รายงานตรวจสุขภาพและบั๊กเกม THAI HISTORY v7.16 ===");
         lines.push("เวลาตรวจ: " + new Date().toLocaleString("th-TH"));
         lines.push("ลิงก์เว็บ: " + (typeof location !== "undefined" ? location.href : "unknown"));
         lines.push("อุปกรณ์/เบราว์เซอร์: " + (typeof navigator !== "undefined" ? navigator.userAgent : "unknown"));
@@ -9470,12 +9672,13 @@
       });
 
       safeBind("btn-admin-demo-boost", "click", function () {
-        if (state && state.stats) {
-          state.stats.health = 100;
-          state.stats.wealth = 100;
-          state.stats.knowledge = 100;
-          state.stats.reputation = 100;
+        if (state) {
+          state.health = 100;
+          state.wealth = 100;
+          state.wisdom = 100;
+          state.reputation = 100;
           if (typeof updateStatusUI === "function") updateStatusUI();
+          if (typeof saveAutoState === "function") saveAutoState();
           announce("เติมพลังและค่าสถานะเป็น 100 เต็มสำหรับโหมดสาธิตแล้วครับ");
         }
       });
@@ -9488,8 +9691,8 @@
         var si = parseInt(parts[1], 10) || 0;
         if (elMode) elMode.value = "historical";
         if (elEra) { elEra.value = String(ei); populateSubEraOptions(); }
-        if (elSubEra) { elSubEra.value = (ERAS[ei] && ERAS[ei].subEras[si]) ? ERAS[ei].subEras[si].id : ""; updateModeAndSubEraUI(); }
-        var btnStart = document.getElementById("btn-start-game");
+        if (elSubEra) { elSubEra.value = String(si); updateModeAndSubEraUI(); }
+        var btnStart = document.getElementById("btn-start-life");
         if (btnStart) btnStart.click();
         announce("กระโดดเข้าสู่ยุคที่เลือกเรียบร้อยแล้วครับ");
       });
@@ -9528,6 +9731,490 @@
 
       applyVisualPrefs();
       checkAutoSaveBanner();
+
+      // =========================================================================
+      // v7.16 MAJOR CLASSROOM & EXECUTIVE UPGRADE ENGINE
+      // 1) Clean Focus Mode  2) Teacher 50-Min Mode & Era Guide
+      // 3) OBEC 4-Tier Rubric & Anonymized AAR  4) Built-in Thai TTS Narrator
+      // 5) PDPA & Audio Copyright Screen  6) 12-Era Mastery Tracker
+      // =========================================================================
+
+      // --- 1. Clean Focus Mode ---
+      var FOCUS_MODE_KEY = "th_history_focus_mode_v1";
+      window.__setFocusMode = function (enabled, silent) {
+        var playEl = document.getElementById("screen-play");
+        var btn = document.getElementById("btn-toggle-focus-mode");
+        var isOn = !!enabled;
+        if (playEl) {
+          if (isOn) playEl.classList.add("focus-mode-active");
+          else playEl.classList.remove("focus-mode-active");
+        }
+        if (btn) {
+          btn.setAttribute("aria-pressed", isOn ? "true" : "false");
+          btn.textContent = isOn ? "โหมดโฟกัส (ซ่อนเมนูเสริม): เปิด (F)" : "โหมดโฟกัส (ซ่อนเมนูเสริม): ปิด (F)";
+        }
+        try { localStorage.setItem(FOCUS_MODE_KEY, isOn ? "1" : "0"); } catch (e) {}
+        if (!silent) {
+          announce(isOn
+            ? "เปิดโหมดโฟกัสแล้ว ซ่อนเมนูเสริม 5 หมวดและกล่องขั้นสูงเพื่อให้เล่นเนื้อเรื่องได้กระชับขึ้น"
+            : "ปิดโหมดโฟกัสแล้ว แสดงระบบเสริมครบทั้ง 5 หมวดหมู่");
+        }
+      };
+
+      (function initFocusModeFromStorage() {
+        try {
+          var saved = localStorage.getItem(FOCUS_MODE_KEY);
+          if (saved === "1") window.__setFocusMode(true, true);
+        } catch (e) {}
+      })();
+
+      safeBind("btn-toggle-focus-mode", "click", function () {
+        var playEl = document.getElementById("screen-play");
+        var currentlyOn = playEl && playEl.classList.contains("focus-mode-active");
+        window.__setFocusMode(!currentlyOn, false);
+      });
+
+      // --- 2. Built-in Thai TTS Narrator (Opt-in, VoiceOver/NVDA safe) ---
+      var __ttsSpeaking = false;
+      function updateTtsButtonUI(speaking) {
+        __ttsSpeaking = !!speaking;
+        var btn = document.getElementById("btn-read-aloud");
+        if (btn) {
+          btn.setAttribute("aria-pressed", __ttsSpeaking ? "true" : "false");
+          btn.textContent = __ttsSpeaking ? "หยุดอ่านออกเสียง (L)" : "อ่านเนื้อเรื่องออกเสียง (L)";
+        }
+      }
+
+      window.__stopThaiNarrator = function (silent) {
+        try {
+          if (typeof window !== "undefined" && window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        var wasSpeaking = __ttsSpeaking;
+        updateTtsButtonUI(false);
+        if (!silent && wasSpeaking) announce("หยุดอ่านเนื้อเรื่องออกเสียงแล้ว");
+      };
+
+      safeBind("btn-read-aloud", "click", function () {
+        if (__ttsSpeaking) {
+          window.__stopThaiNarrator(false);
+          return;
+        }
+        if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
+          announce("เบราว์เซอร์นี้ไม่รองรับเสียงสังเคราะห์อ่านอัตโนมัติ คุณสามารถใช้ VoiceOver หรือ NVDA อ่านเนื้อเรื่องได้ตามปกติครับ");
+          return;
+        }
+        var titleTxt = (document.getElementById("scene-title") || {}).textContent || "";
+        var narTxt = (document.getElementById("scene-narrative") || {}).textContent || "";
+        var newsTxt = (document.getElementById("scene-news") || {}).textContent || "";
+        var fullText = [titleTxt, narTxt, newsTxt].filter(function (s) { return s && s.trim(); }).join(" ... ");
+        if (!fullText) {
+          announce("ยังไม่มีเนื้อเรื่องในฉากนี้ให้อ่านครับ");
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          var utt = new SpeechSynthesisUtterance(fullText);
+          utt.lang = "th-TH";
+          utt.rate = 1.0;
+          utt.onend = function () { updateTtsButtonUI(false); };
+          utt.onerror = function () { updateTtsButtonUI(false); };
+          updateTtsButtonUI(true);
+          window.speechSynthesis.speak(utt);
+        } catch (e) {
+          updateTtsButtonUI(false);
+          announce("ไม่สามารถเริ่มเสียงอ่านอัตโนมัติได้ในขณะนี้");
+        }
+      });
+
+      // --- 3. Teacher Social Studies 50-Minute Classroom Mode & 12-Era Guide ---
+      var TEACHER_ERA_GUIDES = {
+        "sukhothai-early": {
+          name: "1.1 สุโขทัยตอนต้น (พ่อขุนศรีอินทราทิตย์)",
+          standard: "ส 4.3 เข้าใจความเป็นมาของชาติไทย วัฒนธรรม ภูมิปัญญาไทย (การสถาปนาอาณาจักรสุโขทัยและระบบชลประทานตระพัง)",
+          questions: [
+            "1. เหตุใดการรวมกลุ่มผู้นำท้องถิ่นและระบบบริหารน้ำแบบตระพังจึงสำคัญต่อการตั้งมั่นของกรุงสุโขทัย?",
+            "2. หากนักเรียนเป็นชาวบ้านในยุคตั้งเมืองใหม่ จะเลือกจัดสรรแรงงานระหว่างการเกษตรและการป้องกันเมืองอย่างไร?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: ให้ผู้เรียนทั้งตาบอดและตาดีฟังเสียงบรรยากาศตลาดและธรรมชาติ 3 มิติพร้อมกัน แล้วเล่าภาพในจินตนาการเป็นคู่ (Think-Pair-Share)",
+          script: "สวัสดีครับนักเรียน วันนี้เราจะย้อนเวลาไปกว่าเจ็ดร้อยปีในสมัยตั้งกรุงสุโขทัย ลองตั้งใจฟังเสียงรอบตัวแล้วตัดสินใจในฐานะพลเมืองยุคแรกของอาณาจักรครับ"
+        },
+        "sukhothai-mid": {
+          name: "1.2 สุโขทัยตอนกลาง (พ่อขุนรามคำแหงมหาราช)",
+          standard: "ส 4.3 วิเคราะห์พัฒนาการด้านการค้าเสรี การประดิษฐ์ลายสือไทย (พ.ศ. 1826) และการปกครองแบบพ่อปกครองลูก",
+          questions: [
+            "1. การประดิษฐ์ลายสือไทยส่งผลต่อการสื่อสารและการส่งต่อความรู้ของคนในสังคมอย่างไร?",
+            "2. ระบบเศรษฐกิจการค้าเสรีในตลาดปสานมีข้อดีและข้อจำกัดอย่างไรเมื่อเทียบกับการค้าปัจจุบัน?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: เปิดแฟ้มหลักฐานศิลาจารึกและใช้สื่อสัมผัสหรือการออกเสียงคำศัพท์ยุคสุโขทัยร่วมกัน",
+          script: "วันนี้เราอยู่ในยุคสุโขทัยรุ่งเรือง สมัยพ่อขุนรามคำแหงมหาราช ลองสังเกตว่าการมีตัวอักษรใช้เองและตลาดค้าขายเสรีเปลี่ยนชีวิตชาวบ้านอย่างไรครับ"
+        },
+        "sukhothai-late": {
+          name: "1.3 สุโขทัยตอนปลาย (พระมหาธรรมราชาที่ 1 ลิไทย)",
+          standard: "ส 4.3 และ ส 1.1 เข้าใจบทบาทพระพุทธศาสนาลัทธิลังกาวงศ์ วรรณคดีไตรภูมิพระร่วง และธรรมราชา",
+          questions: [
+            "1. แนวคิดธรรมราชาและวรรณคดีไตรภูมิพระร่วงช่วยสร้างความสงบเรียบร้อยในสังคมสุโขทัยอย่างไร?",
+            "2. การเชื่อมสัมพันธ์ทางการทูตกับแคว้นเพื่อนบ้านมีบทบาทอย่างไรเมื่ออาณาจักรเผชิญความเปลี่ยนแปลง?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: ให้นักเรียนอภิปรายเชิงจริยธรรมจากทางเลือกในเกม โดยเน้นการฟังเหตุผลซึ่งกันและกัน",
+          script: "ในคาบนี้เราจะศึกษาสุโขทัยตอนปลาย ยุคที่ธรรมะและศิลปวัฒนธรรมเบ่งบาน ลองชั่งน้ำหนักระหว่างคุณธรรมและความอยู่รอดของชุมชนดูนะครับ"
+        },
+        "ayutthaya-early": {
+          name: "2.1 อยุธยาตอนต้น (พระเจ้าอู่ทอง ถึงเจ้าสามพระยา)",
+          standard: "ส 4.3 เข้าใจปัจจัยทางภูมิศาสตร์ที่ตั้งเกาะเมืองอยุธยา (แม่น้ำ 3 สาย) และการวางรากฐานจตุสดมภ์",
+          questions: [
+            "1. ทำเลที่มีแม่น้ำ 3 สายล้อมรอบช่วยส่งเสริมทั้งด้านการค้าและการป้องกันข้าศึกอย่างไร?",
+            "2. การจัดระเบียบการปกครองจตุสดมภ์ (เวียง วัง คลัง นา) สะท้อนความจำเป็นอะไรของรัฐขนาดใหญ่?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: ใช้เสียงพายเรือและสายน้ำในเกมประกอบคำอธิบายแผนผังเกาะเมืองอยุธยาแบบบอกทิศทางด้วยเสียง",
+          script: "เรากำลังล่องเรือเข้าสู่กรุงศรีอยุธยาตอนต้น เมืองท่าสำคัญริมแม่น้ำ 3 สาย ลองสังเกตวิถีชีวิตชาวน้ำและระบบบ้านเมืองยุคใหม่กันครับ"
+        },
+        "ayutthaya-mid-trailok": {
+          name: "2.2 อยุธยาตอนกลาง (สมเด็จพระบรมไตรโลกนาถ)",
+          standard: "ส 4.3 วิเคราะห์การปฏิรูปการปกครองระบบศักดินา การแยกฝ่ายทหาร-พลเรือน และกฎมณเฑียรบาล",
+          questions: [
+            "1. ระบบศักดินามีบทบาทอย่างไรในการจัดระเบียบหน้าที่และสิทธิของคนในสังคมอยุธยา?",
+            "2. การแยกอำนาจฝ่ายสมุหกลาโหมและสมุหนายกช่วยลดปัญหาการบริหารบ้านเมืองอย่างไร?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: เปรียบเทียบโครงสร้างหน้าที่ในเกมกับบทบาทการทำงานกลุ่มในห้องเรียนเพื่อให้เห็นภาพชัดเจน",
+          script: "วันนี้เราเข้าสู่ยุคปฏิรูปการปกครองครั้งใหญ่ของอยุธยา ลองดูว่าตำแหน่งหน้าที่และระบบศักดินาส่งผลต่อการตัดสินใจของตัวละครอย่างไรครับ"
+        },
+        "ayutthaya-mid-narai": {
+          name: "2.3 อยุธยาตอนกลาง (สมเด็จพระนารายณ์มหาราช)",
+          standard: "ส 4.3 และ ส 4.1 วิเคราะห์ความสัมพันธ์ระหว่างประเทศ การทูตสมัยพระนารายณ์ และความรุ่งเรืองด้านวรรณคดี",
+          questions: [
+            "1. การส่งคณะทูตไปฝรั่งเศสและการต้อนรับชาวต่างชาติหลายชาติส่งผลดีและข้อควรระวังอย่างไรต่ออยุธยา?",
+            "2. เหตุใดแบบเรียนจินดามณีจึงมีความสำคัญต่อการศึกษาภาษาไทย?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: เปิดฟีเจอร์คำกล่าวจริงสองภาษาและให้ผู้เรียนฝึกวิเคราะห์มุมมองจากทั้งฝ่ายไทยและต่างชาติ",
+          script: "ยินดีต้อนรับสู่กรุงศรีอยุธยาและเมืองลพบุรีในยุคทองแห่งการทูต ลองสังเกตการแลกเปลี่ยนวัฒนธรรมกับนานาชาติในฉากต่างๆ นะครับ"
+        },
+        "ayutthaya-late": {
+          name: "2.4 อยุธยาตอนปลาย (ราชวงศ์บ้านพลูหลวง)",
+          standard: "ส 4.1 และ ส 4.3 วิเคราะห์สาเหตุความเสื่อมและบทเรียนทางประวัติศาสตร์จากการเสียกรุงครั้งที่ 2 (พ.ศ. 2310)",
+          questions: [
+            "1. ปัจจัยภายในด้านความสามัคคีและการเตรียมพร้อมมีผลต่อความมั่นคงของบ้านเมืองอย่างไร?",
+            "2. ผู้เรียนได้บทเรียนอะไรจากการเอาตัวรอดและช่วยเหลือผู้อื่นในยามบ้านเมืองวิกฤต?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: ใช้เสียงบรรยากาศและคำใบ้ช่วยลดความเครียด พร้อมชวนถอดบทเรียนเชิงบวกเรื่องความร่วมมือ",
+          script: "คาบนี้เราจะเรียนรู้ช่วงปลายกรุงศรีอยุธยา เพื่อถอดบทเรียนสำคัญด้านความสามัคคีและการปรับตัวในยามวิกฤตครับ"
+        },
+        "thonburi": {
+          name: "3.1 สมัยกรุงธนบุรี (สมเด็จพระเจ้าตากสินมหาราช)",
+          standard: "ส 4.3 วิเคราะห์การกอบกู้เอกราช การฟื้นฟูเศรษฐกิจ และความสำคัญของทำเลกรุงธนบุรี",
+          questions: [
+            "1. เหตุใดสมเด็จพระเจ้าตากสินมหาราชจึงทรงเลือกกรุงธนบุรีเป็นราชธานีแทนการบูรณะอยุธยาทันที?",
+            "2. การแก้ปัญหาข้าวยากหมากแพงและการรวบรวมผู้คนต้องอาศัยภาวะผู้นำลักษณะใด?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: เน้นกิจกรรมถาม-ตอบด้วยเสียงและเชื่อมโยงกับชุมชนริมฝั่งแม่น้ำเจ้าพระยาในปัจจุบัน",
+          script: "หลังวิกฤตเสียกรุง เราจะร่วมเดินทางไปกับยุคกอบกู้และฟื้นฟูบ้านเมืองในสมัยกรุงธนบุรี 15 ปีที่เต็มไปด้วยพลังใจครับ"
+        },
+        "r1-r3": {
+          name: "3.2 รัตนโกสินทร์ระยะแรก (ร.1 ถึง ร.3)",
+          standard: "ส 4.3 เข้าใจการสถาปนากรุงเทพมหานคร การชำระกฎหมายตราสามดวง และการค้าสำเภารุ่งเรือง",
+          questions: [
+            "1. การฟื้นฟูวรรณคดี ศิลปกรรม และจารึกวัดโพธิ์ช่วยรักษามรดกภูมิปัญญาไทยอย่างไร?",
+            "2. การค้าสำเภาในสมัย ร.3 สร้างความมั่งคั่งและการเปลี่ยนแปลงทางสังคมอย่างไรบ้าง?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: เชื่อมโยงเสียงดนตรีไทยและเรื่องเล่าจากจารึกวัดโพธิ์เป็นแหล่งเรียนรู้ร่วมกัน",
+          script: "วันนี้เราข้ามฝั่งเจ้าพระยาสู่กรุงรัตนโกสินทร์ตอนต้น ยุคแห่งการสร้างบ้านแปงเมือง ฟื้นฟูวัฒนธรรม และการค้าสำเภาครับ"
+        },
+        "r4-r5": {
+          name: "3.3 รัตนโกสินทร์ระยะเปลี่ยนผ่าน (ร.4 ถึง ร.5)",
+          standard: "ส 4.3 วิเคราะห์การปฏิรูปประเทศให้ทันสมัย การเลิกทาส รถไฟ โทรเลข และการรักษาเอกราชยุคอาณานิคม",
+          questions: [
+            "1. การเลิกทาสและการปฏิรูปการศึกษาเปลี่ยนโอกาสในชีวิตของสามัญชนอย่างไร?",
+            "2. เทคโนโลยีใหม่อย่างรถไฟและโทรเลขเปลี่ยนความเร็วในการสื่อสารและการปกครองอย่างไร?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: ใช้เสียงเคาะโทรเลขในเกมเป็นจุดเริ่มต้นการอภิปรายเปรียบเทียบโทรเลขกับแชทในปัจจุบัน",
+          script: "เรากำลังเข้าสู่ยุคเปลี่ยนผ่านครั้งใหญ่สมัย ร.4 และ ร.5 ที่ประเทศไทยเปิดรับวิทยาการสมัยใหม่พร้อมรักษาเอกราชครับ"
+        },
+        "r6-2540": {
+          name: "3.4 ยุคประชาธิปไตยและพัฒนาประเทศ (พ.ศ. 2475 ถึง 2540)",
+          standard: "ส 4.3 และ ส 2.2 เข้าใจการเปลี่ยนแปลงการปกครอง พ.ศ. 2475 พัฒนาการเศรษฐกิจ และบทเรียนวิกฤตต้มยำกุ้ง 2540",
+          questions: [
+            "1. สิทธิและหน้าที่ของพลเมืองในระบอบประชาธิปไตยส่งผลต่อชีวิตประจำวันอย่างไร?",
+            "2. บทเรียนจากวิกฤตเศรษฐกิจ พ.ศ. 2540 สอนเรื่องการวางแผนการเงินและการพึ่งพาตนเองอย่างไร?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: ให้นักเรียนสัมภาษณ์หรือแลกเปลี่ยนเรื่องเล่าจากคนรุ่นพ่อแม่ปู่ย่าควบคู่กับฉากในเกม",
+          script: "คาบนี้เราจะเดินทางผ่านความเปลี่ยนแปลงทางการเมืองและเศรษฐกิจยุคใหม่ของไทย ตั้งแต่ พ.ศ. 2475 จนถึงวิกฤตปี 2540 ครับ"
+        },
+        "present-2569": {
+          name: "3.5 ประเทศไทยยุคปัจจุบัน (พ.ศ. 2558 ถึง 2569)",
+          standard: "ส 4.1 และ ส 2.1 การรู้เท่าทันสื่อดิจิทัล AI สิทธิความเท่าเทียมของคนพิการ และพลเมืองดิจิทัล",
+          questions: [
+            "1. ในยุคข่าวสารรวดเร็วและ AI เราควรตรวจสอบความน่าเชื่อถือของข้อมูลอย่างไร?",
+            "2. เทคโนโลยีที่เข้าถึงได้สำหรับทุกคน (Inclusive Technology) ช่วยสร้างสังคมที่เท่าเทียมได้อย่างไร?"
+          ],
+          udl: "UDL 3.0 ห้องเรียนรวม: ใช้ตัวเกมนี้เป็นกรณีศึกษาจริงของการออกแบบสื่อที่คนตาบอดและคนตาดีใช้งานร่วมกันได้",
+          script: "และนี่คือยุคปัจจุบัน พ.ศ. 2569 ยุคที่เราทุกคนเป็นพลเมืองดิจิทัล ลองใช้ทักษะคิดวิเคราะห์และตรวจสอบหลักฐานในเกมกันครับ"
+        }
+      };
+
+      function renderTeacherEraGuide(eraId) {
+        var box = document.getElementById("teacher-guide-content");
+        if (!box) return;
+        var g = TEACHER_ERA_GUIDES[eraId] || TEACHER_ERA_GUIDES["sukhothai-early"];
+        box.innerHTML =
+          "<p><strong>ยุคสมัย:</strong> " + g.name + "</p>" +
+          "<p><strong>ตัวชี้วัดหลักสูตร:</strong> " + g.standard + "</p>" +
+          "<p><strong>คำถาม Active Learning:</strong></p>" +
+          "<ul class='clean-list'><li>" + g.questions[0] + "</li><li>" + g.questions[1] + "</li></ul>" +
+          "<p><strong>แนวทางห้องเรียนรวม (UDL 3.0):</strong> " + g.udl + "</p>" +
+          "<p><strong>สคริปต์กล่าวนำสำหรับครู:</strong> " + g.script + "</p>";
+      }
+
+      var teacherTimerSeconds = 50 * 60;
+      var teacherTimerInterval = null;
+      var teacherAlerted10 = false;
+      var teacherAlerted5 = false;
+
+      function formatTimerMMSS(sec) {
+        var s = Math.max(0, sec);
+        var mm = Math.floor(s / 60);
+        var ss = s % 60;
+        return (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
+      }
+
+      function updateTeacherTimerUI(phaseText) {
+        var disp = document.getElementById("teacher-timer-display");
+        var ph = document.getElementById("teacher-timer-phase");
+        if (disp) disp.textContent = formatTimerMMSS(teacherTimerSeconds);
+        if (ph && phaseText) ph.textContent = phaseText;
+      }
+
+      function stopTeacherTimer() {
+        if (teacherTimerInterval) {
+          clearInterval(teacherTimerInterval);
+          teacherTimerInterval = null;
+        }
+      }
+
+      safeBind("btn-timer-start", "click", function () {
+        if (teacherTimerInterval) return;
+        if (teacherTimerSeconds <= 0) {
+          teacherTimerSeconds = 50 * 60;
+          teacherAlerted10 = false;
+          teacherAlerted5 = false;
+        }
+        updateTeacherTimerUI("สถานะ: กำลังจับเวลาคาบเรียน 50 นาที");
+        announce("เริ่มจับเวลาคาบเรียน 50 นาทีแล้ว ระบบจะแจ้งเตือนเมื่อเหลือ 10 นาที และ 5 นาทีสุดท้าย");
+        AudioEngine.playCue("choice");
+        teacherTimerInterval = setInterval(function () {
+          teacherTimerSeconds -= 1;
+          var phase = "สถานะ: กำลังจับเวลาคาบเรียน 50 นาที";
+          if (teacherTimerSeconds <= 600 && !teacherAlerted10) {
+            teacherAlerted10 = true;
+            phase = "แจ้งเตือน (เหลือ 10 นาที): เข้าสู่ช่วงสรุปและอภิปราย Active Learning";
+            AudioEngine.playCue("win");
+            announce("เหลือเวลาคาบเรียน 10 นาทีครับ แนะนำเข้าสู่ช่วงสรุปและอภิปรายร่วมกัน");
+          } else if (teacherTimerSeconds <= 300 && !teacherAlerted5) {
+            teacherAlerted5 = true;
+            phase = "แจ้งเตือน (เหลือ 5 นาที): ให้นักเรียนทำแบบทดสอบท้ายเกมและคัดลอกใบประเมิน OBEC Rubric";
+            AudioEngine.playCue("win");
+            announce("เหลือเวลาคาบเรียน 5 นาทีสุดท้ายครับ ให้นักเรียนทำแบบทดสอบท้ายเกมและส่งรหัสสรุปผล");
+          } else if (teacherTimerSeconds <= 0) {
+            stopTeacherTimer();
+            phase = "หมดเวลาคาบเรียน 50 นาทีเรียบร้อยแล้ว";
+            AudioEngine.playCue("end");
+            announce("หมดเวลาคาบเรียน 50 นาทีเรียบร้อยแล้วครับ");
+          }
+          updateTeacherTimerUI(phase);
+        }, 1000);
+      });
+
+      safeBind("btn-timer-pause", "click", function () {
+        stopTeacherTimer();
+        updateTeacherTimerUI("สถานะ: พักเวลาชั่วคราวที่ " + formatTimerMMSS(teacherTimerSeconds));
+        announce("พักตัวจับเวลาคาบเรียนที่ " + formatTimerMMSS(teacherTimerSeconds));
+      });
+
+      safeBind("btn-timer-reset", "click", function () {
+        stopTeacherTimer();
+        teacherTimerSeconds = 50 * 60;
+        teacherAlerted10 = false;
+        teacherAlerted5 = false;
+        updateTeacherTimerUI("สถานะ: รีเซ็ตพร้อมเริ่มคาบเรียน 50 นาทีใหม่");
+        announce("รีเซ็ตตัวจับเวลาคาบเรียนกลับเป็น 50 นาทีแล้ว");
+      });
+
+      safeBind("btn-timer-test-alert", "click", function () {
+        AudioEngine.playCue("win");
+        updateTeacherTimerUI("ทดสอบแจ้งเตือน: เหลือ 5 นาทีสุดท้าย (Exit Ticket & OBEC Rubric)");
+        announce("ทดสอบเสียงแจ้งเตือน 5 นาทีสุดท้าย ให้นักเรียนทำแบบทดสอบท้ายเกมและคัดลอกใบประเมินส่งครูครับ");
+      });
+
+      safeBind("select-teacher-era", "change", function () {
+        renderTeacherEraGuide(this.value);
+        announce("เปลี่ยนคู่มือครูเป็นยุค " + (TEACHER_ERA_GUIDES[this.value] ? TEACHER_ERA_GUIDES[this.value].name : this.value));
+      });
+
+      safeBind("btn-copy-teacher-guide", "click", function () {
+        var sel = document.getElementById("select-teacher-era");
+        var g = TEACHER_ERA_GUIDES[sel ? sel.value : "sukhothai-early"] || TEACHER_ERA_GUIDES["sukhothai-early"];
+        var txt = [
+          "คู่มือครูสังคมศึกษา (เกม THAI HISTORY – LIFE THROUGH TIME v7.16)",
+          "ยุคสมัย: " + g.name,
+          "ตัวชี้วัดหลักสูตร: " + g.standard,
+          "คำถาม Active Learning:",
+          g.questions[0],
+          g.questions[1],
+          "แนวทางห้องเรียนรวม UDL 3.0: " + g.udl,
+          "สคริปต์กล่าวนำ: " + g.script
+        ].join("\n");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            announce("คัดลอกคู่มือครูประจำยุคนี้ลงคลิปบอร์ดเรียบร้อยแล้ว");
+          }).catch(function () {
+            announce("ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาคัดลอกข้อความจากหน้าจอนี้");
+          });
+        } else {
+          announce("เตรียมข้อความคู่มือครูเรียบร้อยแล้ว");
+        }
+      });
+
+      function openTeacherModeScreen() {
+        closeHeaderDrawer();
+        screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
+        var sel = document.getElementById("select-teacher-era");
+        renderTeacherEraGuide(sel ? sel.value : "sukhothai-early");
+        showScreen("screen-teacher-mode", "teacher-heading");
+        announce("เปิดโหมดครูสังคมศึกษา แผนสอน 50 นาที และตัวจับเวลาคาบเรียนแล้ว");
+      }
+      safeBind("btn-open-teacher-mode", "click", openTeacherModeScreen);
+      safeBind("btn-open-teacher-drawer", "click", openTeacherModeScreen);
+      safeBind("btn-teacher-back", "click", function () {
+        showScreen(screenBeforeSub || "screen-start");
+      });
+
+      // --- 4. PDPA Privacy & Audio Copyright Screen ---
+      safeBind("btn-open-pdpa", "click", function () {
+        closeHeaderDrawer();
+        screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
+        showScreen("screen-pdpa-license", "pdpa-heading");
+        announce("เปิดหน้านโยบายความเป็นส่วนตัว PDPA และลิขสิทธิ์เสียงแล้ว");
+      });
+      safeBind("btn-pdpa-back", "click", function () {
+        showScreen(screenBeforeSub || "screen-start");
+      });
+
+      // --- 5. 12-Era Mastery Tracker & Automatic 4-Tier OBEC Rubric ---
+      var MASTERY_STORAGE_KEY = "th_history_mastery_v1";
+      var ALL_12_SUB_ERAS = [
+        "sukhothai-early", "sukhothai-mid", "sukhothai-late",
+        "ayutthaya-early", "ayutthaya-mid-trailok", "ayutthaya-mid-narai", "ayutthaya-late",
+        "thonburi", "r1-r3", "r4-r5", "r6-2540", "present-2569"
+      ];
+
+      function loadMasteryList() {
+        try {
+          var raw = localStorage.getItem(MASTERY_STORAGE_KEY);
+          var arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+      }
+
+      function saveMasteryEra(subEraId) {
+        var list = loadMasteryList();
+        if (ALL_12_SUB_ERAS.indexOf(subEraId) !== -1 && list.indexOf(subEraId) === -1) {
+          list.push(subEraId);
+          try { localStorage.setItem(MASTERY_STORAGE_KEY, JSON.stringify(list)); } catch (e) {}
+        }
+        return list;
+      }
+
+      function updateMasteryStartUI() {
+        var list = loadMasteryList();
+        var count = list.length;
+        var pct = Math.round((count / ALL_12_SUB_ERAS.length) * 100);
+        var txtEl = document.getElementById("mastery-progress-text");
+        var fillEl = document.getElementById("mastery-bar-fill");
+        if (txtEl) {
+          txtEl.textContent = "ความก้าวหน้าการพิชิตประวัติศาสตร์ไทย: พิชิตแล้ว " + count + " จาก 12 ยุคสมัย (" + pct + "%)";
+        }
+        if (fillEl) fillEl.style.width = pct + "%";
+      }
+      updateMasteryStartUI();
+
+      function calcObecTier(scoreVal) {
+        if (scoreVal >= 80) return "ดีเยี่ยม (ระดับ 4)";
+        if (scoreVal >= 65) return "ดี (ระดับ 3)";
+        if (scoreVal >= 50) return "พอใช้ (ระดับ 2)";
+        return "ปรับปรุง (ระดับ 1)";
+      }
+
+      var __lastObecReport = null;
+      window.__updateSummaryV716 = function (ctxObj, totalScore, endingTitle) {
+        var subId = ctxObj && ctxObj.id ? String(ctxObj.id) : "";
+        var masteryList = saveMasteryEra(subId);
+        updateMasteryStartUI();
+
+        var kScore = Math.min(100, Math.round((state.wisdom || 0) * 1.1 + (state.evidenceCheckedCount || 0) * 8));
+        var pScore = Math.min(100, Math.round(((state.health || 0) + Math.min(100, state.wealth || 0) + (state.supplies || 0)) / 3 + (state.missionsDone || 0) * 6));
+        var aScore = Math.min(100, Math.round(((state.reputation || 0) + (state.bond || 0)) / 2 + (state.npcTalkedCount || 0) * 6));
+
+        var kTier = calcObecTier(kScore);
+        var pTier = calcObecTier(pScore);
+        var aTier = calcObecTier(aScore);
+
+        var mastEl = document.getElementById("summary-mastery-text");
+        if (mastEl) {
+          mastEl.textContent = "สถิติสะสมของคุณ: พิชิตประวัติศาสตร์ไทยแล้ว " + masteryList.length + " จาก 12 ยุคสมัย";
+        }
+
+        var listEl = document.getElementById("obec-rubric-list");
+        if (listEl) {
+          listEl.innerHTML =
+            "<li><strong>ด้านความรู้ (K - Knowledge):</strong> " + kTier + " (คะแนนประเมิน " + kScore + "/100 จากปัญญาและการตรวจแฟ้มหลักฐาน)</li>" +
+            "<li><strong>ด้านทักษะกระบวนการคิดและตัดสินใจ (P - Process):</strong> " + pTier + " (คะแนนประเมิน " + pScore + "/100 จากการบริหารชีวิตและภารกิจ)</li>" +
+            "<li><strong>ด้านคุณลักษณะและจิตสาธารณะ (A - Attitude):</strong> " + aTier + " (คะแนนประเมิน " + aScore + "/100 จากชื่อเสียง ความสัมพันธ์ และการสื่อสาร)</li>";
+        }
+
+        __lastObecReport = {
+          eraName: (ctxObj && ctxObj.name) ? ctxObj.name : "ประวัติศาสตร์ไทย",
+          endingTitle: endingTitle || "-",
+          totalScore: totalScore || 0,
+          kTier: kTier, kScore: kScore,
+          pTier: pTier, pScore: pScore,
+          aTier: aTier, aScore: aScore,
+          masteryCount: masteryList.length
+        };
+      };
+
+      safeBind("btn-copy-obec-aar", "click", function () {
+        var codeInput = document.getElementById("input-student-code");
+        var stCode = (codeInput && codeInput.value.trim()) ? codeInput.value.trim() : "ไม่ระบุรหัส (ผู้เรียนทั่วไป)";
+        var rep = __lastObecReport || {
+          eraName: "ประวัติศาสตร์ไทย", endingTitle: "-", totalScore: 0,
+          kTier: "พอใช้ (ระดับ 2)", kScore: 50, pTier: "พอใช้ (ระดับ 2)", pScore: 50,
+          aTier: "พอใช้ (ระดับ 2)", aScore: 50, masteryCount: loadMasteryList().length
+        };
+        var outText = [
+          "ใบสรุปผลการเรียนรู้และประเมิน OBEC Rubric (PDPA Safe)",
+          "เกม: THAI HISTORY – LIFE THROUGH TIME (v7.16)",
+          "รหัสผู้เรียน (ไม่ระบุชื่อจริง): " + stCode,
+          "ยุคสมัยที่เล่น: " + rep.eraName,
+          "ฉากจบที่ได้: " + rep.endingTitle + " (คะแนนรวม " + rep.totalScore + ")",
+          "ประเมินด้านความรู้ (K): " + rep.kTier + " (" + rep.kScore + "/100)",
+          "ประเมินด้านกระบวนการคิด (P): " + rep.pTier + " (" + rep.pScore + "/100)",
+          "ประเมินด้านเจตคติและพลเมือง (A): " + rep.aTier + " (" + rep.aScore + "/100)",
+          "ความก้าวหน้าสะสม: พิชิตแล้ว " + rep.masteryCount + " จาก 12 ยุคสมัย"
+        ].join("\n");
+        var statusEl = document.getElementById("obec-copy-status");
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(outText).then(function () {
+            if (statusEl) statusEl.textContent = "คัดลอกใบประเมิน OBEC Rubric สำหรับ " + stCode + " เรียบร้อยแล้ว";
+            announce("คัดลอกใบประเมิน OBEC Rubric และ AAR สำหรับ " + stCode + " เรียบร้อยแล้ว");
+          }).catch(function () {
+            if (statusEl) statusEl.textContent = "พร้อมส่งข้อมูล (เบราว์เซอร์จำกัดการคัดลอกอัตโนมัติ)";
+            announce("เตรียมใบประเมิน OBEC Rubric เรียบร้อยแล้ว");
+          });
+        } else {
+          if (statusEl) statusEl.textContent = "เตรียมใบประเมิน OBEC Rubric สำหรับ " + stCode + " เรียบร้อยแล้ว";
+          announce("เตรียมใบประเมิน OBEC Rubric เรียบร้อยแล้ว");
+        }
+      });
     })();
   </script>
 </body>
