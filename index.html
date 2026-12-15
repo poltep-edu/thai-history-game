@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 7.13)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 7.14)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -37,7 +37,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src data:; media-src 'self' blob: data:;" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v7.13) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v7.14) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมจำลองชีวิต 6 ช่วงวัย 12 ยุคย่อย โหมดสงคราม 10 สมรภูมิ ระบบเสียง 3 มิติ อาชีพ ชื่อเสียง สมุดโบราณวัตถุ และด่านทบทวนความรู้ ตั้งแต่สุโขทัยถึง พ.ศ. 2569" />
   <style>
     :root {
@@ -431,7 +431,7 @@
     .stat-bar-fill.stat-bar-bond { background-color: var(--bond); }
   
 
-    /* === v7.13 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
+    /* === v7.14 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
     details.category-accordion > summary::after {
       flex-shrink: 0;
       white-space: nowrap;
@@ -479,6 +479,33 @@
         grid-template-columns: 1fr;
       }
     }
+
+    /* === v7.14 Safari & Mobile Rendering Optimization === */
+    .screen.hidden {
+      display: none !important;
+      content-visibility: hidden;
+    }
+    .category-accordion:not([open]) > .accordion-body {
+      content-visibility: hidden;
+    }
+    .hint-box {
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .admin-report-area {
+      width: 100%;
+      min-height: 170px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
@@ -488,7 +515,7 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 7.13 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 7.14 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูเสริมและตั้งค่าการแสดงผล (คำศัพท์ คู่มือ ธีมสี ขนาดอักษร)</summary>
@@ -498,6 +525,7 @@
             <button id="btn-help" type="button" class="btn">คู่มือการเล่นและคีย์ลัด</button>
             <button id="btn-cycle-theme" type="button" class="btn">ธีมสี: โหมดมืดสบายตา (แตะเปลี่ยน)</button>
             <button id="btn-cycle-font" type="button" class="btn">ขนาดอักษร: ปกติ (แตะเปลี่ยน)</button>
+            <button id="btn-open-admin" type="button" class="btn hidden">ห้องควบคุมผู้พัฒนาและตรวจบั๊ก (Admin)</button>
           </div>
         </div>
       </details>
@@ -528,6 +556,12 @@
           <div class="btn-group">
             <button id="btn-quick-play" type="button" class="btn btn-primary">เริ่มเล่นทันที (โหมดเล่นง่าย)</button>
             <button id="btn-random-destiny" type="button" class="btn">สุ่มชะตาชีวิต (สุ่มยุค อาชีพ เพศ)</button>
+          </div>
+          <div style="margin-top:10px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+              <input id="chk-beginner-story" type="checkbox" checked />
+              <span>เปิดโหมดเนื้อเรื่องผ่อนคลายสำหรับมือใหม่ (ไม่มีพื้นฐานประวัติศาสตร์ก็เล่นสนุกได้ มีคำใบ้ช่วยทุกฉาก)</span>
+            </label>
           </div>
         </div>
 
@@ -712,9 +746,20 @@
           <p id="scene-news" class="muted"></p>
 
           <div class="btn-group">
+            <button id="btn-history-hint" type="button" class="btn btn-primary" aria-expanded="false" aria-controls="beginner-hint-panel">
+              ขอคำใบ้สำหรับมือใหม่ (อธิบายฉากนี้แบบง่าย)
+            </button>
+            <button id="btn-daily-fun-event" type="button" class="btn">
+              เดินเที่ยวชมวิถีชีวิตประจำยุค (เกร็ดสนุกๆ)
+            </button>
             <button id="btn-toggle-evidence" type="button" class="btn" aria-expanded="false" aria-controls="evidence-panel" title="คีย์ลัด E">
               เปิดแฟ้มหลักฐานประวัติศาสตร์ (V)
             </button>
+          </div>
+
+          <div id="beginner-hint-panel" class="hint-box hidden" aria-live="polite">
+            <h4>ผู้ช่วยประวัติศาสตร์ (อธิบายแบบเข้าใจง่าย)</h4>
+            <p id="beginner-hint-text"></p>
           </div>
 
           <div id="evidence-panel" class="evidence-panel hidden">
@@ -820,7 +865,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v7.13) -->
+            <!-- Historical 3D Grid Map Walk Box (v7.14) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -862,7 +907,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v7.13) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v7.14) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -876,7 +921,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v7.13) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v7.14) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1010,7 +1055,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v7.13) -->
+            <!-- Live Public API Hub (v7.14) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">เชื่อมต่อข้อมูลจริงจาก API สาธารณะ (ไม่ต้องใช้รหัสผ่าน) พร้อมตัวสำรองกรณีออฟไลน์</p>
@@ -1046,7 +1091,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v7.13) -->
+            <!-- Live Chat & Slash Commands Box (v7.14) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1217,7 +1262,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v7.13)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v7.14)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -1598,6 +1643,52 @@
 
         <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับไปหน้าแรก</button>
       </section>
+
+      <!-- Screen: Admin & Smart Diagnostics Panel (v7.14) -->
+      <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
+        <div class="toolbar">
+          <div>
+            <h2 id="admin-heading" tabindex="-1">ห้องควบคุมผู้พัฒนาและตรวจบั๊กอัจฉริยะ (Admin Panel v7.14)</h2>
+            <p class="muted">ใช้ตรวจสุขภาพเสียง MP3 24 ไฟล์ ตรวจ API ดูบันทึกบั๊กพร้อมเลขบรรทัด ก๊อปปี้รายงานส่งผู้ช่วย AI และทดสอบข้ามยุคจากมือถือหรือคอมได้ทันที</p>
+          </div>
+          <div class="btn-group">
+            <button id="btn-admin-back" type="button" class="btn btn-primary">กลับหน้าเดิม</button>
+          </div>
+        </div>
+
+        <div class="scene-box">
+          <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
+          <div class="btn-group">
+            <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + API + ความจำเครื่อง)</button>
+            <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
+            <button id="btn-admin-test-sfx" type="button" class="btn">ทดสอบเสียงเอฟเฟกต์ MP3</button>
+          </div>
+          <div id="admin-health-output" class="api-box" style="margin-top:10px;" aria-live="polite">กดปุ่ม "เริ่มตรวจสุขภาพเกม" เพื่อตรวจสอบสถานะไฟล์เสียงและการเชื่อมต่อทั้งหมดครับ</div>
+        </div>
+
+        <div class="scene-box">
+          <h3>2. รายงานบั๊กอัจฉริยะ (บอกสาเหตุ เลขบรรทัด และโค้ด พร้อมก๊อปปี้ส่งให้ผู้ช่วย AI)</h3>
+          <div class="btn-group">
+            <button id="btn-admin-refresh-report" type="button" class="btn">อัปเดตรายงานล่าสุด</button>
+            <button id="btn-admin-copy-report" type="button" class="btn btn-primary">คัดลอกรายงานบั๊กและสุขภาพระบบส่งให้ผู้ช่วย AI</button>
+            <button id="btn-admin-clear-logs" type="button" class="btn">ล้างบันทึกบั๊กเก่า</button>
+          </div>
+          <label for="admin-report-text" style="display:block; margin-top:10px;">ข้อความรายงานสำหรับอ่านหรือก๊อปปี้ (กด Ctrl+A แล้ว Ctrl+C ได้เช่นกัน):</label>
+          <textarea id="admin-report-text" class="admin-report-area" readonly></textarea>
+        </div>
+
+        <div class="scene-box">
+          <h3>3. เครื่องมือสาธิตสำหรับเจ้าของเกม (ข้ามยุคและเติมพลังสำหรับพรีเซนต์งาน)</h3>
+          <div class="form-row">
+            <label for="select-admin-jump-era">เลือกยุคสมัยย่อยที่ต้องการกระโดดไปสาธิตทันที</label>
+            <select id="select-admin-jump-era"></select>
+          </div>
+          <div class="btn-group">
+            <button id="btn-admin-jump-era" type="button" class="btn btn-primary">กระโดดเข้าเล่นยุคที่เลือกทันที</button>
+            <button id="btn-admin-demo-boost" type="button" class="btn">เติมพลังเต็ม 100 (โหมดสาธิต)</button>
+          </div>
+        </div>
+      </section>
     </main>
     <footer role="contentinfo" class="muted" style="text-align:center; font-size:0.9rem; margin-top:16px; padding:10px;">
       ออกแบบตามแนวทางมาตรฐานการเข้าถึงเว็บระดับสากล WCAG 2.1 / 2.2 | เผยแพร่ภายใต้ MIT License | ไม่เก็บข้อมูลส่วนบุคคล (Offline-First)
@@ -1776,23 +1867,29 @@
               var res = ctx.resume();
               if (res && typeof res.catch === "function") res.catch(function () {});
             }
-            if (!noiseBuffer && ctx && typeof ctx.createBuffer === "function") {
-              var len = Math.max(1, Math.floor((ctx.sampleRate || 44100) * 2));
-              noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate || 44100);
-              var data = noiseBuffer.getChannelData(0);
-              var b0 = 0, b1 = 0, b2 = 0;
-              for (var i = 0; i < len; i++) {
-                var white = Math.random() * 2 - 1;
-                b0 = 0.99765 * b0 + white * 0.0990460;
-                b1 = 0.96300 * b1 + white * 0.2965164;
-                b2 = 0.57000 * b2 + white * 1.0526913;
-                data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
-              }
-            }
             return ctx;
           } catch (e) {
             return null;
           }
+        }
+
+        function ensureNoiseBuffer(c) {
+          if (noiseBuffer) return noiseBuffer;
+          try {
+            if (!c || typeof c.createBuffer !== "function") return null;
+            var len = Math.max(1, Math.floor((c.sampleRate || 44100) * 1.2));
+            noiseBuffer = c.createBuffer(1, len, c.sampleRate || 44100);
+            var data = noiseBuffer.getChannelData(0);
+            var b0 = 0, b1 = 0, b2 = 0;
+            for (var i = 0; i < len; i++) {
+              var white = Math.random() * 2 - 1;
+              b0 = 0.99765 * b0 + white * 0.0990460;
+              b1 = 0.96300 * b1 + white * 0.2965164;
+              b2 = 0.57000 * b2 + white * 1.0526913;
+              data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+            }
+            return noiseBuffer;
+          } catch (e) { return null; }
         }
 
         function connectPan(node, panValue) {
@@ -1838,7 +1935,7 @@
           try {
             var audio = new Audio(trackPath);
             audio.volume = Math.max(0, Math.min(1, vol || sfxVol));
-            audio.preload = "auto";
+            audio.preload = "none";
             var fellBack = false;
             function triggerFallback() {
               if (fellBack) return;
@@ -1884,10 +1981,11 @@
         function playWaterOrRain(pan, isRain) {
           if (muted) return;
           var c = ensureContext();
-          if (!c || !noiseBuffer) return;
+          var nb = ensureNoiseBuffer(c);
+          if (!c || !nb) return;
           try {
             var src = c.createBufferSource();
-            src.buffer = noiseBuffer;
+            src.buffer = nb;
             var filter = c.createBiquadFilter();
             filter.type = "bandpass";
             filter.frequency.value = isRain ? 1400 : 650;
@@ -1934,11 +2032,12 @@
         function playFootstep(pan) {
           if (muted) return;
           var c = ensureContext();
-          if (!c || !noiseBuffer) return;
+          var nb = ensureNoiseBuffer(c);
+          if (!c || !nb) return;
           try {
             var now = c.currentTime;
             var src = c.createBufferSource();
-            src.buffer = noiseBuffer;
+            src.buffer = nb;
             var filter = c.createBiquadFilter();
             filter.type = "lowpass";
             filter.frequency.value = 320;
@@ -2237,7 +2336,7 @@
               var a = new Audio(track);
               a.loop = true;
               a.volume = ambientVol;
-              a.preload = "auto";
+              a.preload = "metadata";
               currentAmbTrack = track;
               ambientEl = a;
               var fallbackTriggered = false;
@@ -3762,7 +3861,7 @@
         var target = document.getElementById(screenId);
         if (target) target.classList.remove("hidden");
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v7.13)"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v7.14)"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -5636,7 +5735,7 @@
       document.getElementById("btn-copy-learning-summary").addEventListener("click", function () {
         var ctxObj = getCurrentContextObj();
         var lines = [
-          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v7.13)",
+          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v7.14)",
           "ผู้เล่น/ตัวละคร: " + state.name + " | บทบาท: " + state.role,
           "ยุคสมัย: " + ctxObj.name,
           "ผลลัพธ์: สุขภาพ " + state.health + ", ทรัพย์สิน " + state.wealth + ", ปัญญา " + state.wisdom + ", ชื่อเสียง " + state.reputation,
@@ -5685,7 +5784,7 @@
         var rating = document.getElementById("fb-rating").value;
         var comment = document.getElementById("fb-comment").value.trim() || "ไม่มีหมายเหตุเพิ่มเติม";
         return [
-          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v7.13)",
+          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v7.14)",
           "ผู้ทดสอบ: " + name,
           "อุปกรณ์/โปรแกรมอ่านหน้าจอ: " + dev,
           "คะแนนความสนุกและการเข้าถึง: " + rating,
@@ -5714,7 +5813,7 @@
 
       document.getElementById("btn-email-fb").addEventListener("click", function () {
         var text = buildFeedbackReportText();
-        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v7.13");
+        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v7.14");
         var body = encodeURIComponent(text);
         window.location.href = "mailto:" + (window.GamesForAllAdapter.feedbackEmail || "") + "?subject=" + subject + "&body=" + body;
       });
@@ -6324,7 +6423,7 @@
       });
 
       populateSetupSelectors();
-      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v7.13) ===
+      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v7.14) ===
       var ERA_MAPS_DB = {
         "sukhothai": [
           { x: 0, y: 0, name: "เรือนไม้สักริมน้ำ", soundFreq: 392, desc: "จุดเริ่มต้นชีวิตในเมืองพระร่วง เสียงลมพัดยอดตาลและเสียงทอผ้าใกล้เรือน" },
@@ -6800,7 +6899,7 @@
         }
       });
 
-      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v7.13) ===
+      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v7.14) ===
       function getTreasuryLabel() {
         var eraObj = ERAS[state.eraIndex] || ERAS[0];
         var subObj = (eraObj.subEras && eraObj.subEras[state.subEraIndex]) ? eraObj.subEras[state.subEraIndex] : eraObj.subEras[0];
@@ -7016,7 +7115,7 @@
 
       // Auxiliary play panels are synced directly inside renderStage (v7.9 clean architecture).
 
-      // === Live Public API Hub (v7.13) ===
+      // === Live Public API Hub (v7.14) ===
       safeBind("btn-api-weather", "click", function () {
         var out = document.getElementById("live-api-result");
         if (out) out.textContent = "กำลังเชื่อมต่อ Open-Meteo API...";
@@ -7083,7 +7182,7 @@
           name: state.name,
           era: (ERAS[state.eraIndex] || ERAS[0]).name,
           score: score,
-          version: "7.13"
+          version: "7.14"
         });
         var out = document.getElementById("live-api-result");
         var msg = (res && res.connected)
@@ -7093,7 +7192,7 @@
         announce(msg);
       });
 
-      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v7.13) ===
+      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v7.14) ===
       function isStorageWorking() {
         try {
           if (typeof localStorage === "undefined") return false;
@@ -7216,7 +7315,7 @@
         if (document.visibilityState === "hidden") autoSaveIfPlaying();
       });
 
-      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v7.13) ===
+      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v7.14) ===
       function syncBgmButtonLabel(isMuted) {
         var b = document.getElementById("btn-toggle-bgm");
         if (b) {
@@ -7252,7 +7351,7 @@
 
 
 
-      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v7.13) ===
+      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v7.14) ===
       safeBind("btn-view-tech", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-tech", "tech-heading");
@@ -7357,7 +7456,7 @@
         announce(msg);
       });
 
-      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v7.13) ===
+      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v7.14) ===
       safeBind("btn-quick-play", "click", function () {
         elMode.value = "historical";
         updateModeAndSubEraUI();
@@ -7484,7 +7583,7 @@
 
 
 
-      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v7.13) ===
+      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v7.14) ===
       var SHORTCUTS_KEY = "th_single_key_enabled_v70";
       window.__singleKeyShortcutsEnabled = safeStorageGet(SHORTCUTS_KEY, "1") !== "0";
 
@@ -7507,7 +7606,7 @@
 
 
 
-      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v7.13) ===
+      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v7.14) ===
       var LEARNING_HISTORY_KEY = "th_learning_history_v79";
 
       var WORLD_GPS_COUNTRIES = [
@@ -7881,7 +7980,7 @@
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
-      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v7.13) ===
+      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v7.14) ===
       var wipeConfirmPending = false;
 
       function syncOfflineOnlyButton() {
@@ -7930,7 +8029,7 @@
         try {
           var backupPayload = {
             app: "THAI HISTORY - LIFE THROUGH TIME",
-            version: "7.13",
+            version: "7.14",
             exportedAt: new Date().toISOString(),
             autoSave: safeJsonParse(safeStorageGet(AUTOSAVE_KEY, "null"), null),
             legacy: safeJsonParse(safeStorageGet(LEGACY_KEY, "[]"), []),
@@ -8788,7 +8887,7 @@
         announce("พบปะบุคคลสำคัญทางประวัติศาสตร์: " + enc.name + " กดปัดอ่านถ้อยคำจริงตามหลักฐานและเลือกคำตอบด้านล่างได้เลยครับ");
       });
 
-      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v7.13) ===
+      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v7.14) ===
       safeBind("btn-view-society", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-society", "society-heading");
@@ -8882,7 +8981,7 @@
         runSocietyExpansionAction("btn-era-regions", "regions", { wisdom: 10, bond: 8, label: "+10 ปัญญา, +8 ความสัมพันธ์" }, "fest");
       });
 
-      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v7.13) ===
+      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v7.14) ===
       var FRONT_LOAD_STAGE_BTNS = [
         "btn-npc-talk", "btn-npc-help", "btn-npc-specialist",
         "btn-cultural-craft", "btn-fate-dice",
@@ -8985,7 +9084,7 @@
         } catch (e) {}
       });
 
-      // === Global Stability & Silent Auto-Recovery Guard (v7.13) ===
+      // === Global Stability & Silent Auto-Recovery Guard (v7.14) ===
       var guardBanner = document.getElementById("runtime-guard-banner");
       var guardMsg = document.getElementById("guard-message");
       var lastGuardTime = 0;
@@ -9032,13 +9131,70 @@
         announce("ปิดข้อความแจ้งเตือนแล้ว");
       });
 
+      var BUG_LOG_STORAGE_KEY = "th_history_bug_logs_v1";
+      try {
+        var savedLogs = safeJsonParse(safeStorageGet(BUG_LOG_STORAGE_KEY, "[]"), []);
+        if (Array.isArray(savedLogs) && savedLogs.length) {
+          guardErrorLog = savedLogs.slice(-30);
+        }
+      } catch (e) {}
+
+      function recordDetailedBug(info) {
+        try {
+          var ctxObj = (typeof getCurrentContextObj === "function") ? getCurrentContextObj() : null;
+          var activeScreen = "unknown";
+          var screens = document.querySelectorAll("section.screen");
+          for (var si = 0; si < screens.length; si++) {
+            if (!screens[si].classList.contains("hidden")) { activeScreen = screens[si].id; break; }
+          }
+          var entry = {
+            time: new Date().toISOString(),
+            reason: String(info.message || "UnknownError").slice(0, 220),
+            source: String(info.source || "index.html").slice(0, 140),
+            line: info.line || 0,
+            col: info.col || 0,
+            stack: String(info.stack || "").slice(0, 420),
+            screen: activeScreen,
+            era: ctxObj ? (ctxObj.id || ctxObj.name || "") : "",
+            stage: state ? state.stageIndex : -1
+          };
+          guardErrorLog.push(entry);
+          if (guardErrorLog.length > 30) guardErrorLog = guardErrorLog.slice(-30);
+          safeStorageSet(BUG_LOG_STORAGE_KEY, JSON.stringify(guardErrorLog));
+          if (!isBenignBrowserNoise(entry.reason)) {
+            if (guardMsg) {
+              guardMsg.textContent = "ตรวจพบข้อผิดพลาดที่บรรทัด " + (entry.line || "ไม่ระบุ") + ": " + entry.reason + " (กดเปิดห้องควบคุมผู้พัฒนาเพื่อก๊อปปี้รายงานส่งผู้ช่วย AI ได้ทันที)";
+            }
+            if (guardBanner) guardBanner.classList.remove("hidden");
+            announce("ระบบตรวจพบข้อผิดพลาดที่บรรทัด " + (entry.line || "ไม่ระบุ") + " และบันทึกไว้ในห้องควบคุมผู้พัฒนาแล้วครับ");
+          }
+        } catch (e) {}
+      }
+
       window.addEventListener("error", function (ev) {
         var msg = (ev && ev.message) ? String(ev.message) : "";
+        var st = (ev && ev.error && ev.error.stack) ? String(ev.error.stack) : "";
+        recordDetailedBug({
+          message: msg,
+          source: (ev && ev.filename) ? ev.filename : "index.html",
+          line: (ev && ev.lineno) ? ev.lineno : 0,
+          col: (ev && ev.colno) ? ev.colno : 0,
+          stack: st
+        });
         triggerAutoRecovery(msg);
       });
 
       window.addEventListener("unhandledrejection", function (ev) {
-        var r = (ev && ev.reason && ev.reason.message) ? String(ev.reason.message) : "";
+        var reason = ev ? ev.reason : null;
+        var r = (reason && reason.message) ? String(reason.message) : String(reason || "");
+        var st = (reason && reason.stack) ? String(reason.stack) : "";
+        recordDetailedBug({
+          message: "UnhandledPromise: " + r,
+          source: "Promise",
+          line: 0,
+          col: 0,
+          stack: st
+        });
         triggerAutoRecovery(r);
       });
 
@@ -9047,7 +9203,7 @@
           var subScreens = [
             "screen-glossary", "screen-help", "screen-unesco",
             "screen-blind-history", "screen-timeline", "screen-literature", "screen-tech", "screen-buddhism", "screen-society",
-            "screen-feedback", "screen-legacy"
+            "screen-feedback", "screen-legacy", "screen-admin"
           ];
           for (var i = 0; i < subScreens.length; i++) {
             var el = document.getElementById(subScreens[i]);
@@ -9092,13 +9248,283 @@
       });
 
       window.ThaiHistoryGuard = {
-        version: "7.13",
+        version: "7.14",
         lastErrors: guardErrorLog,
         sanitizeGameState: sanitizeGameState,
         triggerAutoRecovery: triggerAutoRecovery,
         getVisualPrefs: getVisualPrefs,
         applyVisualPrefs: applyVisualPrefs
       };
+
+
+      // === v7.14 Beginner Hint, Daily Fun Slice-of-Life Events & Admin Diagnostics Panel ===
+      var BEGINNER_ERA_HINTS = {
+        "sukhothai": "สมัยสุโขทัยเป็นยุคเริ่มต้นอาณาจักรไทย ชีวิตผูกพันกับสายน้ำ การเกษตร ทำเครื่องสังคโลก และพุทธศาสนาเถรวาท การตัดสินใจที่เน้นความสามัคคีและพึ่งพาชุมชนมักช่วยให้ผ่านเหตุการณ์ได้ดีครับ",
+        "ayutthaya": "สมัยอยุธยาเป็นเมืองท่าการค้านานาชาติที่มีระบบมูลนาย-ไพร่ และเรือสำเภาต่างชาติแวะเวียนมามาก การรอบคอบเรื่องการค้า กฎหมายบ้านเมือง และการผูกมิตรกับชุมชนจะช่วยชีวิตคุณได้มากครับ",
+        "thonburi": "สมัยธนบุรีเป็นช่วงกอบกู้และฟื้นฟูบ้านเมืองหลังสงคราม เสบียงอาหารและความมั่นคงสำคัญที่สุด การช่วยเหลือกันในยามขาดแคลนและเตรียมเสบียงไว้ล่วงหน้าคือหัวใจของยุคนี้ครับ",
+        "r1-r3": "สมัยรัตนโกสินทร์ตอนต้น (ร.1-ร.3) เป็นยุคสร้างพระนคร ขุดคลอง ค้าขายสำเภา และฟื้นฟูวรรณคดีศิลปวัฒนธรรม การเรียนรู้วิชาความรู้และขยันทำมาหากินจะเปิดโอกาสให้ก้าวหน้าครับ",
+        "r4-r5": "สมัย ร.4-ร.5 เป็นยุคปฏิรูปประเทศให้ทันสมัย มีรถไฟ โทรเลข ไปรษณีย์ และการเลิกทาส การเปิดรับความรู้สมัยใหม่ควบคู่กับรักษารากเหง้าไทยจะช่วยให้ปรับตัวได้เร็วครับ",
+        "r6-2540": "ช่วง ร.6 ถึง พ.ศ. 2540 เป็นยุคเปลี่ยนแปลงการปกครอง การศึกษาแผนใหม่ และเศรษฐกิจที่ผันผวน การวางแผนการเงินและติดตามข่าวสารบ้านเมืองจะช่วยประคองครอบครัวได้ดีครับ",
+        "present-2569": "ยุคปัจจุบัน พ.ศ. 2569 เป็นยุคดิจิทัลและสังคมข้อมูลข่าวสาร การตรวจสอบข้อเท็จจริง ดูแลสุขภาพ และใช้เทคโนโลยีอย่างเท่าทันจะช่วยให้ชีวิตสมดุลครับ"
+      };
+
+      var DAILY_FUN_EVENTS = [
+        { eraPrefix: "sukhothai", sfx: "fest", text: "คุณแวะเดินตลาดปสานยามเช้า ได้กลิ่นข้าวต้มมัดร้อนๆ และลองเลือกซื้อถ้วยชามสังคโลกจากช่างปั้นฝีมือดี ชาวบ้านยิ้มแย้มทักทายอย่างเป็นกันเอง (สุขภาพ +3, ความรู้ +2)" },
+        { eraPrefix: "ayutthaya", sfx: "fish", text: "คุณพายเรือเลียบคลองรอบเกาะเมืองอยุธยา ผ่านเรือสำเภาต่างชาติที่ส่งกลิ่นเครื่องเทศหอมฟุ้ง และได้แลกเปลี่ยนขนมพื้นบ้านกับพ่อค้าริมน้ำอย่างสนุกสนาน (ทรัพย์สิน +3, ความรู้ +2)" },
+        { eraPrefix: "thonburi", sfx: "farm", text: "คุณช่วยเพื่อนบ้านริมฝั่งแม่น้ำเจ้าพระยาตากปลาและทำสวนผลไม้ ช่วงเย็นนั่งล้อมวงฟังผู้เฒ่าเล่านิทานพื้นบ้านคลายความเหนื่อยล้า (สุขภาพ +4, ชื่อเสียง +2)" },
+        { eraPrefix: "r1-r3", sfx: "craft", text: "คุณเดินชมโรงละครและแวะชิมขนมไทยโบราณริมคลองรอบกรุง พร้อมฟังบทกลอนไพเราะจากนักเล่านิทานในตลาด (สุขภาพ +3, ความรู้ +3)" },
+        { eraPrefix: "r4-r5", sfx: "telegraph", text: "คุณได้ลองนั่งรถรางและยืนชมเสียงเคาะโทรเลขที่สถานีด้วยความตื่นตาตื่นใจ ผู้คนพูดคุยกันเรื่องหนังสือพิมพ์ฉบับใหม่กันอย่างคึกคัก (ความรู้ +4, ชื่อเสียง +2)" },
+        { eraPrefix: "r6-2540", sfx: "fest", text: "คุณแวะร้านกาแฟโบราณฟังละครวิทยุกับเพื่อนบ้าน แลกเปลี่ยนเรื่องเพลงลูกกรุงและข่าวกีฬาอย่างออกรส (สุขภาพ +3, ชื่อเสียง +3)" },
+        { eraPrefix: "present", sfx: "choice", text: "คุณแวะคาเฟ่ชุมชนใกล้บ้าน ใช้แอปแผนที่นำทางคุยกับเพื่อนเรื่องหนังสือเสียงและประวัติศาสตร์ท้องถิ่นอย่างเพลิดเพลิน (สุขภาพ +3, ความรู้ +3)" }
+      ];
+
+      function isBeginnerStoryMode() {
+        var chk = document.getElementById("chk-beginner-story");
+        return !chk || chk.checked;
+      }
+
+      safeBind("btn-history-hint", "click", function () {
+        var panel = document.getElementById("beginner-hint-panel");
+        var txt = document.getElementById("beginner-hint-text");
+        var btn = document.getElementById("btn-history-hint");
+        if (!panel || !txt) return;
+        var ctxObj = (typeof getCurrentContextObj === "function") ? getCurrentContextObj() : null;
+        var eid = ctxObj ? String(ctxObj.id || "") : "";
+        var hint = "ในฉากนี้ไม่มีคำตอบที่บังคับเหมือนข้อสอบครับ ลองเลือกทางที่ตรงกับนิสัยตัวละครของคุณได้เลย แล้วเกมจะเล่าผลลัพธ์พร้อมเกร็ดความรู้สนุกๆ ให้ฟังครับ";
+        if (state && state.mode === "war") {
+          hint = "ในโหมดสงคราม สิ่งสำคัญคือรักษาความปลอดภัย เสบียง และดูแลคนรอบข้าง ลองฟังเสียงบรรยากาศและเลือกทางที่ลดความเสี่ยงให้มากที่สุดครับ";
+        } else {
+          for (var k in BEGINNER_ERA_HINTS) {
+            if (eid.indexOf(k) === 0) { hint = BEGINNER_ERA_HINTS[k]; break; }
+          }
+        }
+        var st = (state && state.stages) ? state.stages[state.stageIndex] : null;
+        if (st && st.title) {
+          hint = "ฉากปัจจุบัน: " + st.title + " — " + hint;
+        }
+        txt.textContent = hint;
+        panel.classList.remove("hidden");
+        if (btn) btn.setAttribute("aria-expanded", "true");
+        AudioEngine.playCue("choice");
+        announce("คำใบ้สำหรับมือใหม่: " + hint);
+      });
+
+      safeBind("btn-daily-fun-event", "click", function () {
+        var ctxObj = (typeof getCurrentContextObj === "function") ? getCurrentContextObj() : null;
+        var eid = ctxObj ? String(ctxObj.id || "") : "";
+        var picked = DAILY_FUN_EVENTS[0];
+        for (var i = 0; i < DAILY_FUN_EVENTS.length; i++) {
+          if (eid.indexOf(DAILY_FUN_EVENTS[i].eraPrefix) === 0) { picked = DAILY_FUN_EVENTS[i]; break; }
+        }
+        if (state && state.stats) {
+          state.stats.health = Math.min(100, (state.stats.health || 50) + 3);
+          state.stats.knowledge = Math.min(100, (state.stats.knowledge || 50) + 2);
+          if (typeof updateStatusUI === "function") updateStatusUI();
+        }
+        var box = document.getElementById("random-event-box");
+        var txt = document.getElementById("random-event-text");
+        if (box && txt) {
+          txt.textContent = picked.text;
+          box.classList.remove("hidden");
+        }
+        AudioEngine.playActivitySound(picked.sfx || "fest");
+        announce("เกร็ดชีวิตประจำวัน: " + picked.text);
+      });
+
+      var ALL_MP3_FILES = [
+        "amb-sukhothai.mp3", "amb-ayutthaya.mp3", "amb-thonburi.mp3",
+        "amb-rattanakosin-early.mp3", "amb-rattanakosin-modern.mp3",
+        "amb-present.mp3", "amb-war.mp3", "amb-market.mp3",
+        "sfx-choice.mp3", "sfx-win.mp3", "sfx-end.mp3", "sfx-artifact.mp3",
+        "sfx-dice.mp3", "sfx-warp.mp3", "sfx-step.mp3", "sfx-farm.mp3",
+        "sfx-fish.mp3", "sfx-craft.mp3", "sfx-heal.mp3", "sfx-fest.mp3",
+        "sfx-war.mp3", "sfx-telegraph.mp3", "sfx-solemn.mp3", "sfx-era-select.mp3"
+      ];
+
+      function buildAdminDiagnosticReport(healthSummary) {
+        var lines = [];
+        lines.push("=== รายงานตรวจสุขภาพและบั๊กเกม THAI HISTORY v7.14 ===");
+        lines.push("เวลาตรวจ: " + new Date().toLocaleString("th-TH"));
+        lines.push("ลิงก์เว็บ: " + (typeof location !== "undefined" ? location.href : "unknown"));
+        lines.push("อุปกรณ์/เบราว์เซอร์: " + (typeof navigator !== "undefined" ? navigator.userAgent : "unknown"));
+        lines.push("สถานะอินเทอร์เน็ต: " + (typeof navigator !== "undefined" && navigator.onLine ? "ออนไลน์" : "ออฟไลน์"));
+        lines.push("ระดับเสียงเกม: " + (AudioEngine && AudioEngine.getVolumePreset ? AudioEngine.getVolumePreset() : "low"));
+        lines.push("โหมดมือใหม่ผ่อนคลาย: " + (isBeginnerStoryMode() ? "เปิด" : "ปิด"));
+        if (healthSummary) lines.push("ผลตรวจสุขภาพล่าสุด: " + healthSummary);
+        lines.push("");
+        lines.push("--- บันทึกข้อผิดพลาด (Error Log: " + guardErrorLog.length + " รายการ) ---");
+        if (!guardErrorLog.length) {
+          lines.push("ไม่พบข้อผิดพลาดหรือบั๊กในระบบครับ (0 รายการ)");
+        } else {
+          for (var i = guardErrorLog.length - 1; i >= 0; i--) {
+            var e = guardErrorLog[i];
+            lines.push((guardErrorLog.length - i) + ". [" + (e.time || "") + "] บรรทัด " + (e.line || 0) + " คอลัมน์ " + (e.col || 0) + " | ไฟล์: " + (e.source || "index.html"));
+            lines.push("   สาเหตุ: " + (e.reason || ""));
+            if (e.screen || e.era) lines.push("   ตำแหน่งในเกม: หน้า " + (e.screen || "-") + " / ยุค " + (e.era || "-") + " / ฉากที่ " + (e.stage != null ? e.stage : "-"));
+            if (e.stack) lines.push("   โค้ด/Stack: " + String(e.stack).replace(/\s+/g, " ").slice(0, 260));
+          }
+        }
+        return lines.join("\n");
+      }
+
+      var lastHealthSummary = "";
+      function refreshAdminReportBox() {
+        var ta = document.getElementById("admin-report-text");
+        if (ta) ta.value = buildAdminDiagnosticReport(lastHealthSummary);
+      }
+
+      function populateAdminJumpSelect() {
+        var sel = document.getElementById("select-admin-jump-era");
+        if (!sel || sel.options.length > 0) return;
+        for (var ei = 0; ei < ERAS.length; ei++) {
+          var era = ERAS[ei];
+          for (var si = 0; si < era.subEras.length; si++) {
+            var sub = era.subEras[si];
+            var opt = document.createElement("option");
+            opt.value = ei + ":" + si;
+            opt.textContent = era.name + " - " + sub.name;
+            sel.appendChild(opt);
+          }
+        }
+      }
+
+      function openAdminPanel() {
+        closeHeaderDrawer();
+        var playEl = document.getElementById("screen-play");
+        screenBeforeSub = (playEl && !playEl.classList.contains("hidden")) ? "screen-play" : "screen-start";
+        populateAdminJumpSelect();
+        refreshAdminReportBox();
+        showScreen("screen-admin", "admin-heading");
+        announce("เปิดห้องควบคุมผู้พัฒนาและตรวจบั๊กอัจฉริยะแล้วครับ");
+      }
+
+      safeBind("btn-open-admin", "click", openAdminPanel);
+      try {
+        if (typeof location !== "undefined" && String(location.search || "").indexOf("admin=1") !== -1) {
+          var admBtn = document.getElementById("btn-open-admin");
+          if (admBtn) admBtn.classList.remove("hidden");
+        }
+      } catch (e) {}
+      var verTapCount = 0;
+      var verTapTimer = null;
+      safeBind("version-subtitle", "click", function () {
+        verTapCount++;
+        if (verTapTimer) clearTimeout(verTapTimer);
+        verTapTimer = setTimeout(function () { verTapCount = 0; }, 2200);
+        if (verTapCount >= 5) {
+          verTapCount = 0;
+          var admBtn = document.getElementById("btn-open-admin");
+          if (admBtn) admBtn.classList.remove("hidden");
+          openAdminPanel();
+        }
+      });
+      safeBind("btn-admin-back", "click", function () {
+        showScreen(screenBeforeSub || "screen-start");
+        announce("กลับสู่หน้าเกมเรียบร้อยแล้ว");
+      });
+
+      document.addEventListener("keydown", function (ev) {
+        if (ev && ev.altKey && ev.shiftKey && (ev.key === "D" || ev.key === "d")) {
+          ev.preventDefault();
+          openAdminPanel();
+        }
+      });
+
+      safeBind("btn-admin-refresh-report", "click", function () {
+        refreshAdminReportBox();
+        announce("อัปเดตรายงานบั๊กล่าสุดแล้ว พบข้อผิดพลาด " + guardErrorLog.length + " รายการ");
+      });
+
+      safeBind("btn-admin-copy-report", "click", function () {
+        refreshAdminReportBox();
+        var ta = document.getElementById("admin-report-text");
+        var text = ta ? ta.value : buildAdminDiagnosticReport(lastHealthSummary);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(text).then(function () {
+            announce("คัดลอกรายงานบั๊กและสุขภาพระบบลงคลิปบอร์ดแล้ว นำไปวางส่งให้ผู้ช่วย AI ได้เลยครับ");
+          }, function () {
+            if (ta) { ta.focus(); ta.select(); }
+            announce("กรุณากด Ctrl+C หรือแตะคัดลอกข้อความในช่องรายงานครับ");
+          });
+        } else {
+          if (ta) { ta.focus(); ta.select(); }
+          announce("เลือกข้อความรายงานให้แล้ว กดคัดลอกส่งให้ผู้ช่วย AI ได้เลยครับ");
+        }
+      });
+
+      safeBind("btn-admin-clear-logs", "click", function () {
+        guardErrorLog = [];
+        safeStorageRemove(BUG_LOG_STORAGE_KEY);
+        refreshAdminReportBox();
+        announce("ล้างบันทึกบั๊กเก่าเรียบร้อยแล้วครับ");
+      });
+
+      safeBind("btn-admin-test-amb", "click", function () {
+        AudioEngine.startAmbientLoop("rural", "sukhothai-early");
+        announce("กำลังทดสอบเสียงบรรยากาศ MP3 สมัยสุโขทัยครับ");
+      });
+
+      safeBind("btn-admin-test-sfx", "click", function () {
+        AudioEngine.playCue("win");
+        announce("กำลังทดสอบเสียงเอฟเฟกต์ MP3 ครับ");
+      });
+
+      safeBind("btn-admin-demo-boost", "click", function () {
+        if (state && state.stats) {
+          state.stats.health = 100;
+          state.stats.wealth = 100;
+          state.stats.knowledge = 100;
+          state.stats.reputation = 100;
+          if (typeof updateStatusUI === "function") updateStatusUI();
+          announce("เติมพลังและค่าสถานะเป็น 100 เต็มสำหรับโหมดสาธิตแล้วครับ");
+        }
+      });
+
+      safeBind("btn-admin-jump-era", "click", function () {
+        var sel = document.getElementById("select-admin-jump-era");
+        if (!sel || !sel.value) return;
+        var parts = sel.value.split(":");
+        var ei = parseInt(parts[0], 10) || 0;
+        var si = parseInt(parts[1], 10) || 0;
+        if (elMode) elMode.value = "historical";
+        if (elEra) { elEra.value = String(ei); populateSubEraOptions(); }
+        if (elSubEra) { elSubEra.value = (ERAS[ei] && ERAS[ei].subEras[si]) ? ERAS[ei].subEras[si].id : ""; updateModeAndSubEraUI(); }
+        var btnStart = document.getElementById("btn-start-game");
+        if (btnStart) btnStart.click();
+        announce("กระโดดเข้าสู่ยุคที่เลือกเรียบร้อยแล้วครับ");
+      });
+
+      safeBind("btn-admin-health", "click", function () {
+        var out = document.getElementById("admin-health-output");
+        if (out) out.textContent = "กำลังตรวจเช็กไฟล์เสียง 24 ไฟล์และระบบทั้งหมด กรุณารอสักครู่ครับ...";
+        announce("กำลังตรวจสุขภาพระบบทั้งหมดครับ");
+        var storageOk = false;
+        try { localStorage.setItem("_th_hc", "1"); localStorage.removeItem("_th_hc"); storageOk = true; } catch (e) {}
+        var loadMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
+        var checks = ALL_MP3_FILES.map(function (f) {
+          if (typeof fetch !== "function" || isOfflineOnlyEnabled()) return Promise.resolve({ f: f, ok: false, skipped: true });
+          return fetch("sounds/" + f, { method: "HEAD" }).then(function (r) {
+            return { f: f, ok: r.ok };
+          }, function () {
+            return { f: f, ok: false };
+          });
+        });
+        Promise.all(checks).then(function (results) {
+          var okCount = 0;
+          var missing = [];
+          var skipped = results.some(function (x) { return x.skipped; });
+          results.forEach(function (x) { if (x.ok) okCount++; else missing.push(x.f); });
+          var soundMsg = skipped ? "โหมดออฟไลน์ (ใช้เสียงสังเคราะห์สำรองอัตโนมัติ)" : ("ไฟล์เสียง MP3 พร้อมใช้งาน " + okCount + "/" + ALL_MP3_FILES.length + " ไฟล์" + (missing.length ? " (ขาด: " + missing.slice(0, 5).join(", ") + ")" : " ครบ 100%"));
+          lastHealthSummary = soundMsg + " | ความจำเบราว์เซอร์: " + (storageOk ? "ปกติ" : "ถูกจำกัด") + " | Error สะสม: " + guardErrorLog.length + " รายการ | เวลาเปิดหน้า: " + loadMs + " ms";
+          if (out) out.textContent = lastHealthSummary;
+          refreshAdminReportBox();
+          announce("ตรวจสุขภาพเสร็จแล้ว: " + lastHealthSummary);
+        });
+      });
+
+      window.ThaiHistoryGuard.openAdminPanel = openAdminPanel;
+      window.ThaiHistoryGuard.buildAdminDiagnosticReport = buildAdminDiagnosticReport;
+      window.ThaiHistoryGuard.recordDetailedBug = recordDetailedBug;
 
       applyVisualPrefs();
       checkAutoSaveBanner();
