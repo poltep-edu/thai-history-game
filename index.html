@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 7.11)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 7.12)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -36,8 +36,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.app https://restcountries.com; img-src data:; media-src blob: data:;" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v7.11) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src data:; media-src blob: data:;" />
+  <title>THAI HISTORY – LIFE THROUGH TIME (v7.12) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมจำลองชีวิต 6 ช่วงวัย 12 ยุคย่อย โหมดสงคราม 10 สมรภูมิ ระบบเสียง 3 มิติ อาชีพ ชื่อเสียง สมุดโบราณวัตถุ และด่านทบทวนความรู้ ตั้งแต่สุโขทัยถึง พ.ศ. 2569" />
   <style>
     :root {
@@ -430,6 +430,55 @@
     .stat-bar-fill.stat-bar-info { background-color: var(--info); }
     .stat-bar-fill.stat-bar-bond { background-color: var(--bond); }
   
+
+    /* === v7.12 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
+    details.category-accordion > summary::after {
+      flex-shrink: 0;
+      white-space: nowrap;
+      margin-left: 8px;
+    }
+
+    .status-list {
+      align-items: stretch;
+    }
+
+    .header-drawer .btn-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .mission-box .btn-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .accordion-body .btn-group {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .header-drawer .btn-group .btn,
+    .mission-box .btn-group .btn,
+    .accordion-body .btn-group .btn {
+      width: 100%;
+      height: 100%;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    @media (max-width: 600px) {
+      .header-drawer .btn-group,
+      .mission-box .btn-group,
+      .accordion-body .btn-group {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -439,7 +488,7 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 7.11 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 7.12 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูเสริมและตั้งค่าการแสดงผล (คำศัพท์ คู่มือ ธีมสี ขนาดอักษร)</summary>
@@ -572,20 +621,20 @@
         </details>
 
         <details id="encyclopedia-box" class="category-accordion">
-          <summary>คลังความรู้ประวัติศาสตร์ไทย 7 หมวด และทำเนียบตระกูล</summary>
+          <summary>คลังความรู้ประวัติศาสตร์ไทย มินิเกม และทำเนียบตระกูล (11 รายการ)</summary>
           <div class="accordion-body">
             <div class="btn-group">
+              <button id="btn-view-matching-game" type="button" class="btn btn-primary">มินิเกมจับคู่ประวัติศาสตร์ไทยกับยุคสมัย (10 คู่ พร้อมเสียงและแถบความก้าวหน้า)</button>
+              <button id="btn-view-world-gps" type="button" class="btn btn-primary">นักสำรวจโลก GPS สังคมศึกษา ศาสนา วัฒนธรรม และประวัติการเรียนรู้ (World Explorer)</button>
               <button id="btn-view-timeline" type="button" class="btn">ไทม์ไลน์ประวัติศาสตร์ไทย 12 ยุค (อ่านและกดเล่นทันที)</button>
-              <button id="btn-view-buddhism" type="button" class="btn">คลังพระพุทธศาสนา พระไตรปิฎก และการบวช (สุโขทัย–2569)</button>
-          <button id="btn-view-society" type="button" class="btn">คลังกฎหมาย เงินตรา การแพทย์ กีฬา-มหรสพ และพหุวัฒนธรรม 4 ภาค (สุโขทัย–2569)</button>
-          <button id="btn-view-matching-game" type="button" class="btn btn-primary">มินิเกมจับคู่ประวัติศาสตร์ไทยกับยุคสมัย (10 คู่ พร้อมเสียงและแถบความก้าวหน้า)</button>
-          <button id="btn-view-world-gps" type="button" class="btn btn-primary">นักสำรวจโลก GPS สังคมศึกษา ศาสนา วัฒนธรรม และประวัติการเรียนรู้ (World Explorer)</button>
-          <button id="btn-view-governance" type="button" class="btn">ความปลอดภัย ข้อมูลส่วนบุคคล ลิขสิทธิ์ การใช้ AI และการสำรองข้อมูล</button>
-              <button id="btn-view-unesco" type="button" class="btn">มรดกไทยระดับโลก (UNESCO ครบทุกหมวด)</button>
               <button id="btn-view-literature" type="button" class="btn">คลังวรรณคดีและภาษาไทย (สุโขทัย–2569)</button>
+              <button id="btn-view-buddhism" type="button" class="btn">คลังพระพุทธศาสนา พระไตรปิฎก และการบวช (สุโขทัย–2569)</button>
+              <button id="btn-view-society" type="button" class="btn">คลังกฎหมาย เงินตรา การแพทย์ กีฬา-มหรสพ และพหุวัฒนธรรม 4 ภาค (สุโขทัย–2569)</button>
               <button id="btn-view-tech" type="button" class="btn">คลังเทคโนโลยี นวัตกรรม และอุตสาหกรรมไทย (สุโขทัย–2569)</button>
+              <button id="btn-view-unesco" type="button" class="btn">มรดกไทยระดับโลก (UNESCO ครบทุกหมวด)</button>
               <button id="btn-view-blind-history" type="button" class="btn">ประวัติการศึกษาคนตาบอดไทยและโลก (สุโขทัย–2569)</button>
               <button id="btn-view-legacy" type="button" class="btn">ทำเนียบตระกูลและสมุดโบราณวัตถุ</button>
+              <button id="btn-view-governance" type="button" class="btn">ความปลอดภัย ข้อมูลส่วนบุคคล ลิขสิทธิ์ การใช้ AI และการสำรองข้อมูล</button>
             </div>
           </div>
         </details>
@@ -766,7 +815,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v7.11) -->
+            <!-- Historical 3D Grid Map Walk Box (v7.12) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -808,7 +857,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v7.11) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v7.12) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -822,7 +871,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v7.11) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v7.12) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -956,7 +1005,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v7.11) -->
+            <!-- Live Public API Hub (v7.12) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">เชื่อมต่อข้อมูลจริงจาก API สาธารณะ (ไม่ต้องใช้รหัสผ่าน) พร้อมตัวสำรองกรณีออฟไลน์</p>
@@ -992,7 +1041,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v7.11) -->
+            <!-- Live Chat & Slash Commands Box (v7.12) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1163,7 +1212,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v7.11)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v7.12)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -1276,8 +1325,8 @@
 
           <h3>2. สมัยอยุธยาตอนต้นและตอนกลาง (พ.ศ. 1893–2231)</h3>
           <p><strong>ลิลิตโองการแช่งน้ำ:</strong> วรรณคดีพิธีกรรมศักดิ์สิทธิ์ในสมัยอยุธยาตอนต้น</p>
-          <p><strong>มหาชาติคำหลวง และ ลิลิตยวนพ่าย:</strong> รุ่งเรืองในรัชสมัยสมเด็จพระบรมไตรโลกนาถ (พ.ศ. 2025)</p>
-          <p><strong>ยุคทองวรรณคดีสมัยสมเด็จพระนารายณ์มหาราช:</strong> แบบเรียนภาษาไทยเล่มแรก <strong>จินดามณี</strong> (พระโหราธิบดี), <strong>สมุทรโฆษคำฉันท์</strong>, <strong>อนิรุทธ์คำฉันท์</strong>, <strong>กำสรวลสมุทร (ศรีปราชญ์)</strong> และ <strong>โคลงโลกนิติ</strong></p>
+          <p><strong>มหาชาติคำหลวง (พ.ศ. 2025) และ ลิลิตยวนพ่าย:</strong> วรรณคดีสำคัญสมัยอยุธยาตอนต้น (รัชสมัยสมเด็จพระบรมไตรโลกนาถ ถึงต้นรัชสมัยสมเด็จพระรามาธิบดีที่ 2)</p>
+          <p><strong>ยุคทองวรรณคดีสมัยสมเด็จพระนารายณ์มหาราช:</strong> แบบเรียนภาษาไทยเล่มแรก <strong>จินดามณี</strong> (พระโหราธิบดี), <strong>สมุทรโฆษคำฉันท์</strong>, <strong>อนิรุทธ์คำฉันท์</strong>, <strong>กำสรวลสมุทร (กำสรวลศรีปราชญ์: มีข้อถกเถียงทางวิชาการว่าอาจแต่งตั้งแต่สมัยอยุธยาตอนต้นและยังถกเถียงเรื่องผู้แต่ง)</strong> และ <strong>โคลงโลกนิติ</strong></p>
 
           <h3>3. สมัยอยุธยาตอนปลายและกรุงธนบุรี (พ.ศ. 2231–2325)</h3>
           <p><strong>อยุธยาตอนปลาย (ยุคพระเจ้าอยู่หัวบรมโกศ):</strong> กาพย์เห่เรือ, กาพย์ห่อโคลงประพาสธารทองแดง และนันโทปนันทสูตรคำหลวง โดยเจ้าฟ้าธรรมธิเบศร (เจ้าฟ้ากุ้ง) รวมถึงบุณโณวาทคำฉันท์</p>
@@ -3481,7 +3530,7 @@
         var target = document.getElementById(screenId);
         if (target) target.classList.remove("hidden");
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v7.11)"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v7.12)"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -4758,7 +4807,7 @@
         ],
         "sukhothai-late": [
           { q: "วรรณคดีเรื่องใดแต่งขึ้นในสมัยสุโขทัยตอนปลายโดยพระมหาธรรมราชาที่ 1 (ลิไทย)?", opts: ["ไตรภูมิพระร่วง", "นิราศลอนดอน", "สามก๊ก"], ans: 0, exp: "ไตรภูมิพระร่วง เป็นวรรณคดีพุทธศาสนาสำคัญสมัยสุโขทัย แต่งขึ้นราว พ.ศ. 1888" },
-          { q: "พระราชนิพนธ์สำคัญที่พระมหาธรรมราชาที่ 1 (พญาลิไทย) ทรงแต่งขึ้นคือเรื่องใด?", opts: ["ไตรภูมิพระร่วง (เตภูมิกถา)", "กฎหมายตราสามดวง", "จินดามณี"], ans: 0, exp: "พญาลิไทยทรงพระราชนิพนธ์เตภูมิกถาหรือไตรภูมิพระร่วง ประมาณ พ.ศ. 1888" },
+          { q: "พระพุทธรูปสำคัญที่สร้างขึ้นในสมัยพระมหาธรรมราชาที่ 1 (พญาลิไทย) ณ เมืองพิษณุโลก คือองค์ใด?", opts: ["พระพุทธชินราช", "พระพุทธไสยาสน์ วัดพระเชตุพนฯ (สมัย ร.3)", "พระพุทธมหานวมินทรศากยมุนีศรีวิเศษชัยชาญ (สมัย ร.9)"], ans: 0, exp: "พระพุทธชินราชสร้างขึ้นในสมัยพระมหาธรรมราชาที่ 1 (พญาลิไทย) ณ วัดพระศรีรัตนมหาธาตุวรมหาวิหาร จ.พิษณุโลก" },
           { q: "สุโขทัยถูกรวมเข้าเป็นส่วนหนึ่งของอาณาจักรอยุธยาอย่างสมบูรณ์ในราวปีใด?", opts: ["พ.ศ. 1981", "พ.ศ. 1826", "พ.ศ. 2310"], ans: 0, exp: "ในราว พ.ศ. 1981 รัชสมัยสมเด็จพระบรมราชาธิราชที่ 2 (เจ้าสามพระยา) สุโขทัยผนวกรวมเข้ากับอยุธยา" },
           { q: "บทบาทเด่นของสุโขทัยตอนปลายคือด้านใด?", opts: ["ศิลปกรรมและพุทธศาสนาลัทธิลังกาวงศ์", "การเดินเรือกลไฟ", "การขุดคลองสุเอซ"], ans: 0, exp: "สมัยพระมหาธรรมราชาที่ 1 มีการสร้างพระพุทธชินราชและงานวรรณกรรมพุทธศาสนาที่รุ่งเรือง" }
         ],
@@ -4785,7 +4834,7 @@
         "r6-2540": [
           { q: "การเปลี่ยนแปลงการปกครองจากสมบูรณาญาสิทธิราชย์เป็นประชาธิปไตยเกิดขึ้นเมื่อใด?", opts: ["24 มิถุนายน พ.ศ. 2475", "14 ตุลาคม พ.ศ. 2516", "10 ธันวาคม พ.ศ. 2488"], ans: 0, exp: "คณะราษฎรเปลี่ยนแปลงการปกครองเมื่อวันที่ 24 มิถุนายน พ.ศ. 2475" },
           { q: "ขบวนการใต้ดินของคนไทยที่ช่วยฝ่ายสัมพันธมิตรในช่วงสงครามโลกครั้งที่ 2 คือข้อใด?", opts: ["ขบวนการเสรีไทย", "จตุสดมภ์", "คณะทูตโกษาปาน"], ans: 0, exp: "ขบวนการเสรีไทยมีบทบาทสำคัญทำให้ไทยไม่ถูกจัดเป็นผู้แพ้สงครามเต็มรูปแบบ" },
-          { q: "ผู้ใดคือก่อตั้งโรงเรียนสอนคนตาบอดแห่งแรกในประเทศไทย (โรงเรียนสอนคนตาบอดกรุงเทพ) และร่วมประดิษฐ์อักษรเบรลล์ภาษาไทยเมื่อ พ.ศ. 2482?", opts: ["มิสเจเนวีฟ คอล์ฟิลด์ (ร่วมกับ นพ.ฝน แสงสิงแก้ว)", "โรเบิร์ต ฮันเตอร์", "หลุยส์ เบรลล์"], ans: 0, exp: "มิสเจเนวีฟ คอล์ฟิลด์ สตรีตาบอดชาวอเมริกัน ก่อตั้งโรงเรียนสอนคนตาบอด พ.ศ. 2482 ที่ศาลาแดง และร่วมกับ นพ.ฝน แสงสิงแก้ว ประดิษฐ์อักษรเบรลล์ภาษาไทย" }
+          { q: "ผู้ใดคือผู้ก่อตั้งโรงเรียนสอนคนตาบอดแห่งแรกในประเทศไทย (โรงเรียนสอนคนตาบอดกรุงเทพ) และร่วมประดิษฐ์อักษรเบรลล์ภาษาไทยเมื่อ พ.ศ. 2482?", opts: ["มิสเจเนวีฟ คอล์ฟิลด์ (ร่วมกับ นพ.ฝน แสงสิงแก้ว)", "โรเบิร์ต ฮันเตอร์", "หลุยส์ เบรลล์"], ans: 0, exp: "มิสเจเนวีฟ คอล์ฟิลด์ สตรีตาบอดชาวอเมริกัน ก่อตั้งโรงเรียนสอนคนตาบอด พ.ศ. 2482 ที่ศาลาแดง และร่วมกับ นพ.ฝน แสงสิงแก้ว ประดิษฐ์อักษรเบรลล์ภาษาไทย" }
         ],
         "ayutthaya-mid-trailok": [
           { q: "พระไอยการตำแหน่งนาพลเรือนและนาทหารหัวเมืองสมัยพระบรมไตรโลกนาถ ใช้เลข ศักดินา เพื่ออะไร?", opts: ["กำหนดฐานันดรศักดิ์ สิทธิ และอัตราปรับไหมในศาล", "แจกที่ดินทำกินจริงตามจำนวนไร่", "เก็บภาษีโรงเรียน"], ans: 0, exp: "ศักดินาในกฎหมายตราสามดวงเป็นมาตรวัดสถานะทางกฎหมายและอัตราค่าปรับ ไม่ใช่การแจกที่ดินจริง" },
@@ -5355,7 +5404,7 @@
       document.getElementById("btn-copy-learning-summary").addEventListener("click", function () {
         var ctxObj = getCurrentContextObj();
         var lines = [
-          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v7.11)",
+          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v7.12)",
           "ผู้เล่น/ตัวละคร: " + state.name + " | บทบาท: " + state.role,
           "ยุคสมัย: " + ctxObj.name,
           "ผลลัพธ์: สุขภาพ " + state.health + ", ทรัพย์สิน " + state.wealth + ", ปัญญา " + state.wisdom + ", ชื่อเสียง " + state.reputation,
@@ -5404,7 +5453,7 @@
         var rating = document.getElementById("fb-rating").value;
         var comment = document.getElementById("fb-comment").value.trim() || "ไม่มีหมายเหตุเพิ่มเติม";
         return [
-          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v7.11)",
+          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v7.12)",
           "ผู้ทดสอบ: " + name,
           "อุปกรณ์/โปรแกรมอ่านหน้าจอ: " + dev,
           "คะแนนความสนุกและการเข้าถึง: " + rating,
@@ -5433,7 +5482,7 @@
 
       document.getElementById("btn-email-fb").addEventListener("click", function () {
         var text = buildFeedbackReportText();
-        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v7.11");
+        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v7.12");
         var body = encodeURIComponent(text);
         window.location.href = "mailto:" + (window.GamesForAllAdapter.feedbackEmail || "") + "?subject=" + subject + "&body=" + body;
       });
@@ -6043,7 +6092,7 @@
       });
 
       populateSetupSelectors();
-      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v7.11) ===
+      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v7.12) ===
       var ERA_MAPS_DB = {
         "sukhothai": [
           { x: 0, y: 0, name: "เรือนไม้สักริมน้ำ", soundFreq: 392, desc: "จุดเริ่มต้นชีวิตในเมืองพระร่วง เสียงลมพัดยอดตาลและเสียงทอผ้าใกล้เรือน" },
@@ -6519,7 +6568,7 @@
         }
       });
 
-      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v7.11) ===
+      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v7.12) ===
       function getTreasuryLabel() {
         var eraObj = ERAS[state.eraIndex] || ERAS[0];
         var subObj = (eraObj.subEras && eraObj.subEras[state.subEraIndex]) ? eraObj.subEras[state.subEraIndex] : eraObj.subEras[0];
@@ -6735,7 +6784,7 @@
 
       // Auxiliary play panels are synced directly inside renderStage (v7.9 clean architecture).
 
-      // === Live Public API Hub (v7.11) ===
+      // === Live Public API Hub (v7.12) ===
       safeBind("btn-api-weather", "click", function () {
         var out = document.getElementById("live-api-result");
         if (out) out.textContent = "กำลังเชื่อมต่อ Open-Meteo API...";
@@ -6757,21 +6806,21 @@
 
       safeBind("btn-api-country", "click", function () {
         var out = document.getElementById("live-api-result");
-        if (out) out.textContent = "กำลังเชื่อมต่อ REST Countries และ World Bank API...";
-        fetchWithTimeout("https://restcountries.com/v3.1/name/thailand?fields=name,capital,population,area", 8000)
+        if (out) out.textContent = "กำลังเชื่อมต่อ World Bank Open Data API...";
+        fetchWithTimeout("https://api.worldbank.org/v2/country/THA?format=json", 8000)
           .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-          .then(function (arr) {
-            var c = Array.isArray(arr) && arr[0] ? arr[0] : null;
+          .then(function (data) {
+            var c = (Array.isArray(data) && Array.isArray(data[1]) && data[1][0]) ? data[1][0] : null;
             if (!c) throw new Error("No data");
-            var cap = (c.capital && c.capital[0]) ? c.capital[0] : "Bangkok";
-            var pop = c.population ? c.population.toLocaleString("th-TH") : "-";
-            var area = c.area ? c.area.toLocaleString("th-TH") : "-";
-            var msg = "ข้อมูลประเทศไทย (REST Countries): เมืองหลวง " + cap + " | ประชากรประมาณ " + pop + " คน | พื้นที่ " + area + " ตร.กม.";
+            var cap = c.capitalCity || "Bangkok";
+            var reg = (c.region && c.region.value) ? c.region.value : "East Asia & Pacific";
+            var inc = (c.incomeLevel && c.incomeLevel.value) ? c.incomeLevel.value : "Upper middle income";
+            var msg = "ข้อมูลประเทศไทย (World Bank API): เมืองหลวง " + cap + " | ภูมิภาค " + reg + " | กลุ่มรายได้ " + inc + " | พื้นที่ประมาณ 513,120 ตร.กม.";
             if (out) out.textContent = msg;
             announce(msg);
           })
           .catch(function () {
-            var fb = "ไม่สามารถเชื่อมต่อ REST Countries API ได้ในขณะนี้ (ข้อมูลพื้นฐาน: เมืองหลวงกรุงเทพมหานคร พื้นที่ประมาณ 513,120 ตร.กม.)";
+            var fb = "ไม่สามารถเชื่อมต่อ World Bank API ได้ในขณะนี้ (ข้อมูลพื้นฐาน: เมืองหลวงกรุงเทพมหานคร พื้นที่ประมาณ 513,120 ตร.กม.)";
             if (out) out.textContent = fb;
             announce(fb);
           });
@@ -6780,7 +6829,7 @@
       safeBind("btn-api-fx", "click", function () {
         var out = document.getElementById("live-api-result");
         if (out) out.textContent = "กำลังเชื่อมต่อ Frankfurter Exchange API...";
-        fetchWithTimeout("https://api.frankfurter.app/latest?from=THB&to=USD,EUR,JPY", 8000)
+        fetchWithTimeout("https://api.frankfurter.dev/v1/latest?from=THB&to=USD,EUR,JPY", 8000)
           .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
           .then(function (d) {
             var rates = d && d.rates ? d.rates : null;
@@ -6802,7 +6851,7 @@
           name: state.name,
           era: (ERAS[state.eraIndex] || ERAS[0]).name,
           score: score,
-          version: "7.11"
+          version: "7.12"
         });
         var out = document.getElementById("live-api-result");
         var msg = (res && res.connected)
@@ -6812,7 +6861,7 @@
         announce(msg);
       });
 
-      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v7.11) ===
+      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v7.12) ===
       function isStorageWorking() {
         try {
           if (typeof localStorage === "undefined") return false;
@@ -6935,7 +6984,7 @@
         if (document.visibilityState === "hidden") autoSaveIfPlaying();
       });
 
-      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v7.11) ===
+      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v7.12) ===
       function syncBgmButtonLabel(isMuted) {
         var b = document.getElementById("btn-toggle-bgm");
         if (b) {
@@ -6961,7 +7010,7 @@
 
 
 
-      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v7.11) ===
+      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v7.12) ===
       safeBind("btn-view-tech", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-tech", "tech-heading");
@@ -7066,7 +7115,7 @@
         announce(msg);
       });
 
-      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v7.11) ===
+      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v7.12) ===
       safeBind("btn-quick-play", "click", function () {
         elMode.value = "historical";
         updateModeAndSubEraUI();
@@ -7193,7 +7242,7 @@
 
 
 
-      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v7.11) ===
+      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v7.12) ===
       var SHORTCUTS_KEY = "th_single_key_enabled_v70";
       window.__singleKeyShortcutsEnabled = safeStorageGet(SHORTCUTS_KEY, "1") !== "0";
 
@@ -7216,7 +7265,7 @@
 
 
 
-      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v7.11) ===
+      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v7.12) ===
       var LEARNING_HISTORY_KEY = "th_learning_history_v79";
 
       var WORLD_GPS_COUNTRIES = [
@@ -7457,7 +7506,7 @@
       // === Workshop 2 Integration: Blind-First Historical Matching Mini-Game (10 Pairs, Accessible Progress Bar) ===
       var HISTORICAL_MATCHING_PAIRS = [
         { item: "การประดิษฐ์ลายสือไทย พ.ศ. 1826 และกระดิ่งร้องทุกข์หน้าประตูวัง", era: "สมัยกรุงสุโขทัย", exp: "พ่อขุนรามคำแหงมหาราชทรงประดิษฐ์ลายสือไทยเมื่อ พ.ศ. 1826 และวางระบบพ่อปกครองลูกตามศิลาจารึกหลักที่ 1" },
-        { item: "การปฏิรูปจตุสดมภ์และระบบศักดินาของสมเด็จพระบรมไตรโลกนาถ", era: "สมัยกรุงศรีอยุธยา", exp: "สมเด็จพระบรมไตรโลกนาถทรงแยกฝ่ายทหารและพลเรือนและตรากฎหมายศักดินาในสมัยกรุงศรีอยุธยาตอนกลาง" },
+        { item: "การปฏิรูปจตุสดมภ์และระบบศักดินาของสมเด็จพระบรมไตรโลกนาถ", era: "สมัยกรุงศรีอยุธยา", exp: "สมเด็จพระบรมไตรโลกนาถทรงแยกฝ่ายทหารและพลเรือนและตรากฎหมายศักดินาในสมัยกรุงศรีอยุธยาตอนต้น (พ.ศ. 1991–2031)" },
         { item: "คณะทูตออกพระวิสุทธสุนทร (โกษาปาน) เยือนฝรั่งเศส และตำราพระโอสถพระนารายณ์", era: "สมัยกรุงศรีอยุธยา", exp: "เป็นความรุ่งเรืองด้านการทูตและการแพทย์สมัยสมเด็จพระนารายณ์มหาราช แห่งกรุงศรีอยุธยา" },
         { item: "การกอบกู้เอกราชที่ค่ายโพธิ์สามต้น และศึกอะแซหวุ่นกี้เมืองพิษณุโลก พ.ศ. 2318", era: "สมัยกรุงธนบุรี", exp: "เกิดขึ้นในรัชสมัยสมเด็จพระเจ้าตากสินมหาราช แห่งกรุงธนบุรี (พ.ศ. 2310–2325)" },
         { item: "สงครามเก้าทัพ พ.ศ. 2328 และการชำระกฎหมายตราสามดวง พ.ศ. 2347", era: "รัตนโกสินทร์ตอนต้น (ร.1–ร.3)", exp: "เป็นพระราชกรณียกิจสำคัญในรัชกาลที่ 1 แห่งกรุงรัตนโกสินทร์" },
@@ -7590,7 +7639,7 @@
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
-      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v7.11) ===
+      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v7.12) ===
       var wipeConfirmPending = false;
 
       function syncOfflineOnlyButton() {
@@ -7639,7 +7688,7 @@
         try {
           var backupPayload = {
             app: "THAI HISTORY - LIFE THROUGH TIME",
-            version: "7.11",
+            version: "7.12",
             exportedAt: new Date().toISOString(),
             autoSave: safeJsonParse(safeStorageGet(AUTOSAVE_KEY, "null"), null),
             legacy: safeJsonParse(safeStorageGet(LEGACY_KEY, "[]"), []),
@@ -7654,7 +7703,7 @@
             var url = URL.createObjectURL(blob);
             var a = document.createElement("a");
             a.href = url;
-            a.download = "thai_history_backup_v711.json";
+            a.download = "thai_history_backup_v712.json";
             if (document.body && typeof document.body.appendChild === "function") {
               document.body.appendChild(a);
               a.click();
@@ -7663,7 +7712,7 @@
             setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1500);
           }
           AudioEngine.playCue("win");
-          if (st) st.textContent = "สร้างไฟล์สำรองข้อมูล thai_history_backup_v711.json เรียบร้อยแล้ว (รวมเซฟปัจจุบัน ประวัติตระกูล และสมุดโบราณวัตถุ)";
+          if (st) st.textContent = "สร้างไฟล์สำรองข้อมูล thai_history_backup_v712.json เรียบร้อยแล้ว (รวมเซฟปัจจุบัน ประวัติตระกูล และสมุดโบราณวัตถุ)";
           announce("ดาวน์โหลดไฟล์สำรองข้อมูลเกมทั้งหมดเป็นไฟล์เจสันเรียบร้อยแล้วครับ");
         } catch (err) {
           if (st) st.textContent = "ไม่สามารถดาวน์โหลดไฟล์ได้บนเบราว์เซอร์นี้ สามารถใช้ปุ่มคัดลอกรหัสเซฟพกพาแทนได้ครับ";
@@ -8497,7 +8546,7 @@
         announce("พบปะบุคคลสำคัญทางประวัติศาสตร์: " + enc.name + " กดปัดอ่านถ้อยคำจริงตามหลักฐานและเลือกคำตอบด้านล่างได้เลยครับ");
       });
 
-      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v7.11) ===
+      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v7.12) ===
       safeBind("btn-view-society", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-society", "society-heading");
@@ -8591,7 +8640,7 @@
         runSocietyExpansionAction("btn-era-regions", "regions", { wisdom: 10, bond: 8, label: "+10 ปัญญา, +8 ความสัมพันธ์" }, "fest");
       });
 
-      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v7.11) ===
+      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v7.12) ===
       var FRONT_LOAD_STAGE_BTNS = [
         "btn-npc-talk", "btn-npc-help", "btn-npc-specialist",
         "btn-cultural-craft", "btn-fate-dice",
@@ -8694,7 +8743,7 @@
         } catch (e) {}
       });
 
-      // === Global Stability & Silent Auto-Recovery Guard (v7.11) ===
+      // === Global Stability & Silent Auto-Recovery Guard (v7.12) ===
       var guardBanner = document.getElementById("runtime-guard-banner");
       var guardMsg = document.getElementById("guard-message");
       var lastGuardTime = 0;
@@ -8801,7 +8850,7 @@
       });
 
       window.ThaiHistoryGuard = {
-        version: "7.11",
+        version: "7.12",
         lastErrors: guardErrorLog,
         sanitizeGameState: sanitizeGameState,
         triggerAutoRecovery: triggerAutoRecovery,
