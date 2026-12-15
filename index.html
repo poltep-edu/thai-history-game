@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 7.12)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 7.13)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -36,8 +36,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src data:; media-src blob: data:;" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v7.12) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src data:; media-src 'self' blob: data:;" />
+  <title>THAI HISTORY – LIFE THROUGH TIME (v7.13) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมจำลองชีวิต 6 ช่วงวัย 12 ยุคย่อย โหมดสงคราม 10 สมรภูมิ ระบบเสียง 3 มิติ อาชีพ ชื่อเสียง สมุดโบราณวัตถุ และด่านทบทวนความรู้ ตั้งแต่สุโขทัยถึง พ.ศ. 2569" />
   <style>
     :root {
@@ -431,7 +431,7 @@
     .stat-bar-fill.stat-bar-bond { background-color: var(--bond); }
   
 
-    /* === v7.12 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
+    /* === v7.13 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
     details.category-accordion > summary::after {
       flex-shrink: 0;
       white-space: nowrap;
@@ -488,7 +488,7 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 7.12 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 7.13 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูเสริมและตั้งค่าการแสดงผล (คำศัพท์ คู่มือ ธีมสี ขนาดอักษร)</summary>
@@ -666,6 +666,11 @@
           <div class="btn-group">
             <button id="btn-audio-radar" type="button" class="btn" title="คีย์ลัด A">ฟังเสียงบรรยากาศ 3 มิติ (A)</button>
             <button id="btn-toggle-bgm" type="button" class="btn" aria-pressed="true" title="คีย์ลัด M">เพลงไทยคลอและเสียงบรรยากาศ: เปิด (M)</button>
+            <select id="select-audio-vol" class="btn" aria-label="ระดับความดังเสียงเกมและบรรยากาศ (ปรับให้เหมาะกับ VoiceOver และ NVDA)">
+              <option value="low" selected>เสียงเกม: เบา (แนะนำสำหรับ VoiceOver/NVDA)</option>
+              <option value="medium">เสียงเกม: ปานกลาง</option>
+              <option value="high">เสียงเกม: ดัง</option>
+            </select>
             <button id="btn-read-status" type="button" class="btn" title="คีย์ลัด H หรือ S">อ่านสถานะ (H/S)</button>
             <button id="btn-soft-refresh" type="button" class="btn">รีเฟรชหน้าเกม (ข้อมูลไม่หาย)</button>
             <button id="btn-save-home" type="button" class="btn">บันทึกและพักเกมกลับหน้าหลัก</button>
@@ -815,7 +820,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v7.12) -->
+            <!-- Historical 3D Grid Map Walk Box (v7.13) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -857,7 +862,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v7.12) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v7.13) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -871,7 +876,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v7.12) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v7.13) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1005,7 +1010,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v7.12) -->
+            <!-- Live Public API Hub (v7.13) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">เชื่อมต่อข้อมูลจริงจาก API สาธารณะ (ไม่ต้องใช้รหัสผ่าน) พร้อมตัวสำรองกรณีออฟไลน์</p>
@@ -1041,7 +1046,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v7.12) -->
+            <!-- Live Chat & Slash Commands Box (v7.13) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1212,7 +1217,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v7.12)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v7.13)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -1686,10 +1691,60 @@
       var AudioEngine = (function () {
         var ctx = null;
         var muted = false;
+        var volPreset = "low";
         var ambientVol = 0.22;
+        var sfxVol = 0.42;
         var loopTimer = null;
+        var previewTimer = null;
         var activeNodes = [];
+        var activeAudioEls = [];
+        var ambientEl = null;
+        var currentAmbTrack = "";
+        var failedTracks = {};
         var pendingTimers = [];
+        var VOL_PRESETS = {
+          low: { amb: 0.22, sfx: 0.42, label: "เบา (เหมาะกับ VoiceOver และ NVDA)" },
+          medium: { amb: 0.36, sfx: 0.62, label: "ปานกลาง" },
+          high: { amb: 0.52, sfx: 0.85, label: "ดัง" }
+        };
+
+        try {
+          var savedPreset = localStorage.getItem("th_history_audio_vol_v1");
+          if (savedPreset && VOL_PRESETS[savedPreset]) {
+            volPreset = savedPreset;
+            ambientVol = VOL_PRESETS[savedPreset].amb;
+            sfxVol = VOL_PRESETS[savedPreset].sfx;
+          }
+        } catch (e) {}
+
+        function setVolumePreset(preset) {
+          var p = VOL_PRESETS[preset] ? preset : "low";
+          volPreset = p;
+          ambientVol = VOL_PRESETS[p].amb;
+          sfxVol = VOL_PRESETS[p].sfx;
+          if (ambientEl) {
+            try { ambientEl.volume = ambientVol; } catch (e) {}
+          }
+          try { localStorage.setItem("th_history_audio_vol_v1", p); } catch (e) {}
+          return VOL_PRESETS[p];
+        }
+
+        function getVolumePreset() {
+          return volPreset;
+        }
+
+        function canUseMp3(trackPath) {
+          if (!trackPath || failedTracks[trackPath]) return false;
+          if (typeof Audio !== "function") return false;
+          try {
+            if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
+          } catch (e) {}
+          try {
+            if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+          } catch (e) {}
+          return true;
+        }
+
         function trackNode(n) {
           if (!n) return;
           activeNodes.push(n);
@@ -1697,6 +1752,7 @@
             activeNodes = activeNodes.slice(-32);
           }
         }
+
         function scheduleAudio(fn, ms) {
           var id = setTimeout(function () {
             pendingTimers = pendingTimers.filter(function (t) { return t !== id; });
@@ -1705,6 +1761,7 @@
           pendingTimers.push(id);
           return id;
         }
+
         var noiseBuffer = null;
 
         function ensureContext() {
@@ -1756,10 +1813,72 @@
 
         function stopAll() {
           if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+          if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
           pendingTimers.forEach(function (t) { try { clearTimeout(t); } catch (e) {} });
           pendingTimers = [];
           activeNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
           activeNodes = [];
+          if (ambientEl) {
+            try { ambientEl.pause(); ambientEl.currentTime = 0; } catch (e) {}
+            ambientEl = null;
+            currentAmbTrack = "";
+          }
+          activeAudioEls.forEach(function (a) {
+            try { a.pause(); a.currentTime = 0; } catch (e) {}
+          });
+          activeAudioEls = [];
+        }
+
+        function playMp3File(trackPath, vol, onFallback) {
+          if (muted) return false;
+          if (!canUseMp3(trackPath)) {
+            if (typeof onFallback === "function") onFallback();
+            return false;
+          }
+          try {
+            var audio = new Audio(trackPath);
+            audio.volume = Math.max(0, Math.min(1, vol || sfxVol));
+            audio.preload = "auto";
+            var fellBack = false;
+            function triggerFallback() {
+              if (fellBack) return;
+              fellBack = true;
+              failedTracks[trackPath] = true;
+              if (typeof onFallback === "function") onFallback();
+            }
+            audio.addEventListener("error", triggerFallback, { once: true });
+            audio.addEventListener("ended", function () {
+              activeAudioEls = activeAudioEls.filter(function (x) { return x !== audio; });
+            }, { once: true });
+            activeAudioEls.push(audio);
+            if (activeAudioEls.length > 12) activeAudioEls = activeAudioEls.slice(-8);
+            var p = audio.play();
+            if (p && typeof p.catch === "function") {
+              p.catch(function (err) {
+                var nm = (err && err.name) ? String(err.name) : "";
+                if (nm === "NotAllowedError" || nm === "AbortError") return;
+                triggerFallback();
+              });
+            }
+            return true;
+          } catch (e) {
+            if (typeof onFallback === "function") onFallback();
+            return false;
+          }
+        }
+
+        function resolveAmbientTrack(profile, eraId) {
+          var eid = String(eraId || "");
+          var prof = String(profile || "");
+          if (prof === "war" || prof === "crisis") return "sounds/amb-war.mp3";
+          if (eid.indexOf("sukhothai") === 0) return "sounds/amb-sukhothai.mp3";
+          if (eid.indexOf("ayutthaya") === 0) return "sounds/amb-ayutthaya.mp3";
+          if (eid === "thonburi") return "sounds/amb-thonburi.mp3";
+          if (eid === "r1-r3") return "sounds/amb-rattanakosin-early.mp3";
+          if (eid === "r4-r5" || eid === "r6-2540") return "sounds/amb-rattanakosin-modern.mp3";
+          if (eid.indexOf("present") === 0 || prof === "modern") return "sounds/amb-present.mp3";
+          if (prof === "market" || prof === "craft") return "sounds/amb-market.mp3";
+          return "sounds/amb-sukhothai.mp3";
         }
 
         function playWaterOrRain(pan, isRain) {
@@ -1894,9 +2013,13 @@
           }
         }
 
-        function playCue(type) {
+        function playCueSynth(type) {
           if (muted) return;
           if (type === "choice") playTempleBell(660, 0);
+          else if (type === "era-select") {
+            playTempleBell(523.25, -0.2);
+            scheduleAudio(function () { playTempleBell(783.99, 0.2); }, 120);
+          }
           else if (type === "win") {
             playTempleBell(523.25, -0.3);
             scheduleAudio(function () { playTempleBell(659.25, 0); }, 140);
@@ -1917,6 +2040,25 @@
             scheduleAudio(function () { playTempleBell(698.46, 0); }, 200);
           }
           else if (type === "end") playTempleBell(392, 0);
+        }
+
+        function playCue(type) {
+          if (muted) return;
+          var cueMap = {
+            "choice": "sounds/sfx-choice.mp3",
+            "era-select": "sounds/sfx-era-select.mp3",
+            "win": "sounds/sfx-win.mp3",
+            "artifact": "sounds/sfx-artifact.mp3",
+            "warp": "sounds/sfx-warp.mp3",
+            "dice": "sounds/sfx-dice.mp3",
+            "end": "sounds/sfx-end.mp3"
+          };
+          var track = cueMap[type];
+          if (track) {
+            playMp3File(track, sfxVol, function () { playCueSynth(type); });
+          } else {
+            playCueSynth(type);
+          }
         }
 
         function playThaiPentatonic(pan) {
@@ -2003,7 +2145,7 @@
           } catch (e) {}
         }
 
-        function playActivitySound(kind) {
+        function playActivitySoundSynth(kind) {
           if (muted) return;
           if (kind === "step") {
             playFootstep((Math.random() - 0.5) * 0.4);
@@ -2035,12 +2177,32 @@
           }
         }
 
-        function startAmbientLoop(profile, eraId) {
-          stopAll();
+        function playActivitySound(kind) {
+          if (muted) return;
+          var actMap = {
+            "step": "sounds/sfx-step.mp3",
+            "farm": "sounds/sfx-farm.mp3",
+            "fish": "sounds/sfx-fish.mp3",
+            "craft": "sounds/sfx-craft.mp3",
+            "heal": "sounds/sfx-heal.mp3",
+            "fest": "sounds/sfx-fest.mp3",
+            "war": "sounds/sfx-war.mp3",
+            "telegraph": "sounds/sfx-telegraph.mp3",
+            "solemn": "sounds/sfx-solemn.mp3"
+          };
+          var track = actMap[kind];
+          if (track) {
+            playMp3File(track, sfxVol, function () { playActivitySoundSynth(kind); });
+          } else {
+            playActivitySoundSynth(kind);
+          }
+        }
+
+        function startAmbientLoopSynth(profile, eraId) {
           if (muted) return;
           function tick() {
             if (muted) return;
-            if (profile === "war") {
+            if (profile === "war" || profile === "crisis") {
               playWarDrum(-0.5);
               scheduleAudio(function () { playFootstep(0.45); }, 450);
               scheduleAudio(function () { playWaterOrRain(-0.3, true); }, 900);
@@ -2060,6 +2222,62 @@
           }
           tick();
           loopTimer = setInterval(tick, 4200);
+        }
+
+        function startAmbientLoop(profile, eraId) {
+          var track = resolveAmbientTrack(profile, eraId);
+          if (ambientEl && currentAmbTrack === track && !muted) {
+            try { ambientEl.volume = ambientVol; } catch (e) {}
+            return;
+          }
+          stopAll();
+          if (muted) return;
+          if (canUseMp3(track)) {
+            try {
+              var a = new Audio(track);
+              a.loop = true;
+              a.volume = ambientVol;
+              a.preload = "auto";
+              currentAmbTrack = track;
+              ambientEl = a;
+              var fallbackTriggered = false;
+              function fallbackToSynth() {
+                if (fallbackTriggered) return;
+                fallbackTriggered = true;
+                failedTracks[track] = true;
+                if (ambientEl === a) {
+                  try { a.pause(); } catch (e) {}
+                  ambientEl = null;
+                  currentAmbTrack = "";
+                }
+                startAmbientLoopSynth(profile, eraId);
+              }
+              a.addEventListener("error", fallbackToSynth, { once: true });
+              var p = a.play();
+              if (p && typeof p.catch === "function") {
+                p.catch(function (err) {
+                  var nm = (err && err.name) ? String(err.name) : "";
+                  if (nm === "NotAllowedError" || nm === "AbortError") return;
+                  fallbackToSynth();
+                });
+              }
+              return;
+            } catch (e) {}
+          }
+          startAmbientLoopSynth(profile, eraId);
+        }
+
+        function previewEraAtmosphere(profile, eraId) {
+          if (muted) return;
+          playCue("era-select");
+          if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+          startAmbientLoop(profile, eraId);
+          previewTimer = setTimeout(function () {
+            var playScreen = document.getElementById("screen-play");
+            if (playScreen && playScreen.classList.contains("hidden")) {
+              stopAll();
+            }
+          }, 4200);
         }
 
         function toggleMuteKeyboard() {
@@ -2106,12 +2324,14 @@
           playCue: playCue,
           playDirectionalCue: playDirectionalCue,
           startAmbientLoop: startAmbientLoop,
+          previewEraAtmosphere: previewEraAtmosphere,
+          setVolumePreset: setVolumePreset,
+          getVolumePreset: getVolumePreset,
           stopAll: stopAll,
           toggleMuteKeyboard: toggleMuteKeyboard
         };
       })();
 
-      // Auto-unlock audio smoothly on first tap or key press (iOS Safari / Android Chrome compliant)
       document.addEventListener("pointerdown", function () { AudioEngine.ensureContext(); }, { once: true });
       document.addEventListener("keydown", function () { AudioEngine.ensureContext(); }, { once: true });
 
@@ -3501,9 +3721,21 @@
       }
 
       elMode.addEventListener("change", updateModeAndSubEraUI);
-      elEra.addEventListener("change", populateSubEraOptions);
-      elSubEra.addEventListener("change", updateModeAndSubEraUI);
-      elWar.addEventListener("change", updateWarNote);
+      function triggerSetupEraAudioPreview() {
+        try {
+          var mode = elMode ? elMode.value : "historical";
+          if (mode === "war") {
+            AudioEngine.previewEraAtmosphere("war", "");
+          } else if (elSubEra && elSubEra.value) {
+            var eid = elSubEra.value;
+            var prof = eid.indexOf("present") === 0 ? "modern" : (eid.indexOf("ayutthaya") === 0 || eid === "r1-r3") ? "market" : "rural";
+            AudioEngine.previewEraAtmosphere(prof, eid);
+          }
+        } catch (e) {}
+      }
+      elEra.addEventListener("change", function () { populateSubEraOptions(); triggerSetupEraAudioPreview(); });
+      elSubEra.addEventListener("change", function () { updateModeAndSubEraUI(); triggerSetupEraAudioPreview(); });
+      elWar.addEventListener("change", function () { updateWarNote(); triggerSetupEraAudioPreview(); });
 
       var screenBeforeSub = "screen-start";
       var SCREEN_TITLES_WCAG = {
@@ -3530,7 +3762,7 @@
         var target = document.getElementById(screenId);
         if (target) target.classList.remove("hidden");
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v7.12)"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v7.13)"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -5404,7 +5636,7 @@
       document.getElementById("btn-copy-learning-summary").addEventListener("click", function () {
         var ctxObj = getCurrentContextObj();
         var lines = [
-          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v7.12)",
+          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v7.13)",
           "ผู้เล่น/ตัวละคร: " + state.name + " | บทบาท: " + state.role,
           "ยุคสมัย: " + ctxObj.name,
           "ผลลัพธ์: สุขภาพ " + state.health + ", ทรัพย์สิน " + state.wealth + ", ปัญญา " + state.wisdom + ", ชื่อเสียง " + state.reputation,
@@ -5453,7 +5685,7 @@
         var rating = document.getElementById("fb-rating").value;
         var comment = document.getElementById("fb-comment").value.trim() || "ไม่มีหมายเหตุเพิ่มเติม";
         return [
-          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v7.12)",
+          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v7.13)",
           "ผู้ทดสอบ: " + name,
           "อุปกรณ์/โปรแกรมอ่านหน้าจอ: " + dev,
           "คะแนนความสนุกและการเข้าถึง: " + rating,
@@ -5482,7 +5714,7 @@
 
       document.getElementById("btn-email-fb").addEventListener("click", function () {
         var text = buildFeedbackReportText();
-        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v7.12");
+        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v7.13");
         var body = encodeURIComponent(text);
         window.location.href = "mailto:" + (window.GamesForAllAdapter.feedbackEmail || "") + "?subject=" + subject + "&body=" + body;
       });
@@ -6092,7 +6324,7 @@
       });
 
       populateSetupSelectors();
-      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v7.12) ===
+      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v7.13) ===
       var ERA_MAPS_DB = {
         "sukhothai": [
           { x: 0, y: 0, name: "เรือนไม้สักริมน้ำ", soundFreq: 392, desc: "จุดเริ่มต้นชีวิตในเมืองพระร่วง เสียงลมพัดยอดตาลและเสียงทอผ้าใกล้เรือน" },
@@ -6568,7 +6800,7 @@
         }
       });
 
-      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v7.12) ===
+      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v7.13) ===
       function getTreasuryLabel() {
         var eraObj = ERAS[state.eraIndex] || ERAS[0];
         var subObj = (eraObj.subEras && eraObj.subEras[state.subEraIndex]) ? eraObj.subEras[state.subEraIndex] : eraObj.subEras[0];
@@ -6784,7 +7016,7 @@
 
       // Auxiliary play panels are synced directly inside renderStage (v7.9 clean architecture).
 
-      // === Live Public API Hub (v7.12) ===
+      // === Live Public API Hub (v7.13) ===
       safeBind("btn-api-weather", "click", function () {
         var out = document.getElementById("live-api-result");
         if (out) out.textContent = "กำลังเชื่อมต่อ Open-Meteo API...";
@@ -6851,7 +7083,7 @@
           name: state.name,
           era: (ERAS[state.eraIndex] || ERAS[0]).name,
           score: score,
-          version: "7.12"
+          version: "7.13"
         });
         var out = document.getElementById("live-api-result");
         var msg = (res && res.connected)
@@ -6861,7 +7093,7 @@
         announce(msg);
       });
 
-      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v7.12) ===
+      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v7.13) ===
       function isStorageWorking() {
         try {
           if (typeof localStorage === "undefined") return false;
@@ -6984,13 +7216,23 @@
         if (document.visibilityState === "hidden") autoSaveIfPlaying();
       });
 
-      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v7.12) ===
+      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v7.13) ===
       function syncBgmButtonLabel(isMuted) {
         var b = document.getElementById("btn-toggle-bgm");
         if (b) {
           b.setAttribute("aria-pressed", isMuted ? "false" : "true");
           b.textContent = "เพลงไทยคลอและเสียงบรรยากาศ: " + (isMuted ? "ปิดอยู่ (M)" : "เปิด (M)");
         }
+      }
+
+      var elAudioVol = document.getElementById("select-audio-vol");
+      if (elAudioVol) {
+        elAudioVol.value = AudioEngine.getVolumePreset();
+        elAudioVol.addEventListener("change", function () {
+          var info = AudioEngine.setVolumePreset(elAudioVol.value);
+          AudioEngine.playCue("choice");
+          announce("ปรับระดับเสียงเกมเป็น" + info.label + "แล้วครับ");
+        });
       }
 
       safeBind("btn-toggle-bgm", "click", function () {
@@ -7010,7 +7252,7 @@
 
 
 
-      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v7.12) ===
+      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v7.13) ===
       safeBind("btn-view-tech", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-tech", "tech-heading");
@@ -7115,7 +7357,7 @@
         announce(msg);
       });
 
-      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v7.12) ===
+      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v7.13) ===
       safeBind("btn-quick-play", "click", function () {
         elMode.value = "historical";
         updateModeAndSubEraUI();
@@ -7242,7 +7484,7 @@
 
 
 
-      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v7.12) ===
+      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v7.13) ===
       var SHORTCUTS_KEY = "th_single_key_enabled_v70";
       window.__singleKeyShortcutsEnabled = safeStorageGet(SHORTCUTS_KEY, "1") !== "0";
 
@@ -7265,7 +7507,7 @@
 
 
 
-      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v7.12) ===
+      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v7.13) ===
       var LEARNING_HISTORY_KEY = "th_learning_history_v79";
 
       var WORLD_GPS_COUNTRIES = [
@@ -7639,7 +7881,7 @@
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
-      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v7.12) ===
+      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v7.13) ===
       var wipeConfirmPending = false;
 
       function syncOfflineOnlyButton() {
@@ -7688,7 +7930,7 @@
         try {
           var backupPayload = {
             app: "THAI HISTORY - LIFE THROUGH TIME",
-            version: "7.12",
+            version: "7.13",
             exportedAt: new Date().toISOString(),
             autoSave: safeJsonParse(safeStorageGet(AUTOSAVE_KEY, "null"), null),
             legacy: safeJsonParse(safeStorageGet(LEGACY_KEY, "[]"), []),
@@ -8546,7 +8788,7 @@
         announce("พบปะบุคคลสำคัญทางประวัติศาสตร์: " + enc.name + " กดปัดอ่านถ้อยคำจริงตามหลักฐานและเลือกคำตอบด้านล่างได้เลยครับ");
       });
 
-      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v7.12) ===
+      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v7.13) ===
       safeBind("btn-view-society", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-society", "society-heading");
@@ -8640,7 +8882,7 @@
         runSocietyExpansionAction("btn-era-regions", "regions", { wisdom: 10, bond: 8, label: "+10 ปัญญา, +8 ความสัมพันธ์" }, "fest");
       });
 
-      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v7.12) ===
+      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v7.13) ===
       var FRONT_LOAD_STAGE_BTNS = [
         "btn-npc-talk", "btn-npc-help", "btn-npc-specialist",
         "btn-cultural-craft", "btn-fate-dice",
@@ -8743,7 +8985,7 @@
         } catch (e) {}
       });
 
-      // === Global Stability & Silent Auto-Recovery Guard (v7.12) ===
+      // === Global Stability & Silent Auto-Recovery Guard (v7.13) ===
       var guardBanner = document.getElementById("runtime-guard-banner");
       var guardMsg = document.getElementById("guard-message");
       var lastGuardTime = 0;
@@ -8850,7 +9092,7 @@
       });
 
       window.ThaiHistoryGuard = {
-        version: "7.12",
+        version: "7.13",
         lastErrors: guardErrorLog,
         sanitizeGameState: sanitizeGameState,
         triggerAutoRecovery: triggerAutoRecovery,
