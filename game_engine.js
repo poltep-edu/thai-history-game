@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v9.0 Modular Core Engine) */
+/* THAI HISTORY – LIFE THROUGH TIME (v10.1 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: "9.0",
+        devVersion: "10.1",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -6973,7 +6973,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "สถาปัตยกรรมโมดูลาร์ v9.0 (แยก 5 ไฟล์โหลดขนาน) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "สถาปัตยกรรมโมดูลาร์ v10.1 (แยก 5 ไฟล์โหลดขนาน) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -7293,4 +7293,968 @@
       safeBind("btn-minigames-back", "click", function () {
         showScreen("screen-start", "start-heading");
       });
+    
+      // =========================================================================
+      // v10.0 UPGRADE:
+      // 1. LIVE COUNTDOWN & GLOBAL BROADCAST BANNER (3/5/10s + Cancel + VoiceOver)
+      // 2. EPIC INTERACTIVE 12-COUNTRY GPS TIME-TRAVEL VOYAGE SIMULATOR
+      // 3. 4TH MINI-GAME (WORLD MYSTERY DASH) + RANK TITLES + PLAY EVENT ROULETTE
+      // =========================================================================
+
+      var V10_APP_VERSION = "10.1";
+      var countdownTimerId = null;
+
+      function showGlobalBroadcast(message, showCancelBtn) {
+        var banner = document.getElementById("global-broadcast-banner");
+        var txt = document.getElementById("global-broadcast-text");
+        var cancelBtn = document.getElementById("btn-cancel-countdown");
+        if (txt) txt.textContent = message;
+        if (cancelBtn) cancelBtn.classList.toggle("hidden", !showCancelBtn);
+        if (banner) banner.classList.remove("hidden");
+      }
+
+      function hideGlobalBroadcast() {
+        var banner = document.getElementById("global-broadcast-banner");
+        if (banner) banner.classList.add("hidden");
+      }
+
+      function cancelActiveCountdown(silent) {
+        if (countdownTimerId) {
+          clearInterval(countdownTimerId);
+          countdownTimerId = null;
+        }
+        hideGlobalBroadcast();
+        if (!silent) announce("ยกเลิกการนับถอยหลังแล้วครับ");
+      }
+
+      function startAdminCountdown(actionLabel, seconds, onComplete) {
+        cancelActiveCountdown(true);
+        var rem = parseInt(seconds, 10) || 10;
+        var msg0 = "แจ้งเตือนจากผู้ดูแลระบบ: " + actionLabel + " ในอีก " + rem + " วินาที";
+        showGlobalBroadcast(msg0, true);
+        announce(msg0);
+        try { AudioEngine.playCue("choice"); } catch (e) {}
+
+        countdownTimerId = setInterval(function () {
+          rem -= 1;
+          if (rem > 0) {
+            var msg = "แจ้งเตือนจากผู้ดูแลระบบ: " + actionLabel + " ในอีก " + rem + " วินาที";
+            showGlobalBroadcast(msg, true);
+            if (rem === 5 || rem <= 3) {
+              announce("เหลืออีก " + rem + " วินาที");
+              try { AudioEngine.playCue("choice"); } catch (e) {}
+            }
+          } else {
+            clearInterval(countdownTimerId);
+            countdownTimerId = null;
+            showGlobalBroadcast("กำลังดำเนินการ: " + actionLabel + "...", false);
+            try { AudioEngine.playCue("win"); } catch (e) {}
+            if (typeof onComplete === "function") onComplete();
+          }
+        }, 1000);
+      }
+
+      safeBind("btn-cancel-countdown", "click", function () {
+        cancelActiveCountdown(false);
+        var st = document.getElementById("admin-ops-status");
+        if (st) st.textContent = "ยกเลิกคำสั่งนับถอยหลังเรียบร้อยแล้วครับ";
+      });
+      safeBind("btn-dismiss-broadcast", "click", function () {
+        hideGlobalBroadcast();
+      });
+
+      // Auto-announce new version update to ALL players on first load of v10.0
+      try {
+        var seenVer = localStorage.getItem("th_history_seen_version_v10");
+        if (seenVer !== V10_APP_VERSION) {
+          localStorage.setItem("th_history_seen_version_v10", V10_APP_VERSION);
+          showGlobalBroadcast("แจ้งเตือนอัปเดตเกมเวอร์ชัน 10.1: ผู้ดูแลระบบล้างแคชเก่าและเพิ่มโหมดออกเดินทางข้ามยุค 12 ประเทศพร้อมยานพาหนะประจำยุคแล้วครับ กดรับทราบเพื่อปิดแถบนี้", false);
+        }
+      } catch (e) {}
+
+      // Override Admin Restart & Clear Junk buttons to use real live countdown
+      function rebindClean(id, handler) {
+        var el = document.getElementById(id);
+        if (!el || !el.parentNode) return;
+        var clone = el.cloneNode(true);
+        el.parentNode.replaceChild(clone, el);
+        clone.addEventListener("click", handler);
+      }
+
+      function getSelectedCountdownSec() {
+        var sel = document.getElementById("select-admin-countdown");
+        return sel ? (parseInt(sel.value, 10) || 10) : 10;
+      }
+
+      rebindClean("btn-admin-restart-game", function () {
+        var sec = getSelectedCountdownSec();
+        var st = document.getElementById("admin-ops-status");
+        if (st) st.textContent = "เริ่มนับถอยหลัง " + sec + " วินาทีเพื่อรีสตาร์ทเกมกลับหน้าหลัก...";
+        startAdminCountdown("เกมกำลังจะรีสตาร์ทระบบใหม่กลับหน้าหลัก", sec, function () {
+          hideGlobalBroadcast();
+          restartCurrentGameClean(true);
+        });
+      });
+
+      rebindClean("btn-admin-clear-junk", function () {
+        var sec = getSelectedCountdownSec();
+        var st = document.getElementById("admin-ops-status");
+        if (st) st.textContent = "เริ่มนับถอยหลัง " + sec + " วินาทีเพื่อล้างแคชและข้อมูลขยะระบบ...";
+        startAdminCountdown("ระบบกำลังจะล้างแคชและข้อมูลขยะเพื่อเพิ่มความเร็ว", sec, function () {
+          hideGlobalBroadcast();
+          clearCacheAndJunkOnly();
+        });
+      });
+
+      // =========================================================================
+      // 2. EPIC 12-COUNTRY GPS TIME-TRAVEL VOYAGE ENGINE
+      // =========================================================================
+      var PASSPORT_KEY = "th_world_passport_v10";
+
+      var ERA_VEHICLES = {
+        "ayutthaya": {
+          eraName: "ยุคสุโขทัยและอยุธยา",
+          seaVehicle: "เรือสำเภาหัวแดงกางใบรับลมมรสุม",
+          landVehicle: "ขบวนช้างศึกและเกวียนคาราวาน",
+          speedFactor: 180,
+          timeUnit: "วัน",
+          sfx: "water",
+          soundDesc: "เสียงใบเรือไม้สะบัดลมมรสุม เสียงคลื่นกระทบกราบเรือ และเสียงกลองให้จังหวะฝีพาย"
+        },
+        "early-rat": {
+          eraName: "ยุครัตนโกสินทร์ตอนต้น (ร.1 ถึง ร.3)",
+          seaVehicle: "เรือสำเภาหลวงและเรือกำปั่นใบ",
+          landVehicle: "เรือแจวข้ามลำน้ำและขบวนม้าเร็ว",
+          speedFactor: 110,
+          timeUnit: "วัน",
+          sfx: "water",
+          soundDesc: "เสียงไม้กรรเชียงกระทบน้ำ เสียงพ่อค้าดีดลูกคิดไม้ และเสียงนกนางนวลเหนืออ่าวไทย"
+        },
+        "reform": {
+          eraName: "ยุคปฏิรูปสยาม (ร.4 ถึง ร.5)",
+          seaVehicle: "เรือกลไฟเดินสมุทรรุ่นใหม่",
+          landVehicle: "รถไฟหลวงหัวรถจักรไอน้ำ",
+          speedFactor: 35,
+          timeUnit: "วัน",
+          sfx: "market",
+          soundDesc: "เสียงหวูดไอน้ำดังยาว เสียงเครื่องจักรเหล็กหมุนเป็นจังหวะ และเสียงระฆังสถานี"
+        },
+        "modern-mid": {
+          eraName: "ยุคพัฒนาประเทศ (พ.ศ. 2475 ถึง 2530)",
+          seaVehicle: "เครื่องบินใบพัดรุ่นบุกเบิก",
+          landVehicle: "รถไฟด่วนดีเซลราง",
+          speedFactor: 2.5,
+          timeUnit: "ชั่วโมง",
+          sfx: "choice",
+          soundDesc: "เสียงใบพัดเครื่องบินคำรามทุ้ม เสียงประกาศวิทยุการบิน และเสียงลมปะทะปีกเครื่องบิน"
+        },
+        "present": {
+          eraName: "ยุคปัจจุบัน (พ.ศ. 2569)",
+          seaVehicle: "เครื่องบินเจ็ตความเร็วสูง",
+          landVehicle: "รถไฟความเร็วสูงและเครื่องบินโดยสาร",
+          speedFactor: 1,
+          timeUnit: "ชั่วโมง",
+          sfx: "choice",
+          soundDesc: "เสียงเครื่องยนต์เจ็ตเร่งทะยานขึ้นฟ้า เสียงกัปตันประกาศต้อนรับ และเสียงสัญญาณรัดเข็มขัด"
+        }
+      };
+
+      var COUNTRY_VOYAGE_DATA = {
+        "thailand": {
+          mode: "land", km: 680, hoursNow: 1.5,
+          souvenir: "ผ้าไหมทอมือลายโบราณและขันลงหิน",
+          transitAncient: ["ลุ่มน้ำเจ้าพระยา เมืองกรุงเก่าอยุธยา", "เมืองนครสวรรค์ ปากน้ำโพ", "เมืองสุโขทัยและลำปาง"],
+          transitModern: ["น่านฟ้าพระนครศรีอยุธยาและลพบุรี", "น่านฟ้าพิษณุโลกและสุโขทัย", "เทือกเขาภาคเหนือสู่จุดหมาย"],
+          event: {
+            text: "กลางทางเจอตลาดน้ำท้องถิ่นจัดงานบุญใหญ่ ชาวบ้านชวนแวะชิมขนมพื้นบ้านและฟังหมอลำกับปี่พาทย์",
+            a: { label: "แวะร่วมวงฟังดนตรีพื้นบ้านและจดบันทึกภูมิปัญญา", pts: 25, msg: "คุณได้เรื่องเล่าประวัติศาสตร์ท้องถิ่นสุดหายากและขนมติดมือกลับไปฝากเพื่อน (+25 คะแนนนักสำรวจ)" },
+            b: { label: "ช่วยพ่อค้าจัดของลงเรือแล้วรีบออกเดินทางต่อ", pts: 20, msg: "พ่อค้าประทับใจมาก มอบแผนที่เส้นทางลัดให้เดินทางถึงไวกว่าเดิม (+20 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "มรดกวัฒนธรรมไทยใดที่ได้รับการขึ้นทะเบียนจาก UNESCO ใน พ.ศ. 2566?", opts: ["ประเพณีสงกรานต์ในประเทศไทย", "การแข่งรถสูตรหนึ่ง"], ans: 0, exp: "ประเพณีสงกรานต์ในประเทศไทยได้รับการขึ้นทะเบียนมรดกทางวัฒนธรรมที่จับต้องไม่ได้ในปี 2566 ครับ" }
+        },
+        "china": {
+          mode: "sea", km: 3300, hoursNow: 4.5,
+          souvenir: "ใบชาอู่หลงชั้นดีและเครื่องถ้วยลายคราม",
+          transitAncient: ["อ่าวไทยและชายฝั่งกัมพูชา", "ทะเลจีนใต้ ผ่านชายฝั่งเวียดนามและเกาะไหหลำ", "ช่องแคบไต้หวันมุ่งสู่ท่าเรือกว่างโจวและปักกิ่ง"],
+          transitModern: ["น่านฟ้า สปป.ลาว และเมืองหลวงพระบาง", "น่านฟ้าเวียดนามตอนเหนือและมณฑลยูนนาน", "น่านฟ้าฉงชิ่งและซีอานมุ่งสู่ปักกิ่ง"],
+          event: {
+            text: "กลางทะเลจีนใต้เกิดลมพัดแรงและคลื่นสูง กัปตันขอให้คุณช่วยฟังทิศทางลมและตัดสินใจเส้นทาง",
+            a: { label: "ลดใบเรือและหลบเข้าอ่าวใกล้เกาะไหหลำรอพายุสงบ", pts: 25, msg: "ปลอดภัยไร้รอยขีดข่วน แถมได้แลกเปลี่ยนใบชากับชาวประมงท้องถิ่น (+25 คะแนนนักสำรวจ)" },
+            b: { label: "อาศัยแรงลมส่งแล่นอ้อมขอบพายุด้วยความกล้าหาญ", pts: 30, msg: "ถึงเมืองท่าจีนเร็วกว่ากำหนด 3 วัน กัปตันยกย่องคุณเป็นต้นหนยอดเยี่ยม (+30 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "สมัยรัชกาลที่ 3 การค้าสำเภากับจีนช่วยสร้างทรัพย์สินสำคัญใดไว้กอบกู้วิกฤตในอนาคต?", opts: ["เงินถุงแดง", "เหรียญบิตคอยน์"], ans: 0, exp: "กำไรจากการค้าสำเภาหลวงสมัย ร.3 คือเงินถุงแดง ที่ต่อมาช่วยแก้ปัญหาวิกฤต ร.ศ. 112 ครับ" }
+        },
+        "india": {
+          mode: "sea", km: 2900, hoursNow: 4,
+          souvenir: "ผ้าไหมทอสีทองและเครื่องเทศกระวาน",
+          transitAncient: ["เมืองท่ามะริดและทะเลอันดามัน (เมียนมา)", "อ่าวเบงกอลอันกว้างใหญ่", "ชายฝั่งโกลกาตาและลุ่มน้ำคงคามุ่งสู่เดลี"],
+          transitModern: ["น่านฟ้าเมียนมาและสามเหลี่ยมปากแม่น้ำอิรวดี", "น่านฟ้าบังกลาเทศและอ่าวเบงกอล", "น่านฟ้าเมืองพาราณสีและพุทธคยามุ่งสู่นิวเดลี"],
+          event: {
+            text: "ระหว่างผ่านอ่าวเบงกอล คาราวานพ่อค้าเครื่องเทศขอแลกเปลี่ยนแผนที่เดินเรือกับบันทึกสมุนไพรจากสยาม",
+            a: { label: "แลกเปลี่ยนความรู้สมุนไพรและเรียนรู้ภาษาบาลีเบื้องต้น", pts: 25, msg: "คุณเข้าใจรากศัพท์ไทยที่ยืมมาจากบาลีสันสกฤตเพิ่มขึ้นอีกเพียบ (+25 คะแนนนักสำรวจ)" },
+            b: { label: "ขอซื้อเครื่องเทศหายากติดตัวไปเป็นของฝาก", pts: 20, msg: "กลิ่นกระวานและอบเชยหอมฟุ้งไปทั้งลำเรือ เพื่อนร่วมทางอารมณ์ดีตลอดทริป (+20 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "วรรณกรรมเรื่องรามเกียรติ์ของไทยได้รับแรงบันดาลใจจากมหากาพย์เรื่องใดของอินเดีย?", opts: ["รามายณะ", "สามก๊ก"], ans: 0, exp: "รามเกียรติ์ของไทยดัดแปลงและสืบสานจากมหากาพย์รามายณะของอินเดียครับ" }
+        },
+        "france": {
+          mode: "sea", km: 9400, hoursNow: 12,
+          souvenir: "นาฬิกาพกจำลองสมัยแวร์ซายส์และบันทึกทูตโกษาปาน",
+          transitAncient: ["ช่องแคบมะละกา (มาเลเซียและสิงคโปร์)", "มหาสมุทรอินเดียและแหลมกู๊ดโฮป (แอฟริกาใต้)", "มหาสมุทรแอตแลนติกเข้าสู่ท่าเรือแบรสต์ (ฝรั่งเศส)"],
+          transitModern: ["น่านฟ้าเมียนมา อ่าวเบงกอล และอินเดีย", "น่านฟ้าปากีสถาน ตะวันออกกลาง และตุรกี", "น่านฟ้าอิตาลีและเทือกเขาแอลป์มุ่งสู่ปารีส"],
+          event: {
+            text: "เมื่อผ่านแหลมกู๊ดโฮปหรือน่านฟ้าเทือกเขาแอลป์ อากาศแปรปรวนและคณะทูตต้องเตรียมคำกล่าวต้อนรับเป็นภาษาฝรั่งเศส",
+            a: { label: "ซ้อมคำทักทาย บงชูร์ และเล่าเรื่องสยามให้เพื่อนร่วมทางฟัง", pts: 30, msg: "ชาวฝรั่งเศสปรบมือต้อนรับอย่างอบอุ่นเหมือนครั้งโกษาปานเข้าเฝ้าพระเจ้าหลุยส์ที่ 14 (+30 คะแนนนักสำรวจ)" },
+            b: { label: "ตรวจเช็กของบรรณาการและกล้องดูดาวให้พร้อมก่อนถึงฝั่ง", pts: 25, msg: "ของสำคัญทุกชิ้นสมบูรณ์พร้อมสำหรับการแลกเปลี่ยนทางดาราศาสตร์ (+25 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "ราชทูตสยามท่านใดที่เดินทางไปเข้าเฝ้าพระเจ้าหลุยส์ที่ 14 ณ พระราชวังแวร์ซายส์ พ.ศ. 2229?", opts: ["ออกพระวิสุทธสุนทร (โกษาปาน)", "พระยาพิชัยดาบหัก"], ans: 0, exp: "ออกพระวิสุทธสุนทร หรือโกษาปาน เป็นราชทูตสยามผู้สร้างความประทับใจให้ราชสำนักฝรั่งเศสครับ" }
+        },
+        "uk": {
+          mode: "sea", km: 9500, hoursNow: 12.5,
+          souvenir: "เข็มทิศทองเหลืองลอนดอนและชาอังกฤษ",
+          transitAncient: ["ช่องแคบมะละกา (สิงคโปร์และมาเลเซีย)", "มหาสมุทรอินเดีย คลองสุเอซ หรืออ้อมแอฟริกาใต้", "ช่องแคบอังกฤษมุ่งสู่แม่น้ำเทมส์และลอนดอน"],
+          transitModern: ["น่านฟ้าเมียนมาและอินเดียตอนเหนือ", "น่านฟ้าคาซัคสถาน ยุโรปตะวันออก และเยอรมนี", "น่านฟ้าเนเธอร์แลนด์และทะเลเหนือลงจอดลอนดอน"],
+          event: {
+            text: "หมอกลงจัดเหนือช่องแคบอังกฤษจนมองไม่เห็นประภาคาร ต้องอาศัยการฟังเสียงแตรเรือและระฆังเตือนภัย",
+            a: { label: "ตั้งใจฟังเสียงแตรหมอกและช่วยบอกทิศทางให้กัปตัน", pts: 30, msg: "ประสาทหูที่เฉียบคมของคุณพาเรือเข้าเทียบท่าลอนดอนอย่างปลอดภัย (+30 คะแนนนักสำรวจ)" },
+            b: { label: "ชงชาร้อนแจกเพื่อนร่วมทางคลายหนาวระหว่างรอหมอกจาง", pts: 20, msg: "บรรยากาศบนเรืออบอุ่นและได้เพื่อนใหม่ชาวอังกฤษเพิ่มอีกหลายคน (+20 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "สนธิสัญญาเบาว์ริง พ.ศ. 2398 ที่สยามลงนามกับอังกฤษ เกิดขึ้นในสมัยรัชกาลใด?", opts: ["รัชกาลที่ 4", "รัชกาลที่ 1"], ans: 0, exp: "สนธิสัญญาเบาว์ริงลงนามในสมัยพระบาทสมเด็จพระจอมเกล้าเจ้าอยู่หัว (รัชกาลที่ 4) ครับ" }
+        },
+        "usa": {
+          mode: "sea", km: 14000, hoursNow: 18,
+          souvenir: "กระดานเขียนอักษรเบรลล์ที่ระลึกและแท่นพิมพ์จำลอง",
+          transitAncient: ["ทะเลจีนใต้และชายฝั่งฟิลิปปินส์", "มหาสมุทรแปซิฟิกอันกว้างใหญ่และหมู่เกาะฮาวาย", "ชายฝั่งแคลิฟอร์เนียข้ามทวีปสู่วอชิงตัน ดี.ซี."],
+          transitModern: ["น่านฟ้าเวียดนาม ไต้หวัน และญี่ปุ่น", "ข้ามมหาสมุทรแปซิฟิกตอนเหนือผ่านอะแลสกา", "น่านฟ้าแคนาดามุ่งสู่สหรัฐอเมริกา"],
+          event: {
+            text: "ระหว่างเดินทางข้ามมหาสมุทรแปซิฟิกอันยาวไกล คุณพบผู้โดยสารที่สนใจเรื่องโรงเรียนสอนคนตาบอดแห่งแรกในไทย",
+            a: { label: "เล่าเรื่องมิสเจเนวีฟ คอล์ฟิลด์ ที่ก่อตั้งโรงเรียนสอนคนตาบอดกรุงเทพ พ.ศ. 2482", pts: 30, msg: "ทุกคนซาบซึ้งใจมากและยกย่องมิตรภาพด้านการศึกษาไทยกับอเมริกา (+30 คะแนนนักสำรวจ)" },
+            b: { label: "สาธิตการเล่นเกมประวัติศาสตร์ด้วยเสียงและ VoiceOver ให้เพื่อนดู", pts: 25, msg: "เพื่อนต่างชาติตื่นตาตื่นใจและขอลิงก์เกมไปลองเล่นด้วย (+25 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "สตรีตาบอดชาวอเมริกันท่านใดที่เป็นผู้ก่อตั้งโรงเรียนสอนคนตาบอดกรุงเทพเมื่อ พ.ศ. 2482?", opts: ["มิสเจเนวีฟ คอล์ฟิลด์", "เฮเลน เคลเลอร์"], ans: 0, exp: "มิสเจเนวีฟ คอล์ฟิลด์ เดินทางมาไทยและก่อตั้งโรงเรียนสอนคนตาบอดกรุงเทพในปี พ.ศ. 2482 ครับ" }
+        },
+        "japan": {
+          mode: "sea", km: 4600, hoursNow: 6,
+          souvenir: "พัดกระดาษเกียวโตและโมเดลบล็อกนำทางคนตาบอด (Tenji Block)",
+          transitAncient: ["อ่าวไทยและชายฝั่งเวียดนาม", "ทะเลจีนใต้ผ่านเกาะไต้หวัน", "หมู่เกาะริวกิวและนางาซากิสู่โตเกียว"],
+          transitModern: ["น่านฟ้า สปป.ลาว และเวียดนามตอนกลาง", "น่านฟ้าทะเลจีนใต้และไต้หวัน", "น่านฟ้าโอกินาวาและโอซากามุ่งสู่โตเกียว"],
+          event: {
+            text: "ใกล้ถึงญี่ปุ่น เสียงประกาศสถานีรถไฟและสัญญาณเสียงนกร้องสำหรับคนตาบอดดังชัดเจนมาก",
+            a: { label: "ทดลองเดินตามพื้นปุ่มนูนสีเหลืองและฟังเสียงนกร้องบอกทางข้ามถนน", pts: 30, msg: "คุณได้ไอเดียการออกแบบเมืองที่เข้าถึงได้สำหรับทุกคนกลับไปพัฒนาสังคมไทย (+30 คะแนนนักสำรวจ)" },
+            b: { label: "แวะพูดคุยเรื่องหมู่บ้านญี่ปุ่นสมัยกรุงศรีอยุธยากับไกด์ท้องถิ่น", pts: 25, msg: "ไกด์เล่าเรื่องออกญาเสนาภิมุขให้ฟังอย่างออกรสและแถมชาเขียวให้ฟรี (+25 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "พื้นปุ่มนูนสีเหลืองนำทางคนตาบอด (Tactile Paving / Tenji Block) มีต้นกำเนิดจากประเทศใด?", opts: ["ประเทศญี่ปุ่น", "ประเทศบราซิล"], ans: 0, exp: "คิดค้นโดยเซอิจิ มิยาเกะ ที่เมืองโอกายามะ ประเทศญี่ปุ่นในปี ค.ศ. 1965 ครับ" }
+        },
+        "portugal": {
+          mode: "sea", km: 10600, hoursNow: 14,
+          souvenir: "กระเบื้องเคลือบสีน้ำเงินและตำรับขนมฝอยทองโบราณ",
+          transitAncient: ["ช่องแคบมะละกาและเมืองกัว (อินเดีย)", "มหาสมุทรอินเดียและอ้อมแหลมกู๊ดโฮป (แอฟริกาใต้)", "มหาสมุทรแอตแลนติกเข้าสู่ท่าเรือลิสบอน (โปรตุเกส)"],
+          transitModern: ["น่านฟ้าเมียนมา อินเดีย และทะเลอาหรับ", "น่านฟ้าตะวันออกกลาง ทะเลเมดิเตอร์เรเนียน และอิตาลี", "น่านฟ้าสเปนสู่กรุงลิสบอน (โปรตุเกส)"],
+          event: {
+            text: "พ่อครัวบนเรือชวนทดลองทำขนมหวานจากไข่แดงกับน้ำเชื่อมระหว่างรอเทียบท่าลิสบอน",
+            a: { label: "ช่วยโรยเส้นไข่แดงลงน้ำเชื่อมเดือดจนได้ฝอยทองหอมหวาน", pts: 30, msg: "ทุกคนติดใจรสชาติมาก นี่แหละต้นกำเนิดขนมตระกูลทองที่เข้าสู่กรุงศรีอยุธยา (+30 คะแนนนักสำรวจ)" },
+            b: { label: "จดบันทึกปี พ.ศ. 2054 ที่โปรตุเกสเข้ามาเป็นชาติตะวันตกชาติแรกในอยุธยา", pts: 25, msg: "บันทึกประวัติศาสตร์ครบถ้วนแม่นยำพร้อมเอาไปตอบคำถามในห้องเรียน (+25 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "ชาติตะวันตกชาติแรกที่เข้ามาเจริญสัมพันธไมตรีกับกรุงศรีอยุธยา (พ.ศ. 2054) คือชาติใด?", opts: ["โปรตุเกส", "สวีเดน"], ans: 0, exp: "โปรตุเกสส่งทูตเข้ามาสมัยสมเด็จพระรามาธิบดีที่ 2 ใน พ.ศ. 2054 ครับ" }
+        },
+        "myanmar": {
+          mode: "land", km: 600, hoursNow: 1.2,
+          souvenir: "แป้งทานาคาหอมเย็นและกระดิ่งลมทองเหลือง",
+          transitAncient: ["ด่านเจดีย์สามองค์ (กาญจนบุรี)", "เทือกเขาตะนาวศรีและเมืองเมาะตะมะ", "ลุ่มน้ำอิรวดีสู่ย่างกุ้งและเนปิดอว์"],
+          transitModern: ["น่านฟ้าจังหวัดกาญจนบุรีและตาก", "น่านฟ้าอ่าวเมาะตะมะ (ทะเลอันดามัน)", "ลงจอดท่าอากาศยานย่างกุ้ง (เมียนมา)"],
+          event: {
+            text: "ระหว่างข้ามแนวเทือกเขาตะนาวศรี อากาศเย็นสบาย มีชาวบ้านนำแป้งทานาคามาทักทายอย่างเป็นมิตร",
+            a: { label: "ลองทาแป้งทานาคาที่แก้มและเรียนรู้คำทักทาย มิงกะลาบา", pts: 25, msg: "ชาวบ้านยิ้มกว้างและเล่าเรื่องความคล้ายคลึงของพุทธศาสนาเถรวาทไทยกับเมียนมา (+25 คะแนนนักสำรวจ)" },
+            b: { label: "แวะฟังเสียงกระดิ่งลมและชมงานแกะสลักไม้ริมทาง", pts: 20, msg: "เสียงกระดิ่งลมใสกังวานช่วยเติมพลังให้การเดินทางสนุกขึ้นมาก (+20 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "พระมหาเจดีย์ทองคำคู่บ้านคู่เมืองที่สำคัญที่สุดแห่งหนึ่งของเมียนมาคือที่ใด?", opts: ["พระมหาธาตุเจดีย์ชเวดากอง", "หอไอเฟล"], ans: 0, exp: "พระมหาธาตุเจดีย์ชเวดากอง ณ เมืองย่างกุ้ง เป็นศาสนสถานสำคัญคู่บ้านคู่เมืองเมียนมาครับ" }
+        },
+        "laos": {
+          mode: "land", km: 520, hoursNow: 1.1,
+          souvenir: "ผ้าซิ่นทอมือลายนาคและแคนไม้ไผ่",
+          transitAncient: ["ดงพญาเย็นสู่เมืองนครราชสีมา", "ที่ราบสูงโคราชและเมืองอุดรธานี", "ข้ามแม่น้ำโขงที่หนองคายสู่เวียงจันทน์"],
+          transitModern: ["น่านฟ้าสระบุรีและนครราชสีมา", "น่านฟ้าขอนแก่นและอุดรธานี", "ข้ามสะพานมิตรภาพไทย-ลาว สู่นครหลวงเวียงจันทน์"],
+          event: {
+            text: "ริมฝั่งแม่น้ำโขงยามเย็นมีเสียงแคนดังแว่วมาพร้อมกลิ่นข้าวเหนียวนึ่งใหม่ ๆ",
+            a: { label: "ร่วมวงฟังเสียงแคนและแลกเปลี่ยนคำภาษาไทยกับภาษาลาว", pts: 25, msg: "คุยกันรู้เรื่องแทบทุกคำ สมกับเป็นประเทศบ้านพี่เมืองน้องลุ่มน้ำโขง (+25 คะแนนนักสำรวจ)" },
+            b: { label: "ช่วยชาวบ้านเตรียมดอกไม้ธูปเทียนสำหรับตักบาตรข้าวเหนียวตอนเช้า", pts: 25, msg: "ได้รับคำอวยพรผูกข้อมือรับขวัญอย่างอบอุ่นใจ (+25 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "เครื่องดนตรีพื้นบ้านสำคัญที่สะท้อนวัฒนธรรมร่วมระหว่าง สปป.ลาว และภาคอีสานของไทยคือข้อใด?", opts: ["แคน", "ไวโอลิน"], ans: 0, exp: "แคนเป็นเครื่องดนตรีพื้นบ้านสำคัญของลุ่มน้ำโขงและได้รับการขึ้นทะเบียนจาก UNESCO ด้วยครับ" }
+        },
+        "cambodia": {
+          mode: "land", km: 530, hoursNow: 1.1,
+          souvenir: "ผ้าไหมเขมรทอมือและแบบจำลองปราสาทหิน",
+          transitAncient: ["ทุ่งราบภาคตะวันออกและเมืองปราจีนบุรี", "ด่านชายแดนอรัญประเทศ (สระแก้ว)", "ทุ่งราบเมืองพระตะบองและเสียมราฐสู่พนมเปญ"],
+          transitModern: ["น่านฟ้าฉะเชิงเทราและสระแก้ว", "น่านฟ้าทะเลสาบเขมร (โตนเลสาบ)", "ลงจอดกรุงพนมเปญและเมืองเสียมราฐ"],
+          event: {
+            text: "ใกล้แนวปราสาทหินทรายโบราณ สายลมพัดผ่านระเบียงคดเกิดเสียงสะท้อนกังวานน่าทึ่ง",
+            a: { label: "สำรวจสถาปัตยกรรมศิลาแลงและเทียบกับปราสาทหินพิมายของไทย", pts: 25, msg: "คุณเห็นความเชื่อมโยงทางศิลปะอุษาคเนย์ชัดเจนขึ้นมาก (+25 คะแนนนักสำรวจ)" },
+            b: { label: "สนทนาเรื่องมิตรภาพอาเซียนและการค้าชายแดนอย่างสันติ", pts: 25, msg: "ได้มุมมองการอยู่ร่วมกันอย่างสร้างสรรค์ระหว่างเพื่อนบ้านอาเซียน (+25 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "ศาสนสถานหินทรายขนาดใหญ่ที่เป็นมรดกโลกและสัญลักษณ์สำคัญของกัมพูชาคือข้อใด?", opts: ["ปราสาทนครวัด", "โคลอสเซียม"], ans: 0, exp: "ปราสาทนครวัดในจังหวัดเสียมราฐเป็นมรดกโลกที่สำคัญของกัมพูชาและภูมิภาคเอเชียตะวันออกเฉียงใต้ครับ" }
+        },
+        "vietnam": {
+          mode: "land", km: 990, hoursNow: 1.8,
+          souvenir: "กาแฟดริปเวียดนามและหมวกงอบใบลาน (น้อนหล่า)",
+          transitAncient: ["ข้ามภาคอีสานของไทยสู่มุกดาหาร", "ข้ามแม่น้ำโขงผ่านแขวงสะหวันนะเขต (สปป.ลาว)", "ข้ามเทือกเขาอันนัมเข้าสู่เมืองเว้และฮานอย (เวียดนาม)"],
+          transitModern: ["น่านฟ้าภาคตะวันออกเฉียงเหนือของไทย", "น่านฟ้า สปป.ลาว และเทือกเขาอันนัม", "ลงจอดกรุงฮานอยและอ่าวฮาลอง (เวียดนาม)"],
+          event: {
+            text: "ระหว่างผ่านเทือกเขาอันนัมเข้าสู่เมืองเว้ มีร้านเฝอร้อน ๆ และเสียงพิณสายเดี่ยวเวียดนามบรรเลงอยู่ริมทาง",
+            a: { label: "แวะชิมเฝอร้อนและฟังเสียงพิณสายเดี่ยว (ด่านเบ่า)", pts: 25, msg: "เสียงพิณสายเดี่ยวไพเราะเกินคาด และเฝอร้อนช่วยคลายเหนื่อยได้ทันที (+25 คะแนนนักสำรวจ)" },
+            b: { label: "คุยกับนักเรียนเวียดนามเรื่องความร่วมมืออาเซียนยุค 2569", pts: 25, msg: "ได้แลกเปลี่ยนวัฒนธรรมและฝึกพูดคำว่า ซินจ่าว อย่างคล่องแคล่ว (+25 คะแนนนักสำรวจ)" }
+          },
+          quiz: { q: "ชุดประจำชาติอันเป็นเอกลักษณ์ของประเทศเวียดนามมีชื่อเรียกว่าอะไร?", opts: ["อ่าวหญ่าย", "กิโมโน"], ans: 0, exp: "ชุดอ่าวหญ่าย (Ao Dai) เป็นชุดประจำชาติที่มีเอกลักษณ์สวยงามของประเทศเวียดนามครับ" }
+        }
+      };
+
+      function getPassportState() {
+        var raw = safeJsonParse(safeStorageGet(PASSPORT_KEY, "{}"), {});
+        if (!raw || typeof raw !== "object") raw = {};
+        if (!Array.isArray(raw.stamped)) raw.stamped = [];
+        if (!Array.isArray(raw.souvenirs)) raw.souvenirs = [];
+        if (typeof raw.points !== "number") raw.points = 0;
+        return raw;
+      }
+
+      function savePassportState(p) {
+        safeStorageSet(PASSPORT_KEY, JSON.stringify(p));
+      }
+
+      function renderPassportHeader() {
+        var p = getPassportState();
+        var el = document.getElementById("gps-passport-status");
+        if (el) {
+          el.textContent = "สมุดพาสปอร์ตนักสำรวจโลก: " + p.stamped.length + "/12 ประเทศ | คะแนนนักสำรวจ: " + p.points + " | ของฝากที่สะสม: " + p.souvenirs.length + " ชิ้น";
+        }
+      }
+
+      var activeVoyage = null;
+
+      function formatEraTravelTime(vData, eraObj) {
+        if (eraObj.timeUnit === "ชั่วโมง") {
+          var hrs = Math.max(1, Math.round(vData.hoursNow * eraObj.speedFactor * 10) / 10);
+          return "ประมาณ " + hrs + " ชั่วโมง";
+        }
+        var days = Math.max(3, Math.round((vData.km / 1000) * (eraObj.speedFactor / 10)));
+        if (days >= 60) {
+          return "ประมาณ " + Math.round(days / 30) + " เดือน (" + days + " วัน)";
+        }
+        return "ประมาณ " + days + " วัน";
+      }
+
+      function renderVoyageStep() {
+        if (!activeVoyage) return;
+        var c = activeVoyage.country;
+        var v = activeVoyage.vData;
+        var era = activeVoyage.era;
+        var vehicle = (v.mode === "sea") ? era.seaVehicle : era.landVehicle;
+        var transits = (activeVoyage.eraKey === "present" || activeVoyage.eraKey === "modern-mid") ? v.transitModern : v.transitAncient;
+        var durationTxt = formatEraTravelTime(v, era);
+
+        var box = document.getElementById("gps-voyage-box");
+        var titleEl = document.getElementById("voyage-title");
+        var metaEl = document.getElementById("voyage-meta");
+        var narrEl = document.getElementById("voyage-narration");
+        var chRow = document.getElementById("voyage-choices-row");
+        var btnA = document.getElementById("btn-voyage-choice-a");
+        var btnB = document.getElementById("btn-voyage-choice-b");
+        var outEl = document.getElementById("voyage-outcome");
+        var nextBtn = document.getElementById("btn-voyage-next");
+        var quizBox = document.getElementById("gps-bonus-quiz-box");
+
+        if (box) box.classList.remove("hidden");
+        if (metaEl) metaEl.textContent = "ยุค: " + era.eraName + " | ยานพาหนะ: " + vehicle + " | ระยะทาง: " + v.km + " กม. | ใช้เวลา: " + durationTxt;
+
+        if (activeVoyage.step === 1) {
+          if (titleEl) titleEl.textContent = "ช่วงที่ 1/3: ออกเดินทางจากกรุงเทพฯ มุ่งหน้าสู่ " + c.name;
+          var txt1 = "คุณขึ้น" + vehicle + " ออกเดินทางแล้ว! " + era.soundDesc + " ตอนนี้ GPS กำลังนำทางผ่าน: " + transits[0] + " และกำลังมุ่งหน้าต่อไปยัง " + transits[1];
+          if (narrEl) narrEl.textContent = txt1;
+          if (chRow) chRow.classList.add("hidden");
+          if (outEl) outEl.textContent = "";
+          if (quizBox) quizBox.classList.add("hidden");
+          if (nextBtn) {
+            nextBtn.textContent = "เดินทางต่อไปยังจุดผ่านแดนที่ 2";
+            nextBtn.classList.remove("hidden");
+          }
+          try { AudioEngine.playCue(era.sfx || "choice"); } catch (e) {}
+          announce(txt1);
+        } else if (activeVoyage.step === 2) {
+          if (titleEl) titleEl.textContent = "ช่วงที่ 2/3: เหตุการณ์กลางทางบริเวณ " + transits[1];
+          var txt2 = "GPS รายงานพิกัดปัจจุบัน: กำลังผ่าน " + transits[1] + " เพื่อเข้าสู่ " + transits[2] + " แต่เกิดเหตุการณ์กลางทาง! " + v.event.text;
+          if (narrEl) narrEl.textContent = txt2;
+          if (btnA) btnA.textContent = "1. " + v.event.a.label;
+          if (btnB) btnB.textContent = "2. " + v.event.b.label;
+          if (chRow) chRow.classList.remove("hidden");
+          if (outEl) outEl.textContent = "";
+          if (nextBtn) nextBtn.classList.add("hidden");
+          try { AudioEngine.playCue("choice"); } catch (e) {}
+          announce(txt2 + " เลือกการตัดสินใจ 1 หรือ 2 ได้เลยครับ");
+        } else if (activeVoyage.step === 3) {
+          if (titleEl) titleEl.textContent = "ช่วงที่ 3/3: เดินทางถึง " + c.name + " เรียบร้อยแล้ว!";
+          var txt3 = "ยินดีต้อนรับสู่ " + c.name + "! คุณเดินทางผ่าน " + transits.join(" -> ") + " ด้วย" + vehicle + " สำเร็จแล้ว ได้รับตราประทับพาสปอร์ตและของฝาก: " + v.souvenir;
+          if (narrEl) narrEl.textContent = txt3;
+          if (chRow) chRow.classList.add("hidden");
+          if (nextBtn) nextBtn.classList.add("hidden");
+
+          // Stamp passport & souvenir
+          var p = getPassportState();
+          var isNew = p.stamped.indexOf(c.id) === -1;
+          if (isNew) {
+            p.stamped.push(c.id);
+            p.points += 15;
+          }
+          if (p.souvenirs.indexOf(v.souvenir) === -1) {
+            p.souvenirs.push(v.souvenir);
+          }
+          savePassportState(p);
+          renderPassportHeader();
+
+          var souvEl = document.getElementById("gps-country-souvenir");
+          if (souvEl) souvEl.textContent = "ของฝากประจำประเทศที่คุณได้รับ: " + v.souvenir + (isNew ? " (ประทับตราประเทศใหม่! +15 คะแนน)" : " (เคยประทับตราแล้ว)");
+
+          // Show destination info panel & bonus quiz
+          showGpsCountry(c);
+          renderGpsBonusQuiz(v.quiz);
+          try { AudioEngine.playCue("win"); } catch (e) {}
+          announce(txt3 + " ด้านล่างมีคำถามโบนัส 1 ข้อและข้อมูลวัฒนธรรมของประเทศนี้ครับ");
+        }
+      }
+
+      var gpsQuizAnswered = false;
+      function renderGpsBonusQuiz(quizObj) {
+        gpsQuizAnswered = false;
+        var qBox = document.getElementById("gps-bonus-quiz-box");
+        var qEl = document.getElementById("gps-quiz-q");
+        var b0 = document.getElementById("btn-gps-quiz-0");
+        var b1 = document.getElementById("btn-gps-quiz-1");
+        var fb = document.getElementById("gps-quiz-fb");
+        if (!qBox || !quizObj) return;
+        qBox.classList.remove("hidden");
+        if (qEl) qEl.textContent = quizObj.q;
+        if (b0) b0.textContent = "ก. " + quizObj.opts[0];
+        if (b1) b1.textContent = "ข. " + quizObj.opts[1];
+        if (fb) fb.textContent = "";
+      }
+
+      function answerGpsBonusQuiz(idx) {
+        if (!activeVoyage || gpsQuizAnswered) return;
+        gpsQuizAnswered = true;
+        var q = activeVoyage.vData.quiz;
+        var fb = document.getElementById("gps-quiz-fb");
+        if (idx === q.ans) {
+          var p = getPassportState();
+          p.points += 20;
+          savePassportState(p);
+          renderPassportHeader();
+          try { AudioEngine.playCue("win"); } catch (e) {}
+          if (fb) fb.textContent = "ตอบถูก! รับโบนัส +20 คะแนนนักสำรวจ " + q.exp;
+          announce("ตอบถูก รับโบนัส 20 คะแนน " + q.exp);
+        } else {
+          try { AudioEngine.playCue("end"); } catch (e) {}
+          if (fb) fb.textContent = "ยังไม่ถูกครับ แต่ได้ความรู้เพิ่ม: " + q.exp;
+          announce("ยังไม่ถูกครับ " + q.exp);
+        }
+      }
+
+      safeBind("btn-gps-quiz-0", "click", function () { answerGpsBonusQuiz(0); });
+      safeBind("btn-gps-quiz-1", "click", function () { answerGpsBonusQuiz(1); });
+
+      function startCountryVoyage(countryObj) {
+        if (!countryObj) return;
+        var eraSel = document.getElementById("select-gps-era");
+        var eraKey = (eraSel && ERA_VEHICLES[eraSel.value]) ? eraSel.value : "present";
+        var vData = COUNTRY_VOYAGE_DATA[countryObj.id] || COUNTRY_VOYAGE_DATA["thailand"];
+        activeVoyage = {
+          country: countryObj,
+          vData: vData,
+          eraKey: eraKey,
+          era: ERA_VEHICLES[eraKey],
+          step: 1
+        };
+        var panel = document.getElementById("gps-country-panel");
+        if (panel) panel.classList.add("hidden");
+        renderVoyageStep();
+        var vbox = document.getElementById("gps-voyage-box");
+        if (vbox) { try { vbox.focus(); } catch (e) {} }
+      }
+
+      safeBind("btn-voyage-next", "click", function () {
+        if (!activeVoyage) return;
+        activeVoyage.step += 1;
+        renderVoyageStep();
+      });
+
+      function pickVoyageChoice(which) {
+        if (!activeVoyage || activeVoyage.step !== 2) return;
+        var opt = which === "a" ? activeVoyage.vData.event.a : activeVoyage.vData.event.b;
+        var p = getPassportState();
+        p.points += opt.pts;
+        savePassportState(p);
+        renderPassportHeader();
+
+        var chRow = document.getElementById("voyage-choices-row");
+        var outEl = document.getElementById("voyage-outcome");
+        var nextBtn = document.getElementById("btn-voyage-next");
+        if (chRow) chRow.classList.add("hidden");
+        if (outEl) outEl.textContent = opt.msg;
+        if (nextBtn) {
+          nextBtn.textContent = "เข้าเทียบท่าและลงจอดที่ " + activeVoyage.country.name;
+          nextBtn.classList.remove("hidden");
+        }
+        try { AudioEngine.playCue("win"); } catch (e) {}
+        announce(opt.msg + " กดปุ่มเข้าเทียบท่าเพื่อรับตราประทับพาสปอร์ตได้เลยครับ");
+      }
+
+      safeBind("btn-voyage-choice-a", "click", function () { pickVoyageChoice("a"); });
+      safeBind("btn-voyage-choice-b", "click", function () { pickVoyageChoice("b"); });
+
+      // Rebind GPS buttons so they launch the interactive voyage!
+      rebindClean("btn-gps-go", function () {
+        var sel = document.getElementById("select-gps-country");
+        var idx = sel ? parseInt(sel.value, 10) : 0;
+        startCountryVoyage(WORLD_GPS_COUNTRIES[idx] || WORLD_GPS_COUNTRIES[0]);
+      });
+
+      rebindClean("btn-gps-random", function () {
+        var rIdx = Math.floor(Math.random() * WORLD_GPS_COUNTRIES.length);
+        var sel = document.getElementById("select-gps-country");
+        if (sel) sel.value = String(rIdx);
+        startCountryVoyage(WORLD_GPS_COUNTRIES[rIdx]);
+      });
+
+      rebindClean("btn-gps-search", function () {
+        var inp = document.getElementById("input-gps-search");
+        var q = inp ? inp.value.trim().toLowerCase() : "";
+        if (!q) { announce("พิมพ์ชื่อประเทศที่อยากไปก่อนนะครับ เช่น จีน ฝรั่งเศส ญี่ปุ่น"); return; }
+        var foundIdx = -1;
+        for (var i = 0; i < WORLD_GPS_COUNTRIES.length; i++) {
+          var c = WORLD_GPS_COUNTRIES[i];
+          if ((c.name + " " + c.region + " " + c.thaiLink).toLowerCase().indexOf(q) !== -1) {
+            foundIdx = i; break;
+          }
+        }
+        if (foundIdx === -1) {
+          announce("ไม่พบประเทศที่ตรงกับคำว่า " + q + " ลองเลือกจากรายการ 12 ประเทศด้านบนได้เลยครับ");
+          return;
+        }
+        var sel = document.getElementById("select-gps-country");
+        if (sel) sel.value = String(foundIdx);
+        startCountryVoyage(WORLD_GPS_COUNTRIES[foundIdx]);
+      });
+
+      renderPassportHeader();
+
+      // =========================================================================
+      // 3. 4TH MINI-GAME: WORLD MYSTERY DASH + RANK TITLES
+      // =========================================================================
+      var MG_WORLD_BANK = [
+        { clue: "เสียงแคนพริ้วไหวริมแม่น้ำโขง ตักบาตรข้าวเหนียวตอนเช้า มีรากภาษาใกล้ชิดกับภาคอีสานของไทยมากที่สุด", opts: ["สปป.ลาว", "โปรตุเกส", "ญี่ปุ่น"], ans: 0, exp: "คือ สปป.ลาว ประเทศบ้านพี่เมืองน้องลุ่มน้ำโขงครับ" },
+        { clue: "ชาติตะวันตกชาติแรกที่เข้ามาอยุธยา พ.ศ. 2054 และถ่ายทอดตำรับขนมฝอยทอง ทองหยิบ ทองหยอด", opts: ["ฝรั่งเศส", "โปรตุเกส", "อังกฤษ"], ans: 1, exp: "คือประเทศโปรตุเกสครับ" },
+        { clue: "ต้นกำเนิดพื้นปุ่มนูนสีเหลืองนำทางคนตาบอด (Tenji Block) และมีหมู่บ้านในสมัยกรุงศรีอยุธยา", opts: ["จีน", "เวียดนาม", "ญี่ปุ่น"], ans: 2, exp: "คือประเทศญี่ปุ่นครับ" },
+        { clue: "พระราชวังแวร์ซายส์ที่ราชทูตโกษาปานเดินทางไปเข้าเฝ้าพระเจ้าหลุยส์ที่ 14 ในสมัยสมเด็จพระนารายณ์", opts: ["ฝรั่งเศส", "อินเดีย", "สหรัฐอเมริกา"], ans: 0, exp: "คือประเทศฝรั่งเศสครับ" },
+        { clue: "บ้านเกิดของมิสเจเนวีฟ คอล์ฟิลด์ สตรีตาบอดผู้มาก่อตั้งโรงเรียนสอนคนตาบอดกรุงเทพ พ.ศ. 2482", opts: ["เมียนมา", "สหรัฐอเมริกา", "กัมพูชา"], ans: 1, exp: "คือสหรัฐอเมริกาครับ" },
+        { clue: "แหล่งกำเนิดศาสนาพุทธและพราหมณ์-ฮินดู รวมถึงมหากาพย์รามายณะต้นแบบรามเกียรติ์ของไทย", opts: ["อินเดีย", "จีน", "ลาว"], ans: 0, exp: "คือประเทศอินเดียครับ" }
+      ];
+      var mgWorldIdx = 0, mgWorldScore = 0, mgWorldAnswered = false;
+
+      function getExplorerRankTitle(score) {
+        if (score >= 50) return "ตำนานจอมปราชญ์ข้ามเวลา";
+        if (score >= 30) return "นักสืบประวัติศาสตร์มือโปร";
+        if (score >= 10) return "นักเดินทางผู้รอบรู้";
+        return "มือใหม่";
+      }
+
+      function renderMgWorld() {
+        mgWorldAnswered = false;
+        var item = MG_WORLD_BANK[mgWorldIdx % MG_WORLD_BANK.length];
+        var st = document.getElementById("mg-world-status");
+        var cl = document.getElementById("mg-world-clue");
+        var fb = document.getElementById("mg-world-feedback");
+        var nxt = document.getElementById("btn-mg-world-next");
+        if (st) st.textContent = "ข้อที่ " + (mgWorldIdx + 1) + " | คะแนน: " + mgWorldScore + " | ยศ: " + getExplorerRankTitle(mgWorldScore);
+        if (cl) cl.textContent = "คำใบ้: " + item.clue;
+        for (var i = 0; i < 3; i++) {
+          var b = document.getElementById("btn-mg-world-" + i);
+          if (b) b.textContent = (i + 1) + ". " + item.opts[i];
+        }
+        if (fb) fb.textContent = "";
+        if (nxt) nxt.classList.add("hidden");
+      }
+
+      function answerMgWorld(pickIdx) {
+        if (mgWorldAnswered) return;
+        mgWorldAnswered = true;
+        var item = MG_WORLD_BANK[mgWorldIdx % MG_WORLD_BANK.length];
+        var fb = document.getElementById("mg-world-feedback");
+        var st = document.getElementById("mg-world-status");
+        var nxt = document.getElementById("btn-mg-world-next");
+        if (pickIdx === item.ans) {
+          mgWorldScore += 10;
+          updateMgBest(mgWorldScore);
+          try { AudioEngine.playCue("win"); } catch (e) {}
+          if (fb) fb.textContent = "ถูกต้องครับ! " + item.exp;
+          announce("ถูกต้องครับ " + item.exp);
+        } else {
+          try { AudioEngine.playCue("end"); } catch (e) {}
+          if (fb) fb.textContent = "ยังไม่ถูกครับ " + item.exp;
+          announce("ยังไม่ถูกครับ " + item.exp);
+        }
+        if (st) st.textContent = "ข้อที่ " + (mgWorldIdx + 1) + " | คะแนน: " + mgWorldScore + " | ยศ: " + getExplorerRankTitle(mgWorldScore);
+        if (nxt) nxt.classList.remove("hidden");
+      }
+
+      safeBind("btn-mg-world-0", "click", function () { answerMgWorld(0); });
+      safeBind("btn-mg-world-1", "click", function () { answerMgWorld(1); });
+      safeBind("btn-mg-world-2", "click", function () { answerMgWorld(2); });
+      safeBind("btn-mg-world-next", "click", function () {
+        mgWorldIdx = (mgWorldIdx + 1) % MG_WORLD_BANK.length;
+        renderMgWorld();
+        announce("ข้อที่ " + (mgWorldIdx + 1) + " " + MG_WORLD_BANK[mgWorldIdx].clue);
+      });
+
+      function switchMiniGameTabV10(tabName) {
+        var panels = { sound: "mg-panel-sound", myth: "mg-panel-myth", timeline: "mg-panel-timeline", world: "mg-panel-world" };
+        var tabs = { sound: "btn-mg-tab-sound", myth: "btn-mg-tab-myth", timeline: "btn-mg-tab-timeline", world: "btn-mg-tab-world" };
+        for (var k in panels) {
+          var p = document.getElementById(panels[k]);
+          var t = document.getElementById(tabs[k]);
+          if (p) p.classList.toggle("hidden", k !== tabName);
+          if (t) t.classList.toggle("btn-primary", k === tabName);
+        }
+        if (tabName === "sound") { renderMgSound(); announce("เปิดมินิเกม ทายเสียงย้อนยุค"); }
+        if (tabName === "myth") { renderMgMyth(); announce("เปิดมินิเกม จริงหรือเอ๊ะ " + MG_MYTH_BANK[mgMythIdx % MG_MYTH_BANK.length].q); }
+        if (tabName === "timeline") { renderMgTimeline(); announce("เปิดมินิเกม อะไรเกิดก่อน"); }
+        if (tabName === "world") { renderMgWorld(); announce("เปิดมินิเกม ทายประเทศปริศนา " + MG_WORLD_BANK[mgWorldIdx % MG_WORLD_BANK.length].clue); }
+      }
+
+      rebindClean("btn-mg-tab-sound", function () { switchMiniGameTabV10("sound"); });
+      rebindClean("btn-mg-tab-myth", function () { switchMiniGameTabV10("myth"); });
+      rebindClean("btn-mg-tab-timeline", function () { switchMiniGameTabV10("timeline"); });
+      safeBind("btn-mg-tab-world", "click", function () { switchMiniGameTabV10("world"); });
+
+      // =========================================================================
+      // 4. IN-GAME 1-TAP SURPRISE EVENT ROULETTE (ANTI-BOREDOM)
+      // =========================================================================
+      var SURPRISE_ROULETTE = [
+        { msg: "เหตุการณ์ด่วน: คุณช่วยคนเฒ่าคนแก่ข้ามท่าเรือ ท่านเลยมอบยาสมุนไพรชั้นดีให้ (+8 สุขภาพ, +5 ชื่อเสียง)", h: 8, w: 0, wis: 0, rep: 5 },
+        { msg: "เหตุการณ์ด่วน: พ่อค้าต่างชาติหลงทาง คุณช่วยบอกทิศทางด้วยเสียงจนถึงตลาด ได้รับค่าตอบแทนอย่างงาม (+12 เงิน, +4 ปัญญา)", h: 0, w: 12, wis: 4, rep: 2 },
+        { msg: "เหตุการณ์ด่วน: เจอกลุ่มนักดนตรีพื้นบ้านกำลังซ้อม คุณช่วยเคาะจังหวะจนคนดูปรบมือลั่น (+6 สุขภาพ, +8 ชื่อเสียง)", h: 6, w: 4, wis: 2, rep: 8 },
+        { msg: "เหตุการณ์ด่วน: มีคนปล่อยข่าวลือป่วนตลาด คุณช่วยเช็กข้อเท็จจริงจนชาวบ้านหายตื่นตระหนก (+10 ปัญญา, +6 ชื่อเสียง)", h: 0, w: 0, wis: 10, rep: 6 },
+        { msg: "เหตุการณ์ด่วน: ฝนตกหนักกะทันหัน คุณรีบช่วยชาวบ้านเก็บข้าวตากเข้ายุ้งฉางทันเวลา (-2 สุขภาพ แต่ +10 ชื่อเสียง และ +8 เงิน)", h: -2, w: 8, wis: 2, rep: 10 }
+      ];
+
+      safeBind("btn-quick-fun-event", "click", function () {
+        if (!state) return;
+        var ev = SURPRISE_ROULETTE[Math.floor(Math.random() * SURPRISE_ROULETTE.length)];
+        state.health = Math.max(1, Math.min(100, (state.health || 50) + ev.h));
+        state.wealth = Math.max(0, (state.wealth || 0) + ev.w);
+        state.wisdom = Math.max(0, (state.wisdom || 0) + ev.wis);
+        state.reputation = Math.max(0, Math.min(100, (state.reputation || 50) + ev.rep));
+        if (typeof updateStatusUI === "function") updateStatusUI();
+        if (typeof saveAutoState === "function") saveAutoState();
+        var compEl = document.getElementById("compass-reply");
+        if (compEl) compEl.textContent = ev.msg;
+        try { AudioEngine.playCue("win"); } catch (e) {}
+        announce(ev.msg);
+      });
+
+    
+      // =========================================================================
+      // v10.1 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
+      // Database: https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app
+      // =========================================================================
+      var FIREBASE_DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
+      var SERVER_KEY_STORAGE = "th_firebase_admin_key_v10";
+      var LAST_CMD_STORAGE = "th_firebase_last_cmd_id_v10";
+      var PLAYER_UID_STORAGE = "th_player_anon_uid_v10";
+      var firebaseConnected = false;
+      var firebaseEventSource = null;
+
+      function getAnonPlayerUid() {
+        var uid = safeStorageGet(PLAYER_UID_STORAGE, "");
+        if (!uid) {
+          uid = "p_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
+          safeStorageSet(PLAYER_UID_STORAGE, uid);
+        }
+        return uid;
+      }
+
+      function getServerAdminKey() {
+        var inp = document.getElementById("input-admin-server-key");
+        if (inp && inp.value.trim()) {
+          safeStorageSet(SERVER_KEY_STORAGE, inp.value.trim());
+          return inp.value.trim();
+        }
+        return safeStorageGet(SERVER_KEY_STORAGE, "");
+      }
+
+      (function restoreServerKeyInput() {
+        var inp = document.getElementById("input-admin-server-key");
+        var saved = safeStorageGet(SERVER_KEY_STORAGE, "");
+        if (inp && saved) inp.value = saved;
+      })();
+
+      function updateFirebaseStatusUI(ok, detail) {
+        firebaseConnected = ok;
+        var el = document.getElementById("admin-firebase-status");
+        if (el) {
+          el.textContent = ok
+            ? "สถานะเซิร์ฟเวอร์กลาง Firebase (สิงคโปร์): เชื่อมต่อสดเรียบร้อยแล้ว (" + (detail || "พร้อมสั่งการข้ามเครื่อง") + ")"
+            : "สถานะเซิร์ฟเวอร์กลาง Firebase: ยังไม่เชื่อมต่อ (" + (detail || "โหมดออฟไลน์") + ")";
+        }
+      }
+
+      function handleRemoteBroadcastPayload(data) {
+        if (!data || typeof data !== "object") return;
+        var cmdId = String(data.cmdId || "");
+        if (!cmdId) return;
+
+        // Ignore commands older than 2 minutes or already executed on this device
+        var ageMs = Date.now() - (Number(data.issuedAt) || 0);
+        if (ageMs > 120000) return;
+
+        var lastSeen = safeStorageGet(LAST_CMD_STORAGE, "");
+        if (lastSeen === cmdId) return;
+        safeStorageSet(LAST_CMD_STORAGE, cmdId);
+
+        var action = data.action || "announce";
+        var sec = parseInt(data.seconds, 10) || 10;
+        var msg = String(data.message || "");
+
+        if (action === "cancel") {
+          cancelActiveCountdown(false);
+          return;
+        }
+        if (action === "dismiss") {
+          cancelActiveCountdown(true);
+          hideGlobalBroadcast();
+          return;
+        }
+        if (action === "announce" && msg) {
+          showGlobalBroadcast("ประกาศจากผู้ดูแลระบบ: " + msg, false);
+          announce("ประกาศจากผู้ดูแลระบบ: " + msg);
+          try { AudioEngine.playCue("choice"); } catch (e) {}
+          return;
+        }
+        if (action === "restart") {
+          startAdminCountdown(msg || "ผู้ดูแลระบบสั่งรีสตาร์ทเกมใหม่", sec, function () {
+            hideGlobalBroadcast();
+            restartCurrentGameClean(true);
+          });
+          return;
+        }
+        if (action === "clear_cache") {
+          startAdminCountdown(msg || "ผู้ดูแลระบบสั่งล้างแคชและรีเฟรชหน้าเกม", sec, function () {
+            hideGlobalBroadcast();
+            clearCacheAndJunkOnly();
+            try { setTimeout(function () { window.location.reload(); }, 600); } catch (e) {}
+          });
+        }
+      }
+
+      function fetchFirebaseBroadcastOnce() {
+        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) {
+          updateFirebaseStatusUI(false, "โหมดออฟไลน์");
+          return Promise.resolve(null);
+        }
+        if (typeof fetch !== "function") return Promise.resolve(null);
+        return fetch(FIREBASE_DB_URL + "/admin_broadcast.json?t=" + Date.now())
+          .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            updateFirebaseStatusUI(true, "ซิงค์ล่าสุดปกติ");
+            handleRemoteBroadcastPayload(data);
+            return data;
+          })
+          .catch(function (err) {
+            updateFirebaseStatusUI(false, err && err.message ? err.message : "เชื่อมต่อไม่ได้");
+            return null;
+          });
+      }
+
+      function startFirebaseRealtimeListener() {
+        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return;
+        fetchFirebaseBroadcastOnce();
+        if (typeof EventSource === "function" && !firebaseEventSource) {
+          try {
+            firebaseEventSource = new EventSource(FIREBASE_DB_URL + "/admin_broadcast.json");
+            firebaseEventSource.addEventListener("put", function (ev) {
+              try {
+                var parsed = JSON.parse(ev.data);
+                updateFirebaseStatusUI(true, "เชื่อมต่อแบบเรียลไทม์");
+                if (parsed && parsed.data) handleRemoteBroadcastPayload(parsed.data);
+              } catch (e) {}
+            });
+            firebaseEventSource.addEventListener("patch", function (ev) {
+              try {
+                var parsed = JSON.parse(ev.data);
+                if (parsed && parsed.data) handleRemoteBroadcastPayload(parsed.data);
+              } catch (e) {}
+            });
+            firebaseEventSource.onerror = function () {
+              // EventSource auto-reconnects; fallback poll covers strict proxies
+            };
+          } catch (e) {}
+        }
+      }
+
+      function sendFirebaseBroadcast(action, seconds, message) {
+        if (typeof fetch !== "function") return Promise.resolve(false);
+        var cmdId = "cmd_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        safeStorageSet(LAST_CMD_STORAGE, cmdId); // Sender executes locally via its own UI timer
+        var payload = {
+          cmdId: cmdId,
+          action: action,
+          seconds: seconds || 10,
+          message: message || "",
+          issuedAt: Date.now(),
+          auth: getServerAdminKey() || "testmode"
+        };
+        return fetch(FIREBASE_DB_URL + "/admin_broadcast.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }).then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          updateFirebaseStatusUI(true, "ส่งคำสั่งขึ้นเซิร์ฟเวอร์แล้ว");
+          return true;
+        }).catch(function (err) {
+          updateFirebaseStatusUI(false, err && err.message ? err.message : "ส่งไม่สำเร็จ");
+          return false;
+        });
+      }
+
+      // Wire Admin Remote Broadcast Buttons to Firebase
+      safeBind("btn-admin-send-broadcast", "click", function () {
+        var inp = document.getElementById("input-admin-broadcast-msg");
+        var msg = inp ? inp.value.trim() : "";
+        if (!msg) { announce("พิมพ์ข้อความประกาศก่อนนะครับ"); return; }
+        showGlobalBroadcast("ประกาศจากผู้ดูแลระบบ: " + msg, false);
+        sendFirebaseBroadcast("announce", 0, msg).then(function (ok) {
+          var st = document.getElementById("admin-ops-status");
+          if (st) st.textContent = ok
+            ? "ส่งประกาศถึงผู้เล่นทุกคนบนทุกเครื่องเรียบร้อยแล้วครับ!"
+            : "ส่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ (แสดงเฉพาะเครื่องนี้ชั่วคราว)";
+          announce(ok ? "ส่งประกาศถึงผู้เล่นทุกคนเรียบร้อยแล้ว" : "ส่งประกาศไม่สำเร็จ");
+        });
+      });
+
+      safeBind("btn-admin-clear-broadcast", "click", function () {
+        hideGlobalBroadcast();
+        sendFirebaseBroadcast("dismiss", 0, "").then(function (ok) {
+          var st = document.getElementById("admin-ops-status");
+          if (st) st.textContent = ok ? "ปิดประกาศกลางบนทุกเครื่องเรียบร้อยแล้วครับ" : "ปิดประกาศเฉพาะเครื่องนี้แล้ว";
+          announce("ปิดประกาศกลางเรียบร้อยแล้ว");
+        });
+      });
+
+      rebindClean("btn-admin-restart-game", function () {
+        var sec = getSelectedCountdownSec();
+        var st = document.getElementById("admin-ops-status");
+        if (st) st.textContent = "กำลังส่งคำสั่งรีสตาร์ทพร้อมนับถอยหลัง " + sec + " วินาทีไปยังทุกเครื่อง...";
+        sendFirebaseBroadcast("restart", sec, "ผู้ดูแลระบบกำลังรีสตาร์ทเกมใหม่");
+        startAdminCountdown("เกมกำลังจะรีสตาร์ทระบบใหม่กลับหน้าหลัก", sec, function () {
+          hideGlobalBroadcast();
+          restartCurrentGameClean(true);
+        });
+      });
+
+      rebindClean("btn-admin-clear-junk", function () {
+        var sec = getSelectedCountdownSec();
+        var st = document.getElementById("admin-ops-status");
+        if (st) st.textContent = "กำลังส่งคำสั่งล้างแคชพร้อมนับถอยหลัง " + sec + " วินาทีไปยังทุกเครื่อง...";
+        sendFirebaseBroadcast("clear_cache", sec, "ผู้ดูแลระบบกำลังล้างแคชและเพิ่มความเร็วเกม");
+        startAdminCountdown("ระบบกำลังจะล้างแคชและข้อมูลขยะเพื่อเพิ่มความเร็ว", sec, function () {
+          hideGlobalBroadcast();
+          clearCacheAndJunkOnly();
+        });
+      });
+
+      rebindClean("btn-cancel-countdown", function () {
+        cancelActiveCountdown(false);
+        sendFirebaseBroadcast("cancel", 0, "");
+        var st = document.getElementById("admin-ops-status");
+        if (st) st.textContent = "ยกเลิกคำสั่งนับถอยหลังบนทุกเครื่องเรียบร้อยแล้วครับ";
+      });
+
+      // Global Leaderboard (12-Country World Explorer)
+      function refreshGlobalLeaderboard() {
+        var st = document.getElementById("gps-leaderboard-status");
+        var ul = document.getElementById("gps-leaderboard-list");
+        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) {
+          if (st) st.textContent = "ปิดโหมดออฟไลน์ก่อนเพื่อดูอันดับคะแนนออนไลน์ครับ";
+          return;
+        }
+        if (typeof fetch !== "function") return;
+        fetch(FIREBASE_DB_URL + "/leaderboard.json?t=" + Date.now())
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!ul) return;
+            ul.innerHTML = "";
+            if (!data || typeof data !== "object") {
+              if (st) st.textContent = "ยังไม่มีผู้เล่นส่งคะแนนขึ้นกระดานรวม เป็นคนแรกเลยครับ!";
+              return;
+            }
+            var rows = [];
+            for (var k in data) {
+              if (data[k] && typeof data[k].points === "number") rows.push(data[k]);
+            }
+            rows.sort(function (a, b) { return b.points - a.points; });
+            rows = rows.slice(0, 10);
+            if (st) st.textContent = "อันดับนักสำรวจโลกสูงสุด 10 อันดับแรก (อัปเดตสดจาก Firebase):";
+            rows.forEach(function (row, idx) {
+              var li = document.createElement("li");
+              li.textContent = "อันดับ " + (idx + 1) + ": " + (row.alias || "นักเดินทาง") + " | " + row.points + " คะแนน | พาสปอร์ต " + (row.countries || 0) + "/12 ประเทศ";
+              ul.appendChild(li);
+            });
+          })
+          .catch(function () {
+            if (st) st.textContent = "โหลดอันดับออนไลน์ไม่สำเร็จชั่วคราวครับ";
+          });
+      }
+
+      safeBind("btn-refresh-leaderboard", "click", function () {
+        refreshGlobalLeaderboard();
+        announce("กำลังอัปเดตอันดับคะแนนล่าสุดครับ");
+      });
+
+      safeBind("btn-sync-leaderboard", "click", function () {
+        var inp = document.getElementById("input-leaderboard-name");
+        var alias = inp ? inp.value.trim() : "";
+        if (!alias) alias = "นักเดินทางไทย";
+        var p = getPassportState();
+        var uid = getAnonPlayerUid();
+        var st = document.getElementById("gps-leaderboard-status");
+        if (typeof fetch !== "function") return;
+        fetch(FIREBASE_DB_URL + "/leaderboard/" + encodeURIComponent(uid) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            alias: alias.slice(0, 24),
+            points: p.points || 0,
+            countries: (p.stamped && p.stamped.length) || 0,
+            updatedAt: Date.now()
+          })
+        }).then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          try { AudioEngine.playCue("win"); } catch (e) {}
+          if (st) st.textContent = "บันทึกคะแนนของ " + alias + " (" + p.points + " คะแนน) ขึ้นกระดานรวมเรียบร้อยแล้ว!";
+          announce("ส่งคะแนนขึ้นกระดานรวมเรียบร้อยแล้วครับ");
+          refreshGlobalLeaderboard();
+        }).catch(function () {
+          if (st) st.textContent = "ส่งคะแนนไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตนะครับ";
+        });
+      });
+
+      rebindClean("btn-view-world-gps", function () {
+        renderPassportHeader();
+        refreshGlobalLeaderboard();
+        renderLearningHistoryUI();
+        showScreen("screen-world-gps", "world-gps-heading");
+        announce("เข้าสู่โหมดออกเดินทางข้ามยุค 12 ประเทศและกระดานคะแนนออนไลน์แล้วครับ");
+      });
+
+      startFirebaseRealtimeListener();
+
     })();

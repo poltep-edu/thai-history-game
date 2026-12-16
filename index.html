@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 9.1)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 10.1)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -36,8 +36,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:;" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v9.1) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:;" />
+  <title>THAI HISTORY – LIFE THROUGH TIME (v10.1) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมจำลองชีวิต 6 ช่วงวัย 12 ยุคย่อย โหมดสงคราม 10 สมรภูมิ ระบบเสียง 3 มิติ อาชีพ ชื่อเสียง สมุดโบราณวัตถุ และด่านทบทวนความรู้ ตั้งแต่สุโขทัยถึง พ.ศ. 2569" />
   <style>
 /* THAI HISTORY – LIFE THROUGH TIME (v9.0 Modular Stylesheet) */
@@ -587,6 +587,30 @@
       padding: 10px;
     }
 
+  
+    .broadcast-banner {
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      border-radius: 12px;
+      border: 2px solid var(--warn);
+      background: var(--surface-alt);
+      font-weight: 700;
+    }
+    .voyage-card {
+      padding: 14px 16px;
+      margin-top: 12px;
+      border-radius: 12px;
+      border: 2px solid var(--accent);
+      background: var(--surface-alt);
+    }
+    .passport-badge {
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--ok);
+      background: var(--surface);
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -617,6 +641,13 @@
 
     <main id="main-content" tabindex="-1">
       <div id="v8-boot-status" class="v8-boot-banner" role="status" aria-live="polite">กำลังโหลดเกม...</div>
+    <div id="global-broadcast-banner" class="broadcast-banner hidden" role="alert" aria-live="assertive">
+      <p id="global-broadcast-text" style="margin:0 0 8px 0;"></p>
+      <div class="btn-group">
+        <button id="btn-cancel-countdown" type="button" class="btn btn-secondary hidden">ยกเลิกการนับถอยหลัง</button>
+        <button id="btn-dismiss-broadcast" type="button" class="btn">รับทราบ</button>
+      </div>
+    </div>
       <div id="network-status-banner" class="scene-box hidden" role="status" aria-live="polite" style="margin-bottom:12px; border-color: var(--warn);"></div>
       <!-- Screen 1: Welcome, Auto-Save Resume & Setup -->
       <section id="screen-start" class="card screen" aria-labelledby="start-heading">
@@ -800,6 +831,7 @@
             <button id="btn-read-status" type="button" class="btn" title="คีย์ลัด H หรือ S">อ่านสถานะ (H)</button>
             <button id="btn-toggle-focus-mode" type="button" class="btn" aria-pressed="true" title="คีย์ลัด F">แสดงเมนูเสริม (F)</button>
             <button id="btn-restart-run" type="button" class="btn">เริ่มรอบใหม่</button>
+            <button id="btn-quick-fun-event" type="button" class="btn">สุ่มเหตุการณ์ด่วน</button>
             <button id="btn-soft-refresh" type="button" class="btn">รีเฟรช</button>
             <button id="btn-save-home" type="button" class="btn">พักเกม</button>
           </div>
@@ -962,7 +994,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v9.1) -->
+            <!-- Historical 3D Grid Map Walk Box (v10.1) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -1004,7 +1036,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v9.1) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v10.1) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -1018,7 +1050,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v9.1) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v10.1) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1152,7 +1184,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v9.1) -->
+            <!-- Live Public API Hub (v10.1) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">เชื่อมต่อข้อมูลจริงจาก API สาธารณะ (ไม่ต้องใช้รหัสผ่าน) พร้อมตัวสำรองกรณีออฟไลน์</p>
@@ -1188,7 +1220,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v9.1) -->
+            <!-- Live Chat & Slash Commands Box (v10.1) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1373,7 +1405,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v9.1)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v10.1)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -1715,28 +1747,65 @@
       </section>
 
       <section id="screen-world-gps" class="card screen hidden" aria-labelledby="world-gps-heading">
-        <h2 id="world-gps-heading" tabindex="-1">นักสำรวจโลก GPS: สังคมศึกษา ศาสนา วัฒนธรรม และความเชื่อมโยงกับไทย (World Explorer)</h2>
-        <p class="muted">เรียกดูข้อมูลประเทศสำคัญทั่วโลกได้เหมือนระบบ GPS ครบทั้งพิกัด ทิศทางจากกรุงเทพฯ ศาสนา วัฒนธรรม คำบรรยายภาพสถานที่สำคัญสำหรับคนตาบอด ความเชื่อมโยงทางประวัติศาสตร์กับไทย และบันทึกประวัติการเรียนรู้</p>
+        <h2 id="world-gps-heading" tabindex="-1">ออกเดินทางข้ามยุค 12 ประเทศ (GPS Time-Travel Voyage)</h2>
+        <p class="muted">เลือกยุคสมัยและประเทศปลายทาง แล้วออกเดินทางจริงด้วยยานพาหนะประจำยุคนั้น ฟังเสียงบรรยายประเทศที่แล่นผ่าน เจอเหตุการณ์กลางทางให้ตัดสินใจ และสะสมตราประทับพาสปอร์ตให้ครบ 12 ประเทศ</p>
+
+        <div id="gps-passport-status" class="passport-badge" aria-live="polite">สมุดพาสปอร์ตนักสำรวจโลก: 0/12 ประเทศ | คะแนนนักสำรวจ: 0 | ของฝากที่สะสม: 0 ชิ้น</div>
 
         <div class="box">
-          <h3>1. เรียกประเทศด้วยระบบ GPS (พิมพ์ค้นหาหรือเลือกจากรายการ)</h3>
-          <label for="input-gps-search">พิมพ์ชื่อประเทศหรือคำสำคัญ (เช่น ไทย จีน อินเดีย ฝรั่งเศส อังกฤษ ญี่ปุ่น อเมริกา):</label>
-          <input id="input-gps-search" type="text" placeholder="พิมพ์ชื่อประเทศแล้วกดปุ่มค้นหา GPS หรือเลือกจากรายการด้านล่าง" />
-          <div class="btn-group" style="margin-top:8px;">
-            <button id="btn-gps-search" type="button" class="btn btn-primary">เรียกพิกัด GPS ตามคำค้นหา</button>
-            <button id="btn-gps-random" type="button" class="btn">สุ่มเดินทางสำรวจประเทศถัดไป</button>
+          <h3>1. วางแผนการเดินทาง (เลือกยุคสมัยและประเทศปลายทาง)</h3>
+          <label for="select-gps-era">เลือกยุคสมัยที่จะออกเดินทาง (เปลี่ยนยานพาหนะ เส้นทาง และระยะเวลาเดินทาง):</label>
+          <select id="select-gps-era">
+            <option value="ayutthaya">ยุคสุโขทัยและอยุธยา (เรือสำเภาหัวแดง / คาราวานช้างและเกวียน)</option>
+            <option value="early-rat">ยุครัตนโกสินทร์ตอนต้น ร.1 ถึง ร.3 (เรือสำเภาหลวง / เรือใบเดินสมุทร)</option>
+            <option value="reform">ยุคปฏิรูป ร.4 ถึง ร.5 (เรือกลไฟเดินสมุทร / รถไฟหลวง)</option>
+            <option value="modern-mid">ยุคพัฒนาประเทศ พ.ศ. 2475 ถึง 2530 (เครื่องบินใบพัดรุ่นแรก / รถไฟด่วน)</option>
+            <option value="present" selected>ยุคปัจจุบัน พ.ศ. 2569 (เครื่องบินเจ็ตความเร็วสูง / รถไฟความเร็วสูง)</option>
+          </select>
+
+          <label for="select-gps-country" style="margin-top:10px; display:block;">เลือกประเทศปลายทาง (12 ประเทศสำคัญเชื่อมโยงประวัติศาสตร์ไทย):</label>
+          <select id="select-gps-country"></select>
+
+          <div class="btn-group" style="margin-top:10px;">
+            <button id="btn-gps-go" type="button" class="btn btn-primary">ออกเดินทางด้วยยานพาหนะยุคนี้!</button>
+            <button id="btn-gps-random" type="button" class="btn">สุ่มประเทศปลายทางและออกเดินทางทันที</button>
           </div>
 
-          <label for="select-gps-country" style="margin-top:10px; display:block;">หรือเลือกประเทศจากแผนที่โลก GPS (12 ประเทศสำคัญเชื่อมโยงประวัติศาสตร์ไทย):</label>
-          <select id="select-gps-country"></select>
+          <label for="input-gps-search" style="margin-top:12px; display:block;">หรือพิมพ์ชื่อประเทศเพื่อค้นหาเร็ว (เช่น จีน ฝรั่งเศส ญี่ปุ่น อเมริกา ลาว):</label>
+          <input id="input-gps-search" type="text" placeholder="พิมพ์ชื่อประเทศแล้วกดค้นหา" />
           <div class="btn-group" style="margin-top:8px;">
-            <button id="btn-gps-go" type="button" class="btn btn-primary">ปักหมุด GPS และอ่านข้อมูลประเทศนี้</button>
+            <button id="btn-gps-search" type="button" class="btn">ค้นหาและออกเดินทาง</button>
           </div>
+        </div>
+
+        <div id="gps-voyage-box" class="voyage-card hidden" tabindex="-1">
+          <h3 id="voyage-title">กำลังเตรียมออกเดินทาง...</h3>
+          <p id="voyage-meta" style="font-weight:700;" aria-live="polite"></p>
+          <p id="voyage-narration" aria-live="polite"></p>
+          <div id="voyage-choices-row" class="btn-group hidden" style="margin-top:10px;">
+            <button id="btn-voyage-choice-a" type="button" class="btn btn-primary"></button>
+            <button id="btn-voyage-choice-b" type="button" class="btn"></button>
+          </div>
+          <p id="voyage-outcome" style="font-weight:700; margin-top:8px;" aria-live="polite"></p>
+          <div class="btn-group" style="margin-top:10px;">
+            <button id="btn-voyage-next" type="button" class="btn btn-primary hidden">เดินทางช่วงถัดไป</button>
+          </div>
+        </div>
+
+        <div id="gps-bonus-quiz-box" class="box hidden" tabindex="-1">
+          <h3>ภารกิจพิเศษเมื่อถึงปลายทาง (ตอบถูกรับ +20 คะแนนนักสำรวจ!)</h3>
+          <p id="gps-quiz-q" style="font-weight:700;"></p>
+          <div class="btn-group">
+            <button id="btn-gps-quiz-0" type="button" class="btn"></button>
+            <button id="btn-gps-quiz-1" type="button" class="btn"></button>
+          </div>
+          <p id="gps-quiz-fb" style="font-weight:700; margin-top:8px;" aria-live="polite"></p>
         </div>
 
         <div id="gps-country-panel" class="box hidden" tabindex="-1">
           <h3 id="gps-country-title"></h3>
           <p id="gps-country-coords" style="font-weight:700;"></p>
+          <p id="gps-country-souvenir" style="font-weight:700;"></p>
           <p id="gps-country-religion"></p>
           <p id="gps-country-culture"></p>
           <p id="gps-country-thai-link"></p>
@@ -1747,15 +1816,29 @@
         </div>
 
         <div class="box">
-          <h3>2. ประวัติการเรียนรู้และคะแนนสะสมของฉัน (Learning History)</h3>
+          <h3>2. กระดานคะแนนนักสำรวจโลกออนไลน์ (Global Leaderboard)</h3>
+          <p id="gps-leaderboard-status" class="muted" aria-live="polite">กำลังโหลดอันดับคะแนนจากเซิร์ฟเวอร์กลาง...</p>
+          <div class="form-row" style="margin-top:8px;">
+            <label for="input-leaderboard-name">ชื่อหรือนามแฝงสำหรับขึ้นกระดานอันดับ (ไม่ใช้ชื่อจริงตามหลัก PDPA):</label>
+            <input id="input-leaderboard-name" type="text" maxlength="24" placeholder="เช่น นักเดินทาง99" />
+          </div>
+          <div class="btn-group" style="margin-top:6px;">
+            <button id="btn-sync-leaderboard" type="button" class="btn btn-primary">ส่งคะแนนพาสปอร์ตขึ้นกระดานรวม</button>
+            <button id="btn-refresh-leaderboard" type="button" class="btn">รีเฟรชอันดับล่าสุด</button>
+          </div>
+          <ul id="gps-leaderboard-list" class="clean-list" style="margin-top:8px;"></ul>
+        </div>
+
+        <div class="box">
+          <h3>3. สมุดพาสปอร์ตและประวัติการเดินทางของฉัน</h3>
           <p id="learning-history-summary" class="muted"></p>
           <ul id="learning-history-list" class="clean-list"></ul>
         </div>
 
-        <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับไปหน้าแรก</button>
+        <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับหน้าแรก</button>
       </section>
 
-      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v9.1) -->
+      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v10.1) -->
       <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
         <div class="toolbar">
           <div>
@@ -1811,7 +1894,7 @@
         </div>
       </section>
 
-      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v9.1) -->
+      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v10.1) -->
       <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
         <div class="toolbar">
           <div>
@@ -1842,8 +1925,8 @@
         </div>
       </section>
 
-      <!-- Screen: Admin & Smart Diagnostics Panel (v9.1) -->
-      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v9.1) -->
+      <!-- Screen: Admin & Smart Diagnostics Panel (v10.1) -->
+      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v10.1) -->
       <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading">
         <div class="toolbar">
           <div>
@@ -1866,7 +1949,7 @@
         </div>
       </section>
 
-      <!-- Screen: Games for All Style Thai History Mini-Games (v9.1) -->
+      <!-- Screen: Games for All Style Thai History Mini-Games (v10.1) -->
       <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading">
         <div class="toolbar">
           <div>
@@ -1882,6 +1965,7 @@
           <button id="btn-mg-tab-sound" type="button" class="btn btn-primary">1. ทายเสียงย้อนยุค</button>
           <button id="btn-mg-tab-myth" type="button" class="btn">2. จริงหรือเอ๊ะ?</button>
           <button id="btn-mg-tab-timeline" type="button" class="btn">3. อะไรเกิดก่อน?</button>
+          <button id="btn-mg-tab-world" type="button" class="btn">4. ทายประเทศปริศนา</button>
         </div>
 
         <!-- Mini-Game 1: Sound Time-Machine -->
@@ -1921,12 +2005,28 @@
           </div>
           <p id="mg-tl-feedback" style="margin-top:10px; font-weight:700;" aria-live="polite"></p>
         </div>
+      
+        <div id="mg-panel-world" class="minigame-card hidden">
+          <h3>มินิเกมที่ 4: ทายประเทศปริศนาจากเสียงและคำใบ้</h3>
+          <p id="mg-world-status" style="font-weight:700;" aria-live="polite">ข้อที่ 1 | คะแนน: 0 | ยศ: มือใหม่</p>
+          <p id="mg-world-clue" style="font-weight:700;" aria-live="polite"></p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-mg-world-0" type="button" class="btn"></button>
+            <button id="btn-mg-world-1" type="button" class="btn"></button>
+            <button id="btn-mg-world-2" type="button" class="btn"></button>
+          </div>
+          <p id="mg-world-feedback" style="font-weight:700; margin-top:8px;" aria-live="polite"></p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-mg-world-next" type="button" class="btn btn-primary hidden">ข้อถัดไป</button>
+          </div>
+        </div>
+
       </section>
 
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v9.0)</h2>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v10.1)</h2>
             <p class="muted">ใช้ตรวจสุขภาพเสียง MP3 24 ไฟล์ ตรวจ API ดูบันทึกบั๊กพร้อมเลขบรรทัด ก๊อปปี้รายงานส่งผู้ช่วย AI และทดสอบข้ามยุคจากมือถือหรือคอมได้ทันที</p>
           </div>
           <div class="btn-group">
@@ -1936,7 +2036,7 @@
 
         <div class="scene-box">
           <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v9.0...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v10.1...</p>
           <div class="btn-group">
             <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + API + ความจำเครื่อง)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
@@ -1957,14 +2057,37 @@
         </div>
 
         <div class="scene-box">
-          <h3>3. ควบคุมระบบเกม (รีสตาร์ท ล้างขยะ รีเซ็ต และเปลี่ยนรหัส PIN)</h3>
-          <div class="btn-group">
-            <button id="btn-admin-restart-game" type="button" class="btn btn-primary">รีสตาร์ทเกมใหม่ทันที</button>
-            <button id="btn-admin-clear-junk" type="button" class="btn">ล้างแคชและขยะระบบ (ไม่ลบสถิติ 12 ยุค)</button>
-            <button id="btn-admin-factory-reset" type="button" class="btn">รีเซ็ตข้อมูลทั้งหมด (กดยืนยัน 2 ครั้ง)</button>
+          <h3>3. ควบคุมระบบเกม (นับถอยหลังแจ้งเตือน รีสตาร์ท ล้างแคช รีเซ็ต และ PIN)</h3>
+          <p id="admin-firebase-status" style="font-weight:700;" aria-live="polite">สถานะเซิร์ฟเวอร์กลาง Firebase: กำลังเชื่อมต่อ...</p>
+          <p class="muted">ตอนนี้เชื่อมต่อเซิร์ฟเวอร์กลาง Google Firebase (สิงคโปร์) แล้ว! คุณสามารถส่งประกาศ รีสตาร์ท และล้างแคชข้ามเครื่องไปยังมือถือผู้เล่นทุกคนพร้อมกันได้ทันที ส่วนปุ่มรีเซ็ตข้อมูลทั้งหมดยังคงลบเฉพาะเครื่องที่กด เพื่อความปลอดภัยของเซฟผู้เล่นครับ</p>
+          <div class="form-row" style="margin-top:8px;">
+            <label for="input-admin-broadcast-msg">ข้อความประกาศด่วนถึงผู้เล่นทุกคนที่กำลังเปิดเกมอยู่:</label>
+            <input id="input-admin-broadcast-msg" type="text" maxlength="200" placeholder="เช่น อีก 1 นาทีจะอัปเดตด่านใหม่ เตรียมตัวนะครับ" />
           </div>
+          <div class="btn-group" style="margin-top:6px;">
+            <button id="btn-admin-send-broadcast" type="button" class="btn btn-primary">ส่งประกาศถึงผู้เล่นทุกคนทันที</button>
+            <button id="btn-admin-clear-broadcast" type="button" class="btn">ปิดประกาศกลางบนทุกเครื่อง</button>
+          </div>
+          <div class="form-row" style="margin-top:8px;">
+            <label for="input-admin-server-key">รหัสลับเซิร์ฟเวอร์กลาง (กรอกเมื่อตั้งกฎล็อกฐานข้อมูลถาวร):</label>
+            <input id="input-admin-server-key" type="password" maxlength="64" placeholder="เว้นว่างได้หากยังใช้โหมดทดสอบ" />
+          </div>
+          <div class="form-row" style="margin-top:8px;">
+            <label for="select-admin-countdown">ตั้งเวลานับถอยหลังแจ้งเตือนก่อนรีสตาร์ทหรือล้างแคช:</label>
+            <select id="select-admin-countdown">
+              <option value="3">3 วินาที</option>
+              <option value="5">5 วินาที</option>
+              <option value="10" selected>10 วินาที (แนะนำ)</option>
+            </select>
+          </div>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-admin-restart-game" type="button" class="btn btn-primary">รีสตาร์ทเกมพร้อมนับถอยหลังแจ้งเตือน</button>
+            <button id="btn-admin-clear-junk" type="button" class="btn">ล้างแคชและขยะระบบพร้อมแจ้งเตือน</button>
+            <button id="btn-admin-factory-reset" type="button" class="btn">รีเซ็ตข้อมูลทั้งหมดเฉพาะเครื่องนี้ (กดยืนยัน 2 ครั้ง)</button>
+          </div>
+          <p class="muted" style="margin-top:6px;">อธิบายปุ่มรีเซ็ต: คือการล้างเซฟเกม คะแนนมินิเกม สมุดพาสปอร์ต 12 ประเทศ และสถิติทั้งหมดบนเครื่องที่คุณกดอยู่ให้เหมือนเพิ่งเข้าเกมครั้งแรก ไม่มีผลกับเครื่องของเพื่อนหรือผู้เล่นคนอื่นครับ</p>
           <div class="form-row" style="margin-top:10px;">
-            <label for="input-admin-new-pin">เปลี่ยนรหัส PIN ผู้ดูแลระบบ (ตัวเลข 4 หลัก ค่าเริ่มต้นคือ 2569)</label>
+            <label for="input-admin-new-pin">เปลี่ยนรหัส PIN ผู้ดูแลระบบเฉพาะเครื่องนี้ (ตัวเลข 4 หลัก ค่าเริ่มต้นคือ 2569)</label>
             <input id="input-admin-new-pin" type="password" inputmode="numeric" maxlength="4" placeholder="ใส่เลข 4 หลักใหม่" class="pin-input" />
           </div>
           <div class="btn-group">
@@ -2018,8 +2141,8 @@
     </div>
   </div>
 
-  <script defer src="game_audio.js?v=9.1"></script>
-  <script defer src="game_data.js?v=9.1"></script>
-  <script defer src="game_engine.js?v=9.1"></script>
+  <script defer src="game_audio.js?v=10.1"></script>
+  <script defer src="game_data.js?v=10.1"></script>
+  <script defer src="game_engine.js?v=10.1"></script>
 </body>
 </html>
