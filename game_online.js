@@ -7,7 +7,7 @@
   "use strict";
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "11.1";
+  var CURRENT_APP_VERSION = "11.3";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -654,6 +654,10 @@
   // 29-32. ADMIN-ONLY LIVEOPS CONSOLE (REQUIRES ADMIN KEY)
   // =========================================================================
   function adminPushPlatformMeta(overrides, successMsg) {
+    if (typeof window.__isAdminUnlocked === "function" && !window.__isAdminUnlocked()) {
+      announceSR("กรุณาปลดล็อกรหัส PIN ผู้ดูแลระบบก่อนใช้งานส่วนนี้ครับ");
+      return;
+    }
     var st = getEl("admin-liveops-status");
     var key = getAdminKey();
     if (!key) {
@@ -675,6 +679,10 @@
   }
 
   function adminLoadBugInbox() {
+    if (typeof window.__isAdminUnlocked === "function" && !window.__isAdminUnlocked()) {
+      announceSR("กรุณาปลดล็อกรหัส PIN ผู้ดูแลระบบก่อนดูรายงานระบบครับ");
+      return;
+    }
     var ul = getEl("admin-bug-inbox-list");
     if (!ul) return;
     fbGet("bug_reports").then(function (data) {
@@ -689,14 +697,312 @@
     });
   }
 
+
+  // =========================================================================
+  // PRIVATE & PUBLIC GROUP ROOMS (v11.3 - Stored under duels/GRP_* in Firebase)
+  // =========================================================================
+  var GROUP_ERA_LABELS = {
+    sukhothai: "สมัยสุโขทัย (พ.ศ. 1780-1981)",
+    ayutthaya: "สมัยกรุงศรีอยุธยา (พ.ศ. 1893-2310)",
+    thonburi: "สมัยกรุงธนบุรี (พ.ศ. 2310-2325)",
+    rattanakosin_early: "สมัยรัตนโกสินทร์ ร.1 ถึง ร.5",
+    modern_2569: "สมัยไทยยุคใหม่ถึง พ.ศ. 2569"
+  };
+  var activeGroupRoom = null;
+  var localGroupRoomsCache = {};
+
+  function getGroupRoomKey(code) {
+    return "GRP_" + String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function genGroupRoomCode() {
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var out = "GRP";
+    for (var i = 0; i < 3; i++) {
+      out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return out;
+  }
+
+  function getPlayerAliasSafe() {
+    var inp = getEl("online-player-alias");
+    var v = inp && inp.value ? inp.value.trim() : "";
+    return v || "นักเดินทางไทย";
+  }
+
+  function renderActiveGroupRoom() {
+    var box = getEl("online-active-group-room");
+    var titleEl = getEl("online-group-room-title");
+    var metaEl = getEl("online-group-room-meta");
+    var memUl = getEl("online-group-members");
+    var chatUl = getEl("online-group-chat-list");
+    var readyBtn = getEl("btn-group-toggle-ready");
+    if (!box) return;
+    if (!activeGroupRoom) {
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
+    var r = activeGroupRoom;
+    var eraLabel = GROUP_ERA_LABELS[r.era] || r.era;
+    var privLabel = r.privacy === "public" ? "ห้องสาธารณะ" : "ห้องส่วนตัว (เข้าเฉพาะคนมีรหัส)";
+    if (titleEl) titleEl.textContent = "ห้อง: " + r.name + " (รหัส " + r.code + ")";
+    if (metaEl) metaEl.textContent = "ยุคสมัย: " + eraLabel + " | สถานะ: " + privLabel + " | หัวหน้าห้อง: " + r.host;
+
+    var myName = getPlayerAliasSafe();
+    var myReady = false;
+    if (memUl) {
+      memUl.innerHTML = "";
+      var members = r.members || {};
+      Object.keys(members).forEach(function (k) {
+        var m = members[k];
+        if (!m) return;
+        if (m.name === myName) myReady = !!m.ready;
+        var li = document.createElement("li");
+        li.textContent = m.name + (m.isHost ? " (หัวหน้าห้อง)" : "") + " - " + (m.ready ? "พร้อมเล่นแล้ว" : "รอเพื่อน");
+        memUl.appendChild(li);
+      });
+    }
+    if (readyBtn) readyBtn.textContent = myReady ? "ยกเลิกสถานะพร้อม" : "กดพร้อมเล่น";
+
+    if (chatUl) {
+      chatUl.innerHTML = "";
+      var msgs = Array.isArray(r.chat) ? r.chat : [];
+      if (!msgs.length) {
+        var emptyLi = document.createElement("li");
+        emptyLi.textContent = "ยังไม่มีข้อความในห้องนี้ เริ่มทักทายเพื่อนได้เลยครับ";
+        chatUl.appendChild(emptyLi);
+      } else {
+        msgs.slice(-15).forEach(function (c) {
+          var li = document.createElement("li");
+          li.textContent = c.sender + ": " + c.text;
+          chatUl.appendChild(li);
+        });
+      }
+    }
+  }
+
+  function saveGroupRoomRemote(room) {
+    if (!room || !room.code) return Promise.resolve(false);
+    localGroupRoomsCache[room.code] = room;
+    var fbKey = "duels/" + getGroupRoomKey(room.code);
+    return fbPut(fbKey, room).catch(function () { return false; });
+  }
+
+  function createGroupRoom() {
+    var nameInp = getEl("input-group-room-name");
+    var eraSel = getEl("select-group-room-era");
+    var privSel = getEl("select-group-room-privacy");
+    var passInp = getEl("input-group-room-pass");
+    var statusEl = getEl("online-group-room-status");
+
+    var code = genGroupRoomCode();
+    var hostName = getPlayerAliasSafe();
+    var roomName = (nameInp && nameInp.value.trim()) || ("ห้องของ " + hostName);
+    var era = (eraSel && eraSel.value) || "ayutthaya";
+    var privacy = (privSel && privSel.value) || "private";
+    var pass = (passInp && passInp.value.trim()) || "";
+
+    var room = {
+      type: "group_room",
+      code: code,
+      name: roomName,
+      era: era,
+      privacy: privacy,
+      pass: pass,
+      host: hostName,
+      createdAt: Date.now(),
+      members: {},
+      chat: [{ sender: "ระบบห้องกลุ่ม", text: hostName + " สร้างห้อง " + roomName + " (" + (GROUP_ERA_LABELS[era] || era) + ") เรียบร้อยแล้ว" }]
+    };
+    room.members[hostName] = { name: hostName, isHost: true, ready: true, joinedAt: Date.now() };
+    activeGroupRoom = room;
+    saveGroupRoomRemote(room);
+    renderActiveGroupRoom();
+
+    var msg = "สร้างห้อง '" + roomName + "' สำเร็จ! รหัสห้องคือ " + code + " ส่งรหัสนี้ให้เพื่อนเข้ามาร่วมยุคเดียวกันได้เลยครับ";
+    if (statusEl) statusEl.textContent = msg;
+    announceSR(msg);
+  }
+
+  function joinGroupRoomByCode(codeArg, passArg) {
+    var codeInp = getEl("input-group-room-join-code");
+    var passInp = getEl("input-group-room-join-pass");
+    var statusEl = getEl("online-group-room-status");
+    var rawCode = String(codeArg || (codeInp ? codeInp.value : "") || "").trim().toUpperCase();
+    var typedPass = String(passArg !== undefined ? passArg : (passInp ? passInp.value : "") || "").trim();
+
+    if (!rawCode) {
+      var err = "กรุณากรอกรหัสห้องก่อนกดเข้าร่วมครับ";
+      if (statusEl) statusEl.textContent = err;
+      announceSR(err);
+      return;
+    }
+
+    function applyJoin(room) {
+      if (!room || room.type !== "group_room") {
+        var nf = "ไม่พบห้องรหัส " + rawCode + " กรุณาตรวจสอบรหัสห้องกับเพื่อนอีกครั้งครับ";
+        if (statusEl) statusEl.textContent = nf;
+        announceSR(nf);
+        return;
+      }
+      if (room.pass && room.pass !== typedPass) {
+        var wp = "รหัสผ่านห้องไม่ถูกต้อง กรุณากรอกรหัสผ่านที่หัวหน้าห้องตั้งไว้ครับ";
+        if (statusEl) statusEl.textContent = wp;
+        announceSR(wp);
+        return;
+      }
+      var myName = getPlayerAliasSafe();
+      room.members = room.members || {};
+      room.members[myName] = { name: myName, isHost: room.host === myName, ready: false, joinedAt: Date.now() };
+      room.chat = Array.isArray(room.chat) ? room.chat : [];
+      room.chat.push({ sender: "ระบบห้องกลุ่ม", text: myName + " เข้าร่วมห้องแล้ว" });
+      activeGroupRoom = room;
+      saveGroupRoomRemote(room);
+      renderActiveGroupRoom();
+      var okMsg = "เข้าร่วมห้อง '" + room.name + "' (รหัส " + room.code + ") เรียบร้อยแล้วครับ";
+      if (statusEl) statusEl.textContent = okMsg;
+      announceSR(okMsg);
+    }
+
+    if (localGroupRoomsCache[rawCode]) {
+      applyJoin(localGroupRoomsCache[rawCode]);
+      return;
+    }
+    fbGet("duels/" + getGroupRoomKey(rawCode)).then(function (data) {
+      applyJoin(data);
+    }).catch(function () {
+      applyJoin(localGroupRoomsCache[rawCode] || null);
+    });
+  }
+
+  function refreshPublicGroupLobby() {
+    var ul = getEl("online-public-rooms-list");
+    if (!ul) return;
+    ul.innerHTML = "<li>กำลังโหลดรายชื่อห้องสาธารณะ...</li>";
+    function renderLobby(rooms) {
+      ul.innerHTML = "";
+      var pub = rooms.filter(function (r) { return r && r.type === "group_room" && r.privacy === "public"; });
+      if (!pub.length) {
+        ul.innerHTML = "<li>ยังไม่มีห้องสาธารณะเปิดอยู่ คุณสามารถสร้างห้องใหม่แล้วชวนเพื่อนได้เลยครับ</li>";
+        return;
+      }
+      pub.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      pub.slice(0, 10).forEach(function (r) {
+        var li = document.createElement("li");
+        var eraLabel = GROUP_ERA_LABELS[r.era] || r.era;
+        var count = r.members ? Object.keys(r.members).length : 1;
+        var span = document.createElement("span");
+        span.textContent = r.name + " | รหัส: " + r.code + " | " + eraLabel + " | สมาชิก " + count + " คน ";
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn";
+        btn.textContent = "เข้าร่วมห้องนี้";
+        btn.addEventListener("click", function () { joinGroupRoomByCode(r.code, ""); });
+        li.appendChild(span);
+        li.appendChild(btn);
+        ul.appendChild(li);
+      });
+    }
+    fbGet("duels").then(function (data) {
+      var list = [];
+      if (data && typeof data === "object") {
+        Object.keys(data).forEach(function (k) {
+          if (k.indexOf("GRP_") === 0 && data[k]) list.push(data[k]);
+        });
+      }
+      Object.keys(localGroupRoomsCache).forEach(function (c) {
+        if (!list.some(function (x) { return x.code === c; })) list.push(localGroupRoomsCache[c]);
+      });
+      renderLobby(list);
+    }).catch(function () {
+      renderLobby(Object.keys(localGroupRoomsCache).map(function (c) { return localGroupRoomsCache[c]; }));
+    });
+  }
+
+  function toggleGroupReady() {
+    if (!activeGroupRoom) return;
+    var myName = getPlayerAliasSafe();
+    activeGroupRoom.members = activeGroupRoom.members || {};
+    var cur = activeGroupRoom.members[myName] || { name: myName, isHost: false, ready: false };
+    cur.ready = !cur.ready;
+    activeGroupRoom.members[myName] = cur;
+    saveGroupRoomRemote(activeGroupRoom);
+    renderActiveGroupRoom();
+    announceSR(cur.ready ? "เปลี่ยนสถานะเป็นพร้อมเล่นแล้วครับ" : "ยกเลิกสถานะพร้อมเล่นแล้วครับ");
+  }
+
+  function sendGroupChat(customText) {
+    if (!activeGroupRoom) return;
+    var inp = getEl("input-group-chat-msg");
+    var txt = customText !== undefined ? customText : (inp ? inp.value.trim() : "");
+    if (!txt) return;
+    if (inp && customText === undefined) inp.value = "";
+    activeGroupRoom.chat = Array.isArray(activeGroupRoom.chat) ? activeGroupRoom.chat : [];
+    activeGroupRoom.chat.push({ sender: getPlayerAliasSafe(), text: txt, ts: Date.now() });
+    saveGroupRoomRemote(activeGroupRoom);
+    renderActiveGroupRoom();
+    announceSR("ส่งข้อความในห้องเรียบร้อยแล้ว");
+  }
+
+  function rollGroupDice() {
+    if (!activeGroupRoom) return;
+    var roll = Math.floor(Math.random() * 6) + 1;
+    sendGroupChat("ทอยลูกเต๋ากลุ่ม (1d6) ได้แต้ม " + roll + " ครับ!");
+  }
+
+  function copyGroupInvite() {
+    if (!activeGroupRoom) return;
+    var eraLabel = GROUP_ERA_LABELS[activeGroupRoom.era] || activeGroupRoom.era;
+    var txt = "ชวนมาเล่นเกมประวัติศาสตร์ไทยด้วยกัน! ห้อง: " + activeGroupRoom.name + " | รหัสห้อง: " + activeGroupRoom.code + " | ยุค: " + eraLabel + " | เข้าที่ศูนย์กลางออนไลน์ -> ห้องเล่นกลุ่มส่วนตัว";
+    var statusEl = getEl("online-group-room-status");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).catch(function () {});
+    }
+    if (statusEl) statusEl.textContent = "คัดลอกคำเชิญแล้ว: " + txt;
+    announceSR("คัดลอกรหัสห้อง " + activeGroupRoom.code + " และคำเชิญเรียบร้อยแล้วครับ");
+  }
+
+  function startGroupEraPlay() {
+    if (!activeGroupRoom) return;
+    var rc = getEl("input-room-code");
+    if (rc) rc.value = activeGroupRoom.code;
+    var quickBtn = getEl("btn-quick-play");
+    if (quickBtn) quickBtn.click();
+    announceSR("เริ่มเข้าสู่เนื้อเรื่องยุคของห้อง " + activeGroupRoom.name + " รหัส " + activeGroupRoom.code + " แล้วครับ");
+  }
+
+  function leaveGroupRoom() {
+    if (!activeGroupRoom) return;
+    var oldName = activeGroupRoom.name;
+    activeGroupRoom = null;
+    renderActiveGroupRoom();
+    var statusEl = getEl("online-group-room-status");
+    if (statusEl) statusEl.textContent = "ออกจากห้อง '" + oldName + "' เรียบร้อยแล้วครับ";
+    announceSR("ออกจากห้องกลุ่มเรียบร้อยแล้ว");
+  }
+
   // =========================================================================
   // INITIALIZATION & TAB ROUTING
   // =========================================================================
   function switchOnlineTab(tabId) {
-    ["online-panel-arena", "online-panel-social", "online-panel-cloud"].forEach(function (pid) {
+    var tabMap = {
+      "online-panel-rooms": "btn-online-tab-rooms",
+      "online-panel-arena": "btn-online-tab-arena",
+      "online-panel-social": "btn-online-tab-social",
+      "online-panel-cloud": "btn-online-tab-cloud"
+    };
+    Object.keys(tabMap).forEach(function (pid) {
+      var active = pid === tabId;
       var el = getEl(pid);
-      if (el) el.classList.toggle("hidden", pid !== tabId);
+      if (el) el.classList.toggle("hidden", !active);
+      var tb = getEl(tabMap[pid]);
+      if (tb) {
+        tb.setAttribute("aria-selected", active ? "true" : "false");
+        tb.classList.toggle("btn-primary", active);
+      }
     });
+    if (tabId === "online-panel-rooms") { renderActiveGroupRoom(); refreshPublicGroupLobby(); }
     if (tabId === "online-panel-arena") { loadLiveQuizBattle(); loadGuildWar(); loadทำเนียบความเร็วBoard(); }
     if (tabId === "online-panel-social") { loadFreeTableMessages(); loadLivePoll(); }
   }
@@ -711,7 +1017,7 @@
       var h = getEl("online-hub-heading");
       if (h) h.focus();
       updateServerStatusAndPresence();
-      switchOnlineTab("online-panel-arena");
+      switchOnlineTab("online-panel-rooms");
       announceSR("เข้าสู่ศูนย์กลางออนไลน์ 30 ระบบแล้วครับ");
     });
 
@@ -725,7 +1031,17 @@
       announceSR("กลับสู่หน้าแรกแล้วครับ");
     });
 
-    bindClick("btn-online-tab-arena", function () { switchOnlineTab("online-panel-arena"); });
+    bindClick("btn-online-tab-rooms", function () { switchOnlineTab("online-panel-rooms"); announceSR("แท็บห้องเล่นกลุ่มส่วนตัว"); });
+    bindClick("btn-online-tab-arena", function () { switchOnlineTab("online-panel-arena"); announceSR("แท็บแข่งขันสดและสำนัก"); });
+    bindClick("btn-group-room-create", createGroupRoom);
+    bindClick("btn-group-room-join", function () { joinGroupRoomByCode(); });
+    bindClick("btn-group-room-refresh-lobby", refreshPublicGroupLobby);
+    bindClick("btn-group-copy-invite", copyGroupInvite);
+    bindClick("btn-group-toggle-ready", toggleGroupReady);
+    bindClick("btn-group-start-era", startGroupEraPlay);
+    bindClick("btn-group-send-chat", function () { sendGroupChat(); });
+    bindClick("btn-group-roll-dice", rollGroupDice);
+    bindClick("btn-group-leave", leaveGroupRoom);
     bindClick("btn-online-tab-social", function () { switchOnlineTab("online-panel-social"); });
     bindClick("btn-online-tab-cloud", function () { switchOnlineTab("online-panel-cloud"); });
 

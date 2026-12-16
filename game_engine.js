@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v11.1 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v11.3 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -5893,7 +5893,7 @@
           var subScreens = [
             "screen-glossary", "screen-help", "screen-unesco",
             "screen-blind-history", "screen-timeline", "screen-literature", "screen-tech", "screen-buddhism", "screen-society",
-            "screen-feedback", "screen-legacy", "screen-admin", "screen-teacher-mode", "screen-pdpa-license", "screen-admin-pin", "screen-minigames"
+            "screen-feedback", "screen-legacy", "screen-admin", "screen-teacher-mode", "screen-pdpa-license", "screen-admin-pin", "screen-minigames", "screen-social5", "screen-thai-lang", "screen-online-hub"
           ];
           for (var i = 0; i < subScreens.length; i++) {
             var el = document.getElementById(subScreens[i]);
@@ -6137,6 +6137,12 @@
         announce("กรุณาใส่รหัส PIN 4 หลักเพื่อเข้าศูนย์ผู้ดูแลระบบ");
       }
 
+      window.__isAdminUnlocked = function () { return !!__adminUnlockedSession; };
+      safeBind("btn-admin-lock", "click", function () {
+        __adminUnlockedSession = false;
+        showScreen("screen-start", "start-heading");
+        announce("ล็อกและออกจากโหมดผู้ดูแลระบบเรียบร้อยแล้ว");
+      });
       safeBind("btn-open-admin", "click", requestOpenAdmin);
       safeBind("btn-pin-back", "click", function () {
         showScreen(screenBeforeSub || "screen-start");
@@ -6851,7 +6857,7 @@
         var st = loadLocalStats();
         var code = sanitizeSiteCode(getActiveGoatCounterCode());
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v11.1):",
+          "สถิติการใช้งานบนอุปกรณ์นี้ (v11.3):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
@@ -6978,7 +6984,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "ระบบโหลดเร็ว v11.1 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "ระบบโหลดเร็ว v11.3 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -7964,7 +7970,7 @@
 
     
       // =========================================================================
-      // v11.1 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
+      // v11.3 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
       // Database: https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app
       // =========================================================================
       var FIREBASE_DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -8265,7 +8271,7 @@
 
     
       // =========================================================================
-      // v11.1 BATCH SYSTEMS: SFX-Only, Companion, Time Relics, Multiple Endings, Daily Challenge
+      // v11.3 BATCH SYSTEMS: SFX-Only, Companion, Time Relics, Multiple Endings, Daily Challenge
       // =========================================================================
 
       function syncSfxOnlyBtn() {

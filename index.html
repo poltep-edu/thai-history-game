@@ -37,7 +37,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:;" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v11.1) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v11.3) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมจำลองชีวิต 6 ช่วงวัย 12 ยุคย่อย โหมดสงคราม 10 สมรภูมิ ระบบเสียง 3 มิติ อาชีพ ชื่อเสียง สมุดโบราณวัตถุ และด่านทบทวนความรู้ ตั้งแต่สุโขทัยถึง พ.ศ. 2569" />
   <style>
 /* THAI HISTORY – LIFE THROUGH TIME (v9.0 Modular Stylesheet) */
@@ -620,21 +620,28 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 11.1 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 11.3 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูตั้งค่าและระบบเกม</summary>
         <div class="accordion-body">
-          <div class="btn-group" role="group" aria-label="เมนูเสริมและตั้งค่าการแสดงผล">
+          <div class="btn-group" role="group" aria-label="ตั้งค่าสำหรับผู้เล่นทุกคน">
             <button id="btn-glossary" type="button" class="btn">คลังคำศัพท์</button>
             <button id="btn-help" type="button" class="btn">คู่มือและคีย์ลัด</button>
             <button id="btn-cycle-theme" type="button" class="btn">ธีมสี: โหมดมืดสบายตา (แตะเปลี่ยน)</button>
             <button id="btn-cycle-font" type="button" class="btn">ขนาดอักษร: ปกติ (แตะเปลี่ยน)</button>
-            <button id="btn-open-teacher-drawer" type="button" class="btn">โหมดครู 50 นาที</button>
             <button id="btn-open-pdpa" type="button" class="btn">นโยบาย PDPA และลิขสิทธิ์</button>
             <button id="btn-quick-clear-cache" type="button" class="btn">ล้างแคชและรีเฟรช</button>
-            <button id="btn-open-admin" type="button" class="btn">ผู้ดูแลระบบ (รหัส PIN)</button>
           </div>
+          <details id="details-staff-gate" class="category-accordion" style="margin-top:10px;">
+            <summary>สำหรับครูผู้สอนและผู้ดูแลระบบเท่านั้น</summary>
+            <div class="accordion-body">
+              <div class="btn-group" role="group" aria-label="เมนูเฉพาะครูและผู้ดูแลระบบ">
+                <button id="btn-open-teacher-drawer" type="button" class="btn">โหมดครูผู้สอน 50 นาที</button>
+                <button id="btn-open-admin" type="button" class="btn">เข้าสู่ระบบผู้ดูแล (ต้องใส่รหัส PIN)</button>
+              </div>
+            </div>
+          </details>
         </div>
       </details>
     </header>
@@ -673,7 +680,9 @@
             <button id="btn-quick-play" type="button" class="btn btn-primary">เริ่มเล่นทันที</button>
             <button id="btn-random-destiny" type="button" class="btn">สุ่มชะตาชีวิต</button>
         <button id="btn-daily-challenge" type="button" class="btn btn-primary">ภารกิจท้าทายประจำวัน (เล่นสั้น 1 นาที)</button>
-        <button id="btn-open-online-hub" type="button" class="btn btn-primary">ศูนย์กลางออนไลน์ (แข่งสด, ดวล 1v1, สำนัก, โต๊ะเสรี, คลาวด์เซฟ)</button>
+        <button id="btn-open-online-hub" type="button" class="btn btn-primary">ศูนย์กลางออนไลน์และห้องเล่นกลุ่ม (สร้างห้องเลือกยุคเอง, แข่งสด, โต๊ะเสรี, คลาวด์เซฟ)</button>
+        <button id="btn-open-social5" type="button" class="btn btn-primary">ภารกิจบูรณาการสังคมศึกษา 5 สาระ (ศาสนา พลเมือง เศรษฐศาสตร์ ประวัติศาสตร์ ภูมิศาสตร์)</button>
+        <button id="btn-open-thai-lang" type="button" class="btn btn-primary">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (วรรณคดี ราชาศัพท์ คำยืม ฉันทลักษณ์)</button>
         <div id="online-status-strip" class="mission-box" style="margin-top:10px;" aria-label="สถานะเซิร์ฟเวอร์ออนไลน์และสถิติรวม">
           <p id="online-server-status" style="margin:0 0 4px 0; font-weight:700;">ระบบออนไลน์: กำลังตรวจสอบ...</p>
           <p id="online-presence-count" style="margin:0 0 4px 0;">ผู้เล่นออนไลน์ขณะนี้: กำลังโหลด...</p>
@@ -683,7 +692,7 @@
           <p id="online-version-notifier" class="hidden" style="margin:4px 0 0 0; font-weight:700;"></p>
         </div>
             <button id="btn-open-minigames" type="button" class="btn">มินิเกมประวัติศาสตร์ไทย (4 เกมต้นฉบับ)</button>
-            <button id="btn-open-teacher-mode" type="button" class="btn">โหมดครู 50 นาที</button>
+
           </div>
           <div style="margin-top:10px;">
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
@@ -826,6 +835,16 @@
         </details>
 
         
+      
+        <details id="details-teacher-corner" class="category-accordion" style="margin-top:12px;">
+          <summary>มุมสำหรับครูผู้สอน (แผนสอน 50 นาทีและห้องเรียนสด)</summary>
+          <div class="accordion-body">
+            <p class="muted">ส่วนนี้จัดแยกไว้เฉพาะสำหรับครูผู้สอน เพื่อไม่ให้ปะปนกับหน้าจอเล่นเกมของนักเรียนครับ</p>
+            <div class="btn-group">
+              <button id="btn-open-teacher-mode" type="button" class="btn btn-primary">เปิดโหมดครูผู้สอน 50 นาที</button>
+            </div>
+          </div>
+        </details>
       </section>
 
       <section id="screen-daily-challenge" class="card screen hidden" aria-labelledby="daily-heading">
@@ -855,12 +874,85 @@
         </div>
 
         <div class="btn-group" role="tablist" aria-label="หมวดหมู่ระบบออนไลน์">
-          <button id="btn-online-tab-arena" type="button" class="btn btn-primary">1. แข่งขันสด / ดวล 1 ต่อ 1 / ศึก 4 สำนัก / ทำเนียบความเร็ว</button>
-          <button id="btn-online-tab-social" type="button" class="btn">2. โต๊ะเสรี &amp; ลูกเต๋า / โพลล์สด / บอร์ดความรู้</button>
-          <button id="btn-online-tab-cloud" type="button" class="btn">3. คลาวด์เซฟ 6 หลัก / แลกมรดก / เช็กชื่อรายวัน</button>
+          <button id="btn-online-tab-rooms" type="button" role="tab" aria-selected="true" aria-controls="online-panel-rooms" class="btn btn-primary">1. ห้องเล่นกลุ่มส่วนตัว (สร้างห้อง/ใส่รหัส/เลือกยุคเอง)</button>
+          <button id="btn-online-tab-arena" type="button" role="tab" aria-selected="false" aria-controls="online-panel-arena" class="btn">2. แข่งขันสด / ดวล 1 ต่อ 1 / ศึก 4 สำนัก / ทำเนียบความเร็ว</button>
+          <button id="btn-online-tab-social" type="button" role="tab" aria-selected="false" aria-controls="online-panel-social" class="btn">3. โต๊ะเสรี &amp; ลูกเต๋า / โพลล์สด / บอร์ดความรู้</button>
+          <button id="btn-online-tab-cloud" type="button" role="tab" aria-selected="false" aria-controls="online-panel-cloud" class="btn">4. คลาวด์เซฟ 6 หลัก / แลกมรดก / เช็กชื่อรายวัน</button>
         </div>
 
-        <div id="online-panel-arena" style="margin-top:14px;">
+        <div id="online-panel-rooms" role="tabpanel" aria-labelledby="btn-online-tab-rooms" style="margin-top:14px;">
+          <h3>สร้างห้องเล่นกลุ่มของตัวเอง (เลือกยุคและตั้งรหัสห้องได้)</h3>
+          <p class="muted">สร้างห้องไว้เล่นกับเพื่อนกลุ่มเดียวกัน เลือกยุคสมัยที่อยากผจญภัยร่วมกันได้เอง จะตั้งเป็นห้องส่วนตัวเข้าเฉพาะคนมีรหัส หรือเปิดสาธารณะให้เพื่อนกดเข้าร่วมจากล็อบบี้ก็ได้ครับ</p>
+          <div class="form-row">
+            <label for="input-group-room-name">ตั้งชื่อห้องกลุ่ม:</label>
+            <input id="input-group-room-name" type="text" maxlength="40" placeholder="เช่น กลุ่มเพื่อน ม.2 ตะลุยอยุธยา" />
+          </div>
+          <div class="form-row">
+            <label for="select-group-room-era">เลือกยุคสมัยของห้องนี้:</label>
+            <select id="select-group-room-era">
+              <option value="sukhothai">สมัยสุโขทัย (พ.ศ. 1780-1981)</option>
+              <option value="ayutthaya">สมัยกรุงศรีอยุธยา (พ.ศ. 1893-2310)</option>
+              <option value="thonburi">สมัยกรุงธนบุรี (พ.ศ. 2310-2325)</option>
+              <option value="rattanakosin_early">สมัยรัตนโกสินทร์ ร.1 ถึง ร.5</option>
+              <option value="modern_2569">สมัยไทยยุคใหม่ถึง พ.ศ. 2569</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="select-group-room-privacy">ความเป็นส่วนตัวของห้อง:</label>
+            <select id="select-group-room-privacy">
+              <option value="private">ห้องส่วนตัว (ไม่แสดงในล็อบบี้ เข้าได้เฉพาะคนที่มีรหัสห้อง)</option>
+              <option value="public">ห้องสาธารณะ (แสดงในรายชื่อห้องให้เพื่อนกดเข้าได้เลย)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="input-group-room-pass">รหัสผ่านเข้าห้อง (ไม่บังคับ ใส่เฉพาะเมื่ออยากล็อกเพิ่ม):</label>
+            <input id="input-group-room-pass" type="text" maxlength="12" placeholder="เว้นว่างได้ หรือตั้งเช่น 1234" />
+          </div>
+          <div class="btn-group">
+            <button id="btn-group-room-create" type="button" class="btn btn-primary">สร้างห้องกลุ่มใหม่ (รับรหัสห้อง)</button>
+          </div>
+
+          <h3 style="margin-top:16px;">เข้าร่วมห้องเพื่อนด้วยรหัสห้อง</h3>
+          <div class="form-row">
+            <label for="input-group-room-join-code">กรอกรหัสห้อง 6 ตัวอักษร:</label>
+            <input id="input-group-room-join-code" type="text" maxlength="12" placeholder="เช่น GRP482" />
+          </div>
+          <div class="form-row">
+            <label for="input-group-room-join-pass">รหัสผ่านห้อง (กรอกเฉพาะกรณีห้องตั้งรหัสผ่านไว้):</label>
+            <input id="input-group-room-join-pass" type="text" maxlength="12" placeholder="เว้นว่างถ้าห้องไม่มีรหัสผ่าน" />
+          </div>
+          <div class="btn-group">
+            <button id="btn-group-room-join" type="button" class="btn btn-primary">เข้าร่วมห้องด้วยรหัส</button>
+            <button id="btn-group-room-refresh-lobby" type="button" class="btn">รีเฟรชรายชื่อห้องสาธารณะ</button>
+          </div>
+          <p id="online-group-room-status" class="mission-box" aria-live="polite" style="margin-top:8px; font-weight:700;"></p>
+
+          <div id="online-active-group-room" class="scene-box hidden" style="margin-top:12px;">
+            <h4 id="online-group-room-title">ห้องกลุ่มปัจจุบัน</h4>
+            <p id="online-group-room-meta" style="font-weight:700;"></p>
+            <div class="btn-group" style="margin-top:8px;">
+              <button id="btn-group-copy-invite" type="button" class="btn">คัดลอกรหัสและคำเชิญส่งเพื่อน</button>
+              <button id="btn-group-toggle-ready" type="button" class="btn btn-primary">กดพร้อมเล่น</button>
+              <button id="btn-group-start-era" type="button" class="btn btn-primary">เริ่มเล่นเนื้อเรื่องยุคนี้พร้อมเพื่อน</button>
+              <button id="btn-group-leave" type="button" class="btn">ออกจากห้องกลุ่ม</button>
+            </div>
+            <h4 style="margin-top:12px;">สมาชิกในห้อง</h4>
+            <ul id="online-group-members"></ul>
+            <h4 style="margin-top:12px;">พูดคุยและทอยลูกเต๋าเฉพาะในห้องนี้</h4>
+            <label for="input-group-chat-msg">พิมพ์ข้อความถึงเพื่อนในห้อง:</label>
+            <input id="input-group-chat-msg" type="text" maxlength="160" placeholder="เช่น พร้อมลุยยุคอยุธยากันหรือยัง..." style="width:100%; padding:8px; margin-top:4px;" />
+            <div class="btn-group" style="margin-top:6px;">
+              <button id="btn-group-send-chat" type="button" class="btn btn-primary">ส่งข้อความในห้อง</button>
+              <button id="btn-group-roll-dice" type="button" class="btn">ทอยลูกเต๋ากลุ่ม (1d6)</button>
+            </div>
+            <ul id="online-group-chat-list" style="margin-top:8px;"></ul>
+          </div>
+
+          <h3 style="margin-top:16px;">รายชื่อห้องสาธารณะที่เปิดอยู่</h3>
+          <ul id="online-public-rooms-list"><li>กด "รีเฟรชรายชื่อห้องสาธารณะ" เพื่อดูห้องที่เพื่อนเปิดรออยู่ครับ</li></ul>
+        </div>
+
+        <div id="online-panel-arena" role="tabpanel" aria-labelledby="btn-online-tab-arena" class="hidden" style="margin-top:14px;">
           <h3>ห้องแข่งตอบคำถามสด</h3>
           <button id="btn-refresh-live-quiz" type="button" class="btn">รีเฟรชโจทย์ห้องแข่งสด</button>
           <div id="online-live-quiz-box" class="scene-box" style="margin-top:8px;"></div>
@@ -890,7 +982,7 @@
           <ul id="online-speedrun-list"></ul>
         </div>
 
-        <div id="online-panel-social" class="hidden" style="margin-top:14px;">
+        <div id="online-panel-social" role="tabpanel" aria-labelledby="btn-online-tab-social" class="hidden" style="margin-top:14px;">
           <h3>โต๊ะสนทนาเสรีและลูกเต๋าประวัติศาสตร์</h3>
           <label for="input-table-msg">พิมพ์ข้อความทักทายหรือชวนเพื่อนเล่น:</label>
           <input id="input-table-msg" type="text" maxlength="180" placeholder="ทักทายเพื่อนร่วมเดินทาง..." style="width:100%; padding:8px; margin-top:4px;" />
@@ -910,13 +1002,13 @@
           <p id="online-wall-status" aria-live="polite"></p>
 
           <h3 style="margin-top:16px;">เสนอเกร็ดประวัติศาสตร์ท้องถิ่นเข้าคลังเกม</h3>
-          <label for="input-glossary-msg">พิมพ์เกร็ดประวัติศาสตร์ท้องถิ่นของคุณ (รอแอดมินอนุมัติ):</label>
+          <label for="input-glossary-msg">พิมพ์เกร็ดประวัติศาสตร์ท้องถิ่นของคุณ (รอทีมงานตรวจสอบ):</label>
           <input id="input-glossary-msg" type="text" maxlength="240" placeholder="เช่น ประวัติวัดหรือประเพณีท้องถิ่น..." style="width:100%; padding:8px; margin-top:4px;" />
           <button id="btn-glossary-send" type="button" class="btn" style="margin-top:6px;">ส่งข้อมูลเข้าคิวอนุมัติ</button>
           <p id="online-glossary-status" aria-live="polite"></p>
         </div>
 
-        <div id="online-panel-cloud" class="hidden" style="margin-top:14px;">
+        <div id="online-panel-cloud" role="tabpanel" aria-labelledby="btn-online-tab-cloud" class="hidden" style="margin-top:14px;">
           <h3>ย้ายเซฟเกมข้ามเครื่องด้วยรหัส 6 หลัก</h3>
           <label for="input-cloud-code">รหัสคลาวด์ 6 หลัก:</label>
           <input id="input-cloud-code" type="text" maxlength="6" placeholder="เช่น 123456" style="padding:8px; max-width:180px;" />
@@ -942,6 +1034,136 @@
 
         <div class="btn-group" style="margin-top:16px;">
           <button id="btn-close-online-hub" type="button" class="btn">กลับหน้าแรก</button>
+        </div>
+      </section>
+
+      <section id="screen-social5" class="card screen hidden" aria-labelledby="social5-heading">
+        <h2 id="social5-heading" tabindex="-1">ภารกิจบูรณาการสังคมศึกษาครบ 5 สาระ</h2>
+        <p class="muted">ฝึกคิดและเล่นเกมครบทั้ง 5 สาระวิชาสังคมศึกษา (ศาสนา หน้าที่พลเมือง เศรษฐศาสตร์ ประวัติศาสตร์ และภูมิศาสตร์ 6 ภาคแบบเข็มทิศเสียง)</p>
+        <p id="social5-mastery-summary" class="mission-box" style="font-weight:700;" aria-live="polite"></p>
+
+        <div class="btn-group" role="tablist" aria-label="เลือกสาระวิชาสังคมศึกษา">
+          <button id="btn-s5-tab-religion" type="button" role="tab" aria-selected="true" aria-controls="s5-panel-religion" class="btn btn-primary">1. ศาสนาและจริยธรรม</button>
+          <button id="btn-s5-tab-civics" type="button" role="tab" aria-selected="false" aria-controls="s5-panel-civics" class="btn">2. หน้าที่พลเมืองและต้านโกง</button>
+          <button id="btn-s5-tab-econ" type="button" role="tab" aria-selected="false" aria-controls="s5-panel-econ" class="btn">3. ตลาดเศรษฐศาสตร์จำลอง</button>
+          <button id="btn-s5-tab-history" type="button" role="tab" aria-selected="false" aria-controls="s5-panel-history" class="btn">4. นักสืบหลักฐานประวัติศาสตร์</button>
+          <button id="btn-s5-tab-geo" type="button" role="tab" aria-selected="false" aria-controls="s5-panel-geo" class="btn">5. ภูมิศาสตร์เข็มทิศเสียง 6 ภาค</button>
+        </div>
+
+        <div id="s5-panel-religion" role="tabpanel" aria-labelledby="btn-s5-tab-religion" style="margin-top:14px;">
+          <h3 id="s5-rel-title">ด่านชั่งใจทางจริยธรรม</h3>
+          <p id="s5-rel-scene" class="scene-box"></p>
+          <div id="s5-rel-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>
+          <p id="s5-rel-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+          <button id="btn-s5-rel-next" type="button" class="btn" style="margin-top:8px;">ไปด่านศาสนาและพหุวัฒนธรรมข้อถัดไป</button>
+        </div>
+
+        <div id="s5-panel-civics" role="tabpanel" aria-labelledby="btn-s5-tab-civics" class="hidden" style="margin-top:14px;">
+          <h3 id="s5-civ-title">ศาลจำลองและด่านต้านทุจริต</h3>
+          <p id="s5-civ-scene" class="scene-box"></p>
+          <div id="s5-civ-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>
+          <p id="s5-civ-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+          <button id="btn-s5-civ-next" type="button" class="btn" style="margin-top:8px;">ไปกรณีศึกษาหน้าที่พลเมืองข้อถัดไป</button>
+        </div>
+
+        <div id="s5-panel-econ" role="tabpanel" aria-labelledby="btn-s5-tab-econ" class="hidden" style="margin-top:14px;">
+          <h3>ตลาดจำลองอุปสงค์-อุปทานและเศรษฐกิจพอเพียง</h3>
+          <p id="s5-econ-status" class="mission-box" style="font-weight:700;"></p>
+          <p id="s5-econ-news" class="scene-box"></p>
+          <p id="s5-econ-prices" style="font-weight:700;"></p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-econ-buy-rice" type="button" class="btn">ซื้อข้าวสาร 1 หน่วย</button>
+            <button id="btn-econ-sell-rice" type="button" class="btn">ขายข้าวสาร 1 หน่วย</button>
+            <button id="btn-econ-buy-pepper" type="button" class="btn">ซื้อพริกไทย 1 หน่วย</button>
+            <button id="btn-econ-sell-pepper" type="button" class="btn">ขายพริกไทย 1 หน่วย</button>
+            <button id="btn-econ-buy-silk" type="button" class="btn">ซื้อผ้าไหม 1 หน่วย</button>
+            <button id="btn-econ-sell-silk" type="button" class="btn">ขายผ้าไหม 1 หน่วย</button>
+            <button id="btn-econ-save" type="button" class="btn btn-primary">แบ่งเงินออม 100 บาท (เศรษฐกิจพอเพียง)</button>
+            <button id="btn-econ-next-round" type="button" class="btn btn-primary">ข้ามไปรอบตลาดถัดไป (ราคาเปลี่ยนตามข่าว)</button>
+          </div>
+          <p id="s5-econ-fb" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+        </div>
+
+        <div id="s5-panel-history" role="tabpanel" aria-labelledby="btn-s5-tab-history" class="hidden" style="margin-top:14px;">
+          <h3>นักสืบวิธีการทางประวัติศาสตร์ (หลักฐานชั้นต้น vs ชั้นรอง)</h3>
+          <p id="s5-hist-item" class="scene-box" style="font-weight:700;"></p>
+          <div class="btn-group">
+            <button id="btn-hist-primary" type="button" class="btn btn-primary">1. เป็นหลักฐานชั้นต้น (ร่วมสมัยกับเหตุการณ์)</button>
+            <button id="btn-hist-secondary" type="button" class="btn">2. เป็นหลักฐานชั้นรอง (เรียบเรียงหรือตีความภายหลัง)</button>
+            <button id="btn-hist-next" type="button" class="btn">ตรวจหลักฐานชิ้นถัดไป</button>
+          </div>
+          <p id="s5-hist-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+        </div>
+
+        <div id="s5-panel-geo" role="tabpanel" aria-labelledby="btn-s5-tab-geo" class="hidden" style="margin-top:14px;">
+          <h3>ภูมิศาสตร์ไทย 6 ภูมิภาค (เข็มทิศเสียงหน้าปัดนาฬิกาและเอาตัวรอดภัยพิบัติ)</h3>
+          <p id="s5-geo-name" style="font-weight:700; font-size:1.1em;"></p>
+          <p id="s5-geo-desc" class="scene-box"></p>
+          <p id="s5-geo-q" style="font-weight:700;"></p>
+          <div id="s5-geo-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>
+          <p id="s5-geo-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+          <button id="btn-geo-next" type="button" class="btn btn-primary" style="margin-top:8px;">เดินทางไปสำรวจภูมิภาคถัดไป</button>
+        </div>
+
+        <div class="btn-group" style="margin-top:16px;">
+          <button id="btn-close-social5" type="button" class="btn">กลับหน้าแรก</button>
+        </div>
+      </section>
+
+      <!-- Screen: Thai Language x History Integration (v11.3) -->
+      <section id="screen-thai-lang" class="card screen hidden" aria-labelledby="thai-lang-heading">
+        <h2 id="thai-lang-heading" tabindex="-1">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (ประถม-มัธยม)</h2>
+        <p class="muted">เรียนรู้วรรณคดีคู่รัชกาล บทบาทในราชสำนัก คำราชาศัพท์ สำนวนไทย คำยืมข้ามยุค และเสียงสัมผัสฉันทลักษณ์ควบคู่กับประวัติศาสตร์ไทย</p>
+        <p id="thai-lang-mastery-summary" class="mission-box" style="font-weight:700;" aria-live="polite"></p>
+
+        <div class="btn-group" role="tablist" aria-label="เลือกหมวดบูรณาการภาษาไทย">
+          <button id="btn-tl-tab-lit" type="button" role="tab" aria-selected="true" aria-controls="tl-panel-lit" class="btn btn-primary">1. วรรณคดีคู่ยุคและราชสำนัก</button>
+          <button id="btn-tl-tab-vocab" type="button" role="tab" aria-selected="false" aria-controls="tl-panel-vocab" class="btn">2. ราชาศัพท์ ระดับภาษา และสำนวน</button>
+          <button id="btn-tl-tab-loan" type="button" role="tab" aria-selected="false" aria-controls="tl-panel-loan" class="btn">3. นักสืบคำไทยและคำยืมข้ามยุค</button>
+          <button id="btn-tl-tab-poem" type="button" role="tab" aria-selected="false" aria-controls="tl-panel-poem" class="btn">4. เสียงสัมผัสและฉันทลักษณ์</button>
+        </div>
+
+        <div id="tl-panel-lit" role="tabpanel" aria-labelledby="btn-tl-tab-lit" style="margin-top:14px;">
+          <h3 id="tl-lit-title">วรรณคดีคู่ยุคและบทบาทในราชสำนัก</h3>
+          <p id="tl-lit-scene" class="scene-box"></p>
+          <div id="tl-lit-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>
+          <p id="tl-lit-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+          <button id="btn-tl-lit-next" type="button" class="btn" style="margin-top:8px;">ไปด่านวรรณคดีข้อถัดไป</button>
+        </div>
+
+        <div id="tl-panel-vocab" role="tabpanel" aria-labelledby="btn-tl-tab-vocab" class="hidden" style="margin-top:14px;">
+          <h3 id="tl-vocab-title">คำราชาศัพท์ ระดับภาษา และสำนวนไทย</h3>
+          <p id="tl-vocab-scene" class="scene-box"></p>
+          <div id="tl-vocab-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>
+          <p id="tl-vocab-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+          <button id="btn-tl-vocab-next" type="button" class="btn" style="margin-top:8px;">ไปด่านราชาศัพท์และสำนวนข้อถัดไป</button>
+        </div>
+
+        <div id="tl-panel-loan" role="tabpanel" aria-labelledby="btn-tl-tab-loan" class="hidden" style="margin-top:14px;">
+          <h3>นักสืบคำไทยแท้และคำยืมข้ามยุค</h3>
+          <p id="tl-loan-word" class="scene-box" style="font-weight:700;"></p>
+          <p id="tl-loan-hint" class="muted"></p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-tl-loan-thai" type="button" class="btn btn-primary">คำไทยแท้</button>
+            <button id="btn-tl-loan-khmer" type="button" class="btn">คำยืมภาษาเขมร</button>
+            <button id="btn-tl-loan-pali" type="button" class="btn">คำยืมบาลี-สันสกฤต</button>
+            <button id="btn-tl-loan-chinese" type="button" class="btn">คำยืมภาษาจีน</button>
+            <button id="btn-tl-loan-english" type="button" class="btn">คำยืมภาษาอังกฤษ</button>
+            <button id="btn-tl-loan-next" type="button" class="btn">ชุดคำข้อถัดไป</button>
+          </div>
+          <p id="tl-loan-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+        </div>
+
+        <div id="tl-panel-poem" role="tabpanel" aria-labelledby="btn-tl-tab-poem" class="hidden" style="margin-top:14px;">
+          <h3 id="tl-poem-title">เสียงสัมผัสและฉันทลักษณ์ (เข้าถึงได้ด้วยเสียง)</h3>
+          <p id="tl-poem-verse" class="scene-box"></p>
+          <div id="tl-poem-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>
+          <p id="tl-poem-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+          <button id="btn-tl-poem-next" type="button" class="btn" style="margin-top:8px;">ไปด่านฉันทลักษณ์ข้อถัดไป</button>
+        </div>
+
+        <div class="btn-group" style="margin-top:16px;">
+          <button id="btn-close-thai-lang" type="button" class="btn">กลับหน้าแรก</button>
         </div>
       </section>
 
@@ -1131,7 +1353,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v11.1) -->
+            <!-- Historical 3D Grid Map Walk Box (v11.3) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -1173,7 +1395,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v11.1) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v11.3) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -1187,7 +1409,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v11.1) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v11.3) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1321,7 +1543,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v11.1) -->
+            <!-- Live Public API Hub (v11.3) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">ดึงข้อมูลความรู้ สภาพอากาศ และอัตราแลกเปลี่ยนจริงแบบออนไลน์</p>
@@ -1357,7 +1579,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v11.1) -->
+            <!-- Live Chat & Slash Commands Box (v11.3) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1542,7 +1764,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v11.1)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v11.3)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -1975,7 +2197,7 @@
         <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับหน้าแรก</button>
       </section>
 
-      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v11.1) -->
+      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v11.3) -->
       <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
         <div class="toolbar">
           <div>
@@ -2056,7 +2278,7 @@
         </div>
       </section>
 
-      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v11.1) -->
+      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v11.3) -->
       <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
         <div class="toolbar">
           <div>
@@ -2087,8 +2309,8 @@
         </div>
       </section>
 
-      <!-- Screen: Admin & Smart Diagnostics Panel (v11.1) -->
-      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v11.1) -->
+      <!-- Screen: Admin & Smart Diagnostics Panel (v11.3) -->
+      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v11.3) -->
       <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading">
         <div class="toolbar">
           <div>
@@ -2102,7 +2324,7 @@
         <div class="scene-box">
           <div class="form-row">
             <label for="input-admin-pin">รหัส PIN 4 หลัก</label>
-            <input id="input-admin-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="2569" class="pin-input" />
+            <input id="input-admin-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="กรอกรหัส 4 หลัก" class="pin-input" />
           </div>
           <div class="btn-group" style="margin-top:10px;">
             <button id="btn-pin-submit" type="button" class="btn btn-primary">ปลดล็อกผู้ดูแลระบบ</button>
@@ -2111,7 +2333,7 @@
         </div>
       </section>
 
-      <!-- Screen: Games for All Style Thai History Mini-Games (v11.1) -->
+      <!-- Screen: Games for All Style Thai History Mini-Games (v11.3) -->
       <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading">
         <div class="toolbar">
           <div>
@@ -2188,17 +2410,18 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v11.1)</h2>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v11.3)</h2>
             <p class="muted">ใช้ตรวจสุขภาพเสียง 24 ไฟล์ ตรวจการเชื่อมต่อระบบ ดูบันทึกปัญหา และทดสอบข้ามยุคจากมือถือหรือคอมพิวเตอร์ได้ทันที</p>
           </div>
           <div class="btn-group">
             <button id="btn-admin-back" type="button" class="btn btn-primary">กลับหน้าเดิม</button>
+            <button id="btn-admin-lock" type="button" class="btn">ล็อกและออกจากโหมดผู้ดูแลระบบ</button>
           </div>
         </div>
 
         <div class="scene-box">
           <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v11.1...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v11.3...</p>
           <div class="btn-group">
             <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + การเชื่อมต่อ + ความจำเครื่อง)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
@@ -2320,9 +2543,11 @@
     </div>
   </div>
 
-  <script defer src="game_audio.js?v=11.1"></script>
-  <script defer src="game_data.js?v=11.1"></script>
-  <script defer src="game_engine.js?v=11.1"></script>
-  <script defer src="game_online.js?v=11.1"></script>
+  <script defer src="game_audio.js?v=11.3"></script>
+  <script defer src="game_data.js?v=11.3"></script>
+  <script defer src="game_engine.js?v=11.3"></script>
+  <script defer src="game_online.js?v=11.3"></script>
+  <script defer src="game_social5.js?v=11.3"></script>
+  <script defer src="game_thai_lang.js?v=11.3"></script>
 </body>
 </html>
