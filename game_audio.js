@@ -4,6 +4,10 @@
       window.AudioEngine = (function () {
         var ctx = null;
         var muted = false;
+        var sfxOnly = false;
+        try {
+          sfxOnly = localStorage.getItem("th_history_sfx_only_v1") === "1";
+        } catch (e) {}
         var volPreset = "low";
         var ambientVol = 0.22;
         var sfxVol = 0.42;
@@ -439,31 +443,70 @@
           } catch (e) {}
         }
 
+        function playEraSynthNote(c, freq, t0, dur, waveType, gainLevel, panVal) {
+          try {
+            var osc = c.createOscillator();
+            var gain = c.createGain();
+            osc.type = waveType || "sine";
+            osc.frequency.setValueAtTime(freq, t0);
+            gain.gain.setValueAtTime(0.001, t0);
+            gain.gain.linearRampToValueAtTime(Math.max(0.002, gainLevel), t0 + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+            osc.connect(gain);
+            connectPan(gain, panVal || 0);
+            osc.start(t0);
+            osc.stop(t0 + dur + 0.05);
+            trackNode(osc);
+          } catch (e) {}
+        }
+
         function playThaiBGMPhrase(eraId) {
-          if (muted) return;
+          if (muted || sfxOnly) return;
           var c = ensureContext();
           if (!c) return;
-          try {
+          var eid = String(eraId || "");
+          var now = c.currentTime;
+          if (eid.indexOf("sukhothai") === 0) {
+            var sukScale = [293.66, 329.63, 392.00, 440.00, 523.25];
+            [0, 1, 2, 4].forEach(function (idx, i) {
+              var f = sukScale[(idx + Math.floor(Math.random() * 2)) % sukScale.length];
+              playEraSynthNote(c, f, now + i * 0.78, 0.85, "sine", ambientVol * 0.16, i % 2 === 0 ? -0.3 : 0.3);
+            });
+          } else if (eid.indexOf("ayutthaya") === 0) {
+            var ayuScale = [329.63, 392.00, 440.00, 493.88, 587.33];
+            for (var a = 0; a < 4; a++) {
+              var fa = ayuScale[Math.floor(Math.random() * ayuScale.length)];
+              playEraSynthNote(c, fa, now + a * 0.62, 0.68, "triangle", ambientVol * 0.13, a % 2 === 0 ? -0.35 : 0.35);
+            }
+          } else if (eid === "thonburi") {
+            var thoScale = [261.63, 311.13, 392.00, 466.16];
+            for (var th = 0; th < 3; th++) {
+              var fth = thoScale[th % thoScale.length];
+              playEraSynthNote(c, fth, now + th * 0.72, 0.65, "triangle", ambientVol * 0.14, 0);
+            }
+          } else if (eid === "r4-r5") {
+            var r4Scale = [349.23, 392.00, 440.00, 523.25, 587.33];
+            for (var r4 = 0; r4 < 4; r4++) {
+              var fr4 = r4Scale[(r4 * 2) % r4Scale.length];
+              playEraSynthNote(c, fr4, now + r4 * 0.58, 0.62, "sine", ambientVol * 0.15, -0.2 + r4 * 0.15);
+            }
+          } else if (eid === "r6-2540") {
+            var radChord = [261.63, 329.63, 392.00, 493.88];
+            radChord.forEach(function (fr, idx) {
+              playEraSynthNote(c, fr, now + idx * 0.48, 0.95, "triangle", ambientVol * 0.11, idx % 2 === 0 ? -0.25 : 0.25);
+            });
+          } else if (eid.indexOf("present") === 0) {
+            var modPad = [293.66, 369.99, 440.00, 554.37, 659.25];
+            [0, 2, 4].forEach(function (idx, i) {
+              playEraSynthNote(c, modPad[idx], now + i * 0.85, 1.35, "sine", ambientVol * 0.12, i === 1 ? 0 : (i === 0 ? -0.35 : 0.35));
+            });
+          } else {
             var scale = [392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
-            var now = c.currentTime;
-            var stepDur = (eraId && eraId.indexOf("present") === 0) ? 0.55 : 0.65;
             for (var i = 0; i < 4; i++) {
               var freq = scale[Math.floor(Math.random() * scale.length)];
-              var t0 = now + (i * stepDur);
-              var osc = c.createOscillator();
-              var gain = c.createGain();
-              osc.type = "sine";
-              osc.frequency.setValueAtTime(freq, t0);
-              gain.gain.setValueAtTime(0.001, t0);
-              gain.gain.linearRampToValueAtTime(Math.max(0.002, ambientVol * 0.18), t0 + 0.06);
-              gain.gain.exponentialRampToValueAtTime(0.001, t0 + stepDur * 1.15);
-              osc.connect(gain);
-              connectPan(gain, (i % 2 === 0 ? -0.25 : 0.25));
-              osc.start(t0);
-              osc.stop(t0 + stepDur * 1.2);
-              trackNode(osc);
+              playEraSynthNote(c, freq, now + i * 0.56, 0.64, "sine", ambientVol * 0.15, i % 2 === 0 ? -0.25 : 0.25);
             }
-          } catch (e) {}
+          }
         }
 
         function playActivitySoundSynth(kind) {
@@ -480,7 +523,8 @@
             playAnvilHit(-0.35);
             scheduleAudio(function () { playThaiPentatonic(0.3); }, 220);
           } else if (kind === "heal") {
-            playThaiBGMPhrase("sukhothai");
+            playTempleBell(440, -0.2);
+            scheduleAudio(function () { playTempleBell(523.25, 0.2); }, 220);
           } else if (kind === "fest") {
             playTempleBell(523.25, -0.4);
             scheduleAudio(function () { playTempleBell(659.25, 0.4); }, 180);
@@ -520,29 +564,29 @@
         }
 
         function startAmbientLoopSynth(profile, eraId) {
-          if (muted) return;
+          if (muted || sfxOnly) return;
           function tick() {
-            if (muted) return;
+            if (muted || sfxOnly) return;
             if (profile === "war" || profile === "crisis") {
               playWarDrum(-0.5);
               scheduleAudio(function () { playFootstep(0.45); }, 450);
               scheduleAudio(function () { playWaterOrRain(-0.3, true); }, 900);
             } else if (eraId === "r4-r5") {
               playThaiBGMPhrase(eraId);
-              scheduleAudio(function () { playTelegraph(-0.45); }, 800);
-              scheduleAudio(function () { playWaterOrRain(0.35, false); }, 1400);
+              scheduleAudio(function () { playTelegraph(-0.45); }, 900);
+              scheduleAudio(function () { playWaterOrRain(0.35, false); }, 1500);
             } else if (profile === "market" || profile === "craft") {
               playThaiBGMPhrase(eraId);
-              scheduleAudio(function () { playWaterOrRain(-0.4, false); }, 700);
-              scheduleAudio(function () { playAnvilHit(0.5); }, 1500);
+              scheduleAudio(function () { playWaterOrRain(-0.4, false); }, 800);
+              scheduleAudio(function () { playAnvilHit(0.5); }, 1600);
             } else {
               playThaiBGMPhrase(eraId);
-              scheduleAudio(function () { playWaterOrRain(-0.35, Math.random() < 0.4); }, 900);
-              scheduleAudio(function () { playBirdChirp((Math.random() > 0.5 ? 0.65 : -0.65)); }, 1900);
+              scheduleAudio(function () { playWaterOrRain(-0.35, Math.random() < 0.4); }, 1100);
+              scheduleAudio(function () { playBirdChirp((Math.random() > 0.5 ? 0.65 : -0.65)); }, 2200);
             }
           }
           tick();
-          loopTimer = setInterval(tick, 4200);
+          loopTimer = setInterval(tick, 4800);
         }
 
         function startAmbientLoop(profile, eraId) {
@@ -552,7 +596,7 @@
             return;
           }
           stopAll();
-          if (muted) return;
+          if (muted || sfxOnly) return;
           if (canUseMp3(track)) {
             try {
               var a = new Audio(track);
@@ -649,7 +693,14 @@
           setVolumePreset: setVolumePreset,
           getVolumePreset: getVolumePreset,
           stopAll: stopAll,
-          toggleMuteKeyboard: toggleMuteKeyboard
+          toggleMuteKeyboard: toggleMuteKeyboard,
+          setSfxOnly: function (val) {
+            sfxOnly = !!val;
+            try { localStorage.setItem("th_history_sfx_only_v1", sfxOnly ? "1" : "0"); } catch (e) {}
+            if (sfxOnly) stopAll();
+            return sfxOnly;
+          },
+          isSfxOnly: function () { return sfxOnly; }
         };
       })();
 

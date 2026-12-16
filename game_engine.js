@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v10.1 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v11.0 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -495,7 +495,9 @@
         "screen-governance": "ความปลอดภัย ข้อมูลส่วนบุคคล ลิขสิทธิ์ การใช้ AI และการสำรองข้อมูล",
         "screen-matching-game": "มินิเกมจับคู่ประวัติศาสตร์ไทยกับยุคสมัย (10 คู่)",
         "screen-world-gps": "นักสำรวจโลก GPS สังคมศึกษา ศาสนา วัฒนธรรม และประวัติการเรียนรู้",
-        "screen-feedback": "ส่งข้อเสนอแนะ"
+        "screen-feedback": "ส่งข้อเสนอแนะ",
+        "screen-daily-challenge": "ภารกิจท้าทายประวัติศาสตร์ประจำวัน",
+        "screen-online-hub": "ศูนย์กลางออนไลน์ 30 ระบบ"
       };
       function showScreen(screenId, focusId) {
         document.querySelectorAll(".screen").forEach(function (s) { s.classList.add("hidden"); });
@@ -4440,7 +4442,9 @@
 
       function populateGpsCountrySelector() {
         var sel = document.getElementById("select-gps-country");
-        if (!sel || sel.children.length > 0) return;
+        if (!sel) return;
+        if (sel.options && sel.options.length === WORLD_GPS_COUNTRIES.length) return;
+        sel.innerHTML = "";
         WORLD_GPS_COUNTRIES.forEach(function (c, idx) {
           var opt = document.createElement("option");
           opt.value = String(idx);
@@ -4448,6 +4452,7 @@
           sel.appendChild(opt);
         });
       }
+      populateGpsCountrySelector();
 
       function showGpsCountry(countryObj) {
         if (!countryObj) return;
@@ -4525,7 +4530,7 @@
       });
 
       safeBind("btn-close-world-gps", "click", function () {
-        showScreen("screen-start", "main-title");
+        showScreen("screen-start", "start-heading");
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
@@ -4661,7 +4666,7 @@
       });
 
       safeBind("btn-close-matching", "click", function () {
-        showScreen("screen-start", "main-title");
+        showScreen("screen-start", "start-heading");
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
@@ -4695,7 +4700,7 @@
 
       safeBind("btn-close-governance", "click", function () {
         wipeConfirmPending = false;
-        showScreen("screen-start", "main-title");
+        showScreen("screen-start", "start-heading");
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
@@ -6973,7 +6978,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "สถาปัตยกรรมโมดูลาร์ v10.1 (แยก 5 ไฟล์โหลดขนาน) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "สถาปัตยกรรมโมดูลาร์ v11.0 (แยก 5 ไฟล์โหลดขนาน) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -7959,7 +7964,7 @@
 
     
       // =========================================================================
-      // v10.1 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
+      // v11.0 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
       // Database: https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app
       // =========================================================================
       var FIREBASE_DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -8248,6 +8253,7 @@
       });
 
       rebindClean("btn-view-world-gps", function () {
+        populateGpsCountrySelector();
         renderPassportHeader();
         refreshGlobalLeaderboard();
         renderLearningHistoryUI();
@@ -8257,4 +8263,302 @@
 
       startFirebaseRealtimeListener();
 
-    })();
+    
+      // =========================================================================
+      // v11.0 BATCH SYSTEMS: SFX-Only, Companion, Time Relics, Multiple Endings, Daily Challenge
+      // =========================================================================
+
+      function syncSfxOnlyBtn() {
+        var btn = document.getElementById("btn-toggle-sfx-only");
+        if (!btn || !window.AudioEngine || typeof AudioEngine.isSfxOnly !== "function") return;
+        var active = AudioEngine.isSfxOnly();
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+        btn.textContent = active ? "โหมดเฉพาะเสียงเอฟเฟกต์ (ปิดเพลงวนลูป): เปิด" : "โหมดเฉพาะเสียงเอฟเฟกต์ (ปิดเพลงวนลูป): ปิด";
+      }
+      safeBind("btn-toggle-sfx-only", "click", function () {
+        if (!window.AudioEngine || typeof AudioEngine.setSfxOnly !== "function") return;
+        var next = !AudioEngine.isSfxOnly();
+        AudioEngine.setSfxOnly(next);
+        syncSfxOnlyBtn();
+        try { AudioEngine.playCue("choice"); } catch (e) {}
+        announce(next ? "เปิดโหมดเฉพาะเสียงเอฟเฟกต์แล้ว ปิดเพลงวนลูปเพื่อไม่ให้รบกวนเสียงอ่านหน้าจอ" : "เปิดเสียงเพลงบรรยากาศประจำยุคแล้วครับ");
+      });
+      syncSfxOnlyBtn();
+
+      var TIME_RELICS = [
+        { id: "relic-bailan", name: "คัมภีร์ใบลานสุโขทัย", eraPrefix: "sukhothai", bonusText: "ใช้ภูมิปัญญาโบราณช่วยเจรจาอย่างสันติ (+15 ปัญญา, +10 ชื่อเสียง)" },
+        { id: "relic-podduang", name: "เหรียญพดด้วงอยุธยา", eraPrefix: "ayutthaya", bonusText: "ใช้ทุนสำรองและเครือข่ายการค้า (+15 ฐานะ, +10 ปัญญา)" },
+        { id: "relic-namphi", name: "ดาบเหล็กน้ำพี้ธนบุรี", eraPrefix: "thonburi", bonusText: "ปลุกใจและความกล้าหาญฝ่าวิกฤต (+15 ชื่อเสียง, +10 สุขภาพ)" },
+        { id: "relic-compass", name: "เข็มทิศเรือสำเภา ร.3", eraPrefix: "r1-r3", bonusText: "อ่านทิศทางลมและเส้นทางเดินเรือแม่นยำ (+15 ปัญญา, +10 ฐานะ)" },
+        { id: "relic-telegraph", name: "รหัสโทรเลขปฏิรูป ร.5", eraPrefix: "r4-r5", bonusText: "ส่งข่าวสารทันท่วงทีและใช้กฎหมายสมัยใหม่ (+15 ปัญญา, +10 ชื่อเสียง)" },
+        { id: "relic-radio", name: "วิทยุทรานซิสเตอร์ 2475", eraPrefix: "r6-2540", bonusText: "เชื่อมข่าวสารประชาชนและชุมชน (+15 ความสุข, +10 ปัญญา)" }
+      ];
+
+      function getCollectedRelics() {
+        try {
+          var raw = localStorage.getItem("th_time_relics_v1");
+          var arr = raw ? JSON.parse(raw) : [];
+          return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+      }
+
+      function addCollectedRelic(relicId) {
+        var list = getCollectedRelics();
+        if (list.indexOf(relicId) === -1) {
+          list.push(relicId);
+          try { localStorage.setItem("th_time_relics_v1", JSON.stringify(list)); } catch (e) {}
+          return true;
+        }
+        return false;
+      }
+
+      function renderActiveRelicsBanner() {
+        var box = document.getElementById("active-relics-box");
+        if (!box) return;
+        var owned = getCollectedRelics();
+        if (!owned.length) {
+          box.textContent = "มรดกข้ามยุคที่พกติดตัว: ยังไม่มี (เล่นจบ 1 ชีวิตเพื่อรับไอเทมมรดกข้ามยุคชิ้นแรก!)";
+          return;
+        }
+        var names = owned.map(function (id) {
+          var found = TIME_RELICS.filter(function (r) { return r.id === id; })[0];
+          return found ? found.name : id;
+        });
+        box.textContent = "มรดกข้ามยุคที่พกติดตัว (" + names.length + "/6): " + names.join(", ");
+      }
+
+      var ERA_COMPANIONS = {
+        "sukhothai": { name: "แม่หญิงจันทร์ (ช่างปั้นสังคโลก)", tips: ["ฟังเสียงเตาเผาและผู้เฒ่าในชุมชนให้ดี เมืองจะสงบได้เพราะน้ำใจคนครับ", "ความรู้จากศิลาจารึกและใบลานมีค่ากว่าทองคำในยามคับขัน"] },
+        "ayutthaya": { name: "หมื่นศรี (ล่ามท่าเรือนานาชาติ)", tips: ["อยุธยามีเรือต่างชาติเข้าออกตลอด การคบมิตรและรอบคอบคือกุญแจสำคัญ", "ระวังข่าวลือในราชสำนัก ตรวจสอบหลักฐานก่อนตัดสินใจเสมอนะครับ"] },
+        "thonburi": { name: "นายมั่น (ทหารอาสาค่ายบางระจัน)", tips: ["ในยามบ้านเมืองเพิ่งฟื้นตัว ความสามัคคีและเสบียงคือชีวิตของเรา", "อย่าท้อต่ออุปสรรค การดูแลคนรอบข้างจะสร้างศรัทธาให้คุณ"] },
+        "r1-r3": { name: "นายบุญมี (เสมียนคลังสินค้าสำเภา)", tips: ["ยุคนี้การค้าสำเภากำลังรุ่ง ลองมองหาโอกาสเรียนรู้สิ่งใหม่จากต่างแดน", "รักษาสมดุลระหว่างฐานะกับความสุขในครอบครัวไว้นะครับ"] },
+        "r4-r5": { name: "ครูแก้ว (นักเขียนหนังสือพิมพ์ยุคปฏิรูป)", tips: ["โลกกำลังเปลี่ยนด้วยโทรเลข รถไฟ และโรงเรียน อย่ากลัวที่จะเรียนรู้เทคโนโลยีใหม่", "สิทธิและการศึกษากำลังเปิดกว้าง ใช้ปัญญานำทางครับ"] },
+        "r6-2540": { name: "ลุงสมหมาย (ช่างซ่อมวิทยุชุมชน)", tips: ["ฟังข่าวสารจากวิทยุและเพื่อนบ้านให้รอบด้าน ก่อนเลือกทางเดินชีวิต", "ความขยันและซื่อสัตย์จะพาคุณผ่านช่วงเศรษฐกิจผันผวนไปได้"] },
+        "present": { name: "น้องฟ้า (นักวิจัยเทคโนโลยีเข้าถึงได้)", tips: ["ยุคดิจิทัลข้อมูลไวมาก ตรวจสอบแหล่งอ้างอิงก่อนเชื่อหรือแชร์นะครับ", "เทคโนโลยีจะดีที่สุดเมื่อช่วยให้ทุกคนเข้าถึงโอกาสได้อย่างเท่าเทียม"] }
+      };
+
+      function updateCompanionHint(eraId) {
+        var box = document.getElementById("companion-hint-box");
+        var txt = document.getElementById("companion-hint-text");
+        if (!box || !txt) return;
+        var eid = String(eraId || "");
+        var key = "present";
+        if (eid.indexOf("sukhothai") === 0) key = "sukhothai";
+        else if (eid.indexOf("ayutthaya") === 0) key = "ayutthaya";
+        else if (eid === "thonburi") key = "thonburi";
+        else if (eid === "r1-r3") key = "r1-r3";
+        else if (eid === "r4-r5") key = "r4-r5";
+        else if (eid === "r6-2540") key = "r6-2540";
+        var comp = ERA_COMPANIONS[key] || ERA_COMPANIONS.present;
+        var tip = comp.tips[Math.floor(Math.random() * comp.tips.length)];
+        box.classList.remove("hidden");
+        txt.textContent = "คู่หูประจำยุค — " + comp.name + ": \"" + tip + "\"";
+      }
+
+      var choicesObsTarget = document.getElementById("choices-container");
+      if (choicesObsTarget && typeof MutationObserver === "function") {
+        var obs = new MutationObserver(function () {
+          renderActiveRelicsBanner();
+          var eraSel = document.getElementById("select-era");
+          var curEra = (typeof state !== "undefined" && state && state.eraId) ? state.eraId : (eraSel ? eraSel.value : "present");
+          updateCompanionHint(curEra);
+
+          var existingRelicBtn = choicesObsTarget.querySelector("[data-relic-bonus='1']");
+          var existingChoices = choicesObsTarget.querySelectorAll("button[data-choice]");
+          var owned = getCollectedRelics();
+          if (!existingRelicBtn && existingChoices.length > 0 && existingChoices.length < 4 && owned.length > 0 && typeof state !== "undefined" && state && !state.ended) {
+            var relicId = owned[Math.floor(Math.random() * owned.length)];
+            var relicObj = TIME_RELICS.filter(function (r) { return r.id === relicId; })[0];
+            if (relicObj) {
+              var nextIdx = existingChoices.length + 1;
+              var rBtn = document.createElement("button");
+              rBtn.type = "button";
+              rBtn.className = "btn btn-block";
+              rBtn.setAttribute("data-choice", String(nextIdx));
+              rBtn.setAttribute("data-relic-bonus", "1");
+              rBtn.textContent = nextIdx + ". [มรดกข้ามยุค: ใช้ " + relicObj.name + "] " + relicObj.bonusText;
+              rBtn.addEventListener("click", function () {
+                try { AudioEngine.playCue("artifact"); } catch (e) {}
+                if (state.stats) {
+                  state.stats.knowledge = Math.min(100, (state.stats.knowledge || 50) + 15);
+                  state.stats.reputation = Math.min(100, (state.stats.reputation || 50) + 10);
+                  state.stats.wealth = Math.min(100, (state.stats.wealth || 50) + 10);
+                }
+                var outBox = document.getElementById("outcome-box");
+                var outText = document.getElementById("outcome-text");
+                if (outBox && outText) {
+                  outBox.classList.remove("hidden");
+                  outText.textContent = "พลังแห่งมรดกข้ามยุค (" + relicObj.name + ") ช่วยเปิดทางสำเร็จ! " + relicObj.bonusText;
+                }
+                announce("ใช้มรดกข้ามยุค " + relicObj.name + " สำเร็จ ได้รับโบนัสค่าสถานะแล้วครับ");
+                rBtn.disabled = true;
+              });
+              choicesObsTarget.appendChild(rBtn);
+            }
+          }
+        });
+        obs.observe(choicesObsTarget, { childList: true });
+      }
+
+      var summaryObsTarget = document.getElementById("summary-body");
+      if (summaryObsTarget && typeof MutationObserver === "function") {
+        var obsSum = new MutationObserver(function () {
+          if (summaryObsTarget.querySelector("#life-ending-badge")) return;
+          var st = (typeof state !== "undefined" && state && state.stats) ? state.stats : { wealth: 50, health: 50, happiness: 50, reputation: 50, knowledge: 50 };
+          var endingTitle = "นักเดินทางข้ามกาลเวลา";
+          var endingDesc = "คุณผ่านบททดสอบประวัติศาสตร์มาได้ด้วยความสมดุล";
+          if ((st.knowledge || 0) >= 80 && (st.reputation || 0) >= 70) {
+            endingTitle = "จอมปราชญ์ผู้หยั่งรู้";
+            endingDesc = "ปัญญาและความซื่อสัตย์ของคุณถูกจารึกไว้เป็นแบบอย่างแก่คนรุ่นหลัง";
+          } else if ((st.wealth || 0) >= 80) {
+            endingTitle = "คหบดีสำเภาทองคำ";
+            endingDesc = "ความเฉียบแหลมทางการค้าสร้างความมั่งคั่งและช่วยอุปถัมภ์ชุมชนได้กว้างขวาง";
+          } else if ((st.reputation || 0) >= 80) {
+            endingTitle = "ขุนนางตงฉินขวัญใจราษฎร";
+            endingDesc = "ผู้คนต่างกล่าวขานถึงความยุติธรรมและความเสียสละของคุณ";
+          } else if ((st.happiness || 0) >= 80 && (st.health || 0) >= 75) {
+            endingTitle = "ผู้ครองชีวิตอันเป็นสุข";
+            endingDesc = "คุณรักษาสมดุลกายใจและครอบครัวได้อย่างงดงามท่ามกลางความเปลี่ยนแปลง";
+          } else if ((st.health || 0) < 40) {
+            endingTitle = "วีรชนผู้ฝ่ามรสุมชีวิต";
+            endingDesc = "แม้ต้องเผชิญความยากลำบากและบททดสอบหนัก แต่จิตใจของคุณไม่เคยยอมแพ้";
+          }
+
+          var unlocked = [];
+          try {
+            unlocked = JSON.parse(localStorage.getItem("th_unlocked_endings_v1") || "[]");
+            if (!Array.isArray(unlocked)) unlocked = [];
+          } catch (e) { unlocked = []; }
+          if (unlocked.indexOf(endingTitle) === -1) {
+            unlocked.push(endingTitle);
+            try { localStorage.setItem("th_unlocked_endings_v1", JSON.stringify(unlocked)); } catch (e) {}
+          }
+
+          var curEra = (typeof state !== "undefined" && state && state.eraId) ? String(state.eraId) : "sukhothai";
+          var matchedRelic = TIME_RELICS.filter(function (r) { return curEra.indexOf(r.eraPrefix) === 0; })[0] || TIME_RELICS[0];
+          var isNewRelic = addCollectedRelic(matchedRelic.id);
+
+          var div = document.createElement("div");
+          div.id = "life-ending-badge";
+          div.className = "mission-box";
+          div.style.marginTop = "12px";
+          div.innerHTML =
+            "<p><strong>ฉายาชีวิต (Multiple Ending):</strong> " + escapeHtml(endingTitle) + " (ปลดล็อกฉากจบแล้ว " + unlocked.length + " แบบ)</p>" +
+            "<p>" + escapeHtml(endingDesc) + "</p>" +
+            "<p><strong>มรดกข้ามยุคที่ได้รับ:</strong> " + escapeHtml(matchedRelic.name) + (isNewRelic ? " (ปลดล็อกใหม่! นำไปใช้ในรอบหน้าได้)" : " (มีในคลังแล้ว)") + "</p>";
+          summaryObsTarget.appendChild(div);
+        });
+        obsSum.observe(summaryObsTarget, { childList: true });
+      }
+
+      var DAILY_CHALLENGES = [
+        {
+          era: "สมัยอยุธยาตอนปลาย (พ.ศ. 2309)",
+          q: "กองทัพข้าศึกกำลังล้อมกรุงและขาดแคลนเสบียงในชุมชนริมคลอง คุณในฐานะชาวบ้านจะตัดสินใจอย่างไร?",
+          opts: [
+            { text: "รวมกลุ่มเพื่อนบ้านขุดหลุมหลบภัย แบ่งปันข้าวสาร และส่งข่าวเตือนหมู่บ้านใกล้เคียง", pts: 30, msg: "ยอดเยี่ยม! ความสามัคคีและการเตือนภัยล่วงหน้าช่วยให้ชุมชนรอดพ้นวิกฤตได้มากที่สุด (+30 คะแนน)", fact: "หลักฐานทางประวัติศาสตร์ชี้ว่า ชุมชนนอกกำแพงพระนครที่รวมตัวเข้มแข็งอย่างค่ายบางระจันสามารถต้านทานข้าศึกได้นานหลายเดือน" },
+            { text: "รีบนำทรัพย์สินทั้งหมดไปซ่อนในวัดใกล้บ้านแล้วรอฟังข่าว", pts: 20, msg: "รอบคอบพอสมควร แต่การขาดเครือข่ายช่วยเหลืออาจทำให้โดดเดี่ยว (+20 คะแนน)", fact: "ในสมัยอยุธยา วัดเป็นศูนย์กลางชุมชนและสถานที่ปลอดภัยที่ชาวบ้านมักนำทรัพย์สินและตำราไปเก็บรักษา" },
+            { text: "ขายข้าวสารทั้งหมดเพื่อกักตุนเงินทอง", pts: 10, msg: "ได้เงินระยะสั้น แต่เมื่อเกิดภาวะข้าวยากหมากแพง เงินกลับซื้ออาหารไม่ได้ (+10 คะแนน)", fact: "ยามสงครามล้อมเมือง เสบียงอาหารและน้ำสะอาดมีค่ามากกว่าเงินตรา" }
+          ]
+        },
+        {
+          era: "สมัยรัชกาลที่ 5 (พ.ศ. 2448)",
+          q: "มีการประกาศเลิกทาสสมบูรณ์และเปิดโรงเรียนราษฎร์แห่งใหม่ในอำเภอ คุณจะวางแผนอนาคตครอบครัวอย่างไร?",
+          opts: [
+            { text: "ส่งลูกหลานเข้าเรียนหนังสือไทยและเลขคณิต พร้อมฝึกวิชาชีพช่างหรือเสมียน", pts: 30, msg: "ตัดสินใจได้เฉียบขาด! การศึกษาคือบันไดสำคัญในการเลื่อนชั้นทางสังคมในยุคปฏิรูป (+30 คะแนน)", fact: "พ.ศ. 2448 มีการตราพระราชบัญญัติเลิกทาส ร.ศ. 124 ทำให้ประชาชนมีเสรีภาพและเข้าถึงระบบโรงเรียนสมัยใหม่มากขึ้น" },
+            { text: "ชวนเพื่อนบ้านร่วมกันเช่าที่ดินทำนาและแบ่งผลผลิตกัน", pts: 20, msg: "มั่นคงทางอาหาร แต่อาจเสียโอกาสเรียนรู้ทักษะสมัยใหม่ (+20 คะแนน)", fact: "เกษตรกรไทยจำนวนมากหลังเลิกทาสยังคงพึ่งพาการทำนาเป็นหลักควบคู่กับการค้าขายข้าวส่งออก" },
+            { text: "อยู่บ้านเฉยๆ รอดูท่าทีของคนอื่นก่อน", pts: 10, msg: "ปลอดภัยในระยะสั้น แต่พลาดโอกาสช่วงหัวเลี้ยวหัวต่อของประเทศ (+10 คะแนน)", fact: "ยุคปฏิรูป ร.5 เป็นช่วงที่ระบบราชการและเอกชนต้องการผู้มีความรู้อ่านออกเขียนได้จำนวนมาก" }
+          ]
+        },
+        {
+          era: "สมัยสุโขทัย (พ.ศ. 1835)",
+          q: "คุณเป็นช่างปั้นเครื่องสังคโลกที่ต้องการส่งสินค้าไปขายยังหัวเมืองไกลๆ ผ่านเส้นทางน้ำ ควรเตรียมตัวอย่างไร?",
+          opts: [
+            { text: "ห่อภาชนะด้วยฟางแห้งแน่นหนา ผูกมัดในเรือ และจดบันทึกบัญชีสินค้า", pts: 30, msg: "มืออาชีพตัวจริง! สินค้าถึงปลายทางโดยไม่แตกเสียหายและตรวจสอบบัญชีได้ (+30 คะแนน)", fact: "เครื่องสังคโลกสุโขทัยเป็นสินค้าส่งออกสำคัญที่พบหลักฐานทั้งในเอเชียตะวันออกเฉียงใต้และญี่ปุ่น" },
+            { text: "รีบลงเรือทันทีโดยไม่ห่อกันกระแทกเพื่อให้ถึงตลาดเร็วที่สุด", pts: 10, msg: "ถึงไวแต่เครื่องปั้นแตกเสียหายไปเกือบครึ่งลำ (+10 คะแนน)", fact: "การขนส่งทางน้ำในอดีตต้องอาศัยการบรรจุหีบห่ออย่างประณีตเพื่อกันแรงกระแทกจากคลื่นและแก่งหิน" },
+            { text: "แบ่งขายแค่หน้าเตาเผา ไม่ต้องเดินทางไกล", pts: 20, msg: "ประหยัดแรงงาน แต่รายได้จำกัดอยู่ในตลาดท้องถิ่น (+20 คะแนน)", fact: "เตาทุเรียงในสุโขทัยและศรีสัชนาลัยผลิตสินค้าจำนวนมากเพื่อรองรับทั้งตลาดในเมืองและส่งออกทางเรือ" }
+          ]
+        },
+        {
+          era: "สมัยรัชกาลที่ 3 (พ.ศ. 2375)",
+          q: "เรือสำเภาหลวงกำลังจะแล่นไปค้าขายยังเมืองกวางตุ้ง และต้องการลูกเรือที่รู้เรื่องการจดบันทึกสินค้า",
+          opts: [
+            { text: "อาสาเป็นเสมียนบัญชีเรือ ศึกษาอัตราแลกเปลี่ยนเงินตราและลมมรสุม", pts: 30, msg: "ยอดเยี่ยม! ได้ทั้งประสบการณ์ข้ามทะเลและส่วนแบ่งการค้าสำเภา (+30 คะแนน)", fact: "ในสมัย ร.3 การค้าสำเภากับจีนเจริญรุ่งเรืองมาก จนสร้างรายได้มหาศาลเข้าสู่พระคลังสินค้า" },
+            { text: "ฝากสินค้าพื้นเมืองเล็กน้อยไปกับนายสำเภาแทนการเดินทางเอง", pts: 20, msg: "ปลอดภัยดี และได้กำไรส่วนหนึ่งกลับมา (+20 คะแนน)", fact: "ขุนนางและคหบดีสมัยต้นรัตนโกสินทร์นิยมฝากสินค้าหรือร่วมหุ้นในเรือสำเภาหลวง" },
+            { text: "ไม่กล้าลงทุนเพราะกลัวพายุกลางทะเล", pts: 10, msg: "ไม่เสี่ยงขาดทุน แต่ก็ไม่ได้เปิดโลกทัศน์การค้าทางทะเล (+10 คะแนน)", fact: "การเดินเรือสำเภาต้องอาศัยความรู้เรื่องลมมรสุมตะวันออกเฉียงเหนือและตะวันตกเฉียงใต้อย่างแม่นยำ" }
+          ]
+        },
+        {
+          era: "ประเทศไทยยุคปัจจุบัน (พ.ศ. 2569)",
+          q: "มีข่าวลือเรื่องประวัติศาสตร์ไทยแพร่กระจายอย่างรวดเร็วในโซเชียลมีเดียโดยไม่มีแหล่งอ้างอิง คุณจะทำอย่างไร?",
+          opts: [
+            { text: "ตรวจสอบกับเอกสารชั้นต้น พิพิธภัณฑ์ หรือราชกิจจานุเบกษาก่อนตัดสินใจ", pts: 30, msg: "พลเมืองดิจิทัลคุณภาพ! แยกแยะข้อเท็จจริงออกจากข่าวลือได้แม่นยำ (+30 คะแนน)", fact: "ทักษะการรู้เท่าทันสื่อและการตรวจสอบหลักฐานทางประวัติศาสตร์เป็นหัวใจสำคัญของสังคมศึกษาในยุคปัจจุบัน" },
+            { text: "กดบันทึกไว้เฉยๆ ยังไม่แชร์ต่อ", pts: 20, msg: "ดีที่ไม่ส่งต่อข้อมูลผิดพลาด แต่ถ้าช่วยตรวจสอบด้วยจะยิ่งเป็นประโยชน์ (+20 คะแนน)", fact: "การหยุดแชร์ข้อมูลที่ยังไม่ยืนยันช่วยลดการแพร่กระจายของข้อมูลบิดเบือนได้ทันที" },
+            { text: "รีบแชร์ต่อทันทีเพราะเห็นคนกดไลก์เยอะ", pts: 10, msg: "ยอดไลก์ไม่ได้แปลว่าถูกต้อง ระวังการส่งต่อข้อมูลคลาดเคลื่อนนะครับ (+10 คะแนน)", fact: "อคติทางความคิดและอัลกอริทึมมักทำให้ข่าวปลอมแพร่กระจายเร็วกว่าข้อเท็จจริง" }
+          ]
+        }
+      ];
+
+      function getTodayKey() {
+        var d = new Date();
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+
+      function getDailyChallengeIndex() {
+        var key = getTodayKey();
+        var sum = 0;
+        for (var i = 0; i < key.length; i++) sum += key.charCodeAt(i);
+        return sum % DAILY_CHALLENGES.length;
+      }
+
+      function openDailyChallenge() {
+        var todayKey = getTodayKey();
+        var ch = DAILY_CHALLENGES[getDailyChallengeIndex()];
+        var dateLbl = document.getElementById("daily-date-label");
+        var eraTag = document.getElementById("daily-era-tag");
+        var qEl = document.getElementById("daily-question");
+        var choicesEl = document.getElementById("daily-choices");
+        var resBox = document.getElementById("daily-result-box");
+        var resText = document.getElementById("daily-result-text");
+        var factText = document.getElementById("daily-fact-text");
+
+        if (dateLbl) dateLbl.textContent = "ประจำวันที่ " + todayKey + " (ตอบได้วันละ 1 โจทย์)";
+        if (eraTag) eraTag.textContent = "ยุคสมัย: " + ch.era;
+        if (qEl) qEl.textContent = ch.q;
+        if (resBox) resBox.classList.add("hidden");
+        if (choicesEl) {
+          choicesEl.innerHTML = "";
+          ch.opts.forEach(function (opt, idx) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn btn-block";
+            btn.textContent = (idx + 1) + ". " + opt.text;
+            btn.addEventListener("click", function () {
+              try { AudioEngine.playCue(opt.pts >= 30 ? "win" : "choice"); } catch (e) {}
+              var alreadyDone = false;
+              try { alreadyDone = localStorage.getItem("th_daily_challenge_done_v1") === todayKey; } catch (e) {}
+              if (!alreadyDone) {
+                try { localStorage.setItem("th_daily_challenge_done_v1", todayKey); } catch (e) {}
+                var p = getPassportState();
+                p.points += opt.pts;
+                savePassportState(p);
+              }
+              if (resBox) resBox.classList.remove("hidden");
+              if (resText) resText.textContent = opt.msg + (alreadyDone ? " (วันนี้คุณรับคะแนนประจำวันไปแล้ว รอบนี้เป็นการทบทวนครับ)" : "");
+              if (factText) factText.textContent = "เกร็ดประวัติศาสตร์: " + opt.fact;
+              announce(opt.msg + " " + opt.fact);
+            });
+            choicesEl.appendChild(btn);
+          });
+        }
+        showScreen("screen-daily-challenge", "daily-heading");
+        announce("เข้าสู่ภารกิจท้าทายประวัติศาสตร์ประจำวัน " + ch.era);
+      }
+
+      safeBind("btn-daily-challenge", "click", openDailyChallenge);
+      safeBind("btn-close-daily", "click", function () {
+        showScreen("screen-start", "start-heading");
+        announce("กลับสู่หน้าแรกแล้วครับ");
+      });
+
+})();
