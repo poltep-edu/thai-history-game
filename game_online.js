@@ -7,7 +7,7 @@
   "use strict";
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "11.0";
+  var CURRENT_APP_VERSION = "11.1";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -124,7 +124,7 @@
     fbGet("platform_meta").then(function (meta) {
       var ping = Date.now() - t0;
       if (statusEl) {
-        statusEl.textContent = "สถานะเซิร์ฟเวอร์สิงคโปร์: ออนไลน์ปกติ (" + ping + " ms)";
+        statusEl.textContent = "ระบบออนไลน์: พร้อมใช้งาน";
       }
       if (meta && meta.latestVersion && String(meta.latestVersion) !== CURRENT_APP_VERSION && verEl) {
         verEl.classList.remove("hidden");
@@ -143,7 +143,7 @@
         if (evBox) evBox.textContent = "ข่าวด่วนประวัติศาสตร์จากผู้ดูแล: " + meta.breakingEvent;
       }
     }).catch(function () {
-      if (statusEl) statusEl.textContent = "สถานะเซิร์ฟเวอร์: โหมดออฟไลน์ (เล่นคนเดียวได้ปกติ)";
+      if (statusEl) statusEl.textContent = "ระบบออนไลน์: โหมดออฟไลน์ (เล่นคนเดียวได้ปกติ)";
     });
 
     // Heartbeat Presence
@@ -257,7 +257,7 @@
         if (st) st.textContent = "สร้างห้องดวล 1v1 สำเร็จ! รหัสห้องคือ " + code + " บอกรหัสนี้ให้เพื่อนกรอกเพื่อเข้าดวลได้เลยครับ";
         announceSR("สร้างห้องดวลสำเร็จ รหัสห้อง " + code);
       }).catch(function () {
-        if (st) st.textContent = "สร้างห้องดวลไม่สำเร็จ ตรวจสอบการเชื่อมต่อและกฎ Firebase";
+        if (st) st.textContent = "สร้างห้องดวลไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต";
       });
     } else {
       fbGet("duels/" + code).then(function (room) {
@@ -335,18 +335,18 @@
     });
   }
 
-  function loadSpeedrunBoard() {
+  function loadทำเนียบความเร็วBoard() {
     var ul = getEl("online-speedrun-list");
     if (!ul) return;
     fbGet("speedruns").then(function (data) {
-      if (!data) { ul.innerHTML = "<li>ยังไม่มีสถิติ Speedrun ลองส่งสถิติแรกของคุณเลย!</li>"; return; }
+      if (!data) { ul.innerHTML = "<li>ยังไม่มีสถิติ ทำเนียบความเร็ว ลองส่งสถิติแรกของคุณเลย!</li>"; return; }
       var rows = Object.keys(data).map(function (k) { return data[k]; }).filter(Boolean);
       rows.sort(function (a, b) { return (a.seconds || 9999) - (b.seconds || 9999); });
       ul.innerHTML = rows.slice(0, 10).map(function (r, i) {
         return "<li>อันดับ " + (i + 1) + ": " + escapeHtml(r.alias) + " — " + Number(r.seconds || 0) + " วินาที (" + escapeHtml(r.mode || "โหมดหลัก") + ")</li>";
       }).join("");
     }).catch(function () {
-      ul.innerHTML = "<li>โหลดกระดาน Speedrun ไม่สำเร็จ</li>";
+      ul.innerHTML = "<li>โหลดกระดาน ทำเนียบความเร็ว ไม่สำเร็จ</li>";
     });
   }
 
@@ -457,7 +457,7 @@
       if (st) st.textContent = "บันทึกเซฟขึ้นคลาวด์สำเร็จ! รหัส 6 หลักของคุณคือ: " + code + " (นำไปกรอกบนเครื่องอื่นได้เลย)";
       announceSR("บันทึกเซฟขึ้นคลาวด์สำเร็จ รหัสหกหลักคือ " + code.split("").join(" "));
     }).catch(function () {
-      if (st) st.textContent = "บันทึกคลาวด์ไม่สำเร็จ ตรวจสอบการเชื่อมต่อและกฎ Firebase";
+      if (st) st.textContent = "บันทึกคลาวด์ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต";
     });
   }
 
@@ -620,7 +620,7 @@
       if (st) st.textContent = "ปล่อยโจทย์สดลงห้อง " + room + " สำเร็จแล้ว! นักเรียนกดเข้าแท็บแข่งตอบคำถามสดได้เลย";
       announceSR("ปล่อยโจทย์สดลงห้องเรียนเรียบร้อยแล้ว");
     }).catch(function () {
-      if (st) st.textContent = "ปล่อยโจทย์ไม่สำเร็จ (ตรวจสอบกฎ Firebase v11)";
+      if (st) st.textContent = "ปล่อยโจทย์ไม่สำเร็จ (ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต)";
     });
   }
 
@@ -697,7 +697,7 @@
       var el = getEl(pid);
       if (el) el.classList.toggle("hidden", pid !== tabId);
     });
-    if (tabId === "online-panel-arena") { loadLiveQuizBattle(); loadGuildWar(); loadSpeedrunBoard(); }
+    if (tabId === "online-panel-arena") { loadLiveQuizBattle(); loadGuildWar(); loadทำเนียบความเร็วBoard(); }
     if (tabId === "online-panel-social") { loadFreeTableMessages(); loadLivePoll(); }
   }
 

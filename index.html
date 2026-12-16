@@ -37,7 +37,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:;" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v11.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v11.1) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมจำลองชีวิต 6 ช่วงวัย 12 ยุคย่อย โหมดสงคราม 10 สมรภูมิ ระบบเสียง 3 มิติ อาชีพ ชื่อเสียง สมุดโบราณวัตถุ และด่านทบทวนความรู้ ตั้งแต่สุโขทัยถึง พ.ศ. 2569" />
   <style>
 /* THAI HISTORY – LIFE THROUGH TIME (v9.0 Modular Stylesheet) */
@@ -620,7 +620,7 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 9.0 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 11.1 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูตั้งค่าและระบบเกม</summary>
@@ -675,7 +675,7 @@
         <button id="btn-daily-challenge" type="button" class="btn btn-primary">ภารกิจท้าทายประจำวัน (เล่นสั้น 1 นาที)</button>
         <button id="btn-open-online-hub" type="button" class="btn btn-primary">ศูนย์กลางออนไลน์ (แข่งสด, ดวล 1v1, สำนัก, โต๊ะเสรี, คลาวด์เซฟ)</button>
         <div id="online-status-strip" class="mission-box" style="margin-top:10px;" aria-label="สถานะเซิร์ฟเวอร์ออนไลน์และสถิติรวม">
-          <p id="online-server-status" style="margin:0 0 4px 0; font-weight:700;">สถานะเซิร์ฟเวอร์สิงคโปร์: กำลังตรวจสอบ...</p>
+          <p id="online-server-status" style="margin:0 0 4px 0; font-weight:700;">ระบบออนไลน์: กำลังตรวจสอบ...</p>
           <p id="online-presence-count" style="margin:0 0 4px 0;">ผู้เล่นออนไลน์ขณะนี้: กำลังโหลด...</p>
           <p id="online-community-stats-line" style="margin:0 0 4px 0;">สถิติรวมทั้งเซิร์ฟเวอร์: กำลังโหลด...</p>
           <p id="online-coop-milestone-line" style="margin:0 0 4px 0;">ภารกิจร่วมมือทั้งเซิร์ฟเวอร์: กำลังโหลด...</p>
@@ -687,7 +687,7 @@
           </div>
           <div style="margin-top:10px;">
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
-              <input id="chk-beginner-story" type="checkbox" checked />
+              <input id="chk-beginner-story" type="checkbox" checked aria-label="โหมดผ่อนคลาย ลดพลังเสียน้อยลง มีคำใบ้ทุกฉาก" />
               <span>โหมดผ่อนคลาย (ลดพลังเสียน้อยลง มีคำใบ้ทุกฉาก)</span>
             </label>
           </div>
@@ -792,14 +792,19 @@
           <div class="accordion-body">
             <div class="btn-group">
               <button id="btn-view-matching-game" type="button" class="btn btn-primary">มินิเกมจับคู่ประวัติศาสตร์ไทยกับยุคสมัย (10 คู่ พร้อมเสียงและแถบความก้าวหน้า)</button>
-              <button id="btn-view-world-gps" type="button" class="btn btn-primary">นักสำรวจโลก GPS สังคมศึกษา ศาสนา วัฒนธรรม และประวัติการเรียนรู้ (World Explorer)</button>
-              <button id="btn-view-timeline" type="button" class="btn">ไทม์ไลน์ประวัติศาสตร์ไทย 12 ยุค (อ่านและกดเล่นทันที)</button>
+              <button id="btn-view-world-gps" type="button" class="btn btn-primary">นักสำรวจโลก 12 ประเทศ สังคมศึกษา ศาสนา และวัฒนธรรม</button>
+              <details id="details-knowledge-archives" style="width:100%; margin:8px 0;">
+                <summary class="btn" style="cursor:pointer;">เปิดดูคลังความรู้ประวัติศาสตร์และสังคมศึกษา (7 คลัง)</summary>
+                <div class="btn-group" style="margin-top:8px;">
+                  <button id="btn-view-timeline" type="button" class="btn">ไทม์ไลน์ประวัติศาสตร์ไทย 12 ยุค (อ่านและกดเล่นทันที)</button>
               <button id="btn-view-literature" type="button" class="btn">คลังวรรณคดีและภาษาไทย (สุโขทัย–2569)</button>
               <button id="btn-view-buddhism" type="button" class="btn">คลังพระพุทธศาสนา พระไตรปิฎก และการบวช (สุโขทัย–2569)</button>
               <button id="btn-view-society" type="button" class="btn">คลังกฎหมาย เงินตรา การแพทย์ กีฬา-มหรสพ และพหุวัฒนธรรม 4 ภาค (สุโขทัย–2569)</button>
               <button id="btn-view-tech" type="button" class="btn">คลังเทคโนโลยี นวัตกรรม และอุตสาหกรรมไทย (สุโขทัย–2569)</button>
               <button id="btn-view-unesco" type="button" class="btn">มรดกไทยระดับโลก (UNESCO ครบทุกหมวด)</button>
               <button id="btn-view-blind-history" type="button" class="btn">ประวัติการศึกษาคนตาบอดไทยและโลก (สุโขทัย–2569)</button>
+                </div>
+              </details>
               <button id="btn-view-legacy" type="button" class="btn">ทำเนียบตระกูลและสมุดโบราณวัตถุ</button>
               <button id="btn-view-governance" type="button" class="btn">ความปลอดภัย ข้อมูลส่วนบุคคล ลิขสิทธิ์ การใช้ AI และการสำรองข้อมูล</button>
             </div>
@@ -850,17 +855,17 @@
         </div>
 
         <div class="btn-group" role="tablist" aria-label="หมวดหมู่ระบบออนไลน์">
-          <button id="btn-online-tab-arena" type="button" class="btn btn-primary">1. แข่งขันสด / ดวล 1v1 / สำนัก / Speedrun</button>
+          <button id="btn-online-tab-arena" type="button" class="btn btn-primary">1. แข่งขันสด / ดวล 1 ต่อ 1 / ศึก 4 สำนัก / ทำเนียบความเร็ว</button>
           <button id="btn-online-tab-social" type="button" class="btn">2. โต๊ะเสรี &amp; ลูกเต๋า / โพลล์สด / บอร์ดความรู้</button>
           <button id="btn-online-tab-cloud" type="button" class="btn">3. คลาวด์เซฟ 6 หลัก / แลกมรดก / เช็กชื่อรายวัน</button>
         </div>
 
         <div id="online-panel-arena" style="margin-top:14px;">
-          <h3>ห้องแข่งตอบคำถามสด (Live Quiz Battle)</h3>
+          <h3>ห้องแข่งตอบคำถามสด</h3>
           <button id="btn-refresh-live-quiz" type="button" class="btn">รีเฟรชโจทย์ห้องแข่งสด</button>
           <div id="online-live-quiz-box" class="scene-box" style="margin-top:8px;"></div>
 
-          <h3 style="margin-top:16px;">ดวลประวัติศาสตร์ตัวต่อตัว (1v1 Historical Duel)</h3>
+          <h3 style="margin-top:16px;">ดวลประวัติศาสตร์ตัวต่อตัว</h3>
           <label for="input-duel-code">รหัสห้องดวล 4 หลัก:</label>
           <input id="input-duel-code" type="text" maxlength="6" placeholder="เช่น 4821" style="padding:8px; max-width:160px;" />
           <div class="btn-group" style="margin-top:8px;">
@@ -869,7 +874,7 @@
           </div>
           <div id="online-duel-status" class="mission-box" style="margin-top:8px;" aria-live="polite"></div>
 
-          <h3 style="margin-top:16px;">ศึกสังกัด 4 สำนักประวัติศาสตร์ (Guild War)</h3>
+          <h3 style="margin-top:16px;">ศึกสังกัด 4 สำนักประวัติศาสตร์</h3>
           <label for="select-online-guild">เลือกสำนักที่คุณต้องการสังกัด:</label>
           <select id="select-online-guild" style="padding:8px; margin-top:4px;">
             <option value="sukhothai">สำนักสุโขทัย (สายปัญญาและอักษร)</option>
@@ -881,12 +886,12 @@
           <p id="online-guild-status" aria-live="polite" style="font-weight:700;"></p>
           <ul id="online-guild-list"></ul>
 
-          <h3 style="margin-top:16px;">ทำเนียบ Speedrun (พิชิตเกมเร็วที่สุด)</h3>
+          <h3 style="margin-top:16px;">ทำเนียบผู้พิชิตเกมเร็วที่สุด</h3>
           <ul id="online-speedrun-list"></ul>
         </div>
 
         <div id="online-panel-social" class="hidden" style="margin-top:14px;">
-          <h3>โต๊ะสนทนาเสรีและลูกเต๋า RPG (Free Table)</h3>
+          <h3>โต๊ะสนทนาเสรีและลูกเต๋าประวัติศาสตร์</h3>
           <label for="input-table-msg">พิมพ์ข้อความทักทายหรือชวนเพื่อนเล่น:</label>
           <input id="input-table-msg" type="text" maxlength="180" placeholder="ทักทายเพื่อนร่วมเดินทาง..." style="width:100%; padding:8px; margin-top:4px;" />
           <div class="btn-group" style="margin-top:8px;">
@@ -895,7 +900,7 @@
           </div>
           <ul id="online-table-messages" style="margin-top:10px;"></ul>
 
-          <h3 style="margin-top:16px;">โพลล์โหวตชะตาประวัติศาสตร์สด (Live Poll)</h3>
+          <h3 style="margin-top:16px;">โหวตประเด็นประวัติศาสตร์สด</h3>
           <div id="online-poll-box" class="scene-box"></div>
 
           <h3 style="margin-top:16px;">สมุดเยี่ยมและบอร์ดแลกเปลี่ยนความรู้</h3>
@@ -912,7 +917,7 @@
         </div>
 
         <div id="online-panel-cloud" class="hidden" style="margin-top:14px;">
-          <h3>คลาวด์เซฟข้ามเครื่องด้วยรหัส 6 หลัก (Cloud Save Sync)</h3>
+          <h3>ย้ายเซฟเกมข้ามเครื่องด้วยรหัส 6 หลัก</h3>
           <label for="input-cloud-code">รหัสคลาวด์ 6 หลัก:</label>
           <input id="input-cloud-code" type="text" maxlength="6" placeholder="เช่น 123456" style="padding:8px; max-width:180px;" />
           <div class="btn-group" style="margin-top:8px;">
@@ -921,7 +926,7 @@
           </div>
           <p id="online-cloud-status" aria-live="polite" style="font-weight:700;"></p>
 
-          <h3 style="margin-top:16px;">ตลาดแลกเปลี่ยนมรดกข้ามยุค (Relic Trading Post)</h3>
+          <h3 style="margin-top:16px;">ตลาดแลกเปลี่ยนมรดกข้ามยุค</h3>
           <label for="input-trade-code">รหัสแลกเปลี่ยนมรดก:</label>
           <input id="input-trade-code" type="text" maxlength="10" placeholder="เช่น TR4812" style="padding:8px; max-width:180px;" />
           <div class="btn-group" style="margin-top:8px;">
@@ -930,7 +935,7 @@
           </div>
           <p id="online-trade-status" aria-live="polite" style="font-weight:700;"></p>
 
-          <h3 style="margin-top:16px;">เช็กชื่อรายวันสะสมสตรีค (Daily Check-in Streak)</h3>
+          <h3 style="margin-top:16px;">เช็กชื่อรายวันสะสมคะแนนต่อเนื่อง</h3>
           <button id="btn-daily-streak" type="button" class="btn btn-primary">กดเช็กชื่อรับคะแนนวันนี้ (+25 แต้มรวมเซิร์ฟเวอร์)</button>
           <p id="online-streak-status" aria-live="polite" style="font-weight:700;"></p>
         </div>
@@ -1028,8 +1033,8 @@
             <p id="evidence-reflection"></p>
 
             <div class="btn-group" style="margin-top:8px;">
-              <button id="btn-fetch-academic" type="button" class="btn">ค้นหางานวิจัยวิชาการที่น่าเชื่อถือ (OpenAlex / Crossref API)</button>
-              <button id="btn-fetch-books" type="button" class="btn">ค้นหาหนังสือประวัติศาสตร์อ้างอิง (Open Library API)</button>
+              <button id="btn-fetch-academic" type="button" class="btn">ค้นหางานวิจัยวิชาการที่น่าเชื่อถือ</button>
+              <button id="btn-fetch-books" type="button" class="btn">ค้นหาหนังสือประวัติศาสตร์อ้างอิง</button>
             </div>
             <p id="official-archive-links" class="muted" style="margin-top:8px;"></p>
             <div id="wiki-result" class="api-box hidden" aria-live="polite"></div>
@@ -1126,7 +1131,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v11.0) -->
+            <!-- Historical 3D Grid Map Walk Box (v11.1) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -1168,7 +1173,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v11.0) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v11.1) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -1182,7 +1187,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v11.0) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v11.1) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1316,14 +1321,14 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v11.0) -->
+            <!-- Live Public API Hub (v11.1) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
-          <p class="muted">เชื่อมต่อข้อมูลจริงจาก API สาธารณะ (ไม่ต้องใช้รหัสผ่าน) พร้อมตัวสำรองกรณีออฟไลน์</p>
+          <p class="muted">ดึงข้อมูลความรู้ สภาพอากาศ และอัตราแลกเปลี่ยนจริงแบบออนไลน์</p>
           <div class="btn-group">
-            <button id="btn-api-weather" type="button" class="btn">ดึงสภาพอากาศไทยวันนี้ (Open-Meteo API)</button>
+            <button id="btn-api-weather" type="button" class="btn">ดูสภาพอากาศไทยวันนี้</button>
             <button id="btn-api-country" type="button" class="btn">ดึงข้อมูลประเทศไทย (REST Countries & World Bank)</button>
-            <button id="btn-api-fx" type="button" class="btn">ดึงอัตราแลกเปลี่ยนเงินบาท (Frankfurter API)</button>
+            <button id="btn-api-fx" type="button" class="btn">ดูอัตราแลกเปลี่ยนเงินบาทวันนี้</button>
             <button id="btn-api-leaderboard" type="button" class="btn btn-secondary">ส่งคะแนนทดสอบขึ้นบอร์ดออนไลน์กลาง</button>
           </div>
           <div id="live-api-result" class="muted" style="margin-top:8px;" aria-live="polite"></div>
@@ -1352,7 +1357,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v11.0) -->
+            <!-- Live Chat & Slash Commands Box (v11.1) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1537,7 +1542,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v11.0)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v11.1)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -1562,7 +1567,7 @@
           </ul>
         </div>
         <div class="btn-group" style="margin-bottom:10px;">
-          <button id="btn-toggle-shortcuts" type="button" class="btn" aria-pressed="true">คีย์ลัดปุ่มเดียวบนคีย์บอร์ด: เปิดอยู่ (แตะเพื่อปิดสำหรับผู้สั่งงานด้วยเสียง - WCAG 2.1.4)</button>
+          <button id="btn-toggle-shortcuts" type="button" class="btn" aria-pressed="true">คีย์ลัดปุ่มเดียวบนคีย์บอร์ด: เปิดอยู่ (แตะเพื่อปิดหากใช้การสั่งงานด้วยเสียง)</button>
         </div>
         <button id="btn-close-help" type="button" class="btn btn-primary">ปิดคู่มือและกลับไปเล่นต่อ</button>
       </section>
@@ -1817,16 +1822,16 @@
           <h3>2. ลิขสิทธิ์ สัญญาอนุญาตซอฟต์แวร์ และที่มาของโค้ด</h3>
           <ul class="clean-list">
             <li>สัญญาอนุญาตซอฟต์แวร์: เผยแพร่ภายใต้สัญญาอนุญาตแบบเปิด MIT License สำหรับการใช้งานเพื่อการศึกษาและชุมชนคนตาบอดอย่างโปร่งใส</li>
-            <li>ไม่มีการพึ่งพา Library, Framework, Plugin หรือ Template ภายนอก (Zero Third-Party Dependencies): เขียนด้วยภาษาเว็บมาตรฐาน HTML, CSS และ JavaScript ล้วน 100% จึงไม่มีข้อจำกัดลิขสิทธิ์แฝงจากไลบรารีบุคคลที่สาม</li>
+            <li>พัฒนาด้วยโครงสร้างเว็บมาตรฐานที่เบาสบาย โหลดไว และรองรับโปรแกรมอ่านหน้าจอเต็มรูปแบบ HTML, CSS และ JavaScript ล้วน 100% จึงไม่มีข้อจำกัดลิขสิทธิ์แฝงจากไลบรารีบุคคลที่สาม</li>
             <li>เป็นผลงานสร้างขึ้นใหม่เพื่อการเรียนรู้ประวัติศาสตร์ไทยและการเข้าถึงของคนตาบอด ไม่ได้คัดลอกหรือดัดแปลงซอร์สโค้ดที่มีลิขสิทธิ์ของผู้อื่น</li>
             <li>เนื้อหาประวัติศาสตร์อ้างอิงจากแหล่งสาธารณะที่เชื่อถือได้ เช่น กรมศิลปากร หอสมุดแห่งชาติ สถาบันพระปกเกล้า ธนาคารแห่งประเทศไทย และสารานุกรมไทยสำหรับเยาวชน</li>
           </ul>
         </div>
 
         <div class="box">
-          <h3>3. บริการภายนอก ไม่มี API Key และโหมดออฟไลน์ 100%</h3>
+          <h3>3. การใช้งานแบบออฟไลน์และระบบออนไลน์อย่างปลอดภัย</h3>
           <ul class="clean-list">
-            <li>ไม่มีการฝัง API Key รหัสผ่าน หรือ Token ลับใดๆ ไว้ในโค้ด และไม่มีบริการที่ก่อให้เกิดค่าใช้จ่ายแก่ผู้เล่นหรือผู้ดูแลระบบ</li>
+            <li>เกมนี้เล่นฟรีไม่มีค่าใช้จ่าย และไม่มีการเก็บข้อมูลส่วนตัวจริงหรือรหัสผ่านของผู้เล่น</li>
             <li>เกมสามารถเล่นได้ครบทุกด่านแบบออฟไลน์ 100% โดยไม่จำเป็นต้องต่ออินเทอร์เน็ต</li>
             <li>ปุ่มค้นคว้าเสริมบางปุ่ม (เฉพาะเมื่อผู้เล่นกดเอง) เชื่อมต่อเฉพาะบริการข้อมูลสาธารณะแบบอ่านอย่างเดียว (Read-Only) ที่อนุญาตให้ใช้งานฟรี ได้แก่ CrossRef, OpenAlex, Open Library, Open-Meteo, Frankfurter และ REST Countries โดยไม่ส่งข้อมูลส่วนตัวของผู้เล่น</li>
           </ul>
@@ -1838,9 +1843,9 @@
 
         <div class="box">
           <h3>4. การสำรองข้อมูลแบบพกพา และการลบข้อมูลทั้งหมดออกจากเครื่อง</h3>
-          <p class="muted">ผู้เล่นควบคุมข้อมูลของตนเองได้ 100% สามารถดาวน์โหลดไฟล์สำรองข้อมูลเกมทั้งหมดเป็นไฟล์ .json เก็บไว้ย้ายเครื่อง หรือสั่งลบข้อมูลเกมทั้งหมดออกจากเครื่องนี้ได้ทันที</p>
+          <p class="muted">ผู้เล่นควบคุมข้อมูลของตนเองได้ 100% สามารถดาวน์โหลดไฟล์สำรองข้อมูลเกมทั้งหมดเป็นไฟล์สำรองเก็บไว้ย้ายเครื่อง หรือสั่งลบข้อมูลเกมทั้งหมดออกจากเครื่องนี้ได้ทันที</p>
           <div class="btn-group">
-            <button id="btn-download-json-backup" type="button" class="btn btn-primary">ดาวน์โหลดไฟล์สำรองข้อมูลเกมทั้งหมด (.json)</button>
+            <button id="btn-download-json-backup" type="button" class="btn btn-primary">ดาวน์โหลดไฟล์สำรองเซฟเกมเก็บไว้ในเครื่อง</button>
             <button id="btn-wipe-all-data" type="button" class="btn">ลบข้อมูลเกมทั้งหมดออกจากเครื่องนี้ถาวร (ต้องกดยืนยัน 2 ครั้ง)</button>
           </div>
           <p id="governance-data-status" class="muted" aria-live="polite" style="margin-top:8px;"></p>
@@ -1970,7 +1975,7 @@
         <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับหน้าแรก</button>
       </section>
 
-      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v11.0) -->
+      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v11.1) -->
       <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
         <div class="toolbar">
           <div>
@@ -2026,15 +2031,15 @@
         </div>
       
         <div class="mission-box" style="margin-top:16px;">
-          <h3>ระบบห้องเรียนสดออนไลน์สำหรับครูสังคมศึกษา (Teacher Live Suite)</h3>
+          <h3>ระบบห้องเรียนสดออนไลน์สำหรับครูสังคมศึกษา</h3>
           <label for="teacher-live-room-code">รหัสห้องเรียน (เช่น M2-1):</label>
           <input id="teacher-live-room-code" type="text" value="CLASS-01" style="padding:6px; max-width:180px;" />
           <label for="teacher-live-question" style="display:block; margin-top:8px;">พิมพ์โจทย์คำถามสดเพื่อยิงลงมือถือเด็กทั้งห้อง:</label>
           <input id="teacher-live-question" type="text" placeholder="เช่น ข้อใดคือผลงานเด่นสมัยพ่อขุนรามคำแหง?" style="width:100%; padding:8px;" />
           <div style="margin-top:6px;">
-            <input id="teacher-live-opt1" type="text" placeholder="ตัวเลือก 1" style="width:100%; padding:6px; margin-bottom:4px;" />
-            <input id="teacher-live-opt2" type="text" placeholder="ตัวเลือก 2" style="width:100%; padding:6px; margin-bottom:4px;" />
-            <input id="teacher-live-opt3" type="text" placeholder="ตัวเลือก 3" style="width:100%; padding:6px; margin-bottom:4px;" />
+            <label for="teacher-live-opt1">ตัวเลือกที่ 1:</label><input id="teacher-live-opt1" type="text" placeholder="พิมพ์ตัวเลือกที่ 1" aria-label="ตัวเลือกที่ 1" style="width:100%; padding:6px; margin-bottom:4px;" />
+            <label for="teacher-live-opt2">ตัวเลือกที่ 2:</label><input id="teacher-live-opt2" type="text" placeholder="พิมพ์ตัวเลือกที่ 2" aria-label="ตัวเลือกที่ 2" style="width:100%; padding:6px; margin-bottom:4px;" />
+            <label for="teacher-live-opt3">ตัวเลือกที่ 3:</label><input id="teacher-live-opt3" type="text" placeholder="พิมพ์ตัวเลือกที่ 3" aria-label="ตัวเลือกที่ 3" style="width:100%; padding:6px; margin-bottom:4px;" />
           </div>
           <label for="teacher-live-correct">ข้อที่ถูกต้อง:</label>
           <select id="teacher-live-correct" style="padding:6px;">
@@ -2044,14 +2049,14 @@
           </select>
           <div class="btn-group" style="margin-top:8px;">
             <button id="btn-teacher-publish-quiz" type="button" class="btn btn-primary">ปล่อยโจทย์แข่งสดลงห้องเรียน</button>
-            <button id="btn-teacher-export-csv" type="button" class="btn">ดึงรายงานคะแนนนักเรียน (CSV ส่งอาจารย์)</button>
+            <button id="btn-teacher-export-csv" type="button" class="btn">ดึงรายงานคะแนนนักเรียน (ตารางคะแนนส่งอาจารย์)</button>
           </div>
           <p id="teacher-live-status" aria-live="polite" style="font-weight:700;"></p>
           <textarea id="teacher-csv-output" class="hidden" rows="5" style="width:100%; margin-top:6px;" aria-label="ผลลัพธ์ไฟล์ CSV คะแนนนักเรียน"></textarea>
         </div>
       </section>
 
-      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v11.0) -->
+      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v11.1) -->
       <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
         <div class="toolbar">
           <div>
@@ -2065,7 +2070,7 @@
 
         <div class="scene-box">
           <h3>1. การคุ้มครองข้อมูลส่วนบุคคล (PDPA Compliance)</h3>
-          <p>เกมนี้ทำงานแบบหน้าเว็บสถิต (Static Web Application) บนเบราว์เซอร์ของผู้ใช้งานโดยตรง 100% ไม่มีการสร้างบัญชีผู้ใช้ ไม่มีการเก็บคุกกี้ติดตามตัว และไม่มีการส่งชื่อจริง คะแนน หรือพฤติกรรมการเล่นไปยังเซิร์ฟเวอร์ภายนอก ข้อมูลความก้าวหน้า บันทึกอัตโนมัติ และประวัติการพิชิตยุคสมัยจะถูกเก็บไว้เฉพาะในหน่วยความจำเครื่องของผู้เล่นเอง (localStorage) ซึ่งสามารถลบออกได้ทุกเมื่อ</p>
+          <p>โหมดเล่นหลักของเกมทำงานในเครื่องของคุณได้แม้ไม่มีอินเทอร์เน็ต และมีระบบออนไลน์เสริมเมื่อต้องการเล่นร่วมกับผู้อื่น ไม่มีการสร้างบัญชีผู้ใช้ ไม่มีการเก็บคุกกี้ติดตามตัว และไม่มีการส่งชื่อจริง คะแนน หรือพฤติกรรมการเล่นไปยังเซิร์ฟเวอร์ภายนอก ข้อมูลความก้าวหน้า บันทึกอัตโนมัติ และประวัติการพิชิตยุคสมัยจะถูกเก็บไว้เฉพาะในหน่วยความจำเครื่องของผู้เล่นเอง (localStorage) ซึ่งสามารถลบออกได้ทุกเมื่อ</p>
           <p>หากผู้ดูแลระบบเปิดใช้งานระบบนับยอดผู้เข้าชมและจำนวนคลิกแบบไม่ระบุตัวตน (GoatCounter) ระบบจะนับเฉพาะจำนวนครั้งที่เปิดหน้าเว็บและจำนวนการกดปุ่มสำคัญเพื่อนำมาปรับปรุงเกม โดยไม่มีการฝังคุกกี้ติดตามตัว ไม่เก็บชื่อจริง และไม่ติดตามข้ามเว็บไซต์ตามมาตรฐาน PDPA
           </p>
           <p>สำหรับการใช้งานในห้องเรียน ระบบใบประเมิน OBEC Rubric กำหนดให้ใช้รหัสผู้เรียนแบบไม่ระบุชื่อจริง (เช่น รหัส 01 หรือ กลุ่ม A) แทนชื่อ-นามสกุลจริง เพื่อคุ้มครองความเป็นส่วนตัวของนักเรียนอย่างเคร่งครัด</p>
@@ -2082,8 +2087,8 @@
         </div>
       </section>
 
-      <!-- Screen: Admin & Smart Diagnostics Panel (v11.0) -->
-      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v11.0) -->
+      <!-- Screen: Admin & Smart Diagnostics Panel (v11.1) -->
+      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v11.1) -->
       <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading">
         <div class="toolbar">
           <div>
@@ -2106,7 +2111,7 @@
         </div>
       </section>
 
-      <!-- Screen: Games for All Style Thai History Mini-Games (v11.0) -->
+      <!-- Screen: Games for All Style Thai History Mini-Games (v11.1) -->
       <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading">
         <div class="toolbar">
           <div>
@@ -2183,8 +2188,8 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v11.0)</h2>
-            <p class="muted">ใช้ตรวจสุขภาพเสียง MP3 24 ไฟล์ ตรวจ API ดูบันทึกบั๊กพร้อมเลขบรรทัด ก๊อปปี้รายงานส่งผู้ช่วย AI และทดสอบข้ามยุคจากมือถือหรือคอมได้ทันที</p>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v11.1)</h2>
+            <p class="muted">ใช้ตรวจสุขภาพเสียง 24 ไฟล์ ตรวจการเชื่อมต่อระบบ ดูบันทึกปัญหา และทดสอบข้ามยุคจากมือถือหรือคอมพิวเตอร์ได้ทันที</p>
           </div>
           <div class="btn-group">
             <button id="btn-admin-back" type="button" class="btn btn-primary">กลับหน้าเดิม</button>
@@ -2193,9 +2198,9 @@
 
         <div class="scene-box">
           <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v11.0...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v11.1...</p>
           <div class="btn-group">
-            <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + API + ความจำเครื่อง)</button>
+            <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + การเชื่อมต่อ + ความจำเครื่อง)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
             <button id="btn-admin-test-sfx" type="button" class="btn">ทดสอบเสียงเอฟเฟกต์ MP3</button>
           </div>
@@ -2252,13 +2257,13 @@
           </div>
           <p id="admin-ops-status" class="muted" style="margin-top:8px;" aria-live="polite"></p>
           <div class="mission-box" style="margin-top:14px;">
-            <h3>ศูนย์ควบคุมเซิร์ฟเวอร์สำหรับผู้ดูแลระบบเท่านั้น (Admin-Only LiveOps)</h3>
+            <h3>ศูนย์ควบคุมเซิร์ฟเวอร์ (เฉพาะผู้ดูแลระบบ)</h3>
             <label for="input-admin-breaking-event">ส่งข่าวด่วนประวัติศาสตร์หรืออีเวนต์พิเศษขึ้นหน้าแรกทุกเครื่อง:</label>
             <input id="input-admin-breaking-event" type="text" placeholder="เช่น อีเวนต์พิเศษสัปดาห์นี้ คูณ 2 คะแนนสำนัก!" style="width:100%; padding:8px; margin-top:4px;" />
             <button id="btn-admin-push-breaking" type="button" class="btn btn-primary" style="margin-top:6px;">ยิงข่าวด่วนขึ้นทุกเครื่อง</button>
 
             <div style="margin-top:10px;">
-              <label><input id="chk-admin-maintenance" type="checkbox" /> เปิดโหมดปิดปรับปรุงเซิร์ฟเวอร์ชั่วคราว (Maintenance Mode)</label>
+              <label><input id="chk-admin-maintenance" type="checkbox" /> เปิดโหมดปิดปรับปรุงระบบชั่วคราว</label>
               <button id="btn-admin-toggle-maint" type="button" class="btn" style="margin-left:8px;">บันทึกสถานะปิดปรับปรุง</button>
             </div>
 
@@ -2301,7 +2306,7 @@
       </section>
     </main>
     <footer role="contentinfo" class="muted" style="text-align:center; font-size:0.9rem; margin-top:16px; padding:10px;">
-      ออกแบบตามแนวทางมาตรฐานการเข้าถึงเว็บระดับสากล WCAG 2.1 / 2.2 | เผยแพร่ภายใต้ MIT License | ไม่เก็บข้อมูลส่วนบุคคล (Offline-First)
+      ออกแบบเพื่อการเข้าถึงสำหรับผู้ใช้โปรแกรมอ่านหน้าจอและผู้เล่นทุกคน | ไม่เก็บข้อมูลส่วนตัวจริง
     </footer>
 
     <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
@@ -2315,9 +2320,9 @@
     </div>
   </div>
 
-  <script defer src="game_audio.js?v=11.0"></script>
-  <script defer src="game_data.js?v=11.0"></script>
-  <script defer src="game_engine.js?v=11.0"></script>
-  <script defer src="game_online.js?v=11.0"></script>
+  <script defer src="game_audio.js?v=11.1"></script>
+  <script defer src="game_data.js?v=11.1"></script>
+  <script defer src="game_engine.js?v=11.1"></script>
+  <script defer src="game_online.js?v=11.1"></script>
 </body>
 </html>
