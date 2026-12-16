@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 8.0)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 9.0)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -37,10 +37,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src data:; media-src 'self' blob: data:;" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v8.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v9.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมจำลองชีวิต 6 ช่วงวัย 12 ยุคย่อย โหมดสงคราม 10 สมรภูมิ ระบบเสียง 3 มิติ อาชีพ ชื่อเสียง สมุดโบราณวัตถุ และด่านทบทวนความรู้ ตั้งแต่สุโขทัยถึง พ.ศ. 2569" />
   <style>
-/* THAI HISTORY – LIFE THROUGH TIME (v8.0 Modular Stylesheet) */
+/* THAI HISTORY – LIFE THROUGH TIME (v9.0 Modular Stylesheet) */
     :root {
       --bg: #0f172a;
       --surface: #1e293b;
@@ -432,7 +432,7 @@
     .stat-bar-fill.stat-bar-bond { background-color: var(--bond); }
   
 
-    /* === v8.0 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
+    /* === v9.0 Clean Symmetric Visual Layout Polish (Sighted + Screen-Reader Parity) === */
     details.category-accordion > summary::after {
       flex-shrink: 0;
       white-space: nowrap;
@@ -481,7 +481,7 @@
       }
     }
 
-        /* === v8.0 Clean Focus Mode, Teacher Mode & OBEC Rubric === */
+        /* === v9.0 Clean Focus Mode, Teacher Mode & OBEC Rubric === */
     #screen-play.focus-mode-active #extra-divider,
     #screen-play.focus-mode-active #extra-categories-heading,
     #screen-play.focus-mode-active > details.category-accordion,
@@ -522,7 +522,7 @@
       transition: width 0.25s ease;
     }
 
-    /* === v8.0 Safari & Mobile Rendering Optimization === */
+    /* === v9.0 Safari & Mobile Rendering Optimization === */
     .screen.hidden {
       display: none !important;
       content-visibility: hidden;
@@ -549,7 +549,7 @@
       color: var(--text);
     }
 
-    /* === v8.0 Modular Ultra-Fast Layout Containment (iOS Safari & Mobile Speed Boost) === */
+    /* === v9.0 Modular Ultra-Fast Layout Containment (iOS Safari & Mobile Speed Boost) === */
     .card, .scene-box, .mission-box, .npc-box {
       contain: layout style;
     }
@@ -566,6 +566,27 @@
       font-weight: 700;
     }
 
+  
+    /* === v9.0 Mobile-First 48px Touch Targets & Games for All Mini-Games === */
+    .btn {
+      min-height: 48px;
+      touch-action: manipulation;
+    }
+    .minigame-card {
+      padding: 16px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-alt);
+    }
+    .pin-input {
+      font-size: 1.5rem;
+      letter-spacing: 0.35em;
+      text-align: center;
+      max-width: 220px;
+      padding: 10px;
+    }
+
   </style>
 </head>
 <body>
@@ -575,32 +596,33 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชันพัฒนา 8.0 | ประวัติศาสตร์คู่ภาษาไทยและวรรณคดีครบทุกยุค (ไตรภูมิ-สุนทรภู่-นิราศลอนดอน-ซีไรต์-หนังสือเสียง 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 9.0 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
-        <summary id="header-menu-summary">เมนูเสริมและตั้งค่าการแสดงผล (คำศัพท์ คู่มือ ธีมสี ขนาดอักษร)</summary>
+        <summary id="header-menu-summary">เมนูตั้งค่าและระบบเกม</summary>
         <div class="accordion-body">
           <div class="btn-group" role="group" aria-label="เมนูเสริมและตั้งค่าการแสดงผล">
-            <button id="btn-glossary" type="button" class="btn">คลังคำศัพท์ยุคเก่า</button>
-            <button id="btn-help" type="button" class="btn">คู่มือการเล่นและคีย์ลัด</button>
+            <button id="btn-glossary" type="button" class="btn">คลังคำศัพท์</button>
+            <button id="btn-help" type="button" class="btn">คู่มือและคีย์ลัด</button>
             <button id="btn-cycle-theme" type="button" class="btn">ธีมสี: โหมดมืดสบายตา (แตะเปลี่ยน)</button>
             <button id="btn-cycle-font" type="button" class="btn">ขนาดอักษร: ปกติ (แตะเปลี่ยน)</button>
-            <button id="btn-open-teacher-drawer" type="button" class="btn">โหมดครูสังคมศึกษา (แผนสอน 50 นาที)</button>
-            <button id="btn-open-pdpa" type="button" class="btn">ความเป็นส่วนตัว PDPA และลิขสิทธิ์เสียง</button>
-            <button id="btn-open-admin" type="button" class="btn hidden">ห้องควบคุมผู้พัฒนาและตรวจบั๊ก (Admin)</button>
+            <button id="btn-open-teacher-drawer" type="button" class="btn">โหมดครู 50 นาที</button>
+            <button id="btn-open-pdpa" type="button" class="btn">นโยบาย PDPA และลิขสิทธิ์</button>
+            <button id="btn-quick-clear-cache" type="button" class="btn">ล้างแคชและรีเฟรช</button>
+            <button id="btn-open-admin" type="button" class="btn">ผู้ดูแลระบบ (รหัส PIN)</button>
           </div>
         </div>
       </details>
     </header>
 
     <main id="main-content" tabindex="-1">
-      <div id="v8-boot-status" class="v8-boot-banner" role="status" aria-live="polite">กำลังเตรียมระบบเกมเวอร์ชัน 8.0 แบบโหลดเร็ว...</div>
+      <div id="v8-boot-status" class="v8-boot-banner" role="status" aria-live="polite">กำลังโหลดเกม...</div>
       <div id="network-status-banner" class="scene-box hidden" role="status" aria-live="polite" style="margin-bottom:12px; border-color: var(--warn);"></div>
       <!-- Screen 1: Welcome, Auto-Save Resume & Setup -->
       <section id="screen-start" class="card screen" aria-labelledby="start-heading">
-        <h2 id="start-heading" tabindex="-1">ยินดีต้อนรับสู่เกมประวัติศาสตร์ไทย (สุโขทัย–2569)</h2>
+        <h2 id="start-heading" tabindex="-1">เลือกโหมดการเล่น</h2>
         <div class="scene-box">
-          <p><strong>เล่นง่ายใน 1 ปุ่ม:</strong> รองรับคนตาบอดและคนตาดีเล่นร่วมกันได้ 100% ทั้ง iPhone, iPad, Android, Windows และ Mac มีเพลงไทยคลอ เสียงธรรมชาติ 3 มิติ และบันทึกให้อัตโนมัติโดยไม่ต้องล็อกอิน</p>
+          <p>เล่นได้ทั้งคนตาบอดและคนตาดี บน iPhone, Android และคอมพิวเตอร์ มีเสียงไทยคลอ บันทึกอัตโนมัติ ไม่ต้องล็อกอิน</p>
         </div>
 
         <div id="autosave-box" class="mission-box hidden">
@@ -615,17 +637,17 @@
         
 
         <div class="mission-box" style="border-color: var(--accent);">
-          <h3>เริ่มต้นเล่นทันที (แนะนำสำหรับผู้เล่นใหม่)</h3>
-          <p class="muted">ไม่ต้องตั้งค่าให้ยุ่งยาก กดปุ่มเดียวเริ่มเดินทางในประวัติศาสตร์ไทยได้เลย หรือกดสุ่มชะตาชีวิต</p>
+          <h3>เริ่มเล่นเลย</h3>
           <div class="btn-group">
-            <button id="btn-quick-play" type="button" class="btn btn-primary">เริ่มเล่นทันที (โหมดเล่นง่าย)</button>
-            <button id="btn-random-destiny" type="button" class="btn">สุ่มชะตาชีวิต (สุ่มยุค อาชีพ เพศ)</button>
-            <button id="btn-open-teacher-mode" type="button" class="btn">โหมดครูสังคมศึกษา (แผนสอน 50 นาที & ตัวจับเวลา)</button>
+            <button id="btn-quick-play" type="button" class="btn btn-primary">เริ่มเล่นทันที</button>
+            <button id="btn-random-destiny" type="button" class="btn">สุ่มชะตาชีวิต</button>
+            <button id="btn-open-minigames" type="button" class="btn">มินิเกมประวัติศาสตร์ (3 เกม)</button>
+            <button id="btn-open-teacher-mode" type="button" class="btn">โหมดครู 50 นาที</button>
           </div>
           <div style="margin-top:10px;">
             <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
               <input id="chk-beginner-story" type="checkbox" checked />
-              <span>เปิดโหมดเนื้อเรื่องผ่อนคลายสำหรับมือใหม่ (ไม่มีพื้นฐานประวัติศาสตร์ก็เล่นสนุกได้ มีคำใบ้ช่วยทุกฉาก)</span>
+              <span>โหมดผ่อนคลาย (ลดพลังเสียน้อยลง มีคำใบ้ทุกฉาก)</span>
             </label>
           </div>
         </div>
@@ -636,7 +658,7 @@
         </div>
 
         <details id="setup-custom-box" class="category-accordion">
-          <summary>ตั้งค่าการเล่นเอง (เลือก 5 โหมด, 12 ยุค, 10 สงคราม, อาชีพ, ชื่อ และห้องเพื่อน)</summary>
+          <summary>ตั้งค่าเกมเอง (เลือกยุค สงคราม อาชีพ และชื่อ)</summary>
           <div class="accordion-body">
             <div class="form-row">
           <label for="select-mode">1. เลือกรูปแบบการเล่น</label>
@@ -768,17 +790,18 @@
             <p id="era-banner" class="muted"></p>
           </div>
           <div class="btn-group">
-            <button id="btn-audio-radar" type="button" class="btn" title="คีย์ลัด A">ฟังเสียงบรรยากาศ 3 มิติ (A)</button>
-            <button id="btn-toggle-bgm" type="button" class="btn" aria-pressed="true" title="คีย์ลัด M">เพลงไทยคลอและเสียงบรรยากาศ: เปิด (M)</button>
+            <button id="btn-audio-radar" type="button" class="btn" title="คีย์ลัด A">ฟังเสียงรอบตัว (A)</button>
+            <button id="btn-toggle-bgm" type="button" class="btn" aria-pressed="true" title="คีย์ลัด M">เสียงคลอ: เปิด (M)</button>
             <select id="select-audio-vol" class="btn" aria-label="ระดับความดังเสียงเกมและบรรยากาศ (ปรับให้เหมาะกับ VoiceOver และ NVDA)">
               <option value="low" selected>เสียงเกม: เบา (แนะนำสำหรับ VoiceOver/NVDA)</option>
               <option value="medium">เสียงเกม: ปานกลาง</option>
               <option value="high">เสียงเกม: ดัง</option>
             </select>
-            <button id="btn-read-status" type="button" class="btn" title="คีย์ลัด H หรือ S">อ่านสถานะ (H/S)</button>
-            <button id="btn-toggle-focus-mode" type="button" class="btn" aria-pressed="false" title="คีย์ลัด F">โหมดโฟกัส (ซ่อนเมนูเสริม): ปิด (F)</button>
-            <button id="btn-soft-refresh" type="button" class="btn">รีเฟรชหน้าเกม (ข้อมูลไม่หาย)</button>
-            <button id="btn-save-home" type="button" class="btn">บันทึกและพักเกมกลับหน้าหลัก</button>
+            <button id="btn-read-status" type="button" class="btn" title="คีย์ลัด H หรือ S">อ่านสถานะ (H)</button>
+            <button id="btn-toggle-focus-mode" type="button" class="btn" aria-pressed="true" title="คีย์ลัด F">แสดงเมนูเสริม (F)</button>
+            <button id="btn-restart-run" type="button" class="btn">เริ่มรอบใหม่</button>
+            <button id="btn-soft-refresh" type="button" class="btn">รีเฟรช</button>
+            <button id="btn-save-home" type="button" class="btn">พักเกม</button>
           </div>
         </div>
 
@@ -818,16 +841,16 @@
 
           <div class="btn-group">
             <button id="btn-history-hint" type="button" class="btn btn-primary" aria-expanded="false" aria-controls="beginner-hint-panel">
-              ขอคำใบ้สำหรับมือใหม่ (อธิบายฉากนี้แบบง่าย)
+              คำใบ้
             </button>
             <button id="btn-daily-fun-event" type="button" class="btn">
-              เดินเที่ยวชมวิถีชีวิตประจำยุค (เกร็ดสนุกๆ)
+              เกร็ดยุคนี้
             </button>
             <button id="btn-read-aloud" type="button" class="btn" aria-pressed="false" title="คีย์ลัด L">
-              อ่านเนื้อเรื่องออกเสียง (L)
+              อ่านออกเสียง (L)
             </button>
             <button id="btn-toggle-evidence" type="button" class="btn" aria-expanded="false" aria-controls="evidence-panel" title="คีย์ลัด V">
-              เปิดแฟ้มหลักฐานประวัติศาสตร์ (V)
+              แฟ้มหลักฐาน (V)
             </button>
           </div>
 
@@ -939,7 +962,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v8.0) -->
+            <!-- Historical 3D Grid Map Walk Box (v9.0) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -981,7 +1004,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v8.0) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v9.0) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -995,7 +1018,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v8.0) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v9.0) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1129,7 +1152,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v8.0) -->
+            <!-- Live Public API Hub (v9.0) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">เชื่อมต่อข้อมูลจริงจาก API สาธารณะ (ไม่ต้องใช้รหัสผ่าน) พร้อมตัวสำรองกรณีออฟไลน์</p>
@@ -1165,7 +1188,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v8.0) -->
+            <!-- Live Chat & Slash Commands Box (v9.0) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1350,7 +1373,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v8.0)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v9.0)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -1732,7 +1755,7 @@
         <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับไปหน้าแรก</button>
       </section>
 
-      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v8.0) -->
+      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v9.0) -->
       <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
         <div class="toolbar">
           <div>
@@ -1788,7 +1811,7 @@
         </div>
       </section>
 
-      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v8.0) -->
+      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v9.0) -->
       <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
         <div class="toolbar">
           <div>
@@ -1819,11 +1842,91 @@
         </div>
       </section>
 
-      <!-- Screen: Admin & Smart Diagnostics Panel (v8.0) -->
+      <!-- Screen: Admin & Smart Diagnostics Panel (v9.0) -->
+      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v9.0) -->
+      <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading">
+        <div class="toolbar">
+          <div>
+            <h2 id="admin-pin-heading" tabindex="-1">เข้าสู่ศูนย์ผู้ดูแลระบบ</h2>
+            <p class="muted">ใส่รหัส PIN 4 หลักเพื่อเปิดหน้าควบคุมเกม (ค่าเริ่มต้นคือ 2569)</p>
+          </div>
+          <div class="btn-group">
+            <button id="btn-pin-back" type="button" class="btn">กลับหน้าเดิม</button>
+          </div>
+        </div>
+        <div class="scene-box">
+          <div class="form-row">
+            <label for="input-admin-pin">รหัส PIN 4 หลัก</label>
+            <input id="input-admin-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="2569" class="pin-input" />
+          </div>
+          <div class="btn-group" style="margin-top:10px;">
+            <button id="btn-pin-submit" type="button" class="btn btn-primary">ปลดล็อกผู้ดูแลระบบ</button>
+          </div>
+          <p id="admin-pin-error" class="muted" style="margin-top:8px; font-weight:700;" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- Screen: Games for All Style Thai History Mini-Games (v9.0) -->
+      <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading">
+        <div class="toolbar">
+          <div>
+            <h2 id="minigames-heading" tabindex="-1">มินิเกมประวัติศาสตร์ (สไตล์ Games for All)</h2>
+            <p id="minigames-best-score" class="muted">คะแนนสูงสุดสะสม: 0 คะแนน | เล่นง่ายใน 1 นาที รองรับ VoiceOver และ NVDA</p>
+          </div>
+          <div class="btn-group">
+            <button id="btn-minigames-back" type="button" class="btn btn-primary">กลับหน้าหลัก</button>
+          </div>
+        </div>
+
+        <div class="btn-group" style="margin-bottom:14px;">
+          <button id="btn-mg-tab-sound" type="button" class="btn btn-primary">1. ทายเสียงย้อนยุค</button>
+          <button id="btn-mg-tab-myth" type="button" class="btn">2. จริงหรือเอ๊ะ?</button>
+          <button id="btn-mg-tab-timeline" type="button" class="btn">3. อะไรเกิดก่อน?</button>
+        </div>
+
+        <!-- Mini-Game 1: Sound Time-Machine -->
+        <div id="mg-panel-sound" class="minigame-card">
+          <h3>ทายเสียงย้อนยุค (ฟังเสียงแล้วทายว่าเกิดในยุคหรือเหตุการณ์ใด)</h3>
+          <p id="mg-sound-status" style="font-weight:700;">ข้อที่ 1 | คะแนน: 0</p>
+          <div class="btn-group" style="margin:10px 0;">
+            <button id="btn-mg-sound-play" type="button" class="btn btn-primary">ฟังเสียงปริศนา</button>
+            <button id="btn-mg-sound-next" type="button" class="btn hidden">ข้อต่อไป</button>
+          </div>
+          <div id="mg-sound-choices" class="btn-group"></div>
+          <p id="mg-sound-feedback" style="margin-top:10px; font-weight:700;" aria-live="polite"></p>
+        </div>
+
+        <!-- Mini-Game 2: True or Myth -->
+        <div id="mg-panel-myth" class="minigame-card hidden">
+          <h3>จริงหรือเอ๊ะ? ประวัติศาสตร์ไทย</h3>
+          <p id="mg-myth-status" style="font-weight:700;">ข้อที่ 1 | คะแนน: 0 | ชนะติดกัน: 0</p>
+          <p id="mg-myth-question" style="font-size:1.15rem; font-weight:700; margin:12px 0;"></p>
+          <div class="btn-group">
+            <button id="btn-mg-myth-true" type="button" class="btn btn-primary">จริง</button>
+            <button id="btn-mg-myth-false" type="button" class="btn">เอ๊ะ (ไม่จริง)</button>
+            <button id="btn-mg-myth-next" type="button" class="btn hidden">ข้อต่อไป</button>
+          </div>
+          <p id="mg-myth-feedback" style="margin-top:10px; font-weight:700;" aria-live="polite"></p>
+        </div>
+
+        <!-- Mini-Game 3: Timeline Sprint -->
+        <div id="mg-panel-timeline" class="minigame-card hidden">
+          <h3>อะไรเกิดก่อน? (เรียงเวลาประวัติศาสตร์ไทย)</h3>
+          <p id="mg-tl-status" style="font-weight:700;">ข้อที่ 1 | คะแนน: 0 | ชนะติดกัน: 0</p>
+          <p id="mg-tl-prompt" style="font-weight:700; margin:10px 0;">เหตุการณ์ใดเกิดขึ้นก่อนกัน?</p>
+          <div class="btn-group">
+            <button id="btn-mg-tl-a" type="button" class="btn btn-primary">ก.</button>
+            <button id="btn-mg-tl-b" type="button" class="btn btn-primary">ข.</button>
+            <button id="btn-mg-tl-next" type="button" class="btn hidden">ข้อต่อไป</button>
+          </div>
+          <p id="mg-tl-feedback" style="margin-top:10px; font-weight:700;" aria-live="polite"></p>
+        </div>
+      </section>
+
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ห้องควบคุมผู้พัฒนาและตรวจบั๊กอัจฉริยะ (Admin Panel v8.0)</h2>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v9.0)</h2>
             <p class="muted">ใช้ตรวจสุขภาพเสียง MP3 24 ไฟล์ ตรวจ API ดูบันทึกบั๊กพร้อมเลขบรรทัด ก๊อปปี้รายงานส่งผู้ช่วย AI และทดสอบข้ามยุคจากมือถือหรือคอมได้ทันที</p>
           </div>
           <div class="btn-group">
@@ -1833,7 +1936,7 @@
 
         <div class="scene-box">
           <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v8.0...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v9.0...</p>
           <div class="btn-group">
             <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + API + ความจำเครื่อง)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
@@ -1854,7 +1957,24 @@
         </div>
 
         <div class="scene-box">
-          <h3>3. เครื่องมือสาธิตสำหรับเจ้าของเกม (ข้ามยุคและเติมพลังสำหรับพรีเซนต์งาน)</h3>
+          <h3>3. ควบคุมระบบเกม (รีสตาร์ท ล้างขยะ รีเซ็ต และเปลี่ยนรหัส PIN)</h3>
+          <div class="btn-group">
+            <button id="btn-admin-restart-game" type="button" class="btn btn-primary">รีสตาร์ทเกมใหม่ทันที</button>
+            <button id="btn-admin-clear-junk" type="button" class="btn">ล้างแคชและขยะระบบ (ไม่ลบสถิติ 12 ยุค)</button>
+            <button id="btn-admin-factory-reset" type="button" class="btn">รีเซ็ตข้อมูลทั้งหมด (กดยืนยัน 2 ครั้ง)</button>
+          </div>
+          <div class="form-row" style="margin-top:10px;">
+            <label for="input-admin-new-pin">เปลี่ยนรหัส PIN ผู้ดูแลระบบ (ตัวเลข 4 หลัก ค่าเริ่มต้นคือ 2569)</label>
+            <input id="input-admin-new-pin" type="password" inputmode="numeric" maxlength="4" placeholder="ใส่เลข 4 หลักใหม่" class="pin-input" />
+          </div>
+          <div class="btn-group">
+            <button id="btn-admin-save-pin" type="button" class="btn">บันทึกรหัส PIN ใหม่</button>
+          </div>
+          <p id="admin-ops-status" class="muted" style="margin-top:8px;" aria-live="polite"></p>
+        </div>
+
+        <div class="scene-box" style="margin-top:12px;">
+          <h3>4. เครื่องมือสาธิตนำเสนอ (AR Demo, ข้ามยุค, เติมพลัง)</h3>
           <div class="form-row">
             <label for="select-admin-jump-era">เลือกยุคสมัยย่อยที่ต้องการกระโดดไปสาธิตทันที</label>
             <select id="select-admin-jump-era"></select>
@@ -1867,7 +1987,7 @@
         </div>
 
         <div class="scene-box" style="margin-top:12px;">
-          <h3>4. สถิติจำนวนผู้เล่นและการคลิก (Local Stats และ GoatCounter)</h3>
+          <h3>5. สถิติผู้เล่นและจำนวนคลิก (Local และ GoatCounter)</h3>
           <p id="admin-stats-summary" style="font-weight:700;" aria-live="polite">กำลังโหลดสถิติการใช้งานบนเครื่องนี้...</p>
           <p id="admin-gc-status" class="muted">สถานะ GoatCounter (นับยอดรวมทุกคนทั่วโลก): ยังไม่ได้ใส่รหัสเว็บ</p>
           <div class="form-row" style="margin-top:8px;">
@@ -1898,8 +2018,8 @@
     </div>
   </div>
 
-  <script defer src="game_audio.js?v=8.0"></script>
-  <script defer src="game_data.js?v=8.0"></script>
-  <script defer src="game_engine.js?v=8.0"></script>
+  <script defer src="game_audio.js?v=9.0"></script>
+  <script defer src="game_data.js?v=9.0"></script>
+  <script defer src="game_engine.js?v=9.0"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v8.0 Modular Core Engine) */
+/* THAI HISTORY – LIFE THROUGH TIME (v9.0 Modular Core Engine) */
     (function () {
       "use strict";
 
@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: "8.0",
+        devVersion: "9.0",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -503,7 +503,7 @@
         if (target) target.classList.remove("hidden");
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
         if (screenId !== "screen-play" && typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v8.0)"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v9.0)"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -2398,7 +2398,7 @@
       document.getElementById("btn-copy-learning-summary").addEventListener("click", function () {
         var ctxObj = getCurrentContextObj();
         var lines = [
-          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v8.0)",
+          "สรุปผลการเรียนรู้เกม THAI HISTORY – LIFE THROUGH TIME (v9.0)",
           "ผู้เล่น/ตัวละคร: " + state.name + " | บทบาท: " + state.role,
           "ยุคสมัย: " + ctxObj.name,
           "ผลลัพธ์: สุขภาพ " + state.health + ", ทรัพย์สิน " + state.wealth + ", ปัญญา " + state.wisdom + ", ชื่อเสียง " + state.reputation,
@@ -2447,7 +2447,7 @@
         var rating = document.getElementById("fb-rating").value;
         var comment = document.getElementById("fb-comment").value.trim() || "ไม่มีหมายเหตุเพิ่มเติม";
         return [
-          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v8.0)",
+          "รายงานผลการทดสอบเกม THAI HISTORY – LIFE THROUGH TIME (v9.0)",
           "ผู้ทดสอบ: " + name,
           "อุปกรณ์/โปรแกรมอ่านหน้าจอ: " + dev,
           "คะแนนความสนุกและการเข้าถึง: " + rating,
@@ -2476,7 +2476,7 @@
 
       document.getElementById("btn-email-fb").addEventListener("click", function () {
         var text = buildFeedbackReportText();
-        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v8.0");
+        var subject = encodeURIComponent("Feedback เกม THAI HISTORY v9.0");
         var body = encodeURIComponent(text);
         window.location.href = "mailto:" + (window.GamesForAllAdapter.feedbackEmail || "") + "?subject=" + subject + "&body=" + body;
       });
@@ -3092,7 +3092,7 @@
       });
 
       populateSetupSelectors();
-      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v8.0) ===
+      // === Historical 3D Map Walk, Land Deeds, Rest, Emotes & Live Chat (v9.0) ===
       var ERA_MAPS_DB = {
         "sukhothai": [
           { x: 0, y: 0, name: "เรือนไม้สักริมน้ำ", soundFreq: 392, desc: "จุดเริ่มต้นชีวิตในเมืองพระร่วง เสียงลมพัดยอดตาลและเสียงทอผ้าใกล้เรือน" },
@@ -3568,7 +3568,7 @@
         }
       });
 
-      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v8.0) ===
+      // === Era Orders, Thai House/Chest/Jukebox, River Fishing, Treasury/Bank, Herbs & Festival (v9.0) ===
       function getTreasuryLabel() {
         var eraObj = ERAS[state.eraIndex] || ERAS[0];
         var subObj = (eraObj.subEras && eraObj.subEras[state.subEraIndex]) ? eraObj.subEras[state.subEraIndex] : eraObj.subEras[0];
@@ -3784,7 +3784,7 @@
 
       // Auxiliary play panels are synced directly inside renderStage (v7.9 clean architecture).
 
-      // === Live Public API Hub (v8.0) ===
+      // === Live Public API Hub (v9.0) ===
       safeBind("btn-api-weather", "click", function () {
         var out = document.getElementById("live-api-result");
         if (out) out.textContent = "กำลังเชื่อมต่อ Open-Meteo API...";
@@ -3851,7 +3851,7 @@
           name: state.name,
           era: (ERAS[state.eraIndex] || ERAS[0]).name,
           score: score,
-          version: "8.0"
+          version: "9.0"
         });
         var out = document.getElementById("live-api-result");
         var msg = (res && res.connected)
@@ -3861,7 +3861,7 @@
         announce(msg);
       });
 
-      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v8.0) ===
+      // === Portable Save Code, Save-and-Home & Exit Auto-Save (v9.0) ===
       function isStorageWorking() {
         try {
           if (typeof localStorage === "undefined") return false;
@@ -3999,7 +3999,7 @@
         }
       });
 
-      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v8.0) ===
+      // === Thai BGM & Ambient Toggle + Activity Sound Hooks (v9.0) ===
       function syncBgmButtonLabel(isMuted) {
         var b = document.getElementById("btn-toggle-bgm");
         if (b) {
@@ -4035,7 +4035,7 @@
 
 
 
-      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v8.0) ===
+      // === Thai Tech/Innovation/Industry Registry + Orchard, Fish Pond & Era Tech Interactive Actions (v9.0) ===
       safeBind("btn-view-tech", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-tech", "tech-heading");
@@ -4140,7 +4140,7 @@
         announce(msg);
       });
 
-      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v8.0) ===
+      // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v9.0) ===
       safeBind("btn-quick-play", "click", function () {
         elMode.value = "historical";
         updateModeAndSubEraUI();
@@ -4268,7 +4268,7 @@
 
 
 
-      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v8.0) ===
+      // === WCAG 2.1 / 2.2 SC 2.1.4 (Single-Key Toggle) & SC 2.4.2 (Dynamic Title) (v9.0) ===
       var SHORTCUTS_KEY = "th_single_key_enabled_v70";
       window.__singleKeyShortcutsEnabled = safeStorageGet(SHORTCUTS_KEY, "1") !== "0";
 
@@ -4291,7 +4291,7 @@
 
 
 
-      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v8.0) ===
+      // === Group Six Seven 'World Explorer' Integration: Blind-First GPS World Explorer & Learning History (v9.0) ===
       var LEARNING_HISTORY_KEY = "th_learning_history_v79";
 
       var WORLD_GPS_COUNTRIES = [
@@ -4665,7 +4665,7 @@
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
-      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v8.0) ===
+      // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v9.0) ===
       var wipeConfirmPending = false;
 
       function syncOfflineOnlyButton() {
@@ -4714,7 +4714,7 @@
         try {
           var backupPayload = {
             app: "THAI HISTORY - LIFE THROUGH TIME",
-            version: "8.0",
+            version: "9.0",
             exportedAt: new Date().toISOString(),
             autoSave: safeJsonParse(safeStorageGet(AUTOSAVE_KEY, "null"), null),
             legacy: safeJsonParse(safeStorageGet(LEGACY_KEY, "[]"), []),
@@ -5572,7 +5572,7 @@
         announce("พบปะบุคคลสำคัญทางประวัติศาสตร์: " + enc.name + " กดปัดอ่านถ้อยคำจริงตามหลักฐานและเลือกคำตอบด้านล่างได้เลยครับ");
       });
 
-      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v8.0) ===
+      // === Multi-Dimensional Thai Society Expansion: Justice, Sport/Art, Money/Medicine & 4 Regions (v9.0) ===
       safeBind("btn-view-society", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-society", "society-heading");
@@ -5666,7 +5666,7 @@
         runSocietyExpansionAction("btn-era-regions", "regions", { wisdom: 10, bond: 8, label: "+10 ปัญญา, +8 ความสัมพันธ์" }, "fest");
       });
 
-      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v8.0) ===
+      // === Front-Loaded Screen-Reader Status Labels & Instant Soft-Refresh (v9.0) ===
       var FRONT_LOAD_STAGE_BTNS = [
         "btn-npc-talk", "btn-npc-help", "btn-npc-specialist",
         "btn-cultural-craft", "btn-fate-dice",
@@ -5769,7 +5769,7 @@
         } catch (e) {}
       });
 
-      // === Global Stability & Silent Auto-Recovery Guard (v8.0) ===
+      // === Global Stability & Silent Auto-Recovery Guard (v9.0) ===
       var guardBanner = document.getElementById("runtime-guard-banner");
       var guardMsg = document.getElementById("guard-message");
       var lastGuardTime = 0;
@@ -5888,7 +5888,7 @@
           var subScreens = [
             "screen-glossary", "screen-help", "screen-unesco",
             "screen-blind-history", "screen-timeline", "screen-literature", "screen-tech", "screen-buddhism", "screen-society",
-            "screen-feedback", "screen-legacy", "screen-admin", "screen-teacher-mode", "screen-pdpa-license"
+            "screen-feedback", "screen-legacy", "screen-admin", "screen-teacher-mode", "screen-pdpa-license", "screen-admin-pin", "screen-minigames"
           ];
           for (var i = 0; i < subScreens.length; i++) {
             var el = document.getElementById(subScreens[i]);
@@ -5933,7 +5933,7 @@
       });
 
       window.ThaiHistoryGuard = {
-        version: "8.0",
+        version: "9.0",
         lastErrors: guardErrorLog,
         sanitizeGameState: sanitizeGameState,
         triggerAutoRecovery: triggerAutoRecovery,
@@ -5942,7 +5942,7 @@
       };
 
 
-      // === v8.0 Beginner Hint, Daily Fun Slice-of-Life Events & Admin Diagnostics Panel ===
+      // === v9.0 Beginner Hint, Daily Fun Slice-of-Life Events & Admin Diagnostics Panel ===
       var BEGINNER_ERA_HINTS = {
         "sukhothai": "สมัยสุโขทัยเป็นยุคเริ่มต้นอาณาจักรไทย ชีวิตผูกพันกับสายน้ำ การเกษตร ทำเครื่องสังคโลก และพุทธศาสนาเถรวาท การตัดสินใจที่เน้นความสามัคคีและพึ่งพาชุมชนมักช่วยให้ผ่านเหตุการณ์ได้ดีครับ",
         "ayutthaya": "สมัยอยุธยาเป็นเมืองท่าการค้านานาชาติที่มีระบบมูลนาย-ไพร่ และเรือสำเภาต่างชาติแวะเวียนมามาก การรอบคอบเรื่องการค้า กฎหมายบ้านเมือง และการผูกมิตรกับชุมชนจะช่วยชีวิตคุณได้มากครับ",
@@ -6049,7 +6049,7 @@
 
       function buildAdminDiagnosticReport(healthSummary) {
         var lines = [];
-        lines.push("=== รายงานตรวจสุขภาพและบั๊กเกม THAI HISTORY v8.0 ===");
+        lines.push("=== รายงานตรวจสุขภาพและบั๊กเกม THAI HISTORY v9.0 ===");
         lines.push("เวลาตรวจ: " + new Date().toLocaleString("th-TH"));
         lines.push("ลิงก์เว็บ: " + (typeof location !== "undefined" ? location.href : "unknown"));
         lines.push("อุปกรณ์/เบราว์เซอร์: " + (typeof navigator !== "undefined" ? navigator.userAgent : "unknown"));
@@ -6101,27 +6101,52 @@
         populateAdminJumpSelect();
         refreshAdminReportBox();
         showScreen("screen-admin", "admin-heading");
-        announce("เปิดห้องควบคุมผู้พัฒนาและตรวจบั๊กอัจฉริยะแล้วครับ");
+        announce("เปิดศูนย์ผู้ดูแลระบบแล้ว");
       }
 
-      safeBind("btn-open-admin", "click", openAdminPanel);
-      try {
-        if (typeof location !== "undefined" && String(location.search || "").indexOf("admin=1") !== -1) {
-          var admBtn = document.getElementById("btn-open-admin");
-          if (admBtn) admBtn.classList.remove("hidden");
-        }
-      } catch (e) {}
-      var verTapCount = 0;
-      var verTapTimer = null;
-      safeBind("version-subtitle", "click", function () {
-        verTapCount++;
-        if (verTapTimer) clearTimeout(verTapTimer);
-        verTapTimer = setTimeout(function () { verTapCount = 0; }, 2200);
-        if (verTapCount >= 5) {
-          verTapCount = 0;
-          var admBtn = document.getElementById("btn-open-admin");
-          if (admBtn) admBtn.classList.remove("hidden");
+      var ADMIN_PIN_KEY = "th_history_admin_pin_v1";
+      var __adminUnlockedSession = false;
+      function getAdminPin() {
+        try {
+          var p = localStorage.getItem(ADMIN_PIN_KEY);
+          if (p && /^[0-9]{4}$/.test(p)) return p;
+        } catch (e) {}
+        return "2569";
+      }
+
+      function requestOpenAdmin() {
+        closeHeaderDrawer();
+        var playEl = document.getElementById("screen-play");
+        screenBeforeSub = (playEl && !playEl.classList.contains("hidden")) ? "screen-play" : "screen-start";
+        var bypassUrl = false;
+        try { bypassUrl = (typeof location !== "undefined" && String(location.search || "").indexOf("admin=1") !== -1); } catch (e) {}
+        if (__adminUnlockedSession || bypassUrl) {
           openAdminPanel();
+          return;
+        }
+        var inp = document.getElementById("input-admin-pin");
+        var err = document.getElementById("admin-pin-error");
+        if (inp) inp.value = "";
+        if (err) err.textContent = "";
+        showScreen("screen-admin-pin", "admin-pin-heading");
+        announce("กรุณาใส่รหัส PIN 4 หลักเพื่อเข้าศูนย์ผู้ดูแลระบบ");
+      }
+
+      safeBind("btn-open-admin", "click", requestOpenAdmin);
+      safeBind("btn-pin-back", "click", function () {
+        showScreen(screenBeforeSub || "screen-start");
+      });
+      safeBind("btn-pin-submit", "click", function () {
+        var inp = document.getElementById("input-admin-pin");
+        var err = document.getElementById("admin-pin-error");
+        var typed = inp ? String(inp.value || "").trim() : "";
+        if (typed === getAdminPin()) {
+          __adminUnlockedSession = true;
+          if (err) err.textContent = "";
+          openAdminPanel();
+        } else {
+          if (err) err.textContent = "รหัส PIN ไม่ถูกต้องครับ (ค่าเริ่มต้นคือ 2569)";
+          announce("รหัส PIN ไม่ถูกต้องครับ");
         }
       });
       safeBind("btn-admin-back", "click", function () {
@@ -6237,7 +6262,7 @@
       checkAutoSaveBanner();
 
       // =========================================================================
-      // v8.0 MAJOR CLASSROOM & EXECUTIVE UPGRADE ENGINE
+      // v9.0 MAJOR CLASSROOM & EXECUTIVE UPGRADE ENGINE
       // 1) Clean Focus Mode  2) Teacher 50-Min Mode & Era Guide
       // 3) OBEC 4-Tier Rubric & Anonymized AAR  4) Built-in Thai TTS Narrator
       // 5) PDPA & Audio Copyright Screen  6) 12-Era Mastery Tracker
@@ -6255,21 +6280,23 @@
         }
         if (btn) {
           btn.setAttribute("aria-pressed", isOn ? "true" : "false");
-          btn.textContent = isOn ? "โหมดโฟกัส (ซ่อนเมนูเสริม): เปิด (F)" : "โหมดโฟกัส (ซ่อนเมนูเสริม): ปิด (F)";
+          btn.textContent = isOn ? "แสดงเมนูเสริม (F)" : "ซ่อนเมนูเสริม (F)";
         }
         try { localStorage.setItem(FOCUS_MODE_KEY, isOn ? "1" : "0"); } catch (e) {}
         if (!silent) {
           announce(isOn
-            ? "เปิดโหมดโฟกัสแล้ว ซ่อนเมนูเสริม 5 หมวดและกล่องขั้นสูงเพื่อให้เล่นเนื้อเรื่องได้กระชับขึ้น"
-            : "ปิดโหมดโฟกัสแล้ว แสดงระบบเสริมครบทั้ง 5 หมวดหมู่");
+            ? "ซ่อนเมนูเสริมแล้ว เล่นเนื้อเรื่องได้กระชับขึ้น"
+            : "แสดงเมนูเสริมครบทั้ง 5 หมวดแล้ว");
         }
       };
 
       (function initFocusModeFromStorage() {
         try {
           var saved = localStorage.getItem(FOCUS_MODE_KEY);
-          if (saved === "1") window.__setFocusMode(true, true);
-        } catch (e) {}
+          window.__setFocusMode(saved !== "0", true);
+        } catch (e) {
+          window.__setFocusMode(true, true);
+        }
       })();
 
       safeBind("btn-toggle-focus-mode", "click", function () {
@@ -6569,7 +6596,7 @@
         var sel = document.getElementById("select-teacher-era");
         var g = TEACHER_ERA_GUIDES[sel ? sel.value : "sukhothai-early"] || TEACHER_ERA_GUIDES["sukhothai-early"];
         var txt = [
-          "คู่มือครูสังคมศึกษา (เกม THAI HISTORY – LIFE THROUGH TIME v8.0)",
+          "คู่มือครูสังคมศึกษา (เกม THAI HISTORY – LIFE THROUGH TIME v9.0)",
           "ยุคสมัย: " + g.name,
           "ตัวชี้วัดหลักสูตร: " + g.standard,
           "คำถาม Active Learning:",
@@ -6707,7 +6734,7 @@
         };
         var outText = [
           "ใบสรุปผลการเรียนรู้และประเมิน OBEC Rubric (PDPA Safe)",
-          "เกม: THAI HISTORY – LIFE THROUGH TIME (v8.0)",
+          "เกม: THAI HISTORY – LIFE THROUGH TIME (v9.0)",
           "รหัสผู้เรียน (ไม่ระบุชื่อจริง): " + stCode,
           "ยุคสมัยที่เล่น: " + rep.eraName,
           "ฉากจบที่ได้: " + rep.endingTitle + " (คะแนนรวม " + rep.totalScore + ")",
@@ -6732,7 +6759,7 @@
       });
 
       // =========================================================================
-      // v8.0 ULTRA-STABILITY & PRIVACY-SAFE ANALYTICS ENGINE (GOATCOUNTER READY)
+      // v9.0 ULTRA-STABILITY & PRIVACY-SAFE ANALYTICS ENGINE (GOATCOUNTER READY)
       // =========================================================================
 
       // ใส่รหัสเว็บ GoatCounter ของคุณที่นี่ 1 บรรทัด (เช่น "thai-history-game") เพื่อนับยอดผู้เล่นทุกคนทั่วโลก
@@ -6819,7 +6846,7 @@
         var st = loadLocalStats();
         var code = sanitizeSiteCode(getActiveGoatCounterCode());
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v8.0):",
+          "สถิติการใช้งานบนอุปกรณ์นี้ (v9.0):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
@@ -6936,7 +6963,7 @@
         });
       }
 
-      // === v8.0 Modular Boot Complete, Live Speed Meter & AR Seminar 1-Tap Demo ===
+      // === v9.0 Modular Boot Complete, Live Speed Meter & AR Seminar 1-Tap Demo ===
       if (typeof isOfflineOnlyEnabled === "function") {
         window.isOfflineOnlyEnabled = isOfflineOnlyEnabled;
       }
@@ -6946,7 +6973,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "สถาปัตยกรรมโมดูลาร์ v8.0 (แยก 5 ไฟล์โหลดขนาน) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "สถาปัตยกรรมโมดูลาร์ v9.0 (แยก 5 ไฟล์โหลดขนาน) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -6962,6 +6989,308 @@
           if (typeof updateStatusUI === "function") updateStatusUI();
           if (typeof saveAutoState === "function") saveAutoState();
         }
-        announce("เปิดโหมดสาธิตนำเสนออาจารย์ (AR Demo) เรียบร้อยแล้ว เปิดโหมดโฟกัสและเติมพลังเต็ม 100 พร้อมพรีเซนต์ทันที");
+        announce("เปิดโหมดสาธิตนำเสนออาจารย์พร้อมเล่นแล้ว");
+      });
+
+      // =========================================================================
+      // v9.0 GAME OPERATIONS (RESTART, CLEAR CACHE/JUNK, FACTORY RESET, PIN)
+      // AND 3 GAMES-FOR-ALL STYLE THAI HISTORY MINI-GAMES
+      // =========================================================================
+
+      function restartCurrentGameClean(goHome) {
+        if (typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
+        try { AudioEngine.stopAll(); } catch (e) {}
+        try { localStorage.removeItem("th_life_autosave_v56"); } catch (e) {}
+        if (goHome) {
+          checkAutoSaveBanner();
+          showScreen("screen-start", "start-heading");
+          announce("รีสตาร์ทเกมกลับหน้าหลักเรียบร้อยแล้ว");
+        } else {
+          startLife(false);
+          announce("เริ่มรอบใหม่เรียบร้อยแล้ว");
+        }
+      }
+
+      function clearCacheAndJunkOnly() {
+        if (typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
+        try { AudioEngine.stopAll(); } catch (e) {}
+        try { localStorage.removeItem("th_history_bug_logs_v1"); } catch (e) {}
+        try { localStorage.removeItem("th_life_autosave_v56"); } catch (e) {}
+        if (Array.isArray(guardErrorLog)) guardErrorLog.length = 0;
+        refreshAdminReportBox();
+        checkAutoSaveBanner();
+        var ops = document.getElementById("admin-ops-status");
+        if (ops) ops.textContent = "ล้างแคช บันทึก Error และเซฟค้างเรียบร้อยแล้ว (ข้อมูลพิชิต 12 ยุคและรหัส PIN ยังอยู่ครบ)";
+        announce("ล้างแคชและขยะระบบเรียบร้อยแล้วครับ");
+      }
+
+      safeBind("btn-restart-run", "click", function () {
+        restartCurrentGameClean(false);
+      });
+      safeBind("btn-quick-clear-cache", "click", function () {
+        closeHeaderDrawer();
+        clearCacheAndJunkOnly();
+      });
+      safeBind("btn-admin-restart-game", "click", function () {
+        restartCurrentGameClean(true);
+      });
+      safeBind("btn-admin-clear-junk", "click", clearCacheAndJunkOnly);
+
+      var __factoryResetArmed = false;
+      safeBind("btn-admin-factory-reset", "click", function () {
+        var btn = document.getElementById("btn-admin-factory-reset");
+        var ops = document.getElementById("admin-ops-status");
+        if (!__factoryResetArmed) {
+          __factoryResetArmed = true;
+          if (btn) btn.textContent = "กดอีกครั้งเพื่อยืนยันลบข้อมูลทั้งหมด";
+          if (ops) ops.textContent = "คำเตือน: กดปุ่มรีเซ็ตซ้ำอีกครั้งภายใน 10 วินาทีเพื่อยืนยันการล้างข้อมูลทั้งหมด";
+          announce("กดปุ่มรีเซ็ตซ้ำอีกครั้งเพื่อยืนยันการล้างข้อมูลทั้งหมด");
+          setTimeout(function () {
+            __factoryResetArmed = false;
+            if (btn) btn.textContent = "รีเซ็ตข้อมูลทั้งหมด (กดยืนยัน 2 ครั้ง)";
+          }, 10000);
+          return;
+        }
+        __factoryResetArmed = false;
+        try { localStorage.clear(); } catch (e) {}
+        updateMasteryStartUI();
+        checkAutoSaveBanner();
+        if (btn) btn.textContent = "รีเซ็ตข้อมูลทั้งหมด (กดยืนยัน 2 ครั้ง)";
+        if (ops) ops.textContent = "รีเซ็ตข้อมูลทั้งหมดเรียบร้อยแล้ว กลับสู่ค่าเริ่มต้น";
+        announce("รีเซ็ตข้อมูลทั้งหมดกลับสู่ค่าเริ่มต้นเรียบร้อยแล้ว");
+      });
+
+      safeBind("btn-admin-save-pin", "click", function () {
+        var inp = document.getElementById("input-admin-new-pin");
+        var ops = document.getElementById("admin-ops-status");
+        var val = inp ? String(inp.value || "").trim() : "";
+        if (!/^[0-9]{4}$/.test(val)) {
+          if (ops) ops.textContent = "กรุณาใส่ตัวเลข 4 หลักเท่านั้นครับ";
+          announce("กรุณาใส่รหัส PIN เป็นตัวเลข 4 หลักเท่านั้นครับ");
+          return;
+        }
+        try { localStorage.setItem(ADMIN_PIN_KEY, val); } catch (e) {}
+        if (inp) inp.value = "";
+        if (ops) ops.textContent = "เปลี่ยนรหัส PIN ผู้ดูแลระบบเรียบร้อยแล้ว";
+        announce("บันทึกรหัส PIN ใหม่เรียบร้อยแล้ว");
+      });
+
+      // --- 3 GAMES-FOR-ALL STYLE THAI HISTORY MINI-GAMES ---
+      var MG_BEST_KEY = "th_history_minigame_best_v1";
+      function getMgBest() {
+        try { return parseInt(localStorage.getItem(MG_BEST_KEY) || "0", 10) || 0; } catch (e) { return 0; }
+      }
+      function updateMgBest(scoreVal) {
+        var cur = getMgBest();
+        if (scoreVal > cur) {
+          cur = scoreVal;
+          try { localStorage.setItem(MG_BEST_KEY, String(cur)); } catch (e) {}
+        }
+        var el = document.getElementById("minigames-best-score");
+        if (el) el.textContent = "คะแนนสูงสุดสะสม: " + cur + " คะแนน | เล่นง่ายใน 1 นาที รองรับ VoiceOver และ NVDA";
+      }
+
+      // Mini-Game 1: Sound Time-Machine (ใช้เสียงจริงจาก 24 ไฟล์ใน sounds/)
+      var MG_SOUND_BANK = [
+        { sfx: "telegraph", opts: ["สมัย ร.5 ยุคเริ่มใช้โทรเลขและรถไฟ", "สมัยสุโขทัยตอนต้น", "สมัยกรุงธนบุรี"], ans: 0, exp: "เสียงเคาะรหัสโทรเลขเข้ามาในไทยช่วงสมัยรัชกาลที่ 5 ครับ" },
+        { sfx: "war", opts: ["การค้าขายตลาดน้ำอยุธยา", "สมรภูมิรบและศึกสงครามป้องกันเมือง", "การทำนาสมัยรัชกาลที่ 1"], ans: 1, exp: "เสียงกลองศึกและบรรยากาศการรบใช้แทนช่วงสงครามสำคัญในประวัติศาสตร์ไทยครับ" },
+        { sfx: "fish", opts: ["วิถีชีวิตชาวเรือและประมงริมแม่น้ำ", "การปฏิรูปการปกครอง พ.ศ. 2475", "การตั้งโรงพิมพ์สมัย ร.4"], ans: 0, exp: "วิถีชีวิตชาวน้ำและตลาดริมคลองเป็นหัวใจของอยุธยาและธนบุรีครับ" },
+        { sfx: "craft", opts: ["ยุคดิจิทัล พ.ศ. 2569", "ช่างฝีมือ เตาเผาสังคโลก และช่างตีเหล็ก", "สงครามโลกครั้งที่ 2"], ans: 1, exp: "เสียงงานช่างฝีมือสะท้อนภูมิปัญญาการปั้นสังคโลกและงานหัตถกรรมไทยครับ" },
+        { sfx: "fest", opts: ["งานบุญประเพณีและตลาดชุมชนไทย", "วิกฤตการณ์ ร.ศ. 112", "การเดินเรือสำเภาฝ่าพายุ"], ans: 0, exp: "เสียงดนตรีและงานรื่นเริงสะท้อนงานบุญประเพณีของชุมชนไทยทุกยุคครับ" }
+      ];
+      var mgSoundIdx = 0, mgSoundScore = 0, mgSoundAnswered = false;
+
+      function renderMgSound() {
+        mgSoundAnswered = false;
+        var item = MG_SOUND_BANK[mgSoundIdx % MG_SOUND_BANK.length];
+        var st = document.getElementById("mg-sound-status");
+        var fb = document.getElementById("mg-sound-feedback");
+        var nxt = document.getElementById("btn-mg-sound-next");
+        var box = document.getElementById("mg-sound-choices");
+        if (st) st.textContent = "ข้อที่ " + (mgSoundIdx + 1) + " | คะแนน: " + mgSoundScore;
+        if (fb) fb.textContent = "กดปุ่ม ฟังเสียงปริศนา แล้วเลือกคำตอบครับ";
+        if (nxt) nxt.classList.add("hidden");
+        if (box) {
+          box.innerHTML = "";
+          item.opts.forEach(function (optText, idx) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn";
+            b.textContent = (idx + 1) + ". " + optText;
+            b.addEventListener("click", function () {
+              if (mgSoundAnswered) return;
+              mgSoundAnswered = true;
+              if (idx === item.ans) {
+                mgSoundScore += 10;
+                updateMgBest(mgSoundScore);
+                AudioEngine.playCue("win");
+                if (fb) fb.textContent = "ถูกต้องครับ! " + item.exp;
+                announce("ถูกต้องครับ " + item.exp);
+              } else {
+                AudioEngine.playCue("end");
+                if (fb) fb.textContent = "ยังไม่ถูกครับ เฉลยคือ " + item.opts[item.ans] + " (" + item.exp + ")";
+                announce("ยังไม่ถูกครับ เฉลยคือ " + item.opts[item.ans]);
+              }
+              if (st) st.textContent = "ข้อที่ " + (mgSoundIdx + 1) + " | คะแนน: " + mgSoundScore;
+              if (nxt) nxt.classList.remove("hidden");
+            });
+            box.appendChild(b);
+          });
+        }
+      }
+
+      safeBind("btn-mg-sound-play", "click", function () {
+        var item = MG_SOUND_BANK[mgSoundIdx % MG_SOUND_BANK.length];
+        AudioEngine.playActivitySound(item.sfx);
+        announce("กำลังเล่นเสียงปริศนาครับ");
+      });
+      safeBind("btn-mg-sound-next", "click", function () {
+        mgSoundIdx = (mgSoundIdx + 1) % MG_SOUND_BANK.length;
+        renderMgSound();
+        announce("เข้าสู่ข้อที่ " + (mgSoundIdx + 1) + " กดฟังเสียงปริศนาได้เลยครับ");
+      });
+
+      // Mini-Game 2: จริงหรือเอ๊ะ? (True or Myth — สไตล์ Games for All)
+      var MG_MYTH_BANK = [
+        { q: "กรุงธนบุรีเป็นราชธานีของไทยยาวนานประมาณ 15 ปี", ans: true, exp: "จริงครับ สมัยกรุงธนบุรีอยู่ระหว่าง พ.ศ. 2310 ถึง 2325 รวม 15 ปี" },
+        { q: "พ่อขุนรามคำแหงมหาราชทรงประดิษฐ์ลายสือไทยในสมัยกรุงศรีอยุธยา", ans: false, exp: "เอ๊ะ ไม่จริงครับ ทรงประดิษฐ์ลายสือไทยในสมัยสุโขทัย ปี พ.ศ. 1826" },
+        { q: "การเลิกทาสในสมัยรัชกาลที่ 5 ใช้วิธีค่อยเป็นค่อยไปอย่างสันติ ไม่เกิดสงครามกลางเมือง", ans: true, exp: "จริงครับ ทรงออกกฎหมายลดค่าตัวและปลดปล่อยทีละรุ่นจนประกาศเลิกทาสสมบูรณ์ในปี พ.ศ. 2448" },
+        { q: "กรุงศรีอยุธยาตั้งอยู่บนพื้นที่ที่มีแม่น้ำ 3 สายล้อมรอบเป็นเกาะเมือง", ans: true, exp: "จริงครับ คือแม่น้ำเจ้าพระยา ป่าสัก และลพบุรี" },
+        { q: "หนังสือจินดามณี ซึ่งเป็นแบบเรียนภาษาไทยเล่มแรก แต่งขึ้นในสมัยรัชกาลที่ 5", ans: false, exp: "เอ๊ะ ไม่จริงครับ พระโหราธิบดีแต่งจินดามณีในสมัยสมเด็จพระนารายณ์มหาราช แห่งกรุงศรีอยุธยา" },
+        { q: "วัดพระเชตุพนฯ (วัดโพธิ์) ในสมัยรัชกาลที่ 3 มีจารึกตำรายาและวิชาความรู้จนถูกยกเป็นมหาวิทยาลัยแห่งแรก", ans: true, exp: "จริงครับ เป็นแหล่งรวมภูมิปัญญาไทยและได้รับการขึ้นทะเบียนเป็นมรดกความทรงจำแห่งโลกด้วย" },
+        { q: "รถไฟสายแรกของไทยเปิดเดินรถในสมัยรัชกาลที่ 1", ans: false, exp: "เอ๊ะ ไม่จริงครับ รถไฟเริ่มก่อสร้างและเปิดเดินรถในสมัยรัชกาลที่ 5 ครับ" },
+        { q: "ประเทศไทยเปลี่ยนแปลงการปกครองเป็นระบอบประชาธิปไตยเมื่อวันที่ 24 มิถุนายน พ.ศ. 2475", ans: true, exp: "จริงครับ เป็นจุดเปลี่ยนสำคัญในสมัยรัชกาลที่ 7" }
+      ];
+      var mgMythIdx = 0, mgMythScore = 0, mgMythStreak = 0, mgMythAnswered = false;
+
+      function renderMgMyth() {
+        mgMythAnswered = false;
+        var item = MG_MYTH_BANK[mgMythIdx % MG_MYTH_BANK.length];
+        var st = document.getElementById("mg-myth-status");
+        var qEl = document.getElementById("mg-myth-question");
+        var fb = document.getElementById("mg-myth-feedback");
+        var nxt = document.getElementById("btn-mg-myth-next");
+        if (st) st.textContent = "ข้อที่ " + (mgMythIdx + 1) + " | คะแนน: " + mgMythScore + " | ชนะติดกัน: " + mgMythStreak;
+        if (qEl) qEl.textContent = item.q;
+        if (fb) fb.textContent = "";
+        if (nxt) nxt.classList.add("hidden");
+      }
+
+      function answerMgMyth(choiceBool) {
+        if (mgMythAnswered) return;
+        mgMythAnswered = true;
+        var item = MG_MYTH_BANK[mgMythIdx % MG_MYTH_BANK.length];
+        var fb = document.getElementById("mg-myth-feedback");
+        var st = document.getElementById("mg-myth-status");
+        var nxt = document.getElementById("btn-mg-myth-next");
+        if (choiceBool === item.ans) {
+          mgMythScore += 10;
+          mgMythStreak += 1;
+          updateMgBest(mgMythScore);
+          AudioEngine.playCue("win");
+          if (fb) fb.textContent = "ตอบถูกครับ! " + item.exp;
+          announce("ตอบถูกครับ " + item.exp);
+        } else {
+          mgMythStreak = 0;
+          AudioEngine.playCue("end");
+          if (fb) fb.textContent = "พลาดนิดเดียวครับ " + item.exp;
+          announce("ยังไม่ถูกครับ " + item.exp);
+        }
+        if (st) st.textContent = "ข้อที่ " + (mgMythIdx + 1) + " | คะแนน: " + mgMythScore + " | ชนะติดกัน: " + mgMythStreak;
+        if (nxt) nxt.classList.remove("hidden");
+      }
+
+      safeBind("btn-mg-myth-true", "click", function () { answerMgMyth(true); });
+      safeBind("btn-mg-myth-false", "click", function () { answerMgMyth(false); });
+      safeBind("btn-mg-myth-next", "click", function () {
+        mgMythIdx = (mgMythIdx + 1) % MG_MYTH_BANK.length;
+        renderMgMyth();
+        var item = MG_MYTH_BANK[mgMythIdx];
+        announce("ข้อที่ " + (mgMythIdx + 1) + ": " + item.q);
+      });
+
+      // Mini-Game 3: อะไรเกิดก่อน? (Timeline Sprint)
+      var MG_TL_BANK = [
+        { a: "ประดิษฐ์ลายสือไทย (พ.ศ. 1826)", b: "สถาปนากรุงศรีอยุธยา (พ.ศ. 1893)", earlier: "a", exp: "ลายสือไทยเกิดก่อน 67 ปีครับ" },
+        { a: "สงครามเก้าทัพ สมัย ร.1 (พ.ศ. 2328)", b: "สงครามยุทธหัตถี สมัยพระนเรศวร (พ.ศ. 2135)", earlier: "b", exp: "ยุทธหัตถีเกิดก่อนเกือบ 200 ปีครับ" },
+        { a: "สนธิสัญญาเบาว์ริง สมัย ร.4 (พ.ศ. 2398)", b: "เปลี่ยนแปลงการปกครอง (พ.ศ. 2475)", earlier: "a", exp: "สนธิสัญญาเบาว์ริงเกิดก่อน 77 ปีครับ" },
+        { a: "วิกฤตต้มยำกุ้ง (พ.ศ. 2540)", b: "ประกาศเลิกทาสสมบูรณ์ สมัย ร.5 (พ.ศ. 2448)", earlier: "b", exp: "การเลิกทาสเกิดก่อน 92 ปีครับ" },
+        { a: "สถาปนากรุงธนบุรี (พ.ศ. 2310)", b: "สถาปนากรุงรัตนโกสินทร์ (พ.ศ. 2325)", earlier: "a", exp: "กรุงธนบุรีเกิดก่อน 15 ปีครับ" }
+      ];
+      var mgTlIdx = 0, mgTlScore = 0, mgTlStreak = 0, mgTlAnswered = false;
+
+      function renderMgTimeline() {
+        mgTlAnswered = false;
+        var item = MG_TL_BANK[mgTlIdx % MG_TL_BANK.length];
+        var st = document.getElementById("mg-tl-status");
+        var bA = document.getElementById("btn-mg-tl-a");
+        var bB = document.getElementById("btn-mg-tl-b");
+        var fb = document.getElementById("mg-tl-feedback");
+        var nxt = document.getElementById("btn-mg-tl-next");
+        if (st) st.textContent = "ข้อที่ " + (mgTlIdx + 1) + " | คะแนน: " + mgTlScore + " | ชนะติดกัน: " + mgTlStreak;
+        if (bA) bA.textContent = "ก. " + item.a.replace(/\s*\(พ\.ศ\.[^)]+\)/, "");
+        if (bB) bB.textContent = "ข. " + item.b.replace(/\s*\(พ\.ศ\.[^)]+\)/, "");
+        if (fb) fb.textContent = "";
+        if (nxt) nxt.classList.add("hidden");
+      }
+
+      function answerMgTimeline(pick) {
+        if (mgTlAnswered) return;
+        mgTlAnswered = true;
+        var item = MG_TL_BANK[mgTlIdx % MG_TL_BANK.length];
+        var fb = document.getElementById("mg-tl-feedback");
+        var st = document.getElementById("mg-tl-status");
+        var nxt = document.getElementById("btn-mg-tl-next");
+        if (pick === item.earlier) {
+          mgTlScore += 10;
+          mgTlStreak += 1;
+          updateMgBest(mgTlScore);
+          AudioEngine.playCue("win");
+          if (fb) fb.textContent = "ถูกต้องครับ! " + item.a + " เทียบกับ " + item.b + " (" + item.exp + ")";
+          announce("ถูกต้องครับ " + item.exp);
+        } else {
+          mgTlStreak = 0;
+          AudioEngine.playCue("end");
+          if (fb) fb.textContent = "ยังไม่ถูกครับ " + item.a + " เทียบกับ " + item.b + " (" + item.exp + ")";
+          announce("ยังไม่ถูกครับ " + item.exp);
+        }
+        if (st) st.textContent = "ข้อที่ " + (mgTlIdx + 1) + " | คะแนน: " + mgTlScore + " | ชนะติดกัน: " + mgTlStreak;
+        if (nxt) nxt.classList.remove("hidden");
+      }
+
+      safeBind("btn-mg-tl-a", "click", function () { answerMgTimeline("a"); });
+      safeBind("btn-mg-tl-b", "click", function () { answerMgTimeline("b"); });
+      safeBind("btn-mg-tl-next", "click", function () {
+        mgTlIdx = (mgTlIdx + 1) % MG_TL_BANK.length;
+        renderMgTimeline();
+        announce("ข้อที่ " + (mgTlIdx + 1) + " เลือกเหตุการณ์ที่เกิดก่อนได้เลยครับ");
+      });
+
+      function switchMiniGameTab(tabName) {
+        var panels = { sound: "mg-panel-sound", myth: "mg-panel-myth", timeline: "mg-panel-timeline" };
+        var tabs = { sound: "btn-mg-tab-sound", myth: "btn-mg-tab-myth", timeline: "btn-mg-tab-timeline" };
+        for (var k in panels) {
+          var p = document.getElementById(panels[k]);
+          var t = document.getElementById(tabs[k]);
+          if (p) p.classList.toggle("hidden", k !== tabName);
+          if (t) t.classList.toggle("btn-primary", k === tabName);
+        }
+        if (tabName === "sound") { renderMgSound(); announce("เปิดมินิเกม ทายเสียงย้อนยุค"); }
+        if (tabName === "myth") { renderMgMyth(); announce("เปิดมินิเกม จริงหรือเอ๊ะ " + MG_MYTH_BANK[mgMythIdx % MG_MYTH_BANK.length].q); }
+        if (tabName === "timeline") { renderMgTimeline(); announce("เปิดมินิเกม อะไรเกิดก่อน"); }
+      }
+
+      safeBind("btn-mg-tab-sound", "click", function () { switchMiniGameTab("sound"); });
+      safeBind("btn-mg-tab-myth", "click", function () { switchMiniGameTab("myth"); });
+      safeBind("btn-mg-tab-timeline", "click", function () { switchMiniGameTab("timeline"); });
+
+      safeBind("btn-open-minigames", "click", function () {
+        updateMgBest(0);
+        switchMiniGameTab("sound");
+        showScreen("screen-minigames", "minigames-heading");
+        if (window.ThaiHistoryAnalytics) window.ThaiHistoryAnalytics.track("open_minigames", "เปิดมินิเกมประวัติศาสตร์");
+      });
+      safeBind("btn-minigames-back", "click", function () {
+        showScreen("screen-start", "start-heading");
       });
     })();
