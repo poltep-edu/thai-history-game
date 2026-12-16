@@ -7,7 +7,7 @@
   "use strict";
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "11.3";
+  var CURRENT_APP_VERSION = "11.4";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -191,45 +191,92 @@
   // =========================================================================
   // 6-10. LIVE ARENA: QUIZ BATTLE, 1v1 DUEL, GUILD WAR, SEASON & SPEEDRUN
   // =========================================================================
+  var localLiveQuizRooms = {};
+  var localLiveQuizScores = {};
+
+  function sanitizeRoomKey(raw) {
+    var clean = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    return clean || "CLASS-01";
+  }
+
+  function renderQuizIntoBox(box, q) {
+    if (!q || !q.active || !q.question) {
+      box.innerHTML = "<p>ยังไม่มีโจทย์ที่เปิดรับคำตอบในห้องนี้ (ตรวจสอบรหัสห้องเรียนกับครู หรือรอครูปล่อยโจทย์ข้อใหม่ครับ)</p>";
+      return;
+    }
+    var roomLabel = q.roomCode || "CLASS-01";
+    var html = "<p><strong>ห้องเรียน (" + escapeHtml(roomLabel) + "):</strong> " + escapeHtml(q.question) + "</p>";
+    html += '<div id="live-quiz-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>';
+    html += '<p id="live-quiz-feedback" aria-live="polite" style="font-weight:700; margin-top:8px;"></p>';
+    box.innerHTML = html;
+    var optsDiv = getEl("live-quiz-opts");
+    (q.options || []).forEach(function (optText, idx) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-block";
+      b.textContent = (idx + 1) + ". " + optText;
+      b.addEventListener("click", function () {
+        var isRight = (idx === Number(q.correctIndex));
+        var score = isRight ? 100 : 20;
+        var fb = getEl("live-quiz-feedback");
+        var alias = getPlayerAlias();
+        var scoreKey = getClientId() + "_" + sanitizeRoomKey(roomLabel);
+        var rec = {
+          alias: alias,
+          roomCode: roomLabel,
+          score: score,
+          correct: isRight,
+          ts: Date.now()
+        };
+        localLiveQuizScores[scoreKey] = rec;
+        fbPut("live_quiz_scores/" + scoreKey, rec).catch(function () {});
+        incrementCommunityStat(score);
+        if (fb) fb.textContent = isRight ? "ตอบถูกต้อง! ส่งคะแนน +100 เข้าห้อง " + roomLabel + " เรียบร้อยแล้ว" : "ยังไม่ตรงเฉลย แต่ได้รับ +20 คะแนนความพยายามและส่งเข้าห้อง " + roomLabel + " แล้ว";
+        announceSR(fb ? fb.textContent : "ส่งคำตอบแล้ว");
+      });
+      optsDiv.appendChild(b);
+    });
+  }
+
   function loadLiveQuizBattle() {
     var box = getEl("online-live-quiz-box");
     if (!box) return;
-    box.innerHTML = "<p>กำลังตรวจสอบห้องแข่งตอบคำถามสด...</p>";
-    fbGet("live_quiz").then(function (q) {
-      if (!q || !q.active || !q.question) {
-        box.innerHTML = "<p>ยังไม่มีห้องแข่ง Live Quiz เปิดอยู่ในขณะนี้ (ครูหรือผู้ดูแลระบบสามารถเปิดห้องได้ในโหมดครู)</p>";
+    var stuRoomInp = getEl("input-student-quiz-room");
+    var typedRoom = stuRoomInp ? stuRoomInp.value.trim() : "";
+    box.innerHTML = "<p>กำลังตรวจสอบโจทย์ของห้องเรียน...</p>";
+
+    if (typedRoom) {
+      var rk = sanitizeRoomKey(typedRoom);
+      if (localLiveQuizRooms[rk]) {
+        renderQuizIntoBox(box, localLiveQuizRooms[rk]);
         return;
       }
-      var html = "<p><strong>ห้องแข่งสด (" + escapeHtml(q.roomCode || "GLOBAL") + "):</strong> " + escapeHtml(q.question) + "</p>";
-      html += '<div id="live-quiz-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>';
-      html += '<p id="live-quiz-feedback" aria-live="polite" style="font-weight:700; margin-top:8px;"></p>';
-      box.innerHTML = html;
-      var optsDiv = getEl("live-quiz-opts");
-      (q.options || []).forEach(function (optText, idx) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.className = "btn btn-block";
-        b.textContent = (idx + 1) + ". " + optText;
-        b.addEventListener("click", function () {
-          var isRight = (idx === Number(q.correctIndex));
-          var score = isRight ? 100 : 20;
-          var fb = getEl("live-quiz-feedback");
-          var alias = getPlayerAlias();
-          fbPut("live_quiz_scores/" + getClientId(), {
-            alias: alias,
-            roomCode: q.roomCode || "GLOBAL",
-            score: score,
-            correct: isRight,
-            ts: Date.now()
-          }).catch(function () {});
-          incrementCommunityStat(score);
-          if (fb) fb.textContent = isRight ? "ตอบถูกต้อง! ส่งคะแนน +100 ขึ้นกระดานสดแล้ว" : "ยังไม่ตรงเฉลย แต่ได้รับ +20 คะแนนความพยายามและส่งขึ้นกระดานแล้ว";
-          announceSR(fb ? fb.textContent : "ส่งคำตอบแล้ว");
-        });
-        optsDiv.appendChild(b);
+      fbGet("live_quiz/rooms/" + rk).then(function (q) {
+        renderQuizIntoBox(box, q || localLiveQuizRooms[rk] || null);
+      }).catch(function () {
+        renderQuizIntoBox(box, localLiveQuizRooms[rk] || null);
       });
+      return;
+    }
+
+    fbGet("live_quiz").then(function (data) {
+      if (data && data.rooms && typeof data.rooms === "object") {
+        var activeList = Object.keys(data.rooms).map(function (k) { return data.rooms[k]; }).filter(function (x) { return x && x.active && x.question; });
+        if (activeList.length) {
+          activeList.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+          renderQuizIntoBox(box, activeList[0]);
+          return;
+        }
+      }
+      if (data && data.active && data.question) {
+        renderQuizIntoBox(box, data);
+        return;
+      }
+      var localActive = Object.keys(localLiveQuizRooms).map(function (k) { return localLiveQuizRooms[k]; }).filter(function (x) { return x && x.active; });
+      renderQuizIntoBox(box, localActive.length ? localActive[localActive.length - 1] : null);
     }).catch(function () {
-      box.innerHTML = "<p>ไม่สามารถเชื่อมต่อห้อง Live Quiz ได้ (ตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase)</p>";
+      var localActive = Object.keys(localLiveQuizRooms).map(function (k) { return localLiveQuizRooms[k]; }).filter(function (x) { return x && x.active; });
+      renderQuizIntoBox(box, localActive.length ? localActive[localActive.length - 1] : null);
     });
   }
 
@@ -588,8 +635,120 @@
   }
 
   // =========================================================================
-  // 24-28. TEACHER CLASSROOM LIVE SUITE
+  // 24-28. TEACHER CLASSROOM LIVE SUITE (v11.4 Multi-School + Thai & Social)
   // =========================================================================
+  var TEACHER_QUIZ_PRESETS = {
+    soc_sukhothai: {
+      q: "หลักฐานใดจัดเป็นหลักฐานชั้นต้นสมัยพ่อขุนรามคำแหงมหาราช?",
+      o1: "ศิลาจารึกพ่อขุนรามคำแหง (หลักที่ 1)",
+      o2: "หนังสือเรียนประวัติศาสตร์ไทยที่พิมพ์ พ.ศ. 2568",
+      o3: "บทความสรุปประวัติศาสตร์บนอินเทอร์เน็ต",
+      ans: "0"
+    },
+    soc_civics: {
+      q: "หากพบการสร้างทางลาดคนพิการที่ชันเกินมาตรฐานและใช้งบไม่โปร่งใส พลเมืองที่ดีควรทำอย่างไร?",
+      o1: "ปล่อยผ่านเพราะไม่ใช่เรื่องของตนเอง",
+      o2: "บันทึกหลักฐานและแจ้งหน่วยงานตรวจสอบอย่างโปร่งใส",
+      o3: "รับของกำนัลจากผู้รับเหมาเพื่อให้เรื่องเงียบ",
+      ans: "1"
+    },
+    soc_econ: {
+      q: "เมื่อสินค้าข้าวสารขาดตลาดแต่ผู้ซื้อต้องการมาก ราคาสินค้าจะเปลี่ยนแปลงอย่างไรตามหลักเศรษฐศาสตร์?",
+      o1: "ราคาลดลงทันทีเพราะไม่มีคนซื้อ",
+      o2: "ราคาคงที่เท่าเดิมเสมอ",
+      o3: "ราคาปรับตัวสูงขึ้นตามแรงอุปสงค์ที่มากกว่าอุปทาน",
+      ans: "2"
+    },
+    soc_geo: {
+      q: "การแก้ปัญหาฝุ่น PM2.5 ในภาคเหนืออย่างยั่งยืนที่ต้นเหตุคือข้อใด?",
+      o1: "ลดการเผาในที่โล่งและบริหารจัดการเศษวัสดุเกษตรอย่างเป็นระบบ",
+      o2: "ตัดต้นไม้บนภูเขาออกทั้งหมด",
+      o3: "จุดไฟเผาป่าในช่วงกลางคืนแทนกลางวัน",
+      ans: "0"
+    },
+    thai_lit: {
+      q: "แบบเรียนภาษาไทยเล่มแรกที่พระโหราธิบดีแต่งขึ้นในสมัยสมเด็จพระนารายณ์มหาราชคือเรื่องใด?",
+      o1: "ไตรภูมิพระร่วง",
+      o2: "จินดามณี",
+      o3: "นิราศลอนดอน",
+      ans: "1"
+    },
+    thai_vocab: {
+      q: "คำกริยา 'กิน' สำหรับพระมหากษัตริย์และพระภิกษุสงฆ์ ข้อใดใช้ถูกต้องตามระดับภาษา?",
+      o1: "พระมหากษัตริย์ใช้ 'เสวย' และพระภิกษุสงฆ์ใช้ 'ฉัน'",
+      o2: "ใช้ 'ทรงเสวย' กับทั้งสองระดับ",
+      o3: "ใช้ 'รับประทาน' กับพระมหากษัตริย์เท่านั้น",
+      ans: "0"
+    },
+    thai_loan: {
+      q: "กลุ่มคำราชาศัพท์ 'เสด็จ เสวย บังคม ดำเนิน' เป็นคำยืมจากภาษาใดเป็นหลัก?",
+      o1: "ภาษาอังกฤษ",
+      o2: "ภาษาจีน",
+      o3: "ภาษาเขมร",
+      ans: "2"
+    },
+    thai_poem: {
+      q: "ในกาพย์ยานี 11 คำสุดท้ายของวรรคหน้า (5 คำ) จะส่งสัมผัสสระไปยังคำใดในวรรคหลัง (6 คำ)?",
+      o1: "คำที่ 3 ของวรรคหลัง",
+      o2: "คำสุดท้ายของบทถัดไปเท่านั้น",
+      o3: "ไม่ต้องมีสัมผัสบังคับ",
+      ans: "0"
+    }
+  };
+
+  var TEACHER_THAI_GUIDES = {
+    lit: "แผนสอน 50 นาที (ภาษาไทย-วรรณคดีคู่ยุค)\n- ขั้นนำ (10 นาที): เปิดหน้า 'บูรณาการภาษาไทยคู่ประวัติศาสตร์' แท็บที่ 1 ให้ผู้เรียนทายว่าวรรณคดีแต่ละเรื่องอยู่ในสมัยใด\n- ขั้นสอน (25 นาที): แบ่งกลุ่มเล่นด่านวรรณคดี 6 ยุค (ไตรภูมิฯ จินดามณี รามเกียรติ์ สุนทรภู่ ลิลิตตะเลงพ่าย ไกลบ้าน) แล้วอภิปรายบทบาทของวรรณคดีต่อราชสำนักและสังคม\n- ขั้นสรุป AAR (15 นาที): ครูยิงโจทย์สดแยกห้อง 1 ข้อ และให้ผู้เรียนสะท้อนว่าวรรณคดีช่วยรักษาประวัติศาสตร์ชาติอย่างไร\n- เกณฑ์ประเมิน 4 ระดับ (OBEC): ระดับ 4 เชื่อมโยงชื่อเรื่อง ผู้แต่ง รัชกาล และบทบาทต่อสังคมได้ถูกต้องครบถ้วน",
+    vocab: "แผนสอน 50 นาที (ภาษาไทย-ราชาศัพท์ ระดับภาษา และสำนวน)\n- ขั้นนำ (10 นาที): ยกตัวอย่างคำที่มักใช้ผิด เช่น 'ทรงเสวย' หรือ 'ทรงบรรทม' ชวนนักเรียนช่วยกันจับผิด\n- ขั้นสอน (25 นาที): ให้นักเรียนเล่นแท็บที่ 2 'ราชาศัพท์ ระดับภาษา และสำนวนไทย' ครบ 5 สถานการณ์ ทั้งนักเรียนตาบอดและตาดีใช้เสียงอ่านร่วมกันได้ตามแนวทาง UDL 3.0\n- ขั้นสรุป AAR (15 นาที): ให้นักเรียนยกตัวอย่างสำนวนไทย 1 สำนวนที่นำไปปรับใช้ในชีวิตประจำวันได้จริง\n- เกณฑ์ประเมิน 4 ระดับ (OBEC): ระดับ 4 เลือกใช้ราชาศัพท์และระดับภาษาได้ถูกต้องตามกาลเทศะและอธิบายเหตุผลได้",
+    loan: "แผนสอน 50 นาที (ภาษาไทย-นักสืบคำไทยแท้และคำยืมข้ามยุค)\n- ขั้นนำ (10 นาที): ถามนักเรียนว่าคำว่า 'ก๋วยเตี๋ยว' 'ธรรม' 'เสด็จ' 'คอมพิวเตอร์' มาจากชาติใดบ้าง\n- ขั้นสอน (25 นาที): เล่นแท็บที่ 3 'นักสืบคำไทยและคำยืมข้ามยุค' พร้อมเชื่อมโยงประวัติศาสตร์การค้าสำเภา ศาสนา และการทูตที่ทำให้เกิดคำยืมในแต่ละสมัย\n- ขั้นสรุป AAR (15 นาที): ครูเปิดห้องแข่งสดยิงคำถามแยกคำยืมและสรุปหลักสังเกตคำไทยแท้\n- เกณฑ์ประเมิน 4 ระดับ (OBEC): ระดับ 4 จำแนกที่มาของคำยืมและอธิบายบริบททางประวัติศาสตร์ได้ถูกต้อง",
+    poem: "แผนสอน 50 นาที (ภาษาไทย-เสียงสัมผัสและฉันทลักษณ์แบบเข้าถึงได้ด้วยเสียง)\n- ขั้นนำ (10 นาที): อ่านออกเสียงกลอนสุภาพและกาพย์ยานี 11 ช้าๆ ให้นักเรียนจับจังหวะเสียงสัมผัสด้วยหู (เหมาะมากสำหรับห้องเรียนรวมที่มีนักเรียนตาบอด)\n- ขั้นสอน (25 นาที): เล่นแท็บที่ 4 'เสียงสัมผัสและฉันทลักษณ์' ฝึกจับคู่สัมผัสสระกลอนแปด กาพย์ยานี 11 และหลักเอกโทโคลงสี่สุภาพ\n- ขั้นสรุป AAR (15 นาที): ให้นักเรียนช่วยกันแต่งกลอนประวัติศาสตร์ไทยสั้นๆ คนละ 1 วรรคต่อกันในห้องเรียน\n- เกณฑ์ประเมิน 4 ระดับ (OBEC): ระดับ 4 ระบุตำแหน่งสัมผัสสระและสร้างสรรค์คำคล้องจองได้ถูกต้องไพเราะ"
+  };
+
+  function renderTeacherThaiGuide() {
+    var sel = getEl("select-teacher-thai-topic");
+    var box = getEl("teacher-thai-guide-content");
+    if (!sel || !box) return;
+    var txt = TEACHER_THAI_GUIDES[sel.value] || TEACHER_THAI_GUIDES.lit;
+    box.textContent = txt;
+  }
+
+  function teacherGenerateRoomCode() {
+    var inp = getEl("teacher-live-room-code");
+    var st = getEl("teacher-live-status");
+    var prefix = Math.random() < 0.5 ? "THAI" : "SOC";
+    var num = Math.floor(100 + Math.random() * 900);
+    var code = prefix + "-" + num;
+    if (inp) inp.value = code;
+    if (st) st.textContent = "สุ่มรหัสห้องเรียนใหม่เป็น " + code + " แล้วครับ (แยกอิสระจากโรงเรียนอื่น)";
+    announceSR("สุ่มรหัสห้องเรียน " + code + " เรียบร้อยแล้ว");
+  }
+
+  function teacherCopyStudentGuide() {
+    var inp = getEl("teacher-live-room-code");
+    var st = getEl("teacher-live-status");
+    var room = sanitizeRoomKey(inp ? inp.value : "CLASS-01");
+    var msg = "คำสั่งเข้าห้องเรียนสดเกมประวัติศาสตร์ไทย: เปิดเว็บเกม -> กด 'ศูนย์กลางออนไลน์และห้องเล่นกลุ่ม' -> แท็บที่ 2 แข่งขันสด -> ใส่รหัสห้องเรียน: " + room + " -> กด 'ดึงโจทย์ของห้องเรียนนี้' ครับ";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(msg).catch(function () {});
+    }
+    if (st) st.textContent = "คัดลอกวิธีเข้าเรียนแล้ว: " + msg;
+    announceSR("คัดลอกรหัสห้องเรียน " + room + " ส่งให้นักเรียนเรียบร้อยแล้ว");
+  }
+
+  function teacherLoadPresetQuiz() {
+    var sel = getEl("select-teacher-preset");
+    var st = getEl("teacher-live-status");
+    if (!sel) return;
+    var p = TEACHER_QUIZ_PRESETS[sel.value];
+    if (!p) return;
+    if (getEl("teacher-live-question")) getEl("teacher-live-question").value = p.q;
+    if (getEl("teacher-live-opt1")) getEl("teacher-live-opt1").value = p.o1;
+    if (getEl("teacher-live-opt2")) getEl("teacher-live-opt2").value = p.o2;
+    if (getEl("teacher-live-opt3")) getEl("teacher-live-opt3").value = p.o3;
+    if (getEl("teacher-live-correct")) getEl("teacher-live-correct").value = p.ans;
+    if (st) st.textContent = "โหลดโจทย์สำเร็จรูปลงช่องเรียบร้อยแล้ว กด 'ปล่อยโจทย์แข่งสดลงห้องเรียนนี้' ได้เลยครับ";
+    announceSR("โหลดโจทย์ตัวอย่างลงช่องเรียบร้อยแล้ว");
+  }
+
   function teacherPublishQuiz() {
     var roomInp = getEl("teacher-live-room-code");
     var qInp = getEl("teacher-live-question");
@@ -598,10 +757,11 @@
     var o3 = getEl("teacher-live-opt3");
     var ansSel = getEl("teacher-live-correct");
     var st = getEl("teacher-live-status");
-    var room = (roomInp && roomInp.value.trim()) || "CLASS-01";
+    var room = sanitizeRoomKey(roomInp ? roomInp.value : "CLASS-01");
+    if (roomInp) roomInp.value = room;
     var q = qInp ? cleanText(qInp.value, 240) : "";
     if (!q) {
-      if (st) st.textContent = "กรุณาพิมพ์คำถามก่อนปล่อยโจทย์ลงห้องเรียนนะครับ";
+      if (st) st.textContent = "กรุณาพิมพ์คำถามหรือกดโหลดโจทย์ตัวอย่างก่อนปล่อยโจทย์นะครับ";
       return;
     }
     var payload = {
@@ -616,38 +776,115 @@
       correctIndex: ansSel ? Number(ansSel.value) : 0,
       ts: Date.now()
     };
-    fbPut("live_quiz", payload).then(function () {
-      if (st) st.textContent = "ปล่อยโจทย์สดลงห้อง " + room + " สำเร็จแล้ว! นักเรียนกดเข้าแท็บแข่งตอบคำถามสดได้เลย";
-      announceSR("ปล่อยโจทย์สดลงห้องเรียนเรียบร้อยแล้ว");
+    localLiveQuizRooms[room] = payload;
+    fbPut("live_quiz/rooms/" + room, payload).then(function () {
+      if (st) st.textContent = "ปล่อยโจทย์สดลงห้อง " + room + " สำเร็จแล้ว! (แยกห้องอิสระ ไม่ทับโรงเรียนอื่น)";
+      announceSR("ปล่อยโจทย์สดลงห้อง " + room + " เรียบร้อยแล้ว");
     }).catch(function () {
-      if (st) st.textContent = "ปล่อยโจทย์ไม่สำเร็จ (ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต)";
+      if (st) st.textContent = "บันทึกโจทย์ห้อง " + room + " ไว้ในเครื่องแล้ว (ตรวจสอบอินเทอร์เน็ตหากต้องการซิงก์ออนไลน์)";
+    });
+  }
+
+  function teacherCloseQuiz() {
+    var roomInp = getEl("teacher-live-room-code");
+    var st = getEl("teacher-live-status");
+    var room = sanitizeRoomKey(roomInp ? roomInp.value : "CLASS-01");
+    var closedPayload = { active: false, roomCode: room, question: "", ts: Date.now() };
+    localLiveQuizRooms[room] = closedPayload;
+    fbPut("live_quiz/rooms/" + room, closedPayload).then(function () {
+      if (st) st.textContent = "ปิดรับคำตอบห้อง " + room + " เรียบร้อยแล้วครับ";
+      announceSR("ปิดรับคำตอบห้อง " + room + " แล้ว");
+    }).catch(function () {
+      if (st) st.textContent = "ปิดรับคำตอบห้อง " + room + " ในเครื่องแล้วครับ";
     });
   }
 
   function teacherExportCsv() {
     var st = getEl("teacher-live-status");
-    fbGet("live_quiz_scores").then(function (data) {
-      if (!data) {
-        if (st) st.textContent = "ยังไม่มีคะแนนนักเรียนส่งเข้ามา";
+    var sumBox = getEl("teacher-class-summary");
+    var roomInp = getEl("teacher-live-room-code");
+    var targetRoom = sanitizeRoomKey(roomInp ? roomInp.value : "CLASS-01");
+
+    function buildCsv(allData) {
+      var rows = [];
+      if (allData && typeof allData === "object") {
+        Object.keys(allData).forEach(function (k) {
+          var r = allData[k];
+          if (r && sanitizeRoomKey(r.roomCode) === targetRoom) rows.push(r);
+        });
+      }
+      Object.keys(localLiveQuizScores).forEach(function (k) {
+        var r = localLiveQuizScores[k];
+        if (r && sanitizeRoomKey(r.roomCode) === targetRoom && !rows.some(function (x) { return x.alias === r.alias && x.ts === r.ts; })) {
+          rows.push(r);
+        }
+      });
+      if (!rows.length) {
+        if (st) st.textContent = "ยังไม่มีคะแนนนักเรียนในห้อง " + targetRoom + " ส่งเข้ามาครับ";
+        if (sumBox) sumBox.classList.add("hidden");
         return;
       }
-      var lines = ["ชื่อนักเรียน,ห้องเรียน,คะแนน,ตอบถูก"];
-      Object.keys(data).forEach(function (k) {
-        var r = data[k];
-        if (!r) return;
-        lines.push('"' + String(r.alias || "").replace(/"/g, '""') + '","' + String(r.roomCode || "") + '",' + Number(r.score || 0) + ',' + (r.correct ? "ถูก" : "ผิด"));
+      var rightCount = rows.filter(function (r) { return !!r.correct; }).length;
+      var pct = Math.round((rightCount / rows.length) * 100);
+      if (sumBox) {
+        sumBox.classList.remove("hidden");
+        sumBox.textContent = "สรุปผลห้อง " + targetRoom + ": ส่งคำตอบ " + rows.length + " คน | ตอบถูก " + rightCount + " คน (" + pct + "%)";
+      }
+      var lines = ["ชื่อนักเรียน,ห้องเรียน,คะแนน,ผลการตอบ"];
+      rows.forEach(function (r) {
+        lines.push('"' + String(r.alias || "").replace(/"/g, '""') + '","' + String(r.roomCode || targetRoom) + '",' + Number(r.score || 0) + ',' + (r.correct ? "ถูก" : "ผิด"));
       });
       var csvText = lines.join("\n");
       var outArea = getEl("teacher-csv-output");
       if (outArea) {
-        outArea.classList.remove("hidden");
         outArea.value = csvText;
+        outArea.classList.remove("hidden");
       }
-      if (st) st.textContent = "สร้างรายงานคะแนน CSV สำเร็จ (" + (lines.length - 1) + " รายการ) คัดลอกไปวางใน Excel ได้ทันที";
-      announceSR("สร้างรายงานคะแนนนักเรียนเรียบร้อยแล้ว");
-    }).catch(function () {
-      if (st) st.textContent = "ดึงคะแนนนักเรียนไม่สำเร็จ";
-    });
+      if (st) st.textContent = "ดึงคะแนนเฉพาะห้อง " + targetRoom + " สำเร็จ (" + rows.length + " คน) กดคัดลอกหรือดาวน์โหลด CSV ได้เลยครับ";
+      announceSR("ดึงรายงานคะแนนห้อง " + targetRoom + " จำนวน " + rows.length + " คน เรียบร้อยแล้ว");
+    }
+
+    fbGet("live_quiz_scores").then(buildCsv).catch(function () { buildCsv(null); });
+  }
+
+  function teacherCopyCsv() {
+    var outArea = getEl("teacher-csv-output");
+    var st = getEl("teacher-live-status");
+    if (!outArea || !outArea.value.trim()) {
+      if (st) st.textContent = "กรุณากด 'ดึงรายงานคะแนนเฉพาะห้องนี้' ก่อนกดคัดลอกนะครับ";
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(outArea.value).catch(function () {});
+    }
+    if (st) st.textContent = "คัดลอกตารางคะแนนลงคลิปบอร์ดเรียบร้อยแล้วครับ";
+    announceSR("คัดลอกตารางคะแนนเรียบร้อยแล้ว");
+  }
+
+  function teacherDownloadCsv() {
+    var outArea = getEl("teacher-csv-output");
+    var st = getEl("teacher-live-status");
+    var roomInp = getEl("teacher-live-room-code");
+    var targetRoom = sanitizeRoomKey(roomInp ? roomInp.value : "CLASS-01");
+    if (!outArea || !outArea.value.trim()) {
+      if (st) st.textContent = "กรุณากด 'ดึงรายงานคะแนนเฉพาะห้องนี้' ก่อนดาวน์โหลดนะครับ";
+      return;
+    }
+    try {
+      var blob = new Blob(["\ufeff" + outArea.value], { type: "text/csv;charset=utf-8;" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "scores_" + targetRoom + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      if (st) st.textContent = "ดาวน์โหลดไฟล์ scores_" + targetRoom + ".csv เรียบร้อยแล้ว (เปิดใน Excel ภาษาไทยไม่เพี้ยน)";
+      announceSR("ดาวน์โหลดไฟล์คะแนน CSV เรียบร้อยแล้ว");
+    } catch (_) {
+      if (st) st.textContent = "เบราว์เซอร์นี้ไม่รองรับการดาวน์โหลดไฟล์อัตโนมัติ กรุณากดปุ่ม 'คัดลอกตารางคะแนน' แทนครับ";
+    }
   }
 
   // =========================================================================
@@ -699,7 +936,7 @@
 
 
   // =========================================================================
-  // PRIVATE & PUBLIC GROUP ROOMS (v11.3 - Stored under duels/GRP_* in Firebase)
+  // PRIVATE & PUBLIC GROUP ROOMS (v11.4 - Stored under duels/GRP_* in Firebase)
   // =========================================================================
   var GROUP_ERA_LABELS = {
     sukhothai: "สมัยสุโขทัย (พ.ศ. 1780-1981)",
@@ -1062,9 +1299,30 @@
     bindClick("btn-trade-claim", function () { createOrClaimRelicTrade(false); });
     bindClick("btn-daily-streak", claimDailyStreak);
 
-    // Teacher Live Controls
+    // Teacher Live Controls (v11.4 Multi-School + Thai & Social)
+    bindClick("btn-teacher-gen-room", teacherGenerateRoomCode);
+    bindClick("btn-teacher-copy-student-guide", teacherCopyStudentGuide);
+    bindClick("btn-teacher-load-preset", teacherLoadPresetQuiz);
     bindClick("btn-teacher-publish-quiz", teacherPublishQuiz);
+    bindClick("btn-teacher-close-quiz", teacherCloseQuiz);
     bindClick("btn-teacher-export-csv", teacherExportCsv);
+    bindClick("btn-teacher-copy-csv", teacherCopyCsv);
+    bindClick("btn-teacher-download-csv", teacherDownloadCsv);
+    var thaiTopicSel = getEl("select-teacher-thai-topic");
+    if (thaiTopicSel && !thaiTopicSel.dataset.bound) {
+      thaiTopicSel.dataset.bound = "1";
+      thaiTopicSel.addEventListener("change", renderTeacherThaiGuide);
+      renderTeacherThaiGuide();
+    }
+    bindClick("btn-copy-teacher-thai-guide", function () {
+      var box = getEl("teacher-thai-guide-content");
+      var st = getEl("teacher-live-status");
+      if (box && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(box.textContent || "").catch(function () {});
+      }
+      if (st) st.textContent = "คัดลอกแผนสอน 50 นาทีวิชาภาษาไทยเรียบร้อยแล้วครับ";
+      announceSR("คัดลอกแผนสอนภาษาไทยเรียบร้อยแล้ว");
+    });
 
     // Admin LiveOps Controls
     bindClick("btn-admin-push-breaking", function () {
