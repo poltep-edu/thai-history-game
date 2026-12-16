@@ -1,0 +1,659 @@
+/* THAI HISTORY – LIFE THROUGH TIME (v8.0 Modular Audio Engine) */
+(function () {
+  "use strict";
+      window.AudioEngine = (function () {
+        var ctx = null;
+        var muted = false;
+        var volPreset = "low";
+        var ambientVol = 0.22;
+        var sfxVol = 0.42;
+        var loopTimer = null;
+        var previewTimer = null;
+        var activeNodes = [];
+        var activeAudioEls = [];
+        var ambientEl = null;
+        var currentAmbTrack = "";
+        var failedTracks = {};
+        var pendingTimers = [];
+        var VOL_PRESETS = {
+          low: { amb: 0.22, sfx: 0.42, label: "เบา (เหมาะกับ VoiceOver และ NVDA)" },
+          medium: { amb: 0.36, sfx: 0.62, label: "ปานกลาง" },
+          high: { amb: 0.52, sfx: 0.85, label: "ดัง" }
+        };
+
+        try {
+          var savedPreset = localStorage.getItem("th_history_audio_vol_v1");
+          if (savedPreset && VOL_PRESETS[savedPreset]) {
+            volPreset = savedPreset;
+            ambientVol = VOL_PRESETS[savedPreset].amb;
+            sfxVol = VOL_PRESETS[savedPreset].sfx;
+          }
+        } catch (e) {}
+
+        function setVolumePreset(preset) {
+          var p = VOL_PRESETS[preset] ? preset : "low";
+          volPreset = p;
+          ambientVol = VOL_PRESETS[p].amb;
+          sfxVol = VOL_PRESETS[p].sfx;
+          if (ambientEl) {
+            try { ambientEl.volume = ambientVol; } catch (e) {}
+          }
+          try { localStorage.setItem("th_history_audio_vol_v1", p); } catch (e) {}
+          return VOL_PRESETS[p];
+        }
+
+        function getVolumePreset() {
+          return volPreset;
+        }
+
+        function canUseMp3(trackPath) {
+          if (!trackPath || failedTracks[trackPath]) return false;
+          if (typeof Audio !== "function") return false;
+          try {
+            if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
+          } catch (e) {}
+          try {
+            if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
+          } catch (e) {}
+          return true;
+        }
+
+        function trackNode(n) {
+          if (!n) return;
+          activeNodes.push(n);
+          if (activeNodes.length > 48) {
+            activeNodes = activeNodes.slice(-32);
+          }
+        }
+
+        function scheduleAudio(fn, ms) {
+          var id = setTimeout(function () {
+            pendingTimers = pendingTimers.filter(function (t) { return t !== id; });
+            try { fn(); } catch (e) {}
+          }, ms);
+          pendingTimers.push(id);
+          return id;
+        }
+
+        var noiseBuffer = null;
+
+        function ensureContext() {
+          if (muted) return null;
+          try {
+            if (!ctx) {
+              var AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return null;
+              ctx = new AudioCtx();
+            }
+            if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+              var res = ctx.resume();
+              if (res && typeof res.catch === "function") res.catch(function () {});
+            }
+            return ctx;
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function ensureNoiseBuffer(c) {
+          if (noiseBuffer) return noiseBuffer;
+          try {
+            if (!c || typeof c.createBuffer !== "function") return null;
+            var len = Math.max(1, Math.floor((c.sampleRate || 44100) * 1.2));
+            noiseBuffer = c.createBuffer(1, len, c.sampleRate || 44100);
+            var data = noiseBuffer.getChannelData(0);
+            var b0 = 0, b1 = 0, b2 = 0;
+            for (var i = 0; i < len; i++) {
+              var white = Math.random() * 2 - 1;
+              b0 = 0.99765 * b0 + white * 0.0990460;
+              b1 = 0.96300 * b1 + white * 0.2965164;
+              b2 = 0.57000 * b2 + white * 1.0526913;
+              data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.12;
+            }
+            return noiseBuffer;
+          } catch (e) { return null; }
+        }
+
+        function connectPan(node, panValue) {
+          try {
+            if (!ctx || !node) return;
+            if (typeof ctx.createStereoPanner === "function") {
+              var panner = ctx.createStereoPanner();
+              if (panner && panner.pan && typeof panner.pan.setValueAtTime === "function") {
+                panner.pan.setValueAtTime(Math.max(-1, Math.min(1, panValue || 0)), ctx.currentTime);
+              }
+              node.connect(panner);
+              panner.connect(ctx.destination);
+            } else {
+              node.connect(ctx.destination);
+            }
+          } catch (e) {}
+        }
+
+        function stopAll() {
+          if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+          if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+          pendingTimers.forEach(function (t) { try { clearTimeout(t); } catch (e) {} });
+          pendingTimers = [];
+          activeNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
+          activeNodes = [];
+          if (ambientEl) {
+            try { ambientEl.pause(); ambientEl.currentTime = 0; } catch (e) {}
+            ambientEl = null;
+            currentAmbTrack = "";
+          }
+          activeAudioEls.forEach(function (a) {
+            try { a.pause(); a.currentTime = 0; } catch (e) {}
+          });
+          activeAudioEls = [];
+        }
+
+        function playMp3File(trackPath, vol, onFallback) {
+          if (muted) return false;
+          if (!canUseMp3(trackPath)) {
+            if (typeof onFallback === "function") onFallback();
+            return false;
+          }
+          try {
+            var audio = new Audio(trackPath);
+            audio.volume = Math.max(0, Math.min(1, vol || sfxVol));
+            audio.preload = "none";
+            var fellBack = false;
+            function triggerFallback() {
+              if (fellBack) return;
+              fellBack = true;
+              failedTracks[trackPath] = true;
+              if (typeof onFallback === "function") onFallback();
+            }
+            audio.addEventListener("error", triggerFallback, { once: true });
+            audio.addEventListener("ended", function () {
+              activeAudioEls = activeAudioEls.filter(function (x) { return x !== audio; });
+            }, { once: true });
+            activeAudioEls.push(audio);
+            if (activeAudioEls.length > 12) activeAudioEls = activeAudioEls.slice(-8);
+            var p = audio.play();
+            if (p && typeof p.catch === "function") {
+              p.catch(function (err) {
+                var nm = (err && err.name) ? String(err.name) : "";
+                if (nm === "NotAllowedError" || nm === "AbortError") return;
+                triggerFallback();
+              });
+            }
+            return true;
+          } catch (e) {
+            if (typeof onFallback === "function") onFallback();
+            return false;
+          }
+        }
+
+        function resolveAmbientTrack(profile, eraId) {
+          var eid = String(eraId || "");
+          var prof = String(profile || "");
+          if (prof === "war" || prof === "crisis") return "sounds/amb-war.mp3";
+          if (eid.indexOf("sukhothai") === 0) return "sounds/amb-sukhothai.mp3";
+          if (eid.indexOf("ayutthaya") === 0) return "sounds/amb-ayutthaya.mp3";
+          if (eid === "thonburi") return "sounds/amb-thonburi.mp3";
+          if (eid === "r1-r3") return "sounds/amb-rattanakosin-early.mp3";
+          if (eid === "r4-r5" || eid === "r6-2540") return "sounds/amb-rattanakosin-modern.mp3";
+          if (eid.indexOf("present") === 0 || prof === "modern") return "sounds/amb-present.mp3";
+          if (prof === "market" || prof === "craft") return "sounds/amb-market.mp3";
+          return "sounds/amb-sukhothai.mp3";
+        }
+
+        function playWaterOrRain(pan, isRain) {
+          if (muted) return;
+          var c = ensureContext();
+          var nb = ensureNoiseBuffer(c);
+          if (!c || !nb) return;
+          try {
+            var src = c.createBufferSource();
+            src.buffer = nb;
+            var filter = c.createBiquadFilter();
+            filter.type = "bandpass";
+            filter.frequency.value = isRain ? 1400 : 650;
+            filter.Q.value = isRain ? 1.2 : 2.0;
+
+            var gain = c.createGain();
+            var now = c.currentTime;
+            var peak = Math.max(0.002, ambientVol * 0.45);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(peak, now + 0.35);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+
+            src.connect(filter);
+            filter.connect(gain);
+            connectPan(gain, pan);
+            src.start(now);
+            src.stop(now + 1.85);
+            trackNode(src);
+          } catch (e) {}
+        }
+
+        function playTempleBell(baseFreq, pan) {
+          if (muted) return;
+          var c = ensureContext();
+          if (!c) return;
+          try {
+            var now = c.currentTime;
+            [1, 2.01, 3.04].forEach(function (r, idx) {
+              var osc = c.createOscillator();
+              var gain = c.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(Math.max(20, (baseFreq || 528) * r), now);
+              gain.gain.setValueAtTime(Math.max(0.002, (ambientVol * 0.32) / (idx + 1)), now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + (1.6 / (idx + 1)));
+              osc.connect(gain);
+              connectPan(gain, pan);
+              osc.start(now);
+              osc.stop(now + 1.7);
+              trackNode(osc);
+            });
+          } catch (e) {}
+        }
+
+        function playFootstep(pan) {
+          if (muted) return;
+          var c = ensureContext();
+          var nb = ensureNoiseBuffer(c);
+          if (!c || !nb) return;
+          try {
+            var now = c.currentTime;
+            var src = c.createBufferSource();
+            src.buffer = nb;
+            var filter = c.createBiquadFilter();
+            filter.type = "lowpass";
+            filter.frequency.value = 320;
+            var gain = c.createGain();
+            gain.gain.setValueAtTime(Math.max(0.002, ambientVol * 0.55), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            src.connect(filter);
+            filter.connect(gain);
+            connectPan(gain, pan);
+            src.start(now);
+            src.stop(now + 0.16);
+            trackNode(src);
+          } catch (e) {}
+        }
+
+        function playAnvilHit(pan) {
+          if (muted) return;
+          var c = ensureContext();
+          if (!c) return;
+          try {
+            var now = c.currentTime;
+            [880, 1320].forEach(function (f) {
+              var osc = c.createOscillator();
+              var gain = c.createGain();
+              osc.type = "triangle";
+              osc.frequency.setValueAtTime(f, now);
+              gain.gain.setValueAtTime(Math.max(0.002, ambientVol * 0.25), now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+              osc.connect(gain);
+              connectPan(gain, pan);
+              osc.start(now);
+              osc.stop(now + 0.38);
+              trackNode(osc);
+            });
+          } catch (e) {}
+        }
+
+        function playWarDrum(pan) {
+          if (muted) return;
+          var c = ensureContext();
+          if (!c) return;
+          try {
+            var now = c.currentTime;
+            var osc = c.createOscillator();
+            var gain = c.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(110, now);
+            osc.frequency.exponentialRampToValueAtTime(48, now + 0.25);
+            gain.gain.setValueAtTime(Math.max(0.002, ambientVol * 0.42), now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.connect(gain);
+            connectPan(gain, pan);
+            osc.start(now);
+            osc.stop(now + 0.38);
+            trackNode(osc);
+          } catch (e) {}
+        }
+
+        function playDirectionalCue(dir, profile) {
+          var pan = dir === "left" ? -0.85 : dir === "right" ? 0.85 : 0;
+          if (profile === "war" || profile === "crisis") {
+            playWarDrum(pan);
+            scheduleAudio(function () { playFootstep(pan); }, 180);
+          } else if (profile === "market" || profile === "craft") {
+            playAnvilHit(pan);
+            scheduleAudio(function () { playFootstep(pan); }, 160);
+          } else if (profile === "modern") {
+            playTempleBell(740, pan);
+          } else {
+            playWaterOrRain(pan, false);
+            scheduleAudio(function () { playTempleBell(528, pan); }, 220);
+          }
+        }
+
+        function playCueSynth(type) {
+          if (muted) return;
+          if (type === "choice") playTempleBell(660, 0);
+          else if (type === "era-select") {
+            playTempleBell(523.25, -0.2);
+            scheduleAudio(function () { playTempleBell(783.99, 0.2); }, 120);
+          }
+          else if (type === "win") {
+            playTempleBell(523.25, -0.3);
+            scheduleAudio(function () { playTempleBell(659.25, 0); }, 140);
+            scheduleAudio(function () { playTempleBell(783.99, 0.3); }, 280);
+          }
+          else if (type === "artifact") {
+            playTempleBell(880, 0);
+            scheduleAudio(function () { playTempleBell(1047.0, 0.25); }, 180);
+          }
+          else if (type === "warp") {
+            playTempleBell(330, -0.8);
+            scheduleAudio(function () { playTempleBell(523.25, 0); }, 110);
+            scheduleAudio(function () { playTempleBell(880, 0.8); }, 220);
+          }
+          else if (type === "dice") {
+            playFootstep(-0.4);
+            scheduleAudio(function () { playFootstep(0.4); }, 90);
+            scheduleAudio(function () { playTempleBell(698.46, 0); }, 200);
+          }
+          else if (type === "end") playTempleBell(392, 0);
+        }
+
+        function playCue(type) {
+          if (muted) return;
+          var cueMap = {
+            "choice": "sounds/sfx-choice.mp3",
+            "era-select": "sounds/sfx-era-select.mp3",
+            "win": "sounds/sfx-win.mp3",
+            "artifact": "sounds/sfx-artifact.mp3",
+            "warp": "sounds/sfx-warp.mp3",
+            "dice": "sounds/sfx-dice.mp3",
+            "end": "sounds/sfx-end.mp3"
+          };
+          var track = cueMap[type];
+          if (track) {
+            playMp3File(track, sfxVol, function () { playCueSynth(type); });
+          } else {
+            playCueSynth(type);
+          }
+        }
+
+        function playThaiPentatonic(pan) {
+          if (muted) return;
+          var scale = [523.25, 587.33, 659.25, 783.99, 880.0];
+          var f1 = scale[Math.floor(Math.random() * scale.length)];
+          var f2 = scale[Math.floor(Math.random() * scale.length)];
+          playTempleBell(f1, pan);
+          scheduleAudio(function () { playTempleBell(f2, -pan * 0.5); }, 280);
+        }
+
+        function playTelegraph(pan) {
+          if (muted) return;
+          var c = ensureContext();
+          if (!c) return;
+          try {
+            [0, 0.14, 0.34].forEach(function (offset) {
+              var now = c.currentTime + offset;
+              var osc = c.createOscillator();
+              var gain = c.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(1150, now);
+              gain.gain.setValueAtTime(Math.max(0.002, ambientVol * 0.16), now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+              osc.connect(gain);
+              connectPan(gain, pan);
+              osc.start(now);
+              osc.stop(now + 0.09);
+              trackNode(osc);
+            });
+          } catch (e) {}
+        }
+
+        function playBirdChirp(pan) {
+          if (muted) return;
+          var c = ensureContext();
+          if (!c) return;
+          try {
+            var now = c.currentTime;
+            [0, 0.16, 0.34].forEach(function (off, i) {
+              var osc = c.createOscillator();
+              var gain = c.createGain();
+              osc.type = "sine";
+              var baseF = 1850 + (i * 220) + (Math.random() * 180);
+              osc.frequency.setValueAtTime(baseF, now + off);
+              osc.frequency.exponentialRampToValueAtTime(baseF * 1.25, now + off + 0.06);
+              osc.frequency.exponentialRampToValueAtTime(baseF * 0.9, now + off + 0.12);
+              gain.gain.setValueAtTime(0.001, now + off);
+              gain.gain.linearRampToValueAtTime(Math.max(0.002, ambientVol * 0.14), now + off + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.12);
+              osc.connect(gain);
+              connectPan(gain, pan);
+              osc.start(now + off);
+              osc.stop(now + off + 0.13);
+              trackNode(osc);
+            });
+          } catch (e) {}
+        }
+
+        function playThaiBGMPhrase(eraId) {
+          if (muted) return;
+          var c = ensureContext();
+          if (!c) return;
+          try {
+            var scale = [392.00, 440.00, 523.25, 587.33, 659.25, 783.99];
+            var now = c.currentTime;
+            var stepDur = (eraId && eraId.indexOf("present") === 0) ? 0.55 : 0.65;
+            for (var i = 0; i < 4; i++) {
+              var freq = scale[Math.floor(Math.random() * scale.length)];
+              var t0 = now + (i * stepDur);
+              var osc = c.createOscillator();
+              var gain = c.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(freq, t0);
+              gain.gain.setValueAtTime(0.001, t0);
+              gain.gain.linearRampToValueAtTime(Math.max(0.002, ambientVol * 0.18), t0 + 0.06);
+              gain.gain.exponentialRampToValueAtTime(0.001, t0 + stepDur * 1.15);
+              osc.connect(gain);
+              connectPan(gain, (i % 2 === 0 ? -0.25 : 0.25));
+              osc.start(t0);
+              osc.stop(t0 + stepDur * 1.2);
+              trackNode(osc);
+            }
+          } catch (e) {}
+        }
+
+        function playActivitySoundSynth(kind) {
+          if (muted) return;
+          if (kind === "step") {
+            playFootstep((Math.random() - 0.5) * 0.4);
+          } else if (kind === "farm") {
+            playFootstep(-0.3);
+            scheduleAudio(function () { playBirdChirp(0.5); }, 180);
+          } else if (kind === "fish") {
+            playWaterOrRain(0, true);
+            scheduleAudio(function () { playTempleBell(587.33, 0.2); }, 250);
+          } else if (kind === "craft") {
+            playAnvilHit(-0.35);
+            scheduleAudio(function () { playThaiPentatonic(0.3); }, 220);
+          } else if (kind === "heal") {
+            playThaiBGMPhrase("sukhothai");
+          } else if (kind === "fest") {
+            playTempleBell(523.25, -0.4);
+            scheduleAudio(function () { playTempleBell(659.25, 0.4); }, 180);
+            scheduleAudio(function () { playTempleBell(783.99, 0); }, 360);
+          } else if (kind === "war") {
+            playWarDrum(-0.5);
+            scheduleAudio(function () { playWarDrum(0.5); }, 240);
+            scheduleAudio(function () { playFootstep(0); }, 460);
+          } else if (kind === "telegraph") {
+            playTelegraph(-0.3);
+            scheduleAudio(function () { playTelegraph(0.3); }, 420);
+          } else if (kind === "solemn") {
+            playTempleBell(392.0, -0.2);
+            scheduleAudio(function () { playTempleBell(329.63, 0.2); }, 360);
+          }
+        }
+
+        function playActivitySound(kind) {
+          if (muted) return;
+          var actMap = {
+            "step": "sounds/sfx-step.mp3",
+            "farm": "sounds/sfx-farm.mp3",
+            "fish": "sounds/sfx-fish.mp3",
+            "craft": "sounds/sfx-craft.mp3",
+            "heal": "sounds/sfx-heal.mp3",
+            "fest": "sounds/sfx-fest.mp3",
+            "war": "sounds/sfx-war.mp3",
+            "telegraph": "sounds/sfx-telegraph.mp3",
+            "solemn": "sounds/sfx-solemn.mp3"
+          };
+          var track = actMap[kind];
+          if (track) {
+            playMp3File(track, sfxVol, function () { playActivitySoundSynth(kind); });
+          } else {
+            playActivitySoundSynth(kind);
+          }
+        }
+
+        function startAmbientLoopSynth(profile, eraId) {
+          if (muted) return;
+          function tick() {
+            if (muted) return;
+            if (profile === "war" || profile === "crisis") {
+              playWarDrum(-0.5);
+              scheduleAudio(function () { playFootstep(0.45); }, 450);
+              scheduleAudio(function () { playWaterOrRain(-0.3, true); }, 900);
+            } else if (eraId === "r4-r5") {
+              playThaiBGMPhrase(eraId);
+              scheduleAudio(function () { playTelegraph(-0.45); }, 800);
+              scheduleAudio(function () { playWaterOrRain(0.35, false); }, 1400);
+            } else if (profile === "market" || profile === "craft") {
+              playThaiBGMPhrase(eraId);
+              scheduleAudio(function () { playWaterOrRain(-0.4, false); }, 700);
+              scheduleAudio(function () { playAnvilHit(0.5); }, 1500);
+            } else {
+              playThaiBGMPhrase(eraId);
+              scheduleAudio(function () { playWaterOrRain(-0.35, Math.random() < 0.4); }, 900);
+              scheduleAudio(function () { playBirdChirp((Math.random() > 0.5 ? 0.65 : -0.65)); }, 1900);
+            }
+          }
+          tick();
+          loopTimer = setInterval(tick, 4200);
+        }
+
+        function startAmbientLoop(profile, eraId) {
+          var track = resolveAmbientTrack(profile, eraId);
+          if (ambientEl && currentAmbTrack === track && !muted) {
+            try { ambientEl.volume = ambientVol; } catch (e) {}
+            return;
+          }
+          stopAll();
+          if (muted) return;
+          if (canUseMp3(track)) {
+            try {
+              var a = new Audio(track);
+              a.loop = true;
+              a.volume = ambientVol;
+              a.preload = "metadata";
+              currentAmbTrack = track;
+              ambientEl = a;
+              var fallbackTriggered = false;
+              function fallbackToSynth() {
+                if (fallbackTriggered) return;
+                fallbackTriggered = true;
+                failedTracks[track] = true;
+                if (ambientEl === a) {
+                  try { a.pause(); } catch (e) {}
+                  ambientEl = null;
+                  currentAmbTrack = "";
+                }
+                startAmbientLoopSynth(profile, eraId);
+              }
+              a.addEventListener("error", fallbackToSynth, { once: true });
+              var p = a.play();
+              if (p && typeof p.catch === "function") {
+                p.catch(function (err) {
+                  var nm = (err && err.name) ? String(err.name) : "";
+                  if (nm === "NotAllowedError" || nm === "AbortError") return;
+                  fallbackToSynth();
+                });
+              }
+              return;
+            } catch (e) {}
+          }
+          startAmbientLoopSynth(profile, eraId);
+        }
+
+        function previewEraAtmosphere(profile, eraId) {
+          if (muted) return;
+          playCue("era-select");
+          if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+          startAmbientLoop(profile, eraId);
+          previewTimer = setTimeout(function () {
+            var playScreen = document.getElementById("screen-play");
+            if (playScreen && playScreen.classList.contains("hidden")) {
+              stopAll();
+            }
+          }, 4200);
+        }
+
+        function toggleMuteKeyboard() {
+          muted = !muted;
+          if (muted) stopAll();
+          return muted;
+        }
+
+        function playSpatialTone(panVal, freq, dur) {
+          var c = ensureContext();
+          if (!c) return;
+          try {
+            var osc = c.createOscillator();
+            var gain = c.createGain();
+            osc.type = "triangle";
+            osc.frequency.value = freq || 523.25;
+            var now = c.currentTime;
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (dur || 0.25));
+            if (typeof c.createStereoPanner === "function") {
+              var panner = c.createStereoPanner();
+              panner.pan.value = Math.max(-1, Math.min(1, panVal || 0));
+              osc.connect(gain);
+              gain.connect(panner);
+              panner.connect(c.destination);
+            } else {
+              osc.connect(gain);
+              gain.connect(c.destination);
+            }
+            osc.start(now);
+            osc.stop(now + (dur || 0.26));
+            trackNode(osc);
+          } catch (e) {}
+        }
+
+        return {
+          playActivitySound: playActivitySound,
+          playBirdChirp: playBirdChirp,
+          playThaiBGMPhrase: playThaiBGMPhrase,
+          playFootstep: playFootstep,
+          playSpatialTone: playSpatialTone,
+          ensureContext: ensureContext,
+          playCue: playCue,
+          playDirectionalCue: playDirectionalCue,
+          startAmbientLoop: startAmbientLoop,
+          previewEraAtmosphere: previewEraAtmosphere,
+          setVolumePreset: setVolumePreset,
+          getVolumePreset: getVolumePreset,
+          stopAll: stopAll,
+          toggleMuteKeyboard: toggleMuteKeyboard
+        };
+      })();
+
+      document.addEventListener("pointerdown", function () { window.AudioEngine.ensureContext(); }, { once: true });
+      document.addEventListener("keydown", function () { window.AudioEngine.ensureContext(); }, { once: true });
+
+})();
