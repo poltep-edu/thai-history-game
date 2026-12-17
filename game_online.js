@@ -178,8 +178,13 @@
   window.__clearAdminAuthToken = function () {
     adminAuthToken = null;
     adminAuthEmail = "";
+    try {
+      if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+        window.firebase.auth().signOut().catch(function () {});
+      }
+    } catch (_) {}
     var st = getEl("admin-auth-status");
-    if (st) st.textContent = "สถานะ Firebase Auth: ออกจากระบบแล้ว (ล้างโทเคนจากหน่วยความจำเรียบร้อย)";
+    if (st) st.textContent = "สถานะบัญชี Google ผู้ดูแล: ออกจากระบบแล้ว (ล้างโทเคนจากหน่วยความจำเรียบร้อย)";
   };
 
   function fbPut(path, data, authToken) {
@@ -1034,6 +1039,100 @@
   // =========================================================================
   // 29-32. ADMIN-ONLY LIVEOPS CONSOLE (REQUIRES ADMIN KEY)
   // =========================================================================
+  var FB_API_KEY_STORAGE = "th_fb_web_apikey_v1";
+  var fbAuthSdkPromise = null;
+
+  function loadScriptOnce(src) {
+    return new Promise(function (resolve, reject) {
+      var existing = document.querySelector('script[src="' + src + '"]');
+      if (existing) { resolve(); return; }
+      var s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error("โหลดสคริปต์ Google Sign-In ไม่สำเร็จ")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensureFirebaseAuthReady(apiKey) {
+    if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+      return Promise.resolve(window.firebase.auth());
+    }
+    if (!fbAuthSdkPromise) {
+      fbAuthSdkPromise = loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js")
+        .then(function () { return loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"); });
+    }
+    return fbAuthSdkPromise.then(function () {
+      if (!window.firebase.apps.length) {
+        window.firebase.initializeApp({
+          apiKey: apiKey,
+          authDomain: "thai-history-game-b7bda.firebaseapp.com",
+          databaseURL: FB_BASE,
+          projectId: "thai-history-game-b7bda"
+        });
+      }
+      return window.firebase.auth();
+    });
+  }
+
+  function getSavedApiKey() {
+    var apiInp = getEl("input-admin-auth-apikey");
+    var typed = apiInp ? apiInp.value.trim() : "";
+    if (typed) {
+      try { localStorage.setItem(FB_API_KEY_STORAGE, typed); } catch (_) {}
+      return typed;
+    }
+    try { return localStorage.getItem(FB_API_KEY_STORAGE) || ""; } catch (_) { return ""; }
+  }
+
+  function restoreSavedApiKeyField() {
+    var apiInp = getEl("input-admin-auth-apikey");
+    if (!apiInp) return;
+    try {
+      var saved = localStorage.getItem(FB_API_KEY_STORAGE);
+      if (saved && !apiInp.value) apiInp.value = saved;
+    } catch (_) {}
+  }
+
+  function adminGoogleSignIn() {
+    if (typeof window.__isAdminUnlocked === "function" && !window.__isAdminUnlocked()) {
+      announceSR("กรุณาปลดล็อกรหัส PIN ผู้ดูแลระบบก่อนครับ");
+      return;
+    }
+    var st = getEl("admin-auth-status");
+    var apiKey = getSavedApiKey();
+    if (!apiKey) {
+      if (st) st.textContent = "กรุณาวางรหัสเชื่อมโปรเจกต์ (Web API Key) จาก Firebase Console ครั้งแรกก่อนนะครับ เครื่องจะจำไว้ให้ครั้งต่อไปกดปุ่มเดียวได้เลย";
+      announceSR("กรุณาวางรหัสเชื่อมโปรเจกต์ครั้งแรกก่อนเข้าสู่ระบบด้วย Google");
+      return;
+    }
+    if (st) st.textContent = "กำลังเปิดหน้าต่างเลือกบัญชี Google...";
+    ensureFirebaseAuthReady(apiKey).then(function (auth) {
+      var provider = new window.firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      return auth.signInWithPopup(provider).catch(function (err) {
+        if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+          if (st) st.textContent = "เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กำลังเปลี่ยนไปหน้าเข้าสู่ระบบ Google แบบเต็มจอ...";
+          return auth.signInWithRedirect(provider);
+        }
+        throw err;
+      });
+    }).then(function (result) {
+      if (!result || !result.user) return;
+      return result.user.getIdToken().then(function (token) {
+        adminAuthToken = token;
+        adminAuthEmail = result.user.email || "";
+        if (st) st.textContent = "เข้าสู่ระบบด้วยบัญชี Google สำเร็จแล้ว (" + adminAuthEmail + ") พร้อมสั่งการเซิร์ฟเวอร์ครับ";
+        announceSR("เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google สำเร็จแล้ว");
+      });
+    }).catch(function (err) {
+      var msg = (err && err.message) || "ไม่สามารถเข้าสู่ระบบด้วยบัญชี Google ได้";
+      if (st) st.textContent = "เข้าสู่ระบบด้วย Google ไม่สำเร็จ (" + msg + ") ตรวจสอบว่าเปิด Google Sign-In และเพิ่ม poltep-edu.github.io ใน Authorized domains แล้ว";
+      announceSR("เข้าสู่ระบบด้วยบัญชี Google ไม่สำเร็จ");
+    });
+  }
+
   function adminFirebaseSignIn() {
     if (typeof window.__isAdminUnlocked === "function" && !window.__isAdminUnlocked()) {
       announceSR("กรุณาปลดล็อกรหัส PIN ผู้ดูแลระบบก่อนครับ");
@@ -1089,7 +1188,7 @@
       Object.keys(overrides).forEach(function (k) { cur[k] = overrides[k]; });
       cur.auth = key;
       cur.updatedAt = Date.now();
-      return fbPut("platform_meta", cur).then(function () {
+      return fbPut("platform_meta", cur, adminAuthToken).then(function () {
         if (st) st.textContent = successMsg;
         announceSR(successMsg);
       });
@@ -1722,6 +1821,8 @@
     });
 
     // Admin Firebase Auth & LiveOps Controls
+    restoreSavedApiKeyField();
+    bindClick("btn-admin-google-signin", adminGoogleSignIn);
     bindClick("btn-admin-auth-signin", adminFirebaseSignIn);
     bindClick("btn-admin-auth-signout", function () {
       if (typeof window.__clearAdminAuthToken === "function") window.__clearAdminAuthToken();

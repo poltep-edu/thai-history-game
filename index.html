@@ -2690,25 +2690,34 @@
             <p class="muted">ใช้ตรวจสุขภาพเสียง 24 ไฟล์ ตรวจการเชื่อมต่อระบบ ดูบันทึกปัญหา และทดสอบข้ามยุคจากมือถือหรือคอมพิวเตอร์ได้ทันที</p>
           </div>
 <div class="mission-box" style="margin-top:14px; border-color: var(--accent);">
-            <h3>ยืนยันตัวตนผู้ดูแลระบบฝั่งเซิร์ฟเวอร์ (Firebase Authentication)</h3>
-            <p class="muted">เมื่อเปิดใช้งาน Email/Password ใน Firebase Console และอัปเดตกฎ firebase_rules_v12_auth.json แล้ว ให้ล็อกอินที่นี่เพื่อรับโทเคนเซสชันเฉพาะใน RAM (ไม่บันทึกรหัสผ่านลงเครื่อง)</p>
+            <h3>เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google (กดปุ่มเดียว ไม่ต้องพิมพ์รหัสผ่าน)</h3>
+            <p class="muted">วางรหัสเชื่อมโปรเจกต์ (Web API Key) ครั้งแรกครั้งเดียว เครื่องจะจำไว้ให้ หลังจากนั้นกดปุ่ม "เข้าสู่ระบบด้วยบัญชี Google" ปุ่มเดียวได้เลยครับ</p>
             <div class="form-row">
-              <label for="input-admin-auth-apikey">Firebase Web API Key (คัดลอกจาก Project Settings ใน Firebase Console):</label>
-              <input id="input-admin-auth-apikey" type="password" autocomplete="off" placeholder="วาง Web API Key" />
+              <label for="input-admin-auth-apikey">รหัสเชื่อมโปรเจกต์ Firebase (Web API Key - วางครั้งเดียวจำไว้บนเครื่องนี้):</label>
+              <input id="input-admin-auth-apikey" type="text" autocomplete="off" placeholder="วาง Web API Key จากหน้าตั้งค่าโปรเจกต์ Firebase" />
             </div>
-            <div class="form-row">
-              <label for="input-admin-auth-email">อีเมลผู้ดูแลระบบ (Admin Email):</label>
-              <input id="input-admin-auth-email" type="email" autocomplete="off" placeholder="admin@example.com" />
+            <div class="btn-group" style="margin-top:8px;">
+              <button id="btn-admin-google-signin" type="button" class="btn btn-primary">เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google</button>
+              <button id="btn-admin-auth-signout" type="button" class="btn">ออกจากระบบบัญชี Google</button>
             </div>
-            <div class="form-row">
-              <label for="input-admin-auth-password">รหัสผ่านผู้ดูแลระบบ:</label>
-              <input id="input-admin-auth-password" type="password" autocomplete="off" placeholder="กรอกรหัสผ่าน" />
-            </div>
-            <div class="btn-group" style="margin-top:6px;">
-              <button id="btn-admin-auth-signin" type="button" class="btn btn-primary">เข้าสู่ระบบผ่าน Firebase Auth</button>
-              <button id="btn-admin-auth-signout" type="button" class="btn">ออกจากระบบ Firebase Auth</button>
-            </div>
-            <p id="admin-auth-status" aria-live="polite" style="font-weight:700; margin-top:6px;">สถานะ Firebase Auth: ยังไม่ได้เข้าสู่ระบบ (สามารถใช้รหัสลับเดิมชั่วคราวได้จนกว่าจะเปลี่ยนกฎ)</p>
+            <p id="admin-auth-status" aria-live="polite" style="font-weight:700; margin-top:8px;">สถานะบัญชี Google ผู้ดูแล: ยังไม่ได้เข้าสู่ระบบ</p>
+
+            <details id="details-admin-email-fallback" class="category-accordion" style="margin-top:10px;">
+              <summary>ทางเลือกสำรอง: เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน</summary>
+              <div class="accordion-body">
+                <div class="form-row">
+                  <label for="input-admin-auth-email">อีเมลผู้ดูแลระบบ:</label>
+                  <input id="input-admin-auth-email" type="email" autocomplete="off" placeholder="admin@example.com" />
+                </div>
+                <div class="form-row">
+                  <label for="input-admin-auth-password">รหัสผ่านผู้ดูแลระบบ:</label>
+                  <input id="input-admin-auth-password" type="password" autocomplete="off" placeholder="กรอกรหัสผ่าน" />
+                </div>
+                <div class="btn-group" style="margin-top:6px;">
+                  <button id="btn-admin-auth-signin" type="button" class="btn">เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน</button>
+                </div>
+              </div>
+            </details>
           </div>
 
           
