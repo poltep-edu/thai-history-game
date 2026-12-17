@@ -37,7 +37,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v11.9) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v12.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -79,7 +79,7 @@
   }
   </script>
   <style>
-/* THAI HISTORY – LIFE THROUGH TIME (v11.9 Stylesheet) */
+/* THAI HISTORY – LIFE THROUGH TIME (v12.0 Stylesheet) */
     :root {
       --bg: #0f172a;
       --surface: #1e293b;
@@ -651,7 +651,7 @@
       font-weight: 700;
     }
 
-    /* === v11.9 WCAG 2.2 AA Accessibility Tools (Inspired by blind-first web standards) === */
+    /* === v12.0 WCAG 2.2 AA Accessibility Tools (Inspired by blind-first web standards) === */
     :focus-visible { outline: 3px solid #fbbf24 !important; outline-offset: 2px !important; }
     body.a11y-wide-spacing, body.a11y-wide-spacing p, body.a11y-wide-spacing li {
       line-height: 1.95 !important;
@@ -690,7 +690,7 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 11.9 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 12.0 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูตั้งค่าและระบบเกม</summary>
@@ -796,6 +796,7 @@
         <button id="btn-open-online-hub" type="button" class="btn btn-primary">ศูนย์กลางออนไลน์และห้องเล่นกลุ่ม (สร้างห้องเลือกยุคเอง, แข่งสด, โต๊ะเสรี, คลาวด์เซฟ)</button>
         <button id="btn-open-social5" type="button" class="btn btn-primary">ภารกิจบูรณาการสังคมศึกษา 5 สาระ (ศาสนา พลเมือง เศรษฐศาสตร์ ประวัติศาสตร์ ภูมิศาสตร์)</button>
         <button id="btn-open-thai-lang" type="button" class="btn btn-primary">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (วรรณคดี ราชาศัพท์ คำยืม ฉันทลักษณ์)</button>
+        <button id="btn-open-story-npc" type="button" class="btn btn-primary">ประวัติศาสตร์ท้องถิ่น 4 ภาค ความทรงจำ NPC และบรรณานุกรมวิชาการ</button>
         <button id="btn-open-portfolio" type="button" class="btn">สมุดพกและใบรับรองผลการเรียนรู้รวม (ประวัติศาสตร์ + สังคม 5 สาระ + ภาษาไทย)</button>
         <div id="online-status-strip" class="mission-box" style="margin-top:10px;" aria-label="สถานะเซิร์ฟเวอร์ออนไลน์และสถิติรวม">
           <p id="online-server-status" style="margin:0 0 4px 0; font-weight:700;">ระบบออนไลน์: กำลังตรวจสอบ...</p>
@@ -1261,7 +1262,7 @@
         </div>
       </section>
 
-      <!-- Screen: Thai Language x History Integration (v11.9) -->
+      <!-- Screen: Thai Language x History Integration (v12.0) -->
       <section id="screen-thai-lang" class="card screen hidden" aria-labelledby="thai-lang-heading">
         <h2 id="thai-lang-heading" tabindex="-1">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (ประถม-มัธยม)</h2>
         <p class="muted">เรียนรู้วรรณคดีคู่รัชกาล บทบาทในราชสำนัก คำราชาศัพท์ สำนวนไทย คำยืมข้ามยุค และเสียงสัมผัสฉันทลักษณ์ควบคู่กับประวัติศาสตร์ไทย</p>
@@ -1318,7 +1319,7 @@
         </div>
       </section>
 
-      <!-- Screen: Unified Learning Portfolio & Certificate (v11.9) -->
+      <!-- Screen: Unified Learning Portfolio & Certificate (v12.0) -->
       <section id="screen-portfolio" class="card screen hidden" aria-labelledby="portfolio-heading">
         <h2 id="portfolio-heading" tabindex="-1">สมุดพกและใบรับรองผลการเรียนรู้รวม (ประวัติศาสตร์ สังคม 5 สาระ และภาษาไทย)</h2>
         <p class="muted">รวมคะแนนและความก้าวหน้าของคุณจากทุกโหมดในที่เดียว ประเมินระดับสมรรถนะ 4 ระดับ (OBEC) และคัดลอกหรือดาวน์โหลดส่งครูได้ทันทีโดยไม่เปิดเผยชื่อจริงตามหลัก PDPA</p>
@@ -1338,6 +1339,61 @@
           <button id="btn-close-portfolio" type="button" class="btn">กลับหน้าแรก</button>
         </div>
         <p id="portfolio-action-status" class="mission-box hidden" aria-live="polite" style="margin-top:8px; font-weight:700;"></p>
+      </section>
+
+      <!-- Screen: 4-Region Local History, NPC Memory & Verified Bibliography (v12.0) -->
+      <section id="screen-story-npc" class="card screen hidden" aria-labelledby="story-npc-heading">
+        <h2 id="story-npc-heading" tabindex="-1">ประวัติศาสตร์ท้องถิ่น 4 ภาค ระบบความทรงจำตัวละคร และบรรณานุกรม</h2>
+        <p class="muted">สำรวจเรื่องราวท้องถิ่นเหนือ อีสาน กลาง และใต้ การตัดสินใจของคุณจะถูกตัวละคร NPC จดจำไว้และส่งผลต่อบทสนทนาและฉากจบจริง พร้อมแหล่งอ้างอิงวิชาการที่ตรวจสอบได้</p>
+
+        <div class="btn-group" role="tablist" aria-label="เลือกหมวดประวัติศาสตร์ท้องถิ่นและบรรณานุกรม">
+          <button id="btn-snpc-tab-regions" type="button" role="tab" aria-selected="true" aria-controls="snpc-panel-regions" class="btn btn-primary">1. เนื้อเรื่องแตกแขนง 4 ภาคและความทรงจำ NPC</button>
+          <button id="btn-snpc-tab-bib" type="button" role="tab" aria-selected="false" aria-controls="snpc-panel-bib" class="btn">2. บรรณานุกรมและแหล่งอ้างอิงวิชาการ</button>
+        </div>
+
+        <div id="snpc-panel-regions" role="tabpanel" aria-labelledby="btn-snpc-tab-regions" style="margin-top:14px;">
+          <div class="form-row">
+            <label for="select-snpc-region">เลือกภูมิภาคที่ต้องการเดินทางไปสำรวจ:</label>
+            <select id="select-snpc-region">
+              <option value="north">ภาคเหนือ: อาณาจักรล้านนา เหมืองฝาย และอักษรธรรม (พ่อหนานอินทร์)</option>
+              <option value="isan">ภาคอีสาน: ลุ่มน้ำมูล ผ้าไหมมัดหมี่ และหมอลำ (ยายคำปุ่น)</option>
+              <option value="central">ภาคกลาง: ลุ่มน้ำเจ้าพระยา และตลาดน้ำนานาชาติ (แม่หญิงบัวทอง)</option>
+              <option value="south">ภาคใต้: เมืองท่าศรีวิชัย-ปัตตานี และพหุวัฒนธรรม (บังดล)</option>
+            </select>
+          </div>
+          <p id="snpc-npc-status" class="mission-box" style="font-weight:700; margin-top:8px;" aria-live="polite"></p>
+          <h3 id="snpc-stage-title">องก์ที่ 1</h3>
+          <p id="snpc-stage-scene" class="scene-box"></p>
+          <div id="snpc-stage-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>
+          <p id="snpc-stage-fb" class="mission-box" aria-live="polite" style="margin-top:10px; font-weight:700;"></p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-snpc-next" type="button" class="btn btn-primary">ไปองก์ถัดไป (ดูผลจากการจำได้ของ NPC)</button>
+            <button id="btn-snpc-reset-memory" type="button" class="btn">รีเซ็ตความทรงจำ NPC ทั้ง 4 ภาค</button>
+          </div>
+
+          <h3 style="margin-top:16px;">สมุดบันทึกความทรงจำตัวละคร NPC ทั้ง 4 ภาค</h3>
+          <ul id="snpc-memory-log" class="clean-list"></ul>
+        </div>
+
+        <div id="snpc-panel-bib" role="tabpanel" aria-labelledby="btn-snpc-tab-bib" class="hidden" style="margin-top:14px;">
+          <h3>บรรณานุกรมและแหล่งอ้างอิงวิชาการทางการ (ตรวจสอบต้นทางได้จริง)</h3>
+          <p class="muted">รวบรวมเฉพาะหน่วยงานและคลังข้อมูลปฐมภูมิทางการของไทยและนานาชาติ โดยไม่แต่งเลขหน้าหรืออ้างอิงที่ตรวจสอบไม่ได้ครับ</p>
+          <div class="form-row">
+            <label for="select-snpc-bib-filter">กรองตามหมวดแหล่งอ้างอิง:</label>
+            <select id="select-snpc-bib-filter">
+              <option value="all">แสดงทั้งหมดทุกหมวด</option>
+              <option value="history">ประวัติศาสตร์ไทยและศิลาจารึก</option>
+              <option value="local">ประวัติศาสตร์ท้องถิ่น 4 ภาคและมรดกโลก</option>
+              <option value="thai">ภาษาไทย วรรณคดี และราชบัณฑิตยสภา</option>
+              <option value="rights">กฎหมายและสิทธิคนพิการ</option>
+            </select>
+          </div>
+          <ul id="snpc-bib-list" class="clean-list" style="margin-top:10px;"></ul>
+        </div>
+
+        <div class="btn-group" style="margin-top:16px;">
+          <button id="btn-close-story-npc" type="button" class="btn">กลับหน้าแรก</button>
+        </div>
       </section>
 
       <!-- Screen 2: Active Play Screen -->
@@ -1526,7 +1582,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical Spatial Audio Grid Map Walk Box (v11.9) -->
+            <!-- Historical Spatial Audio Grid Map Walk Box (v12.0) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -1568,7 +1624,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v11.9) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v12.0) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -1582,7 +1638,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v11.9) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v12.0) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1716,7 +1772,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v11.9) -->
+            <!-- Live Public API Hub (v12.0) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">ดึงข้อมูลความรู้ สภาพอากาศ และอัตราแลกเปลี่ยนจริงแบบออนไลน์</p>
@@ -1752,7 +1808,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v11.9) -->
+            <!-- Live Chat & Slash Commands Box (v12.0) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1937,7 +1993,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v11.9)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v12.0)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -2370,7 +2426,7 @@
         <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับหน้าแรก</button>
       </section>
 
-      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v11.9) -->
+      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v12.0) -->
       <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
         <div class="toolbar">
           <div>
@@ -2498,7 +2554,7 @@
         </div>
       </section>
 
-      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v11.9) -->
+      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v12.0) -->
       <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
         <div class="toolbar">
           <div>
@@ -2529,8 +2585,8 @@
         </div>
       </section>
 
-      <!-- Screen: Admin & Smart Diagnostics Panel (v11.9) -->
-      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v11.9) -->
+      <!-- Screen: Admin & Smart Diagnostics Panel (v12.0) -->
+      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v12.0) -->
       <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading">
         <div class="toolbar">
           <div>
@@ -2553,7 +2609,7 @@
         </div>
       </section>
 
-      <!-- Screen: Games for All Style Thai History Mini-Games (v11.9) -->
+      <!-- Screen: Games for All Style Thai History Mini-Games (v12.0) -->
       <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading">
         <div class="toolbar">
           <div>
@@ -2630,9 +2686,32 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v11.9)</h2>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v12.0)</h2>
             <p class="muted">ใช้ตรวจสุขภาพเสียง 24 ไฟล์ ตรวจการเชื่อมต่อระบบ ดูบันทึกปัญหา และทดสอบข้ามยุคจากมือถือหรือคอมพิวเตอร์ได้ทันที</p>
           </div>
+<div class="mission-box" style="margin-top:14px; border-color: var(--accent);">
+            <h3>ยืนยันตัวตนผู้ดูแลระบบฝั่งเซิร์ฟเวอร์ (Firebase Authentication)</h3>
+            <p class="muted">เมื่อเปิดใช้งาน Email/Password ใน Firebase Console และอัปเดตกฎ firebase_rules_v12_auth.json แล้ว ให้ล็อกอินที่นี่เพื่อรับโทเคนเซสชันเฉพาะใน RAM (ไม่บันทึกรหัสผ่านลงเครื่อง)</p>
+            <div class="form-row">
+              <label for="input-admin-auth-apikey">Firebase Web API Key (คัดลอกจาก Project Settings ใน Firebase Console):</label>
+              <input id="input-admin-auth-apikey" type="password" autocomplete="off" placeholder="วาง Web API Key" />
+            </div>
+            <div class="form-row">
+              <label for="input-admin-auth-email">อีเมลผู้ดูแลระบบ (Admin Email):</label>
+              <input id="input-admin-auth-email" type="email" autocomplete="off" placeholder="admin@example.com" />
+            </div>
+            <div class="form-row">
+              <label for="input-admin-auth-password">รหัสผ่านผู้ดูแลระบบ:</label>
+              <input id="input-admin-auth-password" type="password" autocomplete="off" placeholder="กรอกรหัสผ่าน" />
+            </div>
+            <div class="btn-group" style="margin-top:6px;">
+              <button id="btn-admin-auth-signin" type="button" class="btn btn-primary">เข้าสู่ระบบผ่าน Firebase Auth</button>
+              <button id="btn-admin-auth-signout" type="button" class="btn">ออกจากระบบ Firebase Auth</button>
+            </div>
+            <p id="admin-auth-status" aria-live="polite" style="font-weight:700; margin-top:6px;">สถานะ Firebase Auth: ยังไม่ได้เข้าสู่ระบบ (สามารถใช้รหัสลับเดิมชั่วคราวได้จนกว่าจะเปลี่ยนกฎ)</p>
+          </div>
+
+          
           <div class="btn-group">
             <button id="btn-admin-back" type="button" class="btn btn-primary">กลับหน้าเดิม</button>
             <button id="btn-admin-lock" type="button" class="btn">ล็อกและออกจากโหมดผู้ดูแลระบบ</button>
@@ -2641,7 +2720,7 @@
 
         <div class="scene-box">
           <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v11.9...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v12.0...</p>
           <div class="btn-group">
             <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + การเชื่อมต่อ + ความจำเครื่อง)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
@@ -2763,11 +2842,14 @@
     </div>
   </div>
 
-  <script defer src="game_audio.js?v=11.9"></script>
-  <script defer src="game_data.js?v=11.9"></script>
-  <script defer src="game_engine.js?v=11.9"></script>
-  <script defer src="game_online.js?v=11.9"></script>
-  <script defer src="game_social5.js?v=11.9"></script>
-  <script defer src="game_thai_lang.js?v=11.9"></script>
+  <script defer src="game_audio.js?v=12.0"></script>
+  <script defer src="game_data.js?v=12.0"></script>
+  <script defer src="game_content_lore.js?v=12.0"></script>
+  <script defer src="game_content_world.js?v=12.0"></script>
+  <script defer src="game_engine.js?v=12.0"></script>
+  <script defer src="game_online.js?v=12.0"></script>
+  <script defer src="game_social5.js?v=12.0"></script>
+  <script defer src="game_thai_lang.js?v=12.0"></script>
+  <script defer src="game_story_npc.js?v=12.0"></script>
 </body>
 </html>

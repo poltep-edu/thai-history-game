@@ -7,7 +7,7 @@
   "use strict";
 
   // =========================================================================
-  // SECURITY HARDENING UTILITIES (v11.9)
+  // SECURITY HARDENING UTILITIES (v12.0)
   // =========================================================================
   var __rateLimitMap = {};
   function checkRateLimit(actionKey, cooldownMs) {
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "11.9";
+  var CURRENT_APP_VERSION = "12.0";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -173,10 +173,20 @@
       });
   }
 
-  function fbPut(path, data) {
+  var adminAuthToken = null;
+  var adminAuthEmail = "";
+  window.__clearAdminAuthToken = function () {
+    adminAuthToken = null;
+    adminAuthEmail = "";
+    var st = getEl("admin-auth-status");
+    if (st) st.textContent = "สถานะ Firebase Auth: ออกจากระบบแล้ว (ล้างโทเคนจากหน่วยความจำเรียบร้อย)";
+  };
+
+  function fbPut(path, data, authToken) {
     var blocked = checkOnlineAllowed();
     if (blocked) return blocked;
-    return fetch(FB_BASE + "/" + path + ".json", {
+    var url = FB_BASE + "/" + path + ".json" + (authToken ? ("?auth=" + encodeURIComponent(authToken)) : "");
+    return fetch(url, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
@@ -769,7 +779,7 @@
   }
 
   // =========================================================================
-  // 24-28. TEACHER CLASSROOM LIVE SUITE (v11.9 Multi-School + Thai & Social)
+  // 24-28. TEACHER CLASSROOM LIVE SUITE (v12.0 Multi-School + Thai & Social)
   // =========================================================================
   var TEACHER_QUIZ_PRESETS = {
     soc_sukhothai: {
@@ -1024,6 +1034,45 @@
   // =========================================================================
   // 29-32. ADMIN-ONLY LIVEOPS CONSOLE (REQUIRES ADMIN KEY)
   // =========================================================================
+  function adminFirebaseSignIn() {
+    if (typeof window.__isAdminUnlocked === "function" && !window.__isAdminUnlocked()) {
+      announceSR("กรุณาปลดล็อกรหัส PIN ผู้ดูแลระบบก่อนครับ");
+      return;
+    }
+    var apiInp = getEl("input-admin-auth-apikey");
+    var emailInp = getEl("input-admin-auth-email");
+    var passInp = getEl("input-admin-auth-password");
+    var st = getEl("admin-auth-status");
+    var apiKey = apiInp ? apiInp.value.trim() : "";
+    var email = emailInp ? emailInp.value.trim() : "";
+    var password = passInp ? passInp.value : "";
+    if (!apiKey || !email || !password) {
+      if (st) st.textContent = "กรุณากรอก Firebase Web API Key, อีเมลผู้ดูแล และรหัสผ่านให้ครบก่อนเข้าสู่ระบบครับ";
+      return;
+    }
+    if (st) st.textContent = "กำลังยืนยันตัวตนกับ Firebase Authentication...";
+    fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + encodeURIComponent(apiKey), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, password: password, returnSecureToken: true })
+    }).then(function (r) {
+      return r.json().then(function (j) { return { ok: r.ok, body: j }; });
+    }).then(function (res) {
+      if (passInp) passInp.value = "";
+      if (!res.ok || !res.body || !res.body.idToken) {
+        var code = (res.body && res.body.error && res.body.error.message) || "AUTH_FAILED";
+        if (st) st.textContent = "เข้าสู่ระบบไม่สำเร็จ (" + code + ") ตรวจสอบ API Key อีเมล หรือรหัสผ่านใน Firebase Console";
+        return;
+      }
+      adminAuthToken = res.body.idToken;
+      adminAuthEmail = email;
+      if (st) st.textContent = "ยืนยันตัวตน Firebase Auth สำเร็จแล้ว (" + email + ") โทเคนเก็บเฉพาะใน RAM และจะล้างอัตโนมัติเมื่อล็อกออกครับ";
+      announceSR("เข้าสู่ระบบผู้ดูแลผ่าน Firebase Authentication สำเร็จแล้ว");
+    }).catch(function () {
+      if (st) st.textContent = "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ Firebase Authentication ได้ (ตรวจสอบอินเทอร์เน็ต)";
+    });
+  }
+
   function adminPushPlatformMeta(overrides, successMsg) {
     if (typeof window.__isAdminUnlocked === "function" && !window.__isAdminUnlocked()) {
       announceSR("กรุณาปลดล็อกรหัส PIN ผู้ดูแลระบบก่อนใช้งานส่วนนี้ครับ");
@@ -1031,8 +1080,8 @@
     }
     var st = getEl("admin-liveops-status");
     var key = getAdminKey();
-    if (!key) {
-      if (st) st.textContent = "กรุณากรอก Server Admin Key ก่อนสั่งการเซิร์ฟเวอร์นะครับ";
+    if (!adminAuthToken && !key) {
+      if (st) st.textContent = "กรุณาเข้าสู่ระบบ Firebase Auth หรือกรอก Server Admin Key ก่อนสั่งการเซิร์ฟเวอร์นะครับ";
       return;
     }
     fbGet("platform_meta").then(function (cur) {
@@ -1070,7 +1119,7 @@
 
 
   // =========================================================================
-  // PRIVATE & PUBLIC GROUP ROOMS (v11.9 - Stored under duels/GRP_* in Firebase)
+  // PRIVATE & PUBLIC GROUP ROOMS (v12.0 - Stored under duels/GRP_* in Firebase)
   // =========================================================================
   var GROUP_ERA_LABELS = {
     sukhothai: "สมัยสุโขทัย (พ.ศ. 1780-1981)",
@@ -1356,7 +1405,7 @@
 
 
   // =========================================================================
-  // 33-36. DUAL ALERT SYSTEM (ON-OPEN + EXIT GUARD), UNIFIED PORTFOLIO & ALT+S (v11.9)
+  // 33-36. DUAL ALERT SYSTEM (ON-OPEN + EXIT GUARD), UNIFIED PORTFOLIO & ALT+S (v12.0)
   // =========================================================================
   function getUnifiedLearningStats() {
     var s5 = { religion: 0, civics: 0, econ: 0, history: 0, geo: 0 };
@@ -1389,7 +1438,7 @@
     var stuName = (stuInp && stuInp.value.trim()) || getPlayerAlias();
     var nowStr = new Date().toLocaleString("th-TH");
     return [
-      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v11.9)",
+      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v12.0)",
       "ผู้เรียน (รหัส/ชื่อเล่นตามหลัก PDPA): " + stuName,
       "วันที่ออกรายงาน: " + nowStr,
       "ระดับสมรรถนะรวม (OBEC 4 ระดับ): " + stats.obecLevel,
@@ -1647,7 +1696,7 @@
     bindClick("btn-trade-claim", function () { createOrClaimRelicTrade(false); });
     bindClick("btn-daily-streak", claimDailyStreak);
 
-    // Teacher Live Controls (v11.9 Multi-School + Thai & Social)
+    // Teacher Live Controls (v12.0 Multi-School + Thai & Social)
     bindClick("btn-teacher-gen-room", teacherGenerateRoomCode);
     bindClick("btn-teacher-copy-student-guide", teacherCopyStudentGuide);
     bindClick("btn-teacher-load-preset", teacherLoadPresetQuiz);
@@ -1672,6 +1721,12 @@
       announceSR("คัดลอกแผนสอนภาษาไทยเรียบร้อยแล้ว");
     });
 
+    // Admin Firebase Auth & LiveOps Controls
+    bindClick("btn-admin-auth-signin", adminFirebaseSignIn);
+    bindClick("btn-admin-auth-signout", function () {
+      if (typeof window.__clearAdminAuthToken === "function") window.__clearAdminAuthToken();
+      announceSR("ออกจากระบบ Firebase Auth เรียบร้อยแล้ว");
+    });
     // Admin LiveOps Controls
     bindClick("btn-admin-push-breaking", function () {
       var inp = getEl("input-admin-breaking-event");
@@ -1721,7 +1776,7 @@
 
 
   // =========================================================================
-  // UNIVERSAL IN-GAME KNOWLEDGE SEARCH ENGINE (v11.9 - Cross-Archive + Alt+F)
+  // UNIVERSAL IN-GAME KNOWLEDGE SEARCH ENGINE (v12.0 - Cross-Archive + Alt+F)
   // =========================================================================
   var SEARCH_INDEX_SOURCES = [
     { screenId: "screen-literature", headingId: "literature-heading", label: "คลังวรรณคดีและภาษาไทย" },
@@ -1901,7 +1956,7 @@
 
 
   // =========================================================================
-  // v11.9 WCAG 2.2 AA ACCESSIBILITY TOOLS, GREETING & EXPAND/COLLAPSE ALL
+  // v12.0 WCAG 2.2 AA ACCESSIBILITY TOOLS, GREETING & EXPAND/COLLAPSE ALL
   // =========================================================================
   var A11Y_PREF_KEY = "th_history_a11y_prefs_v11_7";
 
