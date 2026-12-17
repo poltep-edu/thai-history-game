@@ -7,7 +7,7 @@
   "use strict";
 
   // =========================================================================
-  // SECURITY HARDENING UTILITIES (v11.8)
+  // SECURITY HARDENING UTILITIES (v11.9)
   // =========================================================================
   var __rateLimitMap = {};
   function checkRateLimit(actionKey, cooldownMs) {
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "11.8";
+  var CURRENT_APP_VERSION = "11.9";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -90,7 +90,7 @@
   function getAdminKey() {
     var inp = getEl("input-admin-server-key");
     if (inp && inp.value.trim()) return inp.value.trim();
-    try { return localStorage.getItem("th_admin_server_key_v1") || ""; } catch (e) { return ""; }
+    try { return sessionStorage.getItem("th_admin_server_key_v1") || ""; } catch (e) { return ""; }
   }
 
   function getPlayerAlias() {
@@ -116,7 +116,56 @@
     }
   }
 
+  var OFFLINE_MODE_KEY = "th_history_offline_mode_v1";
+  var ONLINE_CONSENT_KEY = "th_history_online_consent_v1";
+
+  function isOfflineModeActive() {
+    try { return localStorage.getItem(OFFLINE_MODE_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function hasOnlineConsent() {
+    try { return localStorage.getItem(ONLINE_CONSENT_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function checkOnlineAllowed() {
+    if (isOfflineModeActive()) return Promise.reject(new Error("OFFLINE_MODE_ACTIVE"));
+    if (!hasOnlineConsent()) return Promise.reject(new Error("ONLINE_CONSENT_REQUIRED"));
+    return null;
+  }
+
+  function syncOnlinePrivacyUI() {
+    var off = isOfflineModeActive();
+    var consent = hasOnlineConsent();
+    var srv = getEl("online-server-status");
+    var btnConsent = getEl("btn-accept-online-consent");
+    var btnOffline = getEl("btn-toggle-offline-mode");
+    var btnHubOffline = getEl("btn-hub-toggle-offline");
+    if (btnConsent) {
+      btnConsent.classList.toggle("hidden", consent && !off);
+      btnConsent.setAttribute("aria-pressed", consent ? "true" : "false");
+    }
+    if (btnOffline) {
+      btnOffline.setAttribute("aria-pressed", off ? "true" : "false");
+      btnOffline.textContent = off
+        ? "โหมดออฟไลน์แท้: เปิดอยู่ (ตัดการเชื่อมต่อทั้งหมดแล้ว - แตะเพื่อกลับไปออนไลน์)"
+        : "โหมดออฟไลน์แท้: ปิดอยู่ (แตะเพื่อตัดการเชื่อมต่อออนไลน์ทั้งหมด)";
+    }
+    if (btnHubOffline) {
+      btnHubOffline.setAttribute("aria-pressed", off ? "true" : "false");
+      btnHubOffline.textContent = off ? "ปิดโหมดออฟไลน์แท้ (กลับมาออนไลน์)" : "เปิดโหมดออฟไลน์แท้ (ตัดเน็ตทั้งหมด)";
+    }
+    if (srv) {
+      if (off) {
+        srv.textContent = "ระบบออนไลน์: ปิดใช้งาน (อยู่ในโหมดออฟไลน์แท้ ไม่มีการส่งข้อมูลออกนอกเครื่อง)";
+      } else if (!consent) {
+        srv.textContent = "ระบบออนไลน์: รอความยินยอมจากคุณ (ยังไม่เชื่อมต่อจนกว่าจะกดยินยอมเปิดใช้งาน)";
+      }
+    }
+  }
+
   function fbGet(path) {
+    var blocked = checkOnlineAllowed();
+    if (blocked) return blocked;
     return fetch(FB_BASE + "/" + path + ".json?t=" + Date.now())
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
@@ -125,6 +174,8 @@
   }
 
   function fbPut(path, data) {
+    var blocked = checkOnlineAllowed();
+    if (blocked) return blocked;
     return fetch(FB_BASE + "/" + path + ".json", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -136,6 +187,8 @@
   }
 
   function fbPost(path, data) {
+    var blocked = checkOnlineAllowed();
+    if (blocked) return blocked;
     return fetch(FB_BASE + "/" + path + ".json", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -538,11 +591,24 @@
   // =========================================================================
   // 16-20. CLOUD SAVE 6-DIGIT, RELIC TRADE, PROFILE, DAILY STREAK, SEASONAL
   // =========================================================================
+  function generateCloudCode8() {
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var out = "TH";
+    for (var i = 0; i < 6; i++) {
+      out += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return out;
+  }
+
   function cloudSaveUpload() {
     var st = getEl("online-cloud-status");
-    var code = String(Math.floor(100000 + Math.random() * 900000));
+    var code = generateCloudCode8();
     var payload = {
       alias: getPlayerAlias(),
+      autosave: localStorage.getItem("th_life_autosave_v56") || "",
+      legacy: localStorage.getItem("th_life_legacy_v56") || "{}",
+      codex: localStorage.getItem("th_life_codex_v56") || "{}",
+      singleKeyPref: localStorage.getItem("th_single_key_enabled_v70") || "0",
       passport: localStorage.getItem("th_world_passport_v10") || "{}",
       relics: localStorage.getItem("th_time_relics_v1") || "[]",
       endings: localStorage.getItem("th_unlocked_endings_v1") || "[]",
@@ -555,19 +621,23 @@
       var inp = getEl("input-cloud-code");
       if (inp) inp.value = code;
       try { localStorage.setItem("th_last_cloud_backup_ts", String(Date.now())); } catch (_) {}
-      if (st) st.textContent = "บันทึกเซฟทั้งหมด (เนื้อเรื่อง + สังคม 5 สาระ + ภาษาไทย) ขึ้นคลาวด์สำเร็จ! รหัส 6 หลักคือ: " + code;
-      announceSR("บันทึกเซฟขึ้นคลาวด์สำเร็จ รหัสหกหลักคือ " + code.split("").join(" "));
-    }).catch(function () {
-      if (st) st.textContent = "บันทึกคลาวด์ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต";
+      if (st) st.textContent = "บันทึกเซฟครบทั้งหมด (เนื้อเรื่องหลัก + ประวัติชีวิต + สังคม 5 สาระ + ภาษาไทย + การตั้งค่า) สำเร็จ! รหัส 8 หลักคือ: " + code;
+      announceSR("บันทึกเซฟครบทั้งหมดขึ้นคลาวด์สำเร็จ รหัสแปดหลักคือ " + code.split("").join(" "));
+    }).catch(function (err) {
+      if (st) {
+        if (err && err.message === "OFFLINE_MODE_ACTIVE") st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนใช้คลาวด์เซฟครับ";
+        else if (err && err.message === "ONLINE_CONSENT_REQUIRED") st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนใช้คลาวด์เซฟครับ";
+        else st.textContent = "บันทึกคลาวด์ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต";
+      }
     });
   }
 
   function cloudSaveDownload() {
     var inp = getEl("input-cloud-code");
     var st = getEl("online-cloud-status");
-    var code = inp ? inp.value.trim() : "";
-    if (!/^\d{6}$/.test(code)) {
-      if (st) st.textContent = "กรุณากรอกรหัสคลาวด์ 6 หลักให้ครบนะครับ";
+    var code = inp ? inp.value.trim().toUpperCase() : "";
+    if (!/^[A-Z0-9]{6,8}$/.test(code)) {
+      if (st) st.textContent = "กรุณากรอกรหัสคลาวด์ 8 หลัก (หรือรหัสเดิม 6 หลัก) ให้ครบนะครับ";
       return;
     }
     fbGet("cloud_saves/" + code).then(function (data) {
@@ -576,6 +646,10 @@
         return;
       }
       try {
+        if (data.autosave && isSafeCloudJsonField(data.autosave, 80000)) localStorage.setItem("th_life_autosave_v56", data.autosave);
+        if (isSafeCloudJsonField(data.legacy, 50000)) localStorage.setItem("th_life_legacy_v56", data.legacy);
+        if (isSafeCloudJsonField(data.codex, 50000)) localStorage.setItem("th_life_codex_v56", data.codex);
+        if (data.singleKeyPref === "0" || data.singleKeyPref === "1") localStorage.setItem("th_single_key_enabled_v70", data.singleKeyPref);
         if (isSafeCloudJsonField(data.passport, 50000)) localStorage.setItem("th_world_passport_v10", data.passport);
         if (isSafeCloudJsonField(data.relics, 30000)) localStorage.setItem("th_time_relics_v1", data.relics);
         if (isSafeCloudJsonField(data.endings, 30000)) localStorage.setItem("th_unlocked_endings_v1", data.endings);
@@ -583,10 +657,14 @@
         if (isSafeCloudJsonField(data.social5, 30000)) localStorage.setItem("th_social5_progress_v1", data.social5);
         if (isSafeCloudJsonField(data.thailang, 30000)) localStorage.setItem("th_history_thailang_scores_v11_3", data.thailang);
       } catch (e) {}
-      if (st) st.textContent = "ดึงเซฟของ " + (data.alias || "นักเดินทาง") + " จากคลาวด์สำเร็จแล้ว!";
-      announceSR("ดึงข้อมูลเซฟจากคลาวด์สำเร็จแล้ว");
-    }).catch(function () {
-      if (st) st.textContent = "ดึงข้อมูลคลาวด์ไม่สำเร็จ";
+      if (st) st.textContent = "ดึงเซฟครบทั้งหมดของ " + (data.alias || "นักเดินทาง") + " จากคลาวด์สำเร็จแล้ว! (รีเฟรชหน้าเว็บหากต้องการเล่นต่อจากจุดเนื้อเรื่องหลักทันที)";
+      announceSR("ดึงข้อมูลเซฟครบทั้งหมดจากคลาวด์สำเร็จแล้ว");
+    }).catch(function (err) {
+      if (st) {
+        if (err && err.message === "OFFLINE_MODE_ACTIVE") st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนดึงคลาวด์เซฟครับ";
+        else if (err && err.message === "ONLINE_CONSENT_REQUIRED") st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนดึงคลาวด์เซฟครับ";
+        else st.textContent = "ดึงข้อมูลคลาวด์ไม่สำเร็จ";
+      }
     });
   }
 
@@ -691,7 +769,7 @@
   }
 
   // =========================================================================
-  // 24-28. TEACHER CLASSROOM LIVE SUITE (v11.8 Multi-School + Thai & Social)
+  // 24-28. TEACHER CLASSROOM LIVE SUITE (v11.9 Multi-School + Thai & Social)
   // =========================================================================
   var TEACHER_QUIZ_PRESETS = {
     soc_sukhothai: {
@@ -992,7 +1070,7 @@
 
 
   // =========================================================================
-  // PRIVATE & PUBLIC GROUP ROOMS (v11.8 - Stored under duels/GRP_* in Firebase)
+  // PRIVATE & PUBLIC GROUP ROOMS (v11.9 - Stored under duels/GRP_* in Firebase)
   // =========================================================================
   var GROUP_ERA_LABELS = {
     sukhothai: "สมัยสุโขทัย (พ.ศ. 1780-1981)",
@@ -1278,7 +1356,7 @@
 
 
   // =========================================================================
-  // 33-36. DUAL ALERT SYSTEM (ON-OPEN + EXIT GUARD), UNIFIED PORTFOLIO & ALT+S (v11.8)
+  // 33-36. DUAL ALERT SYSTEM (ON-OPEN + EXIT GUARD), UNIFIED PORTFOLIO & ALT+S (v11.9)
   // =========================================================================
   function getUnifiedLearningStats() {
     var s5 = { religion: 0, civics: 0, econ: 0, history: 0, geo: 0 };
@@ -1311,7 +1389,7 @@
     var stuName = (stuInp && stuInp.value.trim()) || getPlayerAlias();
     var nowStr = new Date().toLocaleString("th-TH");
     return [
-      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v11.8)",
+      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v11.9)",
       "ผู้เรียน (รหัส/ชื่อเล่นตามหลัก PDPA): " + stuName,
       "วันที่ออกรายงาน: " + nowStr,
       "ระดับสมรรถนะรวม (OBEC 4 ระดับ): " + stats.obecLevel,
@@ -1569,7 +1647,7 @@
     bindClick("btn-trade-claim", function () { createOrClaimRelicTrade(false); });
     bindClick("btn-daily-streak", claimDailyStreak);
 
-    // Teacher Live Controls (v11.8 Multi-School + Thai & Social)
+    // Teacher Live Controls (v11.9 Multi-School + Thai & Social)
     bindClick("btn-teacher-gen-room", teacherGenerateRoomCode);
     bindClick("btn-teacher-copy-student-guide", teacherCopyStudentGuide);
     bindClick("btn-teacher-load-preset", teacherLoadPresetQuiz);
@@ -1606,9 +1684,32 @@
     });
     bindClick("btn-admin-load-bugs", adminLoadBugInbox);
 
+    bindClick("btn-accept-online-consent", function () {
+      try {
+        localStorage.setItem(ONLINE_CONSENT_KEY, "1");
+        localStorage.setItem(OFFLINE_MODE_KEY, "0");
+      } catch (e) {}
+      syncOnlinePrivacyUI();
+      updateServerStatusAndPresence();
+      announceSR("เปิดใช้งานระบบออนไลน์เรียบร้อยแล้วครับ");
+    });
+
+    function toggleOfflineHandler() {
+      var nextOff = !isOfflineModeActive();
+      try { localStorage.setItem(OFFLINE_MODE_KEY, nextOff ? "1" : "0"); } catch (e) {}
+      syncOnlinePrivacyUI();
+      if (!nextOff && hasOnlineConsent()) updateServerStatusAndPresence();
+      announceSR(nextOff ? "เปิดโหมดออฟไลน์แท้แล้ว ระบบจะไม่ส่งข้อมูลออกนอกเครื่องครับ" : "ปิดโหมดออฟไลน์แท้แล้วครับ");
+    }
+    bindClick("btn-toggle-offline-mode", toggleOfflineHandler);
+    bindClick("btn-hub-toggle-offline", toggleOfflineHandler);
+
+    syncOnlinePrivacyUI();
     initInGameOnlineHooks();
     initUniversalSearch();
-    updateServerStatusAndPresence();
+    if (!isOfflineModeActive() && hasOnlineConsent()) {
+      updateServerStatusAndPresence();
+    }
     initDualAlertAndPortfolio();
   }
 
@@ -1620,7 +1721,7 @@
 
 
   // =========================================================================
-  // UNIVERSAL IN-GAME KNOWLEDGE SEARCH ENGINE (v11.8 - Cross-Archive + Alt+F)
+  // UNIVERSAL IN-GAME KNOWLEDGE SEARCH ENGINE (v11.9 - Cross-Archive + Alt+F)
   // =========================================================================
   var SEARCH_INDEX_SOURCES = [
     { screenId: "screen-literature", headingId: "literature-heading", label: "คลังวรรณคดีและภาษาไทย" },
@@ -1800,7 +1901,7 @@
 
 
   // =========================================================================
-  // v11.8 WCAG 2.2 AA ACCESSIBILITY TOOLS, GREETING & EXPAND/COLLAPSE ALL
+  // v11.9 WCAG 2.2 AA ACCESSIBILITY TOOLS, GREETING & EXPAND/COLLAPSE ALL
   // =========================================================================
   var A11Y_PREF_KEY = "th_history_a11y_prefs_v11_7";
 
@@ -1924,10 +2025,13 @@
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initV117AccessibilityTools); } else { initV117AccessibilityTools(); }
 
   window.ThaiHistoryOnline = {
-    securityHardened: "11.8",
+    securityHardened: "11.9",
     safeCsvCell: safeCsvCell,
     version: CURRENT_APP_VERSION,
     refreshStatus: updateServerStatusAndPresence,
-    incrementStat: incrementCommunityStat
+    incrementStat: incrementCommunityStat,
+    isOffline: isOfflineModeActive,
+    hasConsent: hasOnlineConsent,
+    fbGet: fbGet
   };
 })();

@@ -37,7 +37,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v11.8) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v11.9) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -79,7 +79,7 @@
   }
   </script>
   <style>
-/* THAI HISTORY – LIFE THROUGH TIME (v11.8 Stylesheet) */
+/* THAI HISTORY – LIFE THROUGH TIME (v11.9 Stylesheet) */
     :root {
       --bg: #0f172a;
       --surface: #1e293b;
@@ -651,7 +651,7 @@
       font-weight: 700;
     }
 
-    /* === v11.8 WCAG 2.2 AA Accessibility Tools (Inspired by blind-first web standards) === */
+    /* === v11.9 WCAG 2.2 AA Accessibility Tools (Inspired by blind-first web standards) === */
     :focus-visible { outline: 3px solid #fbbf24 !important; outline-offset: 2px !important; }
     body.a11y-wide-spacing, body.a11y-wide-spacing p, body.a11y-wide-spacing li {
       line-height: 1.95 !important;
@@ -690,7 +690,7 @@
     <header class="card" role="banner">
       <div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 11.8 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 11.9 | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูตั้งค่าและระบบเกม</summary>
@@ -804,6 +804,10 @@
           <p id="online-coop-milestone-line" style="margin:0 0 4px 0;">ภารกิจร่วมมือทั้งเซิร์ฟเวอร์: กำลังโหลด...</p>
           <p id="online-breaking-event-box" style="margin:0; font-weight:700;"></p>
           <p id="online-version-notifier" class="hidden" style="margin:4px 0 0 0; font-weight:700;"></p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-accept-online-consent" type="button" class="btn btn-primary" aria-pressed="false">ยินยอมเปิดใช้งานระบบออนไลน์ (ส่งเฉพาะชื่อเล่นและรหัสเครื่องสุ่ม ไม่เก็บชื่อจริง)</button>
+            <button id="btn-toggle-offline-mode" type="button" class="btn" aria-pressed="false">โหมดออฟไลน์แท้: ปิดอยู่ (แตะเพื่อตัดการเชื่อมต่อออนไลน์ทั้งหมด)</button>
+          </div>
         </div>
             <button id="btn-open-minigames" type="button" class="btn">มินิเกมประวัติศาสตร์ไทย (4 เกมต้นฉบับ)</button>
 
@@ -1155,12 +1159,12 @@
         </div>
 
         <div id="online-panel-cloud" role="tabpanel" aria-labelledby="btn-online-tab-cloud" class="hidden" style="margin-top:14px;">
-          <h3>ย้ายเซฟเกมข้ามเครื่องด้วยรหัส 6 หลัก</h3>
-          <label for="input-cloud-code">รหัสคลาวด์ 6 หลัก:</label>
-          <input id="input-cloud-code" type="text" maxlength="6" placeholder="เช่น 123456" style="padding:8px; max-width:180px;" />
+          <h3>ย้ายเซฟเกมข้ามเครื่องครบทุกโหมดด้วยรหัส 8 หลัก (รองรับรหัสเดิม 6 หลัก)</h3>
+          <label for="input-cloud-code">รหัสคลาวด์ 8 หลัก (หรือ 6 หลักเดิม):</label>
+          <input id="input-cloud-code" type="text" maxlength="8" placeholder="เช่น TH4K8M2P หรือรหัสเดิม 6 หลัก" style="padding:8px; max-width:180px;" />
           <div class="btn-group" style="margin-top:8px;">
-            <button id="btn-cloud-upload" type="button" class="btn btn-primary">บันทึกเซฟขึ้นคลาวด์ (รับรหัส 6 หลัก)</button>
-            <button id="btn-cloud-download" type="button" class="btn">ดึงเซฟจากรหัส 6 หลัก</button>
+            <button id="btn-cloud-upload" type="button" class="btn btn-primary">บันทึกเซฟครบทั้งหมดขึ้นคลาวด์ (รับรหัส 8 หลัก)</button>
+            <button id="btn-cloud-download" type="button" class="btn">ดึงเซฟจากรหัส 8 หลัก (หรือ 6 หลักเดิม)</button>
           </div>
           <p id="online-cloud-status" aria-live="polite" style="font-weight:700;"></p>
 
@@ -1179,6 +1183,7 @@
         </div>
 
         <div class="btn-group" style="margin-top:16px;">
+          <button id="btn-hub-toggle-offline" type="button" class="btn" aria-pressed="false">เปิดโหมดออฟไลน์แท้ (ตัดเน็ตทั้งหมด)</button>
           <button id="btn-close-online-hub" type="button" class="btn">กลับหน้าแรก</button>
         </div>
       </section>
@@ -1256,7 +1261,7 @@
         </div>
       </section>
 
-      <!-- Screen: Thai Language x History Integration (v11.8) -->
+      <!-- Screen: Thai Language x History Integration (v11.9) -->
       <section id="screen-thai-lang" class="card screen hidden" aria-labelledby="thai-lang-heading">
         <h2 id="thai-lang-heading" tabindex="-1">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (ประถม-มัธยม)</h2>
         <p class="muted">เรียนรู้วรรณคดีคู่รัชกาล บทบาทในราชสำนัก คำราชาศัพท์ สำนวนไทย คำยืมข้ามยุค และเสียงสัมผัสฉันทลักษณ์ควบคู่กับประวัติศาสตร์ไทย</p>
@@ -1313,7 +1318,7 @@
         </div>
       </section>
 
-      <!-- Screen: Unified Learning Portfolio & Certificate (v11.8) -->
+      <!-- Screen: Unified Learning Portfolio & Certificate (v11.9) -->
       <section id="screen-portfolio" class="card screen hidden" aria-labelledby="portfolio-heading">
         <h2 id="portfolio-heading" tabindex="-1">สมุดพกและใบรับรองผลการเรียนรู้รวม (ประวัติศาสตร์ สังคม 5 สาระ และภาษาไทย)</h2>
         <p class="muted">รวมคะแนนและความก้าวหน้าของคุณจากทุกโหมดในที่เดียว ประเมินระดับสมรรถนะ 4 ระดับ (OBEC) และคัดลอกหรือดาวน์โหลดส่งครูได้ทันทีโดยไม่เปิดเผยชื่อจริงตามหลัก PDPA</p>
@@ -1487,7 +1492,7 @@
           <p id="mission-result" style="margin-top:10px; font-weight:700;" aria-live="polite"></p>
         </div>
 
-        <!-- 3D Audio Signal Challenge Box -->
+        <!-- Spatial Audio Signal Challenge Box -->
         <div id="audio-challenge-box" class="mission-box hidden" style="border-color: var(--accent);">
           <h3 id="ac-title">ภารกิจจับสัญญาณเสียง 3 มิติ</h3>
           <p id="ac-desc"></p>
@@ -1521,7 +1526,7 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical 3D Grid Map Walk Box (v11.8) -->
+            <!-- Historical Spatial Audio Grid Map Walk Box (v11.9) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
@@ -1542,7 +1547,7 @@
         </div>
 
         
-            <!-- 3D Audio Compass Explorer + Artifact Discovery -->
+            <!-- Spatial Audio Compass Explorer + Artifact Discovery -->
         <div class="compass-box" style="margin-top:14px;">
           <h3>เดินสำรวจทิศทางรอบตัวและค้นหาโบราณวัตถุ (เสียง 3 มิติซ้าย / หน้า / ขวา)</h3>
           <div class="btn-group">
@@ -1563,7 +1568,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v11.8) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v11.9) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -1577,7 +1582,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v11.8) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v11.9) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1711,7 +1716,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v11.8) -->
+            <!-- Live Public API Hub (v11.9) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">ดึงข้อมูลความรู้ สภาพอากาศ และอัตราแลกเปลี่ยนจริงแบบออนไลน์</p>
@@ -1747,7 +1752,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v11.8) -->
+            <!-- Live Chat & Slash Commands Box (v11.9) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1932,7 +1937,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v11.8)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v11.9)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -2365,7 +2370,7 @@
         <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับหน้าแรก</button>
       </section>
 
-      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v11.8) -->
+      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v11.9) -->
       <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
         <div class="toolbar">
           <div>
@@ -2493,7 +2498,7 @@
         </div>
       </section>
 
-      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v11.8) -->
+      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v11.9) -->
       <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
         <div class="toolbar">
           <div>
@@ -2507,7 +2512,7 @@
 
         <div class="scene-box">
           <h3>1. การคุ้มครองข้อมูลส่วนบุคคล (PDPA Compliance)</h3>
-          <p>โหมดเล่นหลักของเกมทำงานในเครื่องของคุณได้แม้ไม่มีอินเทอร์เน็ต และมีระบบออนไลน์เสริมเมื่อต้องการเล่นร่วมกับผู้อื่น ไม่มีการสร้างบัญชีผู้ใช้ ไม่มีการเก็บคุกกี้ติดตามตัว และไม่มีการส่งชื่อจริง คะแนน หรือพฤติกรรมการเล่นไปยังเซิร์ฟเวอร์ภายนอก ข้อมูลความก้าวหน้า บันทึกอัตโนมัติ และประวัติการพิชิตยุคสมัยจะถูกเก็บไว้เฉพาะในหน่วยความจำเครื่องของผู้เล่นเอง (localStorage) ซึ่งสามารถลบออกได้ทุกเมื่อ</p>
+          <p>โหมดเล่นหลักของเกมทำงานในเครื่องของคุณได้ 100% แม้ไม่มีอินเทอร์เน็ต และคุณสามารถกดเปิด 'โหมดออฟไลน์แท้' เพื่อตัดการเชื่อมต่อทั้งหมดได้ทุกเมื่อ สำหรับระบบออนไลน์เสริม (จะทำงานเมื่อคุณกดยินยอมเปิดใช้งานแล้วเท่านั้น) ระบบจะส่งเฉพาะข้อมูลที่คุณเลือกใช้ ได้แก่ ชื่อเล่นที่ตั้งเอง รหัสเครื่องแบบสุ่ม ข้อความในห้องแชทหรือห้องกลุ่ม คะแนนห้องเรียนสด และข้อมูลเซฟเมื่อคุณกดสำรองขึ้นคลาวด์ โดยไม่เก็บชื่อ-นามสกุลจริง เบอร์โทรศัพท์ อีเมล หรือคุกกี้ติดตามตัวข้ามเว็บไซต์ครับ</p>
           <p>หากผู้ดูแลระบบเปิดใช้งานระบบนับยอดผู้เข้าชมและจำนวนคลิกแบบไม่ระบุตัวตน (GoatCounter) ระบบจะนับเฉพาะจำนวนครั้งที่เปิดหน้าเว็บและจำนวนการกดปุ่มสำคัญเพื่อนำมาปรับปรุงเกม โดยไม่มีการฝังคุกกี้ติดตามตัว ไม่เก็บชื่อจริง และไม่ติดตามข้ามเว็บไซต์ตามมาตรฐาน PDPA
           </p>
           <p>สำหรับการใช้งานในห้องเรียน ระบบใบประเมิน OBEC Rubric กำหนดให้ใช้รหัสผู้เรียนแบบไม่ระบุชื่อจริง (เช่น รหัส 01 หรือ กลุ่ม A) แทนชื่อ-นามสกุลจริง เพื่อคุ้มครองความเป็นส่วนตัวของนักเรียนอย่างเคร่งครัด</p>
@@ -2524,8 +2529,8 @@
         </div>
       </section>
 
-      <!-- Screen: Admin & Smart Diagnostics Panel (v11.8) -->
-      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v11.8) -->
+      <!-- Screen: Admin & Smart Diagnostics Panel (v11.9) -->
+      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v11.9) -->
       <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading">
         <div class="toolbar">
           <div>
@@ -2548,7 +2553,7 @@
         </div>
       </section>
 
-      <!-- Screen: Games for All Style Thai History Mini-Games (v11.8) -->
+      <!-- Screen: Games for All Style Thai History Mini-Games (v11.9) -->
       <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading">
         <div class="toolbar">
           <div>
@@ -2625,7 +2630,7 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v11.8)</h2>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v11.9)</h2>
             <p class="muted">ใช้ตรวจสุขภาพเสียง 24 ไฟล์ ตรวจการเชื่อมต่อระบบ ดูบันทึกปัญหา และทดสอบข้ามยุคจากมือถือหรือคอมพิวเตอร์ได้ทันที</p>
           </div>
           <div class="btn-group">
@@ -2636,7 +2641,7 @@
 
         <div class="scene-box">
           <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v11.8...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v11.9...</p>
           <div class="btn-group">
             <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + การเชื่อมต่อ + ความจำเครื่อง)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
@@ -2758,11 +2763,11 @@
     </div>
   </div>
 
-  <script defer src="game_audio.js?v=11.8"></script>
-  <script defer src="game_data.js?v=11.8"></script>
-  <script defer src="game_engine.js?v=11.8"></script>
-  <script defer src="game_online.js?v=11.8"></script>
-  <script defer src="game_social5.js?v=11.8"></script>
-  <script defer src="game_thai_lang.js?v=11.8"></script>
+  <script defer src="game_audio.js?v=11.9"></script>
+  <script defer src="game_data.js?v=11.9"></script>
+  <script defer src="game_engine.js?v=11.9"></script>
+  <script defer src="game_online.js?v=11.9"></script>
+  <script defer src="game_social5.js?v=11.9"></script>
+  <script defer src="game_thai_lang.js?v=11.9"></script>
 </body>
 </html>
