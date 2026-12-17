@@ -6,8 +6,57 @@
 (function () {
   "use strict";
 
+  // =========================================================================
+  // SECURITY HARDENING UTILITIES (v11.8)
+  // =========================================================================
+  var __rateLimitMap = {};
+  function checkRateLimit(actionKey, cooldownMs) {
+    var now = Date.now();
+    var last = __rateLimitMap[actionKey] || 0;
+    if (now - last < cooldownMs) {
+      return Math.ceil((cooldownMs - (now - last)) / 1000);
+    }
+    __rateLimitMap[actionKey] = now;
+    return 0;
+  }
+
+  function hashRoomPasscode(roomCode, pass) {
+    var cleanPass = String(pass || "").trim();
+    if (!cleanPass) return "";
+    var s = "TH_ROOM_v11_8::" + String(roomCode || "").toUpperCase() + "::" + cleanPass;
+    var h1 = 0x811c9dc5;
+    var h2 = 0x9e3779b1;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      h1 ^= c;
+      h1 = Math.imul(h1, 0x01000193);
+      h2 ^= (c + i * 17);
+      h2 = Math.imul(h2, 0x85ebca6b);
+    }
+    return ((h1 >>> 0).toString(16).padStart(8, "0")) + ((h2 >>> 0).toString(16).padStart(8, "0"));
+  }
+
+  function safeCsvCell(val) {
+    var str = String(val === null || val === undefined ? "" : val).replace(/\r?\n/g, " ");
+    if (/^[=+\-@\t\r]/.test(str)) {
+      str = "'" + str;
+    }
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+
+  function isSafeCloudJsonField(val, maxLen) {
+    if (typeof val !== "string" || val.length > (maxLen || 50000)) return false;
+    try {
+      JSON.parse(val);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "11.7";
+  var CURRENT_APP_VERSION = "11.8";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -416,6 +465,8 @@
   }
 
   function sendFreeTableMessage(customText) {
+    var waitSec = checkRateLimit("free_table_chat", 2000);
+    if (waitSec > 0) { announceSR("กรุณารอสักครู่ (" + waitSec + " วินาที) ก่อนส่งข้อความถัดไปครับ"); return; }
     var inp = getEl("input-table-msg");
     var txt = customText || (inp ? cleanText(inp.value, 180) : "");
     if (!txt) return;
@@ -525,12 +576,12 @@
         return;
       }
       try {
-        if (data.passport) localStorage.setItem("th_world_passport_v10", data.passport);
-        if (data.relics) localStorage.setItem("th_time_relics_v1", data.relics);
-        if (data.endings) localStorage.setItem("th_unlocked_endings_v1", data.endings);
-        if (data.guild) localStorage.setItem("th_my_guild_v1", data.guild);
-        if (data.social5) localStorage.setItem("th_social5_progress_v1", data.social5);
-        if (data.thailang) localStorage.setItem("th_history_thailang_scores_v11_3", data.thailang);
+        if (isSafeCloudJsonField(data.passport, 50000)) localStorage.setItem("th_world_passport_v10", data.passport);
+        if (isSafeCloudJsonField(data.relics, 30000)) localStorage.setItem("th_time_relics_v1", data.relics);
+        if (isSafeCloudJsonField(data.endings, 30000)) localStorage.setItem("th_unlocked_endings_v1", data.endings);
+        if (typeof data.guild === "string" && data.guild.length <= 40) localStorage.setItem("th_my_guild_v1", data.guild);
+        if (isSafeCloudJsonField(data.social5, 30000)) localStorage.setItem("th_social5_progress_v1", data.social5);
+        if (isSafeCloudJsonField(data.thailang, 30000)) localStorage.setItem("th_history_thailang_scores_v11_3", data.thailang);
       } catch (e) {}
       if (st) st.textContent = "ดึงเซฟของ " + (data.alias || "นักเดินทาง") + " จากคลาวด์สำเร็จแล้ว!";
       announceSR("ดึงข้อมูลเซฟจากคลาวด์สำเร็จแล้ว");
@@ -640,7 +691,7 @@
   }
 
   // =========================================================================
-  // 24-28. TEACHER CLASSROOM LIVE SUITE (v11.7 Multi-School + Thai & Social)
+  // 24-28. TEACHER CLASSROOM LIVE SUITE (v11.8 Multi-School + Thai & Social)
   // =========================================================================
   var TEACHER_QUIZ_PRESETS = {
     soc_sukhothai: {
@@ -837,7 +888,7 @@
       }
       var lines = ["ชื่อนักเรียน,ห้องเรียน,คะแนน,ผลการตอบ"];
       rows.forEach(function (r) {
-        lines.push('"' + String(r.alias || "").replace(/"/g, '""') + '","' + String(r.roomCode || targetRoom) + '",' + Number(r.score || 0) + ',' + (r.correct ? "ถูก" : "ผิด"));
+        lines.push(safeCsvCell(r.alias || "") + ',' + safeCsvCell(r.roomCode || targetRoom) + ',' + Number(r.score || 0) + ',' + (r.correct ? "ถูก" : "ผิด"));
       });
       var csvText = lines.join("\n");
       var outArea = getEl("teacher-csv-output");
@@ -941,7 +992,7 @@
 
 
   // =========================================================================
-  // PRIVATE & PUBLIC GROUP ROOMS (v11.7 - Stored under duels/GRP_* in Firebase)
+  // PRIVATE & PUBLIC GROUP ROOMS (v11.8 - Stored under duels/GRP_* in Firebase)
   // =========================================================================
   var GROUP_ERA_LABELS = {
     sukhothai: "สมัยสุโขทัย (พ.ศ. 1780-1981)",
@@ -1051,7 +1102,7 @@
       name: roomName,
       era: era,
       privacy: privacy,
-      pass: pass,
+      passHash: hashRoomPasscode(code, pass),
       host: hostName,
       createdAt: Date.now(),
       members: {},
@@ -1088,7 +1139,8 @@
         announceSR(nf);
         return;
       }
-      if (room.pass && room.pass !== typedPass) {
+      var expectedHash = room.passHash || (room.pass ? hashRoomPasscode(room.code, room.pass) : "");
+      if (expectedHash && hashRoomPasscode(room.code, typedPass) !== expectedHash) {
         var wp = "รหัสผ่านห้องไม่ถูกต้อง กรุณากรอกรหัสผ่านที่หัวหน้าห้องตั้งไว้ครับ";
         if (statusEl) statusEl.textContent = wp;
         announceSR(wp);
@@ -1226,7 +1278,7 @@
 
 
   // =========================================================================
-  // 33-36. DUAL ALERT SYSTEM (ON-OPEN + EXIT GUARD), UNIFIED PORTFOLIO & ALT+S (v11.7)
+  // 33-36. DUAL ALERT SYSTEM (ON-OPEN + EXIT GUARD), UNIFIED PORTFOLIO & ALT+S (v11.8)
   // =========================================================================
   function getUnifiedLearningStats() {
     var s5 = { religion: 0, civics: 0, econ: 0, history: 0, geo: 0 };
@@ -1259,7 +1311,7 @@
     var stuName = (stuInp && stuInp.value.trim()) || getPlayerAlias();
     var nowStr = new Date().toLocaleString("th-TH");
     return [
-      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v11.7)",
+      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v11.8)",
       "ผู้เรียน (รหัส/ชื่อเล่นตามหลัก PDPA): " + stuName,
       "วันที่ออกรายงาน: " + nowStr,
       "ระดับสมรรถนะรวม (OBEC 4 ระดับ): " + stats.obecLevel,
@@ -1517,7 +1569,7 @@
     bindClick("btn-trade-claim", function () { createOrClaimRelicTrade(false); });
     bindClick("btn-daily-streak", claimDailyStreak);
 
-    // Teacher Live Controls (v11.7 Multi-School + Thai & Social)
+    // Teacher Live Controls (v11.8 Multi-School + Thai & Social)
     bindClick("btn-teacher-gen-room", teacherGenerateRoomCode);
     bindClick("btn-teacher-copy-student-guide", teacherCopyStudentGuide);
     bindClick("btn-teacher-load-preset", teacherLoadPresetQuiz);
@@ -1568,7 +1620,7 @@
 
 
   // =========================================================================
-  // UNIVERSAL IN-GAME KNOWLEDGE SEARCH ENGINE (v11.7 - Cross-Archive + Alt+F)
+  // UNIVERSAL IN-GAME KNOWLEDGE SEARCH ENGINE (v11.8 - Cross-Archive + Alt+F)
   // =========================================================================
   var SEARCH_INDEX_SOURCES = [
     { screenId: "screen-literature", headingId: "literature-heading", label: "คลังวรรณคดีและภาษาไทย" },
@@ -1748,7 +1800,7 @@
 
 
   // =========================================================================
-  // v11.7 WCAG 2.2 AA ACCESSIBILITY TOOLS, GREETING & EXPAND/COLLAPSE ALL
+  // v11.8 WCAG 2.2 AA ACCESSIBILITY TOOLS, GREETING & EXPAND/COLLAPSE ALL
   // =========================================================================
   var A11Y_PREF_KEY = "th_history_a11y_prefs_v11_7";
 
@@ -1872,6 +1924,8 @@
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initV117AccessibilityTools); } else { initV117AccessibilityTools(); }
 
   window.ThaiHistoryOnline = {
+    securityHardened: "11.8",
+    safeCsvCell: safeCsvCell,
     version: CURRENT_APP_VERSION,
     refreshStatus: updateServerStatusAndPresence,
     incrementStat: incrementCommunityStat

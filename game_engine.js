@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v11.7 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v11.8 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -4389,7 +4389,7 @@
         },
         {
           id: "cambodia", name: "ประเทศกัมพูชา (Cambodia)", region: "เอเชียตะวันออกเฉียงใต้",
-          coords: "ละติจูด 11.75° เหนือ, ลองจิจูด 104.92° ตะวันออก (ทิศตะวันออกเฉียงใต้ติดชายแดนไทย ราว 530 กม.)",
+          coords: "ละติจูด 11.85° เหนือ, ลองจิจูด 104.92° ตะวันออก (ทิศตะวันออกเฉียงใต้ติดชายแดนไทย ราว 530 กม.)",
           religion: "พระพุทธศาสนาเถรวาทและรากฐานศาสนาพราหมณ์-ฮินดูสมัยพระนคร",
           culture: "ปราสาทหินนครวัด นครธม นาฏศิลป์อัปสรา และสถาปัตยกรรมศิลาแลง",
           thaiLink: "แลกเปลี่ยนวัฒนธรรม ภาษา ราชสำนัก และศิลปกรรมในภูมิภาคอุษาคเนย์มายาวนาน พร้อมความสำคัญของการทูตและสันติภาพชายแดน (GBC 2568)",
@@ -6110,22 +6110,58 @@
       }
 
       var ADMIN_PIN_KEY = "th_history_admin_pin_v1";
+      var ADMIN_PIN_HASH_KEY = "th_history_admin_pin_hash_v2";
+      var ADMIN_IDLE_MS = 15 * 60 * 1000;
       var __adminUnlockedSession = false;
-      function getAdminPin() {
+      var __adminLastActiveTs = 0;
+      var __pinFailCount = 0;
+      var __pinLockUntil = 0;
+
+      function hashAdminPin(pinStr) {
+        var s = "TH_HIST_SALT_v11_8::" + String(pinStr || "");
+        var h1 = 0x811c9dc5;
+        var h2 = 0x01000193;
+        for (var i = 0; i < s.length; i++) {
+          var ch = s.charCodeAt(i);
+          h1 ^= ch;
+          h1 = Math.imul(h1, 0x01000193);
+          h2 ^= (ch + i * 31);
+          h2 = Math.imul(h2, 0x85ebca6b);
+        }
+        return ((h1 >>> 0).toString(16).padStart(8, "0")) + ((h2 >>> 0).toString(16).padStart(8, "0"));
+      }
+      var DEFAULT_ADMIN_PIN_HASH = hashAdminPin("2569");
+
+      function getAdminPinHash() {
         try {
-          var p = localStorage.getItem(ADMIN_PIN_KEY);
-          if (p && /^[0-9]{4}$/.test(p)) return p;
+          var storedHash = localStorage.getItem(ADMIN_PIN_HASH_KEY);
+          if (storedHash && /^[0-9a-f]{16}$/.test(storedHash)) return storedHash;
+          var legacy = localStorage.getItem(ADMIN_PIN_KEY);
+          if (legacy && /^[0-9]{4}$/.test(legacy)) {
+            var migrated = hashAdminPin(legacy);
+            localStorage.setItem(ADMIN_PIN_HASH_KEY, migrated);
+            localStorage.removeItem(ADMIN_PIN_KEY);
+            return migrated;
+          }
         } catch (e) {}
-        return "2569";
+        return DEFAULT_ADMIN_PIN_HASH;
+      }
+
+      function isAdminSessionValid() {
+        if (!__adminUnlockedSession) return false;
+        if (__adminLastActiveTs && (Date.now() - __adminLastActiveTs > ADMIN_IDLE_MS)) {
+          __adminUnlockedSession = false;
+          return false;
+        }
+        __adminLastActiveTs = Date.now();
+        return true;
       }
 
       function requestOpenAdmin() {
         closeHeaderDrawer();
         var playEl = document.getElementById("screen-play");
         screenBeforeSub = (playEl && !playEl.classList.contains("hidden")) ? "screen-play" : "screen-start";
-        var bypassUrl = false;
-        try { bypassUrl = (typeof location !== "undefined" && String(location.search || "").indexOf("admin=1") !== -1); } catch (e) {}
-        if (__adminUnlockedSession || bypassUrl) {
+        if (isAdminSessionValid()) {
           openAdminPanel();
           return;
         }
@@ -6137,9 +6173,20 @@
         announce("กรุณาใส่รหัส PIN 4 หลักเพื่อเข้าศูนย์ผู้ดูแลระบบ");
       }
 
-      window.__isAdminUnlocked = function () { return !!__adminUnlockedSession; };
+      window.__isAdminUnlocked = isAdminSessionValid;
+      window.__setAdminPinHash = function (newPin4) {
+        if (!/^[0-9]{4}$/.test(String(newPin4 || ""))) return false;
+        try {
+          localStorage.setItem(ADMIN_PIN_HASH_KEY, hashAdminPin(newPin4));
+          localStorage.removeItem(ADMIN_PIN_KEY);
+          return true;
+        } catch (e) { return false; }
+      };
+
       safeBind("btn-admin-lock", "click", function () {
         __adminUnlockedSession = false;
+        __adminLastActiveTs = 0;
+        try { sessionStorage.removeItem("th_admin_secret_session"); } catch (e) {}
         showScreen("screen-start", "start-heading");
         announce("ล็อกและออกจากโหมดผู้ดูแลระบบเรียบร้อยแล้ว");
       });
@@ -6150,14 +6197,37 @@
       safeBind("btn-pin-submit", "click", function () {
         var inp = document.getElementById("input-admin-pin");
         var err = document.getElementById("admin-pin-error");
+        var now = Date.now();
+        if (__pinLockUntil && now < __pinLockUntil) {
+          var rem = Math.ceil((__pinLockUntil - now) / 1000);
+          var lockMsg = "ใส่รหัสผิดเกินกำหนด ระบบล็อกชั่วคราวอีก " + rem + " วินาทีครับ";
+          if (err) err.textContent = lockMsg;
+          announce(lockMsg);
+          return;
+        }
         var typed = inp ? String(inp.value || "").trim() : "";
-        if (typed === getAdminPin()) {
+        if (/^[0-9]{4}$/.test(typed) && hashAdminPin(typed) === getAdminPinHash()) {
           __adminUnlockedSession = true;
+          __adminLastActiveTs = Date.now();
+          __pinFailCount = 0;
+          __pinLockUntil = 0;
           if (err) err.textContent = "";
+          if (inp) inp.value = "";
           openAdminPanel();
         } else {
-          if (err) err.textContent = "รหัส PIN ไม่ถูกต้องครับ (ค่าเริ่มต้นคือ 2569)";
-          announce("รหัส PIN ไม่ถูกต้องครับ");
+          __pinFailCount++;
+          if (__pinFailCount >= 5) {
+            __pinLockUntil = Date.now() + 60000;
+            __pinFailCount = 0;
+            var msgLock = "ใส่รหัส PIN ผิดครบ 5 ครั้ง ระบบล็อกการเข้าสู่ระบบ 60 วินาทีเพื่อความปลอดภัยครับ";
+            if (err) err.textContent = msgLock;
+            announce(msgLock);
+          } else {
+            var left = 5 - __pinFailCount;
+            var msgFail = "รหัส PIN ไม่ถูกต้องครับ (เหลือโอกาสลองอีก " + left + " ครั้ง)";
+            if (err) err.textContent = msgFail;
+            announce(msgFail);
+          }
         }
       });
       safeBind("btn-admin-back", "click", function () {
@@ -6857,7 +6927,7 @@
         var st = loadLocalStats();
         var code = sanitizeSiteCode(getActiveGoatCounterCode());
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v11.7):",
+          "สถิติการใช้งานบนอุปกรณ์นี้ (v11.8):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
@@ -6984,7 +7054,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "ระบบโหลดเร็ว v11.7 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "ระบบโหลดเร็ว v11.8 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -7080,7 +7150,7 @@
           announce("กรุณาใส่รหัส PIN เป็นตัวเลข 4 หลักเท่านั้นครับ");
           return;
         }
-        try { localStorage.setItem(ADMIN_PIN_KEY, val); } catch (e) {}
+        try { window.__setAdminPinHash(val); } catch (e) {}
         if (inp) inp.value = "";
         if (ops) ops.textContent = "เปลี่ยนรหัส PIN ผู้ดูแลระบบเรียบร้อยแล้ว";
         announce("บันทึกรหัส PIN ใหม่เรียบร้อยแล้ว");
@@ -7970,7 +8040,7 @@
 
     
       // =========================================================================
-      // v11.7 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
+      // v11.8 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
       // Database: https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app
       // =========================================================================
       var FIREBASE_DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -8271,7 +8341,7 @@
 
     
       // =========================================================================
-      // v11.7 BATCH SYSTEMS: SFX-Only, Companion, Time Relics, Multiple Endings, Daily Challenge
+      // v11.8 BATCH SYSTEMS: SFX-Only, Companion, Time Relics, Multiple Endings, Daily Challenge
       // =========================================================================
 
       function syncSfxOnlyBtn() {
