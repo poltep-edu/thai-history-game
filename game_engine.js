@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v11.4 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v11.7 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -4389,7 +4389,7 @@
         },
         {
           id: "cambodia", name: "ประเทศกัมพูชา (Cambodia)", region: "เอเชียตะวันออกเฉียงใต้",
-          coords: "ละติจูด 11.55° เหนือ, ลองจิจูด 104.92° ตะวันออก (ทิศตะวันออกเฉียงใต้ติดชายแดนไทย ราว 530 กม.)",
+          coords: "ละติจูด 11.75° เหนือ, ลองจิจูด 104.92° ตะวันออก (ทิศตะวันออกเฉียงใต้ติดชายแดนไทย ราว 530 กม.)",
           religion: "พระพุทธศาสนาเถรวาทและรากฐานศาสนาพราหมณ์-ฮินดูสมัยพระนคร",
           culture: "ปราสาทหินนครวัด นครธม นาฏศิลป์อัปสรา และสถาปัตยกรรมศิลาแลง",
           thaiLink: "แลกเปลี่ยนวัฒนธรรม ภาษา ราชสำนัก และศิลปกรรมในภูมิภาคอุษาคเนย์มายาวนาน พร้อมความสำคัญของการทูตและสันติภาพชายแดน (GBC 2568)",
@@ -5893,7 +5893,7 @@
           var subScreens = [
             "screen-glossary", "screen-help", "screen-unesco",
             "screen-blind-history", "screen-timeline", "screen-literature", "screen-tech", "screen-buddhism", "screen-society",
-            "screen-feedback", "screen-legacy", "screen-admin", "screen-teacher-mode", "screen-pdpa-license", "screen-admin-pin", "screen-minigames", "screen-social5", "screen-thai-lang", "screen-online-hub"
+            "screen-feedback", "screen-legacy", "screen-admin", "screen-teacher-mode", "screen-pdpa-license", "screen-admin-pin", "screen-minigames", "screen-social5", "screen-thai-lang", "screen-online-hub", "screen-portfolio"
           ];
           for (var i = 0; i < subScreens.length; i++) {
             var el = document.getElementById(subScreens[i]);
@@ -6857,7 +6857,7 @@
         var st = loadLocalStats();
         var code = sanitizeSiteCode(getActiveGoatCounterCode());
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v11.4):",
+          "สถิติการใช้งานบนอุปกรณ์นี้ (v11.7):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
@@ -6984,7 +6984,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "ระบบโหลดเร็ว v11.4 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "ระบบโหลดเร็ว v11.7 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -7970,7 +7970,7 @@
 
     
       // =========================================================================
-      // v11.4 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
+      // v11.7 FIREBASE REAL-TIME CENTRAL SERVER (REST + SSE EventSource)
       // Database: https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app
       // =========================================================================
       var FIREBASE_DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -8271,7 +8271,7 @@
 
     
       // =========================================================================
-      // v11.4 BATCH SYSTEMS: SFX-Only, Companion, Time Relics, Multiple Endings, Daily Challenge
+      // v11.7 BATCH SYSTEMS: SFX-Only, Companion, Time Relics, Multiple Endings, Daily Challenge
       // =========================================================================
 
       function syncSfxOnlyBtn() {

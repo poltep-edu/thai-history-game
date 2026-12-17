@@ -7,7 +7,7 @@
   "use strict";
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "11.4";
+  var CURRENT_APP_VERSION = "11.7";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -496,12 +496,15 @@
       relics: localStorage.getItem("th_time_relics_v1") || "[]",
       endings: localStorage.getItem("th_unlocked_endings_v1") || "[]",
       guild: localStorage.getItem("th_my_guild_v1") || "",
+      social5: localStorage.getItem("th_social5_progress_v1") || "{}",
+      thailang: localStorage.getItem("th_history_thailang_scores_v11_3") || "{}",
       ts: Date.now()
     };
     fbPut("cloud_saves/" + code, payload).then(function () {
       var inp = getEl("input-cloud-code");
       if (inp) inp.value = code;
-      if (st) st.textContent = "บันทึกเซฟขึ้นคลาวด์สำเร็จ! รหัส 6 หลักของคุณคือ: " + code + " (นำไปกรอกบนเครื่องอื่นได้เลย)";
+      try { localStorage.setItem("th_last_cloud_backup_ts", String(Date.now())); } catch (_) {}
+      if (st) st.textContent = "บันทึกเซฟทั้งหมด (เนื้อเรื่อง + สังคม 5 สาระ + ภาษาไทย) ขึ้นคลาวด์สำเร็จ! รหัส 6 หลักคือ: " + code;
       announceSR("บันทึกเซฟขึ้นคลาวด์สำเร็จ รหัสหกหลักคือ " + code.split("").join(" "));
     }).catch(function () {
       if (st) st.textContent = "บันทึกคลาวด์ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต";
@@ -526,6 +529,8 @@
         if (data.relics) localStorage.setItem("th_time_relics_v1", data.relics);
         if (data.endings) localStorage.setItem("th_unlocked_endings_v1", data.endings);
         if (data.guild) localStorage.setItem("th_my_guild_v1", data.guild);
+        if (data.social5) localStorage.setItem("th_social5_progress_v1", data.social5);
+        if (data.thailang) localStorage.setItem("th_history_thailang_scores_v11_3", data.thailang);
       } catch (e) {}
       if (st) st.textContent = "ดึงเซฟของ " + (data.alias || "นักเดินทาง") + " จากคลาวด์สำเร็จแล้ว!";
       announceSR("ดึงข้อมูลเซฟจากคลาวด์สำเร็จแล้ว");
@@ -635,7 +640,7 @@
   }
 
   // =========================================================================
-  // 24-28. TEACHER CLASSROOM LIVE SUITE (v11.4 Multi-School + Thai & Social)
+  // 24-28. TEACHER CLASSROOM LIVE SUITE (v11.7 Multi-School + Thai & Social)
   // =========================================================================
   var TEACHER_QUIZ_PRESETS = {
     soc_sukhothai: {
@@ -936,7 +941,7 @@
 
 
   // =========================================================================
-  // PRIVATE & PUBLIC GROUP ROOMS (v11.4 - Stored under duels/GRP_* in Firebase)
+  // PRIVATE & PUBLIC GROUP ROOMS (v11.7 - Stored under duels/GRP_* in Firebase)
   // =========================================================================
   var GROUP_ERA_LABELS = {
     sukhothai: "สมัยสุโขทัย (พ.ศ. 1780-1981)",
@@ -1219,6 +1224,219 @@
     announceSR("ออกจากห้องกลุ่มเรียบร้อยแล้ว");
   }
 
+
+  // =========================================================================
+  // 33-36. DUAL ALERT SYSTEM (ON-OPEN + EXIT GUARD), UNIFIED PORTFOLIO & ALT+S (v11.7)
+  // =========================================================================
+  function getUnifiedLearningStats() {
+    var s5 = { religion: 0, civics: 0, econ: 0, history: 0, geo: 0 };
+    var tl = { lit: 0, vocab: 0, loan: 0, poem: 0 };
+    var endings = [];
+    try { s5 = Object.assign(s5, JSON.parse(localStorage.getItem("th_social5_progress_v1") || "{}")); } catch (_) {}
+    try { tl = Object.assign(tl, JSON.parse(localStorage.getItem("th_history_thailang_scores_v11_3") || "{}")); } catch (_) {}
+    try { endings = JSON.parse(localStorage.getItem("th_unlocked_endings_v1") || "[]"); } catch (_) {}
+    var s5Total = (Number(s5.religion) || 0) + (Number(s5.civics) || 0) + (Number(s5.econ) || 0) + (Number(s5.history) || 0) + (Number(s5.geo) || 0);
+    var tlTotal = (Number(tl.lit) || 0) + (Number(tl.vocab) || 0) + (Number(tl.loan) || 0) + (Number(tl.poem) || 0);
+    var grandTotal = s5Total + tlTotal + (Array.isArray(endings) ? endings.length * 50 : 0);
+    var obecLevel = grandTotal >= 300 ? "ระดับ 4 (ดีเยี่ยม - ปราชญ์บูรณาการไทยและสังคม)"
+      : grandTotal >= 150 ? "ระดับ 3 (ดี - นักวิเคราะห์ข้ามศาสตร์)"
+      : grandTotal >= 50 ? "ระดับ 2 (พอใช้ - ผู้เรียนกำลังพัฒนา)"
+      : "ระดับ 1 (เริ่มต้น - นักเดินทางหน้าใหม่)";
+    return {
+      s5: s5,
+      tl: tl,
+      s5Total: s5Total,
+      tlTotal: tlTotal,
+      endingsCount: Array.isArray(endings) ? endings.length : 0,
+      grandTotal: grandTotal,
+      obecLevel: obecLevel
+    };
+  }
+
+  function buildPortfolioReportText() {
+    var stats = getUnifiedLearningStats();
+    var stuInp = getEl("input-portfolio-student");
+    var stuName = (stuInp && stuInp.value.trim()) || getPlayerAlias();
+    var nowStr = new Date().toLocaleString("th-TH");
+    return [
+      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v11.7)",
+      "ผู้เรียน (รหัส/ชื่อเล่นตามหลัก PDPA): " + stuName,
+      "วันที่ออกรายงาน: " + nowStr,
+      "ระดับสมรรถนะรวม (OBEC 4 ระดับ): " + stats.obecLevel,
+      "คะแนนรวมทั้งหมด: " + stats.grandTotal + " คะแนน",
+      "",
+      "1. ประวัติศาสตร์เนื้อเรื่องหลัก: พิชิตฉากจบแล้ว " + stats.endingsCount + " ยุค",
+      "2. สังคมศึกษา 5 สาระ (รวม " + stats.s5Total + " คะแนน):",
+      "   - ศาสนา ศีลธรรม จริยธรรม: " + (Number(stats.s5.religion) || 0),
+      "   - หน้าที่พลเมืองและต้านทุจริต: " + (Number(stats.s5.civics) || 0),
+      "   - เศรษฐศาสตร์: " + (Number(stats.s5.econ) || 0),
+      "   - ประวัติศาสตร์ (นักสืบหลักฐาน): " + (Number(stats.s5.history) || 0),
+      "   - ภูมิศาสตร์ 6 ภูมิภาค: " + (Number(stats.s5.geo) || 0),
+      "3. ภาษาไทยคู่ประวัติศาสตร์ (รวม " + stats.tlTotal + " คะแนน):",
+      "   - วรรณคดีคู่ยุคและราชสำนัก: " + (Number(stats.tl.lit) || 0),
+      "   - ราชาศัพท์ ระดับภาษา และสำนวน: " + (Number(stats.tl.vocab) || 0),
+      "   - นักสืบคำไทยแท้และคำยืม: " + (Number(stats.tl.loan) || 0),
+      "   - เสียงสัมผัสและฉันทลักษณ์: " + (Number(stats.tl.poem) || 0)
+    ].join("\n");
+  }
+
+  function renderPortfolioScreen() {
+    var box = getEl("portfolio-summary-box");
+    if (!box) return;
+    var txt = buildPortfolioReportText();
+    box.innerHTML = "<pre style=\"white-space:pre-wrap; font-family:inherit; margin:0;\">" + escapeHtml(txt) + "</pre>";
+  }
+
+  function renderSmartWelcomeBanner() {
+    var banner = getEl("smart-welcome-banner");
+    var txtEl = getEl("smart-welcome-text");
+    if (!banner || !txtEl) return;
+    var stats = getUnifiedLearningStats();
+    var lastBackup = Number(localStorage.getItem("th_last_cloud_backup_ts") || "0");
+    var hoursSinceBackup = lastBackup ? Math.floor((Date.now() - lastBackup) / 3600000) : 999;
+    var needBackupNote = (stats.grandTotal > 0 && hoursSinceBackup >= 24)
+      ? " แนะนำให้กดสำรองข้อมูลขึ้นคลาวด์ 6 หลักไว้กันหายเวลาเปลี่ยนเครื่องหรือล้างแคชครับ"
+      : " พร้อมผจญภัยต่อในยุคประวัติศาสตร์ สังคม 5 สาระ และภาษาไทยได้เลยครับ";
+
+    if (stats.grandTotal > 0) {
+      txtEl.textContent = "ยินดีต้อนรับกลับมา! ตอนนี้คุณมีคะแนนรวม " + stats.grandTotal +
+        " คะแนน (สังคม 5 สาระ " + stats.s5Total + " | ภาษาไทย " + stats.tlTotal +
+        " | ฉากจบ " + stats.endingsCount + " ยุค) ระดับ " + stats.obecLevel + "." + needBackupNote;
+    } else {
+      txtEl.textContent = "ยินดีต้อนรับสู่เกม THAI HISTORY เวอร์ชัน 11.5! ระบบจะบันทึกความก้าวหน้าในเครื่องอัตโนมัติ และคุณสามารถสำรองขึ้นคลาวด์ 6 หลักไว้ย้ายเครื่องได้ทุกเมื่อครับ";
+    }
+    banner.classList.remove("hidden");
+  }
+
+  function announceQuickFullStatus() {
+    var stats = getUnifiedLearningStats();
+    var roomInfo = activeGroupRoom ? (" กำลังอยู่ในห้องกลุ่ม " + activeGroupRoom.name + " รหัส " + activeGroupRoom.code) : " ยังไม่ได้เข้าห้องกลุ่ม";
+    var msg = "สรุปสถานะรวม: คะแนนสังคม 5 สาระ " + stats.s5Total +
+      " คะแนน, ภาษาไทย " + stats.tlTotal +
+      " คะแนน, ฉากจบ " + stats.endingsCount + " ยุค, " + stats.obecLevel + "." + roomInfo;
+    announceSR(msg);
+    var boot = getEl("v8-boot-status");
+    if (boot) boot.textContent = msg;
+  }
+
+  function initDualAlertAndPortfolio() {
+    // 1. On-Open Smart Banner (works 100% on iPhone VoiceOver, Android, and Desktop)
+    renderSmartWelcomeBanner();
+
+    // 2. Desktop Exit Protection (beforeunload) with user toggle
+    var exitChk = getEl("chk-exit-confirm");
+    try {
+      var savedExitPref = localStorage.getItem("th_exit_confirm_v11_5");
+      if (exitChk && savedExitPref !== null) exitChk.checked = savedExitPref === "1";
+    } catch (_) {}
+    if (exitChk && !exitChk.dataset.bound) {
+      exitChk.dataset.bound = "1";
+      exitChk.addEventListener("change", function () {
+        try { localStorage.setItem("th_exit_confirm_v11_5", exitChk.checked ? "1" : "0"); } catch (_) {}
+        announceSR(exitChk.checked ? "เปิดการเตือนก่อนปิดหน้าเว็บแล้ว" : "ปิดการเตือนก่อนปิดหน้าเว็บแล้ว");
+      });
+    }
+    window.addEventListener("beforeunload", function (e) {
+      var chk = getEl("chk-exit-confirm");
+      if (chk && !chk.checked) return;
+      var playSc = getEl("screen-play");
+      var isPlaying = playSc && !playSc.classList.contains("hidden");
+      var inRoom = !!activeGroupRoom;
+      if (isPlaying || inRoom) {
+        e.preventDefault();
+        e.returnValue = "คุณกำลังเล่นเกมหรืออยู่ในห้องกลุ่ม ต้องการออกจากหน้าเว็บจริงหรือไม่?";
+        return e.returnValue;
+      }
+    });
+
+    // 3. Banner buttons
+    bindClick("btn-welcome-dismiss", function () {
+      var b = getEl("smart-welcome-banner");
+      if (b) b.classList.add("hidden");
+      announceSR("ปิดแถบแจ้งเตือนต้อนรับแล้วครับ");
+    });
+    bindClick("btn-welcome-open-portfolio", function () {
+      var btn = getEl("btn-open-portfolio");
+      if (btn) btn.click();
+    });
+    bindClick("btn-welcome-cloud-backup", function () {
+      var hubBtn = getEl("btn-open-online-hub");
+      if (hubBtn) hubBtn.click();
+      switchOnlineTab("online-panel-cloud");
+      announceSR("เปิดแท็บสำรองเซฟขึ้นคลาวด์ 6 หลักแล้วครับ");
+    });
+
+    // 4. Unified Portfolio Screen
+    bindClick("btn-open-portfolio", function () {
+      var screens = document.querySelectorAll(".screen");
+      screens.forEach(function (s) { s.classList.add("hidden"); });
+      var sc = getEl("screen-portfolio");
+      if (sc) sc.classList.remove("hidden");
+      renderPortfolioScreen();
+      var h = getEl("portfolio-heading");
+      if (h) h.focus();
+      announceSR("เปิดสมุดพกและใบรับรองผลการเรียนรู้รวมแล้วครับ");
+    });
+    bindClick("btn-close-portfolio", function () {
+      var screens = document.querySelectorAll(".screen");
+      screens.forEach(function (s) { s.classList.add("hidden"); });
+      var st = getEl("screen-start");
+      if (st) st.classList.remove("hidden");
+      renderSmartWelcomeBanner();
+      var h = getEl("start-heading");
+      if (h) h.focus();
+      announceSR("กลับสู่หน้าแรกแล้วครับ");
+    });
+    bindClick("btn-portfolio-refresh", function () {
+      renderPortfolioScreen();
+      var st = getEl("portfolio-action-status");
+      if (st) { st.classList.remove("hidden"); st.textContent = "อัปเดตคะแนนล่าสุดเรียบร้อยแล้วครับ"; }
+      announceSR("อัปเดตคะแนนในสมุดพกเรียบร้อยแล้ว");
+    });
+    bindClick("btn-portfolio-copy", function () {
+      var txt = buildPortfolioReportText();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(function () {});
+      }
+      var st = getEl("portfolio-action-status");
+      if (st) { st.classList.remove("hidden"); st.textContent = "คัดลอกใบสรุปผลการเรียนรู้รวมเรียบร้อยแล้ว นำไปวางส่งครูได้เลยครับ"; }
+      announceSR("คัดลอกใบสรุปผลการเรียนรู้ส่งครูเรียบร้อยแล้ว");
+    });
+    bindClick("btn-portfolio-download", function () {
+      var txt = buildPortfolioReportText();
+      var st = getEl("portfolio-action-status");
+      try {
+        var blob = new Blob(["\ufeff" + txt], { type: "text/plain;charset=utf-8;" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "thai_history_portfolio.txt";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        if (st) { st.classList.remove("hidden"); st.textContent = "ดาวน์โหลดไฟล์ thai_history_portfolio.txt เรียบร้อยแล้วครับ"; }
+        announceSR("ดาวน์โหลดใบรับรองผลการเรียนรู้เรียบร้อยแล้ว");
+      } catch (_) {
+        if (st) { st.classList.remove("hidden"); st.textContent = "เบราว์เซอร์นี้ไม่รองรับการดาวน์โหลดอัตโนมัติ กรุณากดคัดลอกส่งครูแทนครับ"; }
+      }
+    });
+    bindClick("btn-portfolio-cloud", function () {
+      var hubBtn = getEl("btn-open-online-hub");
+      if (hubBtn) hubBtn.click();
+      switchOnlineTab("online-panel-cloud");
+    });
+
+    // 5. Quick Full-Status Readout (Button + Alt+S)
+    bindClick("btn-quick-status-read", announceQuickFullStatus);
+    document.addEventListener("keydown", function (ev) {
+      if (ev && ev.altKey && (ev.key === "s" || ev.key === "S")) {
+        ev.preventDefault();
+        announceQuickFullStatus();
+      }
+    });
+  }
+
   // =========================================================================
   // INITIALIZATION & TAB ROUTING
   // =========================================================================
@@ -1299,7 +1517,7 @@
     bindClick("btn-trade-claim", function () { createOrClaimRelicTrade(false); });
     bindClick("btn-daily-streak", claimDailyStreak);
 
-    // Teacher Live Controls (v11.4 Multi-School + Thai & Social)
+    // Teacher Live Controls (v11.7 Multi-School + Thai & Social)
     bindClick("btn-teacher-gen-room", teacherGenerateRoomCode);
     bindClick("btn-teacher-copy-student-guide", teacherCopyStudentGuide);
     bindClick("btn-teacher-load-preset", teacherLoadPresetQuiz);
@@ -1337,7 +1555,9 @@
     bindClick("btn-admin-load-bugs", adminLoadBugInbox);
 
     initInGameOnlineHooks();
+    initUniversalSearch();
     updateServerStatusAndPresence();
+    initDualAlertAndPortfolio();
   }
 
   if (document.readyState === "loading") {
@@ -1345,6 +1565,311 @@
   } else {
     initOnlinePlatform();
   }
+
+
+  // =========================================================================
+  // UNIVERSAL IN-GAME KNOWLEDGE SEARCH ENGINE (v11.7 - Cross-Archive + Alt+F)
+  // =========================================================================
+  var SEARCH_INDEX_SOURCES = [
+    { screenId: "screen-literature", headingId: "literature-heading", label: "คลังวรรณคดีและภาษาไทย" },
+    { screenId: "screen-unesco", headingId: "unesco-heading", label: "คลังมรดกโลก UNESCO" },
+    { screenId: "screen-blind-history", headingId: "blind-history-heading", label: "คลังประวัติศาสตร์คนตาบอดและอักษรเบรลล์" },
+    { screenId: "screen-timeline", headingId: "timeline-heading", label: "คลังเส้นเวลาประวัติศาสตร์ไทย" },
+    { screenId: "screen-tech", headingId: "tech-heading", label: "คลังเทคโนโลยีและนวัตกรรมไทย" },
+    { screenId: "screen-buddhism", headingId: "buddhism-heading", label: "คลังพระพุทธศาสนาและพหุวัฒนธรรม" },
+    { screenId: "screen-society", headingId: "society-heading", label: "คลังสังคมและวิถีชีวิตไทย" },
+    { screenId: "screen-governance", headingId: "governance-heading", label: "คลังการปกครองและกฎหมายไทย" },
+    { screenId: "screen-glossary", headingId: "glossary-heading", label: "คลังคำศัพท์ประวัติศาสตร์" }
+  ];
+
+  var SEARCH_CURATED_MODULES = [
+    { keywords: "สังคหวัตถุ 4 ฮาลาล พหุวัฒนธรรม อริยสัจ 4 ศาสนา จริยธรรม ตลาดน้ำอยุธยา", label: "สังคมศึกษา 5 สาระ (ศาสนาและจริยธรรม)", snippet: "ด่านชั่งใจทางจริยธรรม สังคหวัตถุ 4 พหุวัฒนธรรมฮาลาล และอริยสัจ 4", openBtnId: "btn-open-social5", tabBtnId: "btn-s5-tab-religion" },
+    { keywords: "ทางลาด คนพิการ ต้านทุจริต ต้านโกง สิทธิผู้บริโภค หน้าที่พลเมือง กฎหมาย สคบ", label: "สังคมศึกษา 5 สาระ (หน้าที่พลเมืองและต้านโกง)", snippet: "ศาลจำลองและด่านต้านทุจริต ตรวจรับทางลาดคนพิการ และสิทธิผู้บริโภค", openBtnId: "btn-open-social5", tabBtnId: "btn-s5-tab-civics" },
+    { keywords: "เศรษฐศาสตร์ อุปสงค์ อุปทาน ข้าวสาร พริกไทย ผ้าไหม เศรษฐกิจพอเพียง ออมเงิน ตลาด", label: "สังคมศึกษา 5 สาระ (ตลาดเศรษฐศาสตร์จำลอง)", snippet: "ตลาดประวัติศาสตร์จำลองซื้อขายสินค้าตามข่าวและการออมตามหลักเศรษฐกิจพอเพียง", openBtnId: "btn-open-social5", tabBtnId: "btn-s5-tab-econ" },
+    { keywords: "หลักฐานชั้นต้น หลักฐานชั้นรอง ศิลาจารึก พ่อขุนรามคำแหง นักสืบประวัติศาสตร์ วิธีการทางประวัติศาสตร์", label: "สังคมศึกษา 5 สาระ (นักสืบหลักฐานประวัติศาสตร์)", snippet: "ฝึกแยกหลักฐานชั้นต้นและหลักฐานชั้นรองพร้อมเฉลยเหตุผล 5 ข้อ", openBtnId: "btn-open-social5", tabBtnId: "btn-s5-tab-history" },
+    { keywords: "ภูมิศาสตร์ เข็มทิศเสียง 6 ภาค ภาคเหนือ ภาคอีสาน ภาคใต้ PM2.5 ภัยแล้ง น้ำท่วม แผ่นดินไหว มรสุม", label: "สังคมศึกษา 5 สาระ (ภูมิศาสตร์เข็มทิศเสียง 6 ภาค)", snippet: "สำรวจ 6 ภูมิภาคของไทยด้วยเข็มทิศหน้าปัดนาฬิกาและภารกิจรับมือภัยพิบัติ PM2.5 น้ำท่วม ภัยแล้ง", openBtnId: "btn-open-social5", tabBtnId: "btn-s5-tab-geo" },
+    { keywords: "ไตรภูมิพระร่วง พญาลิไท จินดามณี พระนารายณ์ รามเกียรติ์ สุนทรภู่ พระอภัยมณี นิราศภูเขาทอง ลิลิตตะเลงพ่าย ไกลบ้าน วรรณคดี ราชสำนัก", label: "ภาษาไทยคู่ประวัติศาสตร์ (วรรณคดีคู่ยุค)", snippet: "เชื่อมโยงวรรณคดีสำคัญ รัชกาล ผู้แต่ง และบทบาทในราชสำนักตั้งแต่สุโขทัยถึงรัตนโกสินทร์", openBtnId: "btn-open-thai-lang", tabBtnId: "btn-tl-tab-lit" },
+    { keywords: "ราชาศัพท์ เสวย ฉัน บรรทม เสด็จ ทรงพระอักษร ระดับภาษา สำนวน น้ำขึ้นให้รีบตัก ช้างตายทั้งตัวเอาใบบัวปิด", label: "ภาษาไทยคู่ประวัติศาสตร์ (ราชาศัพท์และสำนวน)", snippet: "ฝึกเลือกใช้คำราชาศัพท์ พระสงฆ์ ภาษาทางการ และสำนวนไทยในสถานการณ์จริง", openBtnId: "btn-open-thai-lang", tabBtnId: "btn-tl-tab-vocab" },
+    { keywords: "คำไทยแท้ คำยืม เขมร บาลี สันสกฤต จีน อังกฤษ ก๋วยเตี๋ยว ธรรม เสด็จ คอมพิวเตอร์", label: "ภาษาไทยคู่ประวัติศาสตร์ (นักสืบคำไทยและคำยืม)", snippet: "จำแนกคำไทยแท้และคำยืมจากภาษาเขมร บาลี-สันสกฤต จีน และอังกฤษตามบริบทประวัติศาสตร์", openBtnId: "btn-open-thai-lang", tabBtnId: "btn-tl-tab-loan" },
+    { keywords: "กลอนสุภาพ กลอนแปด กาพย์ยานี 11 โคลงสี่สุภาพ เอกโท สัมผัสสระ ฉันทลักษณ์", label: "ภาษาไทยคู่ประวัติศาสตร์ (เสียงสัมผัสและฉันทลักษณ์)", snippet: "ฝึกฟังเสียงสัมผัสสระในกลอนสุภาพ กาพย์ยานี 11 และหลักเอกโทโคลงสี่สุภาพ", openBtnId: "btn-open-thai-lang", tabBtnId: "btn-tl-tab-poem" },
+    { keywords: "โหมดครู แผนสอน 50 นาที ห้องเรียนสด UDL OBEC Rubric ภาษาไทย สังคมศึกษา", label: "โหมดครูผู้สอน (สังคมศึกษาและภาษาไทย)", snippet: "แผนสอน 50 นาที คลังโจทย์สำเร็จรูป ห้องเรียนสดแยกห้อง และส่งออกคะแนน CSV", openBtnId: "btn-open-teacher-mode", tabBtnId: "" }
+  ];
+
+  function jumpToSearchResult(item) {
+    if (item.openBtnId) {
+      var btn = getEl(item.openBtnId);
+      if (btn) btn.click();
+      if (item.tabBtnId) {
+        setTimeout(function () {
+          var tb = getEl(item.tabBtnId);
+          if (tb) tb.click();
+        }, 50);
+      }
+      announceSR("เปิดหน้า " + item.label + " เรียบร้อยแล้วครับ");
+      return;
+    }
+    if (item.screenId) {
+      var screens = document.querySelectorAll(".screen");
+      screens.forEach(function (s) { s.classList.add("hidden"); });
+      var target = getEl(item.screenId);
+      if (target) target.classList.remove("hidden");
+      var hd = item.headingId ? getEl(item.headingId) : null;
+      if (hd) hd.focus();
+      announceSR("เปิด " + item.label + " เรียบร้อยแล้วครับ");
+    }
+  }
+
+  function runUniversalSearch(queryArg) {
+    var inp = getEl("input-universal-search");
+    var st = getEl("universal-search-status");
+    var ul = getEl("universal-search-results");
+    if (!ul) return;
+    var q = String(queryArg !== undefined ? queryArg : (inp ? inp.value : "") || "").trim();
+    if (inp && queryArg !== undefined) inp.value = q;
+    ul.innerHTML = "";
+    if (!q) {
+      if (st) st.textContent = "กรุณาพิมพ์คำที่ต้องการค้นหา หรือแตะปุ่มคำค้นยอดนิยมด้านบนครับ";
+      announceSR("กรุณาพิมพ์คำค้นหาก่อนนะครับ");
+      return;
+    }
+    var ql = q.toLowerCase();
+    var matches = [];
+
+    // 1. Search curated interactive modules (Social 5, Thai Lang, Teacher)
+    SEARCH_CURATED_MODULES.forEach(function (m) {
+      var hay = (m.keywords + " " + m.label + " " + m.snippet).toLowerCase();
+      if (hay.indexOf(ql) !== -1) {
+        matches.push({
+          label: m.label,
+          snippet: m.snippet,
+          openBtnId: m.openBtnId,
+          tabBtnId: m.tabBtnId
+        });
+      }
+    });
+
+    // 2. Search live DOM across all Knowledge Archive screens
+    SEARCH_INDEX_SOURCES.forEach(function (src) {
+      var sec = getEl(src.screenId);
+      if (!sec) return;
+      var blocks = sec.querySelectorAll("p, li, h3, dt, dd");
+      var foundSnippet = "";
+      for (var i = 0; i < blocks.length; i++) {
+        var txt = (blocks[i].textContent || "").trim();
+        if (txt && txt.toLowerCase().indexOf(ql) !== -1) {
+          foundSnippet = txt.length > 140 ? txt.slice(0, 140) + "..." : txt;
+          break;
+        }
+      }
+      if (foundSnippet) {
+        matches.push({
+          label: src.label,
+          snippet: foundSnippet,
+          screenId: src.screenId,
+          headingId: src.headingId
+        });
+      }
+    });
+
+    if (!matches.length) {
+      if (st) st.textContent = "ไม่พบเนื้อหาที่ตรงกับ '" + q + "' ลองใช้คำสั้นลง เช่น สุโขทัย อยุธยา สุนทรภู่ ราชาศัพท์ หรือ PM2.5 ครับ";
+      announceSR("ไม่พบผลลัพธ์สำหรับคำว่า " + q);
+      return;
+    }
+
+    if (st) st.textContent = "พบ " + matches.length + " รายการที่ตรงกับคำว่า '" + q + "' ครับ";
+    matches.slice(0, 12).forEach(function (m) {
+      var li = document.createElement("li");
+      li.style.marginBottom = "8px";
+      var strong = document.createElement("strong");
+      strong.textContent = m.label + ": ";
+      var sp = document.createElement("span");
+      sp.textContent = m.snippet + " ";
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn";
+      btn.textContent = "เปิดดูหน้านี้ทันที";
+      btn.addEventListener("click", function () { jumpToSearchResult(m); });
+      li.appendChild(strong);
+      li.appendChild(sp);
+      li.appendChild(btn);
+      ul.appendChild(li);
+    });
+    announceSR("พบ " + matches.length + " รายการสำหรับคำว่า " + q + " เลื่อนลงเพื่อเลือกเปิดดูได้ทันทีครับ");
+  }
+
+  function initUniversalSearch() {
+    bindClick("btn-universal-search-go", function () { runUniversalSearch(); });
+    bindClick("btn-universal-search-clear", function () {
+      var inp = getEl("input-universal-search");
+      var st = getEl("universal-search-status");
+      var ul = getEl("universal-search-results");
+      if (inp) { inp.value = ""; inp.focus(); }
+      if (st) st.textContent = "ล้างคำค้นหาแล้วครับ";
+      if (ul) ul.innerHTML = "";
+      announceSR("ล้างคำค้นหาเรียบร้อยแล้ว");
+    });
+    var inp = getEl("input-universal-search");
+    if (inp && !inp.dataset.uSearchBound) {
+      inp.dataset.uSearchBound = "1";
+      inp.addEventListener("keydown", function (ev) {
+        if (ev && ev.key === "Enter") {
+          ev.preventDefault();
+          runUniversalSearch();
+        }
+      });
+    }
+    var chips = document.querySelectorAll(".u-search-chip");
+    chips.forEach(function (ch) {
+      if (!ch.dataset.uChipBound) {
+        ch.dataset.uChipBound = "1";
+        ch.addEventListener("click", function () {
+          runUniversalSearch(ch.getAttribute("data-q") || ch.textContent);
+        });
+      }
+    });
+    document.addEventListener("keydown", function (ev) {
+      if (ev && ev.altKey && (ev.key === "f" || ev.key === "F")) {
+        ev.preventDefault();
+        var det = getEl("details-universal-search");
+        if (det) det.open = true;
+        var stScreen = getEl("screen-start");
+        if (stScreen && stScreen.classList.contains("hidden")) {
+          document.querySelectorAll(".screen").forEach(function (s) { s.classList.add("hidden"); });
+          stScreen.classList.remove("hidden");
+        }
+        var searchInp = getEl("input-universal-search");
+        if (searchInp) searchInp.focus();
+        announceSR("เปิดช่องค้นหาความรู้ในเกมแล้วครับ พิมพ์คำค้นหาได้เลย");
+      }
+    });
+  }
+
+
+
+  // =========================================================================
+  // v11.7 WCAG 2.2 AA ACCESSIBILITY TOOLS, GREETING & EXPAND/COLLAPSE ALL
+  // =========================================================================
+  var A11Y_PREF_KEY = "th_history_a11y_prefs_v11_7";
+
+  function loadA11yPrefs() {
+    try {
+      return JSON.parse(localStorage.getItem(A11Y_PREF_KEY) || "{}") || {};
+    } catch (_) { return {}; }
+  }
+
+  function saveA11yPrefs(prefs) {
+    try { localStorage.setItem(A11Y_PREF_KEY, JSON.stringify(prefs)); } catch (_) {}
+  }
+
+  function applyA11yPrefs(prefs, announceMsg) {
+    var b = document.body;
+    if (!b) return;
+    b.classList.remove("a11y-font-sm", "a11y-font-md", "a11y-font-lg");
+    if (prefs.font === "sm") b.classList.add("a11y-font-sm");
+    else if (prefs.font === "lg") b.classList.add("a11y-font-lg");
+    else b.classList.add("a11y-font-md");
+
+    b.classList.remove("a11y-theme-light", "a11y-theme-hc");
+    var theme = prefs.theme || "dark";
+    if (theme === "auto") {
+      var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+      if (prefersLight) b.classList.add("a11y-theme-light");
+    } else if (theme === "light") {
+      b.classList.add("a11y-theme-light");
+    } else if (theme === "hc") {
+      b.classList.add("a11y-theme-hc");
+    }
+
+    var wide = !!prefs.wideSpacing;
+    b.classList.toggle("a11y-wide-spacing", wide);
+    var lsBtn = getEl("btn-a11y-line-space");
+    if (lsBtn) {
+      lsBtn.setAttribute("aria-pressed", wide ? "true" : "false");
+      lsBtn.classList.toggle("btn-primary", wide);
+    }
+
+    var st = getEl("a11y-tools-status");
+    if (announceMsg) {
+      if (st) st.textContent = announceMsg;
+      announceSR(announceMsg);
+    }
+  }
+
+  function updateThaiGreeting() {
+    var el = getEl("greeting-time-line");
+    if (!el) return;
+    var now = new Date();
+    var h = now.getHours();
+    var greet = "สวัสดีตอนเช้าครับ!";
+    if (h >= 12 && h < 16) greet = "สวัสดีตอนบ่ายครับ!";
+    else if (h >= 16 && h < 20) greet = "สวัสดีตอนเย็นครับ!";
+    else if (h >= 20 || h < 5) greet = "สวัสดีตอนค่ำครับ!";
+    var days = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+    var months = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+    var beYear = now.getFullYear() + 543;
+    el.textContent = greet + " วัน" + days[now.getDay()] + "ที่ " + now.getDate() + " " + months[now.getMonth()] + " พ.ศ. " + beYear;
+  }
+
+  function initV117AccessibilityTools() {
+    updateThaiGreeting();
+    var prefs = loadA11yPrefs();
+    applyA11yPrefs(prefs, "");
+
+    bindClick("btn-a11y-font-sm", function () {
+      prefs.font = "sm"; saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, "ปรับขนาดตัวอักษรเป็นขนาดเล็กแล้วครับ");
+    });
+    bindClick("btn-a11y-font-md", function () {
+      prefs.font = "md"; saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, "ปรับขนาดตัวอักษรเป็นขนาดปกติแล้วครับ");
+    });
+    bindClick("btn-a11y-font-lg", function () {
+      prefs.font = "lg"; saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, "ปรับขนาดตัวอักษรเป็นขนาดใหญ่ขึ้นแล้วครับ");
+    });
+
+    bindClick("btn-a11y-theme-auto", function () {
+      prefs.theme = "auto"; saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, "ตั้งค่าสีตามระบบของเครื่องแล้วครับ");
+    });
+    bindClick("btn-a11y-theme-dark", function () {
+      prefs.theme = "dark"; saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, "เปลี่ยนเป็นโหมดมืดสบายตาแล้วครับ");
+    });
+    bindClick("btn-a11y-theme-light", function () {
+      prefs.theme = "light"; saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, "เปลี่ยนเป็นโหมดสว่างแล้วครับ");
+    });
+    bindClick("btn-a11y-theme-hc", function () {
+      prefs.theme = "hc"; saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, "เปิดโหมดความต่างสีสูง (High Contrast) เรียบร้อยแล้วครับ");
+    });
+
+    bindClick("btn-a11y-line-space", function () {
+      prefs.wideSpacing = !prefs.wideSpacing; saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, prefs.wideSpacing ? "เปิดเพิ่มระยะห่างบรรทัดสำหรับสายตาเลือนรางแล้วครับ" : "ปิดระยะห่างบรรทัดกว้าง กลับสู่ระยะปกติแล้วครับ");
+    });
+
+    bindClick("btn-a11y-reset", function () {
+      prefs = { font: "md", theme: "dark", wideSpacing: false };
+      saveA11yPrefs(prefs);
+      applyA11yPrefs(prefs, "คืนค่าการแสดงผลเริ่มต้นเรียบร้อยแล้วครับ");
+    });
+
+    bindClick("btn-expand-all-sections", function () {
+      var list = document.querySelectorAll("#screen-start details.category-accordion");
+      list.forEach(function (d) { d.open = true; });
+      announceSR("ขยายหมวดทั้งหมดในหน้าแรกจำนวน " + list.length + " หมวดเรียบร้อยแล้วครับ");
+    });
+    bindClick("btn-collapse-all-sections", function () {
+      var list = document.querySelectorAll("#screen-start details.category-accordion");
+      list.forEach(function (d) { d.open = false; });
+      announceSR("ย่อหมวดทั้งหมดในหน้าแรกจำนวน " + list.length + " หมวดให้กระชับเรียบร้อยแล้วครับ");
+    });
+  }
+
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initV117AccessibilityTools); } else { initV117AccessibilityTools(); }
 
   window.ThaiHistoryOnline = {
     version: CURRENT_APP_VERSION,

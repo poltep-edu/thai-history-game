@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://poltep-edu.github.io/thai-history-game/sitemap.xml
