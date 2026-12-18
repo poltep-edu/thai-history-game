@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "12.0";
+  var CURRENT_APP_VERSION = "12.2";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -79,11 +79,16 @@
     return s;
   }
 
-  function announceSR(msg) {
-    var live = getEl("sr-live-region") || getEl("live-status") || getEl("sr-announcer");
+  function announceSR(msg, priority) {
+    if (!msg) return;
+    if (typeof window.announceSR === "function") {
+      window.announceSR(msg, priority);
+      return;
+    }
+    var live = (priority === "assertive" ? getEl("sr-live-assertive") : null) || getEl("sr-live") || getEl("sr-live-region") || getEl("live-status");
     if (live) {
       live.textContent = "";
-      setTimeout(function () { live.textContent = msg; }, 30);
+      setTimeout(function () { live.textContent = String(msg); }, 30);
     }
   }
 
@@ -166,10 +171,22 @@
   function fbGet(path) {
     var blocked = checkOnlineAllowed();
     if (blocked) return blocked;
-    return fetch(FB_BASE + "/" + path + ".json?t=" + Date.now())
+    var opts = {};
+    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+    var timer = null;
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 4000);
+    }
+    return fetch(FB_BASE + "/" + path + ".json?t=" + Date.now(), opts)
       .then(function (r) {
+        if (timer) clearTimeout(timer);
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
+      })
+      .catch(function (err) {
+        if (timer) clearTimeout(timer);
+        throw err;
       });
   }
 
@@ -193,6 +210,20 @@
     var url = FB_BASE + "/" + path + ".json" + (authToken ? ("?auth=" + encodeURIComponent(authToken)) : "");
     return fetch(url, {
       method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function fbPatch(path, data, authToken) {
+    var blocked = checkOnlineAllowed();
+    if (blocked) return blocked;
+    var url = FB_BASE + "/" + path + ".json" + (authToken ? ("?auth=" + encodeURIComponent(authToken)) : "");
+    return fetch(url, {
+      method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data)
     }).then(function (r) {
@@ -618,32 +649,41 @@
   function cloudSaveUpload() {
     var st = getEl("online-cloud-status");
     var code = generateCloudCode8();
-    var payload = {
-      alias: getPlayerAlias(),
-      autosave: localStorage.getItem("th_life_autosave_v56") || "",
-      legacy: localStorage.getItem("th_life_legacy_v56") || "{}",
-      codex: localStorage.getItem("th_life_codex_v56") || "{}",
-      singleKeyPref: localStorage.getItem("th_single_key_enabled_v70") || "0",
-      passport: localStorage.getItem("th_world_passport_v10") || "{}",
-      relics: localStorage.getItem("th_time_relics_v1") || "[]",
-      endings: localStorage.getItem("th_unlocked_endings_v1") || "[]",
-      guild: localStorage.getItem("th_my_guild_v1") || "",
-      social5: localStorage.getItem("th_social5_progress_v1") || "{}",
-      thailang: localStorage.getItem("th_history_thailang_scores_v11_3") || "{}",
-      ts: Date.now()
-    };
+    var payload = (window.ThaiHistorySaveManager && typeof window.ThaiHistorySaveManager.exportBundle === "function")
+      ? window.ThaiHistorySaveManager.exportBundle(getPlayerAlias())
+      : {
+          version: "12.2",
+          alias: getPlayerAlias(),
+          autosave: localStorage.getItem("th_life_autosave_v56") || "",
+          legacy: localStorage.getItem("th_life_legacy_v56") || "{}",
+          codex: localStorage.getItem("th_life_codex_v56") || "{}",
+          npcMemory: localStorage.getItem("th_history_npc_memory_v12") || "{}",
+          singleKeyPref: localStorage.getItem("th_single_key_enabled_v70") || "0",
+          passport: localStorage.getItem("th_world_passport_v10") || "{}",
+          relics: localStorage.getItem("th_time_relics_v1") || "[]",
+          endings: localStorage.getItem("th_unlocked_endings_v1") || "[]",
+          coopStats: localStorage.getItem("th_coop_stats_v12_1") || "{}",
+          guild: localStorage.getItem("th_my_guild_v1") || "",
+          social5: localStorage.getItem("th_social5_progress_v1") || "{}",
+          thailang: localStorage.getItem("th_history_thailang_scores_v11_3") || "{}",
+          ts: Date.now()
+        };
+    var countInfo = payload.moduleCount !== undefined
+      ? (" (" + payload.moduleCount + "/" + payload.totalRegistryCount + " โมดูล รวมความทรงจำ NPC, สังคม 5 สาระ, ภาษาไทย, ภารกิจร่วมมือ และการตั้งค่า)")
+      : "";
     fbPut("cloud_saves/" + code, payload).then(function () {
       var inp = getEl("input-cloud-code");
       if (inp) inp.value = code;
       try { localStorage.setItem("th_last_cloud_backup_ts", String(Date.now())); } catch (_) {}
-      if (st) st.textContent = "บันทึกเซฟครบทั้งหมด (เนื้อเรื่องหลัก + ประวัติชีวิต + สังคม 5 สาระ + ภาษาไทย + การตั้งค่า) สำเร็จ! รหัส 8 หลักคือ: " + code;
-      announceSR("บันทึกเซฟครบทั้งหมดขึ้นคลาวด์สำเร็จ รหัสแปดหลักคือ " + code.split("").join(" "));
+      if (st) st.textContent = "บันทึกเซฟครบทุกโมดูล" + countInfo + " สำเร็จ! รหัส 8 หลักคือ: " + code;
+      announceSR("บันทึกเซฟครบทุกโมดูลขึ้นคลาวด์สำเร็จ รหัสแปดหลักคือ " + code.split("").join(" "));
     }).catch(function (err) {
       if (st) {
         if (err && err.message === "OFFLINE_MODE_ACTIVE") st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนใช้คลาวด์เซฟครับ";
         else if (err && err.message === "ONLINE_CONSENT_REQUIRED") st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนใช้คลาวด์เซฟครับ";
         else st.textContent = "บันทึกคลาวด์ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต";
       }
+      announceSR("บันทึกคลาวด์ไม่สำเร็จ", "assertive");
     });
   }
 
@@ -658,28 +698,37 @@
     fbGet("cloud_saves/" + code).then(function (data) {
       if (!data) {
         if (st) st.textContent = "ไม่พบข้อมูลเซฟสำหรับรหัส " + code;
+        announceSR("ไม่พบข้อมูลเซฟสำหรับรหัสที่กรอก", "assertive");
         return;
       }
-      try {
-        if (data.autosave && isSafeCloudJsonField(data.autosave, 80000)) localStorage.setItem("th_life_autosave_v56", data.autosave);
-        if (isSafeCloudJsonField(data.legacy, 50000)) localStorage.setItem("th_life_legacy_v56", data.legacy);
-        if (isSafeCloudJsonField(data.codex, 50000)) localStorage.setItem("th_life_codex_v56", data.codex);
-        if (data.singleKeyPref === "0" || data.singleKeyPref === "1") localStorage.setItem("th_single_key_enabled_v70", data.singleKeyPref);
-        if (isSafeCloudJsonField(data.passport, 50000)) localStorage.setItem("th_world_passport_v10", data.passport);
-        if (isSafeCloudJsonField(data.relics, 30000)) localStorage.setItem("th_time_relics_v1", data.relics);
-        if (isSafeCloudJsonField(data.endings, 30000)) localStorage.setItem("th_unlocked_endings_v1", data.endings);
-        if (typeof data.guild === "string" && data.guild.length <= 40) localStorage.setItem("th_my_guild_v1", data.guild);
-        if (isSafeCloudJsonField(data.social5, 30000)) localStorage.setItem("th_social5_progress_v1", data.social5);
-        if (isSafeCloudJsonField(data.thailang, 30000)) localStorage.setItem("th_history_thailang_scores_v11_3", data.thailang);
-      } catch (e) {}
-      if (st) st.textContent = "ดึงเซฟครบทั้งหมดของ " + (data.alias || "นักเดินทาง") + " จากคลาวด์สำเร็จแล้ว! (รีเฟรชหน้าเว็บหากต้องการเล่นต่อจากจุดเนื้อเรื่องหลักทันที)";
-      announceSR("ดึงข้อมูลเซฟครบทั้งหมดจากคลาวด์สำเร็จแล้ว");
+      var restoredCount = 0;
+      if (window.ThaiHistorySaveManager && typeof window.ThaiHistorySaveManager.importBundle === "function") {
+        var res = window.ThaiHistorySaveManager.importBundle(data);
+        restoredCount = res && res.restored ? res.restored.length : 0;
+      } else {
+        try {
+          if (data.autosave && isSafeCloudJsonField(data.autosave, 80000)) { localStorage.setItem("th_life_autosave_v56", data.autosave); restoredCount++; }
+          if (isSafeCloudJsonField(data.legacy, 50000)) { localStorage.setItem("th_life_legacy_v56", data.legacy); restoredCount++; }
+          if (isSafeCloudJsonField(data.codex, 50000)) { localStorage.setItem("th_life_codex_v56", data.codex); restoredCount++; }
+          if (data.npcMemory && isSafeCloudJsonField(data.npcMemory, 50000)) { localStorage.setItem("th_history_npc_memory_v12", data.npcMemory); restoredCount++; }
+          if (data.singleKeyPref === "0" || data.singleKeyPref === "1") { localStorage.setItem("th_single_key_enabled_v70", data.singleKeyPref); restoredCount++; }
+          if (isSafeCloudJsonField(data.passport, 50000)) { localStorage.setItem("th_world_passport_v10", data.passport); restoredCount++; }
+          if (isSafeCloudJsonField(data.relics, 30000)) { localStorage.setItem("th_time_relics_v1", data.relics); restoredCount++; }
+          if (isSafeCloudJsonField(data.endings, 30000)) { localStorage.setItem("th_unlocked_endings_v1", data.endings); restoredCount++; }
+          if (typeof data.guild === "string" && data.guild.length <= 40) { localStorage.setItem("th_my_guild_v1", data.guild); restoredCount++; }
+          if (isSafeCloudJsonField(data.social5, 30000)) { localStorage.setItem("th_social5_progress_v1", data.social5); restoredCount++; }
+          if (isSafeCloudJsonField(data.thailang, 30000)) { localStorage.setItem("th_history_thailang_scores_v11_3", data.thailang); restoredCount++; }
+        } catch (e) {}
+      }
+      if (st) st.textContent = "ดึงเซฟของ " + (data.alias || "นักเดินทาง") + " สำเร็จ (กู้คืน " + restoredCount + " โมดูล รวมความทรงจำ NPC และข้อมูลทุกส่วนแล้ว รีเฟรชหน้าเว็บเพื่อโหลดสถานะล่าสุด)";
+      announceSR("ดึงข้อมูลเซฟจากคลาวด์สำเร็จ กู้คืนทั้งหมด " + restoredCount + " โมดูล");
     }).catch(function (err) {
       if (st) {
         if (err && err.message === "OFFLINE_MODE_ACTIVE") st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนดึงคลาวด์เซฟครับ";
         else if (err && err.message === "ONLINE_CONSENT_REQUIRED") st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนดึงคลาวด์เซฟครับ";
         else st.textContent = "ดึงข้อมูลคลาวด์ไม่สำเร็จ";
       }
+      announceSR("ดึงข้อมูลคลาวด์ไม่สำเร็จ", "assertive");
     });
   }
 
@@ -1286,7 +1335,7 @@
 
     if (chatUl) {
       chatUl.innerHTML = "";
-      var msgs = Array.isArray(r.chat) ? r.chat : [];
+      var msgs = getVisibleGroupChatMessages();
       if (!msgs.length) {
         var emptyLi = document.createElement("li");
         emptyLi.textContent = "ยังไม่มีข้อความในห้องนี้ เริ่มทักทายเพื่อนได้เลยครับ";
@@ -1297,8 +1346,16 @@
           li.textContent = c.sender + ": " + c.text;
           chatUl.appendChild(li);
         });
+        if (msgs.length > lastAnnouncedGroupChatCount) {
+          var latest = msgs[msgs.length - 1];
+          if (lastAnnouncedGroupChatCount > 0 && latest && latest.sender !== getPlayerAliasSafe()) {
+            announceSR("ข้อความใหม่ในห้องจาก " + latest.sender + ": " + latest.text);
+          }
+          lastAnnouncedGroupChatCount = msgs.length;
+        }
       }
     }
+    renderCoopState();
   }
 
   function saveGroupRoomRemote(room) {
@@ -1440,14 +1497,36 @@
     });
   }
 
+  function safeFbKey(str) {
+    return String(str || "player").replace(/[.#$\[\]\/]/g, "_").slice(0, 32);
+  }
+
+  var groupChatCursor = -1;
+  var lastAnnouncedGroupChatCount = 0;
+
+  function getBlockedSenders() {
+    try { return JSON.parse(localStorage.getItem("th_blocked_senders_v12") || "[]"); } catch (e) { return []; }
+  }
+  function saveBlockedSenders(list) {
+    try { localStorage.setItem("th_blocked_senders_v12", JSON.stringify(list)); } catch (e) {}
+  }
+
+  function getVisibleGroupChatMessages() {
+    if (!activeGroupRoom) return [];
+    var raw = Array.isArray(activeGroupRoom.chat) ? activeGroupRoom.chat : [];
+    var blocked = getBlockedSenders();
+    return raw.filter(function (c) { return c && blocked.indexOf(c.sender) === -1; });
+  }
+
   function toggleGroupReady() {
     if (!activeGroupRoom) return;
     var myName = getPlayerAliasSafe();
+    var mKey = safeFbKey(myName);
     activeGroupRoom.members = activeGroupRoom.members || {};
-    var cur = activeGroupRoom.members[myName] || { name: myName, isHost: false, ready: false };
+    var cur = activeGroupRoom.members[mKey] || activeGroupRoom.members[myName] || { name: myName, isHost: false, ready: false };
     cur.ready = !cur.ready;
-    activeGroupRoom.members[myName] = cur;
-    saveGroupRoomRemote(activeGroupRoom);
+    activeGroupRoom.members[mKey] = cur;
+    fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code) + "/members/" + mKey, cur).catch(function () {});
     renderActiveGroupRoom();
     announceSR(cur.ready ? "เปลี่ยนสถานะเป็นพร้อมเล่นแล้วครับ" : "ยกเลิกสถานะพร้อมเล่นแล้วครับ");
   }
@@ -1457,13 +1536,483 @@
     var inp = getEl("input-group-chat-msg");
     var txt = customText !== undefined ? customText : (inp ? inp.value.trim() : "");
     if (!txt) return;
+    txt = cleanText(txt, 160);
     if (inp && customText === undefined) inp.value = "";
+    var entry = { sender: getPlayerAliasSafe(), text: txt, ts: Date.now() };
     activeGroupRoom.chat = Array.isArray(activeGroupRoom.chat) ? activeGroupRoom.chat : [];
-    activeGroupRoom.chat.push({ sender: getPlayerAliasSafe(), text: txt, ts: Date.now() });
-    saveGroupRoomRemote(activeGroupRoom);
+    activeGroupRoom.chat.push(entry);
+    groupChatCursor = activeGroupRoom.chat.length - 1;
+    var connSt = getEl("group-chat-conn-status");
+    if (connSt) connSt.textContent = "สถานะแชท: กำลังส่งข้อความ...";
+    fbPost("duels/" + getGroupRoomKey(activeGroupRoom.code) + "/chat_stream", entry)
+      .then(function () {
+        return fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code), { chat: activeGroupRoom.chat.slice(-40), lastActivity: Date.now() });
+      })
+      .then(function () {
+        if (connSt) connSt.textContent = "สถานะแชท: ส่งข้อความสำเร็จ (เชื่อมต่อปกติ)";
+      })
+      .catch(function () {
+        if (connSt) connSt.textContent = "สถานะแชท: บันทึกในเครื่องชั่วคราว (ออฟไลน์หรือยังไม่ได้ยินยอมออนไลน์)";
+      });
     renderActiveGroupRoom();
     announceSR("ส่งข้อความในห้องเรียบร้อยแล้ว");
   }
+
+  // === Inclusive Co-op Engine (Blind & Sighted Equal Shared Mission) ===
+  var COOP_SCENARIOS = {
+    ayutthaya_flood: {
+      title: "ฟื้นฟูชุมชนหลังน้ำท่วมใหญ่สมัยอยุธยา (พ.ศ. 2250)",
+      stages: [
+        {
+          title: "ด่าน 1: จัดสรรเสบียงและพื้นที่พักพิงร่วมกัน",
+          situation: "น้ำเหนือหลากท่วมย่านการค้ารอบเกาะเมือง 3 วันติดต่อกัน เหลือเสบียงกลาง 60 ส่วน และมีชาวบ้านกว่า 200 ครัวเรือนต้องการที่พักพิงและข้อมูลข่าวสาร",
+          evidence: {
+            event: "อุทกภัยและการบริหารจัดการน้ำรอบเกาะเมืองอยุธยา",
+            period: "ช่วงปลายสมัยอยุธยา (ราว พ.ศ. 2250)",
+            sourceType: "หลักฐานชั้นต้นและชั้นรอง (พระราชพงศาวดารกรุงศรีอยุธยา และจดหมายเหตุลาลูแบร์)",
+            author: "กรมศิลปากร และสำนักวรรณกรรมและประวัติศาสตร์",
+            ref: "คลังเอกสารดิจิทัล หอสมุดแห่งชาติ (nlt.go.th)",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: อยุธยามีระบบคลองและเรือนใต้ถุนสูงรับน้ำหลาก | การตีความ: ชุมชนพึ่งพาการสื่อสารผ่านเสียงกลองและเรือสัญจรร่วมกัน"
+          },
+          choices: [
+            { id: "a", label: "ตั้งศูนย์กระจายเสบียงที่วัดบนที่ดอน พร้อมประกาศเสียงกลองและคนเดินข่าวทุกหมู่บ้าน", supplies: -10, morale: 15, community: 15 },
+            { id: "b", label: "เก็บเสบียงไว้เฉพาะท่าเรือหลักและรอจนระดับน้ำลดเอง", supplies: 5, morale: -12, community: -10 },
+            { id: "c", label: "ระดมเรือชาวบ้านทุกกลุ่มช่วยกันลำเลียงทั้งอาหาร ยา และผู้สูงอายุ-ผู้พิการก่อน", supplies: -8, morale: 18, community: 18 }
+          ]
+        },
+        {
+          title: "ด่าน 2: ตรวจสอบข่าวลือและจัดระเบียบการค้าชั่วคราว",
+          situation: "มีข่าวลือว่าพ่อค้ากักตุนข้าวสารจนราคาพุ่งสูง ทีมต้องช่วยกันตรวจสอบข้อเท็จจริงและหาทางออกที่เป็นธรรม",
+          evidence: {
+            event: "ระบบฉางหลวงและการควบคุมราคาข้าวสมัยอยุธยา",
+            period: "สมัยอยุธยาตอนกลางถึงตอนปลาย",
+            sourceType: "หลักฐานชั้นต้น (กฎหมายตราสามดวง หมวดลักษณะเบ็ดเสร็จ)",
+            author: "กรมศิลปากร",
+            ref: "ฐานข้อมูลกฎหมายตราสามดวงและเอกสารโบราณไทย",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: มีระบบคลังฉางหลวงและบทลงโทษการกักตุนในยามขาดแคลน | ข้อถกเถียง: ระดับการบังคับใช้จริงในหัวเมืองชั้นนอกยังมีการศึกษาต่อ"
+          },
+          choices: [
+            { id: "a", label: "ตรวจนับยุ้งฉางจริงร่วมกับตัวแทนชาวบ้านและเปิดตลาดแลกเปลี่ยนราคายุติธรรม", supplies: 12, morale: 14, community: 16 },
+            { id: "b", label: "ประกาศห้ามซื้อขายทุกชนิดทันทีโดยไม่ตรวจข้อมูล", supplies: -5, morale: -10, community: -8 },
+            { id: "c", label: "เจรจาพ่อค้าให้ปล่อยข้าวราคาทุนแลกกับการลดอากรท่าเรือหลังน้ำลด", supplies: 15, morale: 12, community: 14 }
+          ]
+        },
+        {
+          title: "ด่าน 3: วางแผนป้องกันและบันทึกบทเรียนให้คนรุ่นหลัง",
+          situation: "ระดับน้ำเริ่มลดลง ทีมต้องตัดสินใจแนวทางฟื้นฟูระยะยาวและส่งต่อความรู้ให้คนทั้งชุมชนเข้าถึงได้เท่าเทียม",
+          evidence: {
+            event: "ภูมิปัญญาการปรับตัวกับสายน้ำของชุมชนลุ่มแม่น้ำเจ้าพระยา",
+            period: "สมัยอยุธยาถึงรัตนโกสินทร์",
+            sourceType: "หลักฐานชั้นรอง (งานวิจัยประวัติศาสตร์สิ่งแวดล้อมและชุมชน)",
+            author: "สถาบันไทยคดีศึกษา มหาวิทยาลัยธรรมศาสตร์",
+            ref: "คลังความรู้ไทยคดีศึกษา",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: ชุมชนสร้างระบบขุดลอกคลองและเกื้อกูลกันหลังฤดูน้ำหลาก"
+          },
+          choices: [
+            { id: "a", label: "จัดทำแผนขุดลอกคูคลองร่วมกันและถ่ายทอดบทเรียนทั้งแบบบันทึกและคำบอกเล่า", supplies: 10, morale: 16, community: 20 },
+            { id: "b", label: "ซ่อมเฉพาะประตูเมืองชั้นในและปล่อยหมู่บ้านรอบนอกจัดการเอง", supplies: 8, morale: -10, community: -12 }
+          ]
+        }
+      ]
+    },
+    thonburi_trade: {
+      title: "เจรจาการค้าและป้องกันเมืองท่าสมัยธนบุรี (พ.ศ. 2314)",
+      stages: [
+        {
+          title: "ด่าน 1: จัดหาข้าวสารและเปิดเส้นทางสำเภา",
+          situation: "หลังสถาปนากรุงธนบุรี เมืองท่าต้องการทั้งเสบียงอาหารและรายได้จากการค้าสำเภาเพื่อฟื้นฟูบ้านเมืองอย่างเร่งด่วน",
+          evidence: {
+            event: "การฟื้นฟูเศรษฐกิจและการค้าสำเภาสมัยกรุงธนบุรี",
+            period: "พ.ศ. 2310–2325",
+            sourceType: "หลักฐานชั้นต้นและชั้นรอง (พระราชพงศาวดารกรุงธนบุรี และจดหมายเหตุจีน)",
+            author: "กรมศิลปากร",
+            ref: "หอสมุดแห่งชาติ และสารานุกรมไทยสำหรับเยาวชน",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: สมเด็จพระเจ้าตากสินทรงส่งเสริมการค้าสำเภากับจีนและซื้อข้าวแจกจ่ายราษฎร"
+          },
+          choices: [
+            { id: "a", label: "ส่งคณะทูตและพ่อค้าเจรจาซื้อข้าวพร้อมเปิดตลาดแลกเปลี่ยนสินค้าป่า", supplies: 16, morale: 14, community: 14 },
+            { id: "b", label: "เก็บภาษีราษฎรเพิ่มทันทีเพื่อซื้ออาวุธอย่างเดียว", supplies: -10, morale: -15, community: -12 }
+          ]
+        },
+        {
+          title: "ด่าน 2: วางแผนระบบสื่อสารเตือนภัยสองฝั่งแม่น้ำ",
+          situation: "เมืองธนบุรีมีแม่น้ำเจ้าพระยาผ่ากลาง ทีมต้องออกแบบระบบส่งสัญญาณและข่าวสารให้ทุกป้อมและทุกชุมชนรับรู้พร้อมกัน",
+          evidence: {
+            event: "ผังเมืองธนบุรีและป้อมวิไชยประสิทธิ์",
+            period: "พ.ศ. 2310–2325",
+            sourceType: "หลักฐานชั้นต้น (โบราณสถานป้อมวิไชยประสิทธิ์และแผนที่โบราณ)",
+            author: "กรมศิลปากร",
+            ref: "ฐานข้อมูลโบราณสถาน กรมศิลปากร",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: ธนบุรีใช้แม่น้ำเจ้าพระยาเป็นเส้นทางคมนาคมและยุทธศาสตร์หลัก"
+          },
+          choices: [
+            { id: "a", label: "ใช้ทั้งสัญญาณเสียงกลอง-ระฆังและสัญญาณธง-ไฟควบคู่กันเพื่อให้ทุกคนรับรู้ได้ครบ", supplies: -5, morale: 16, community: 18 },
+            { id: "b", label: "ใช้เฉพาะสัญญาณธงบนหอคอยเพียงอย่างเดียว", supplies: 0, morale: -6, community: -8 }
+          ]
+        },
+        {
+          title: "ด่าน 3: สร้างความเชื่อมั่นให้ชาวบ้านหลายชาติพันธุ์",
+          situation: "ย่านกุฎีจีนและชุมชนรอบกรุงธนบุรีมีความหลากหลายทางศาสนาและวัฒนธรรม ทีมต้องร่วมกันวางกติกาอยู่ร่วมกันอย่างสงบ",
+          evidence: {
+            event: "ชุมชนพหุวัฒนธรรมฝั่งธนบุรี (ไทย จีน มอญ โปรตุเกส มุสลิม)",
+            period: "พ.ศ. 2310–2325",
+            sourceType: "หลักฐานชั้นรองและหลักฐานชุมชน (พิพิธภัณฑ์บ้านกุฎีจีนและเอกสารท้องถิ่น)",
+            author: "ศูนย์มานุษยวิทยาสิรินธร (องค์การมหาชน)",
+            ref: "ฐานข้อมูลชุมชนและชาติพันธุ์ ศูนย์มานุษยวิทยาสิรินธร",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: ชุมชนหลากวัฒนธรรมได้รับพระราชทานที่ดินตั้งถิ่นฐานริมแม่น้ำเจ้าพระยา"
+          },
+          choices: [
+            { id: "a", label: "ตั้งสภาตัวแทนทุกชุมชนเพื่อแบ่งปันทรัพยากรและเคารพวัฒนธรรมของกันและกัน", supplies: 10, morale: 18, community: 20 },
+            { id: "b", label: "จำกัดสิทธิการค้าไว้เฉพาะกลุ่มเดียว", supplies: 5, morale: -14, community: -14 }
+          ]
+        }
+      ]
+    },
+    modern_inclusive_2569: {
+      title: "วางแผนสร้างสื่อและชุมชนการเรียนรู้เท่าเทียม พ.ศ. 2569",
+      stages: [
+        {
+          title: "ด่าน 1: ออกแบบห้องเรียนประวัติศาสตร์ที่ทุกคนเข้าถึงได้",
+          situation: "โรงเรียนมีทั้งนักเรียนตาบอด นักเรียนสายตาเลือนราง และนักเรียนตาดี ทีมต้องวางแผนสื่อการสอนสำหรับคาบเรียน 50 นาที",
+          evidence: {
+            event: "การจัดการศึกษาเรียนรวมและมาตรฐานการเข้าถึงสื่อดิจิทัล",
+            period: "พ.ศ. 2550–2569",
+            sourceType: "หลักฐานชั้นต้น (พ.ร.บ.ส่งเสริมและพัฒนาคุณภาพชีวิตคนพิการ พ.ศ. 2550 และมาตรฐาน WCAG 2.2)",
+            author: "กรมส่งเสริมและพัฒนาคุณภาพชีวิตคนพิการ และ W3C",
+            ref: "ราชกิจจานุเบกษา และ w3.org/TR/WCAG22/",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: มาตรฐาน WCAG 2.2 กำหนดให้สื่อดิจิทัลเข้าถึงได้ทั้งทางสายตา แป้นพิมพ์ และโปรแกรมอ่านหน้าจอ"
+          },
+          choices: [
+            { id: "a", label: "สร้างสื่อแบบ Dual Interface ให้ทุกคนใช้ข้อมูลชุดเดียวกันทั้งภาพ ข้อความ และเสียงบรรยาย", supplies: -5, morale: 20, community: 20 },
+            { id: "b", label: "แยกนักเรียนตาบอดไปฟังไฟล์เสียงต่างหากโดยไม่ต้องทำกิจกรรมกลุ่ม", supplies: 5, morale: -15, community: -15 }
+          ]
+        },
+        {
+          title: "ด่าน 2: ตรวจสอบข้อมูลประวัติศาสตร์บนสื่อออนไลน์",
+          situation: "มีโพสต์ไวรัลอ้างเหตุการณ์ประวัติศาสตร์โดยไม่ระบุแหล่งที่มา ทีมต้องช่วยกันตรวจสอบหลักฐานก่อนนำไปใช้สอน",
+          evidence: {
+            event: "หลักวิธีทางประวัติศาสตร์และการรู้เท่าทันสื่อดิจิทัล",
+            period: "พ.ศ. 2569",
+            sourceType: "หลักฐานชั้นรอง (หลักสูตรแกนกลางการศึกษาขั้นพื้นฐาน กลุ่มสาระสังคมศึกษาฯ)",
+            author: "สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน (สพฐ.)",
+            ref: "หลักสูตรแกนกลาง สพฐ.",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: การตรวจสอบหลักฐานชั้นต้นและเทียบเคียงหลายแหล่งเป็นหัวใจของวิธีการทางประวัติศาสตร์"
+          },
+          choices: [
+            { id: "a", label: "ตรวจสอบย้อนกลับกับหอสมุดแห่งชาติและแยกข้อเท็จจริงออกจากการตีความอย่างชัดเจน", supplies: 10, morale: 16, community: 18 },
+            { id: "b", label: "แชร์ต่อทันทีเพราะมียอดถูกใจสูง", supplies: 0, morale: -12, community: -14 }
+          ]
+        },
+        {
+          title: "ด่าน 3: สรุปผลงานและเปิดพื้นที่ให้ทุกคนเป็นผู้นำ",
+          situation: "ถึงเวลาจัดนิทรรศการประวัติศาสตร์ชุมชน ทีมต้องแบ่งบทบาทและจัดระบบนำเสนอให้ทุกคนมีส่วนร่วมเท่าเทียม",
+          evidence: {
+            event: "แนวคิดการออกแบบเพื่อทุกคน (Universal Design for Learning 3.0)",
+            period: "พ.ศ. 2567–2569",
+            sourceType: "หลักฐานชั้นต้น (CAST UDL Guidelines 3.0)",
+            author: "CAST (Center for Applied Special Technology)",
+            ref: "udlguidelines.cast.org",
+            verified: "18 ธันวาคม 2569 | ข้อเท็จจริง: UDL 3.0 เน้นการลดอุปสรรคในการเรียนรู้และเปิดทางเลือกการแสดงออกที่หลากหลาย"
+          },
+          choices: [
+            { id: "a", label: "จัดนิทรรศการที่มีทั้งสื่อสัมผัส อักษรเบรลล์ คิวอาร์เสียงบรรยาย และบอร์ดภาพ พร้อมผลัดกันเป็นวิทยากรทุกคน", supplies: 10, morale: 20, community: 22 },
+            { id: "b", label: "ให้เฉพาะคนตาดีเป็นผู้นำเสนอหน้าเวที", supplies: 0, morale: -16, community: -16 }
+          ]
+        }
+      ]
+    }
+  };
+
+  var COOP_ROLE_LABELS = {
+    analyst: "ผู้วิเคราะห์หลักฐาน",
+    planner: "ผู้วางแผนทรัพยากร",
+    diplomat: "ผู้เจรจาชุมชน",
+    coordinator: "ผู้ประสานงานทีม"
+  };
+
+  function renderCoopState() {
+    var stageBox = getEl("coop-stage-box");
+    var resEl = getEl("coop-resources-display");
+    var stMsg = getEl("coop-status-msg");
+    if (!activeGroupRoom || !activeGroupRoom.coop) {
+      if (stageBox) stageBox.classList.add("hidden");
+      if (resEl) resEl.textContent = "ยังไม่ได้เริ่มภารกิจร่วมมือ กดปุ่ม 'เริ่มภารกิจร่วมมือของห้อง' เพื่อเล่นพร้อมเพื่อนได้เลยครับ";
+      return;
+    }
+    var coop = activeGroupRoom.coop;
+    var sc = COOP_SCENARIOS[coop.scenarioId] || COOP_SCENARIOS.ayutthaya_flood;
+    if (resEl) {
+      resEl.textContent = "ทรัพยากรทีม | เสบียง: " + coop.supplies + " | ขวัญกำลังใจ: " + coop.morale + " | พลังชุมชน: " + coop.community + " | ด่านที่ " + Math.min(coop.stageIdx + 1, sc.stages.length) + "/" + sc.stages.length;
+    }
+    if (coop.completed) {
+      if (stageBox) stageBox.classList.add("hidden");
+      if (stMsg) stMsg.textContent = "ภารกิจร่วมมือ '" + sc.title + "' สำเร็จแล้ว! คะแนนทีมรวม: " + (coop.supplies + coop.morale + coop.community) + " (สมาชิกทุกคนได้รับคะแนนเท่าเทียมกัน)";
+      return;
+    }
+    var stage = sc.stages[coop.stageIdx];
+    if (!stage || !stageBox) return;
+    stageBox.classList.remove("hidden");
+    var tEl = getEl("coop-stage-title");
+    var sitEl = getEl("coop-stage-situation");
+    var evEl = getEl("coop-stage-evidence");
+    var chEl = getEl("coop-choices-container");
+    var vEl = getEl("coop-votes-summary");
+    if (tEl) tEl.textContent = sc.title + " — " + stage.title;
+    if (sitEl) sitEl.textContent = stage.situation;
+    if (evEl && stage.evidence) {
+      var ev = stage.evidence;
+      evEl.innerHTML = "";
+      var lines = [
+        "หลักฐานกำกับ 6 รายการ:",
+        "ชื่อเหตุการณ์: " + ev.event,
+        "ช่วงเวลา: " + ev.period,
+        "ประเภทหลักฐาน: " + ev.sourceType,
+        "ผู้แต่ง/หน่วยงาน: " + ev.author,
+        "แหล่งอ้างอิงตรวจสอบได้: " + ev.ref,
+        "วันที่ตรวจสอบล่าสุดและข้อสังเกต: " + ev.verified
+      ];
+      lines.forEach(function (line, idx) {
+        var p = document.createElement("p");
+        p.style.margin = idx === 0 ? "0 0 4px 0" : "2px 0";
+        if (idx === 0) p.style.fontWeight = "700";
+        p.textContent = line;
+        evEl.appendChild(p);
+      });
+    }
+    if (chEl) {
+      chEl.innerHTML = "";
+      var myKey = safeFbKey(getPlayerAliasSafe());
+      var votes = coop.votes || {};
+      var myVote = votes[myKey] ? votes[myKey].choiceId : "";
+      stage.choices.forEach(function (c, idx) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn" + (myVote === c.id ? " btn-primary" : "");
+        btn.textContent = (idx + 1) + ". " + c.label + (myVote === c.id ? " (คุณเลือกข้อนี้)" : "");
+        btn.setAttribute("aria-pressed", myVote === c.id ? "true" : "false");
+        btn.addEventListener("click", function () { castCoopVote(c.id, c.label); });
+        chEl.appendChild(btn);
+      });
+    }
+    if (vEl) {
+      var votesObj = coop.votes || {};
+      var vKeys = Object.keys(votesObj);
+      if (!vKeys.length) {
+        vEl.textContent = "ยังไม่มีสมาชิกโหวตในด่านนี้ เชิญทุกคนเลือกทางเลือกด้านบนได้เลยครับ";
+      } else {
+        var summary = vKeys.map(function (k) {
+          var v = votesObj[k];
+          return (v.name || k) + " (" + (COOP_ROLE_LABELS[v.role] || "สมาชิก") + ") เลือกข้อ " + String(v.choiceId || "").toUpperCase();
+        }).join(" | ");
+        vEl.textContent = "ผลโหวตปัจจุบัน (" + vKeys.length + " คน): " + summary;
+      }
+    }
+  }
+
+  var isCurrentSpectator = false;
+
+  function joinGroupRoomAsSpectator() {
+    var codeInp = getEl("input-group-room-join-code");
+    var passInp = getEl("input-group-room-join-pass");
+    var rawCode = String((codeInp ? codeInp.value : "") || "").trim().toUpperCase();
+    var typedPass = String((passInp ? passInp.value : "") || "").trim();
+    isCurrentSpectator = true;
+    joinGroupRoomByCode(rawCode, typedPass);
+    if (activeGroupRoom) {
+      var myName = getPlayerAliasSafe();
+      var mKey = safeFbKey(myName);
+      activeGroupRoom.members = activeGroupRoom.members || {};
+      activeGroupRoom.members[mKey] = { name: myName + " (ผู้สังเกตการณ์)", isHost: false, ready: true, spectator: true, joinedAt: Date.now() };
+      fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code) + "/members/" + mKey, activeGroupRoom.members[mKey]).catch(function () {});
+      renderActiveGroupRoom();
+      announceSR("เข้าร่วมห้องในโหมดผู้สังเกตการณ์เรียบร้อยแล้ว คุณสามารถติดตามสถานการณ์ หลักฐาน และแชทได้แบบเรียลไทม์");
+    }
+  }
+
+  function startOfflineAiCoopMission() {
+    if (!activeGroupRoom) {
+      var hostName = getPlayerAliasSafe();
+      activeGroupRoom = {
+        type: "group_room",
+        code: "SOLOAI",
+        name: "ห้องฝึกภารกิจร่วมมือออฟไลน์ (พร้อมเพื่อนร่วมทีมจำลอง)",
+        era: "ayutthaya",
+        privacy: "private",
+        host: hostName,
+        createdAt: Date.now(),
+        members: {},
+        chat: [{ sender: "ระบบภารกิจร่วมมือ", text: "เริ่มโหมดฝึกภารกิจร่วมมือแบบออฟไลน์พร้อมเพื่อนร่วมทีมจำลอง 2 คน (แม่หญิงพิกุล และ นายมั่น)" }]
+      };
+      activeGroupRoom.members[safeFbKey(hostName)] = { name: hostName, isHost: true, ready: true };
+      activeGroupRoom.members.ai_pikul = { name: "แม่หญิงพิกุล (ผู้วางแผนทรัพยากร - ทีมจำลอง)", isHost: false, ready: true };
+      activeGroupRoom.members.ai_man = { name: "นายมั่น (ผู้เจรจาชุมชน - ทีมจำลอง)", isHost: false, ready: true };
+    }
+    isCurrentSpectator = false;
+    var scSel = getEl("select-coop-scenario");
+    var scId = scSel ? scSel.value : "ayutthaya_flood";
+    var sc = COOP_SCENARIOS[scId] || COOP_SCENARIOS.ayutthaya_flood;
+    var firstChoices = sc.stages[0].choices;
+    var aiChoice1 = firstChoices[0] ? firstChoices[0].id : "a";
+    var aiChoice2 = firstChoices[firstChoices.length - 1] ? firstChoices[firstChoices.length - 1].id : aiChoice1;
+    activeGroupRoom.coop = {
+      scenarioId: scId,
+      stageIdx: 0,
+      supplies: 60,
+      morale: 60,
+      community: 60,
+      offlineAi: true,
+      votes: {
+        ai_pikul: { name: "แม่หญิงพิกุล", role: "planner", choiceId: aiChoice1, ts: Date.now() },
+        ai_man: { name: "นายมั่น", role: "diplomat", choiceId: aiChoice2, ts: Date.now() }
+      },
+      completed: false,
+      updatedAt: Date.now()
+    };
+    activeGroupRoom.chat.push({ sender: "แม่หญิงพิกุล", text: "ฉันดูทรัพยากรแล้ว ขอเสนอข้อ " + aiChoice1.toUpperCase() + " เพื่อรักษาความสมดุลเสบียงค่ะ" });
+    activeGroupRoom.chat.push({ sender: "นายมั่น", text: "ส่วนผมขอเสนอข้อ " + aiChoice2.toUpperCase() + " เพื่อให้ชุมชนมีส่วนร่วมมากที่สุด แล้วคุณเห็นว่าอย่างไรครับ" });
+    renderActiveGroupRoom();
+    renderCoopState();
+    var msg = "เริ่มภารกิจร่วมมือออฟไลน์ '" + sc.title + "' กับแม่หญิงพิกุลและนายมั่นแล้ว เชิญเลือกเสียงโหวตของคุณได้เลยครับ";
+    var stMsg = getEl("coop-status-msg");
+    if (stMsg) stMsg.textContent = msg;
+    announceSR(msg, "assertive");
+  }
+
+  function startCoopMission() {
+    if (!activeGroupRoom) return;
+    var scSel = getEl("select-coop-scenario");
+    var scId = scSel ? scSel.value : "ayutthaya_flood";
+    var sc = COOP_SCENARIOS[scId] || COOP_SCENARIOS.ayutthaya_flood;
+    var coop = {
+      scenarioId: scId,
+      stageIdx: 0,
+      supplies: 60,
+      morale: 60,
+      community: 60,
+      votes: {},
+      completed: false,
+      updatedAt: Date.now()
+    };
+    activeGroupRoom.coop = coop;
+    fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code), { coop: coop, lastActivity: Date.now() }).catch(function () {});
+    renderCoopState();
+    var msg = "เริ่มภารกิจร่วมมือ '" + sc.title + "' แล้ว ทุกคนเห็นข้อมูลและร่วมโหวตได้เท่าเทียมกันครับ";
+    var stMsg = getEl("coop-status-msg");
+    if (stMsg) stMsg.textContent = msg;
+    announceSR(msg, "assertive");
+  }
+
+  function castCoopVote(choiceId, choiceLabel) {
+    if (!activeGroupRoom || !activeGroupRoom.coop) return;
+    if (isCurrentSpectator) {
+      announceSR("คุณอยู่ในโหมดผู้สังเกตการณ์ สามารถติดตามผลโหวตและหลักฐานได้โดยไม่เปลี่ยนคะแนนโหวตของทีมครับ");
+      return;
+    }
+    var myName = getPlayerAliasSafe();
+    var myKey = safeFbKey(myName);
+    var roleSel = getEl("select-coop-role");
+    var myRole = roleSel ? roleSel.value : "analyst";
+    activeGroupRoom.coop.votes = activeGroupRoom.coop.votes || {};
+    var voteObj = { name: myName, role: myRole, choiceId: choiceId, ts: Date.now() };
+    activeGroupRoom.coop.votes[myKey] = voteObj;
+    fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code) + "/coop/votes/" + myKey, voteObj).catch(function () {});
+    renderCoopState();
+    announceSR("บันทึกเสียงโหวตของคุณในบทบาท" + (COOP_ROLE_LABELS[myRole] || "สมาชิก") + " สำหรับทางเลือก " + choiceLabel + " เรียบร้อยแล้ว");
+  }
+
+  function resolveCoopStage() {
+    if (!activeGroupRoom || !activeGroupRoom.coop || activeGroupRoom.coop.completed) return;
+    var coop = activeGroupRoom.coop;
+    var sc = COOP_SCENARIOS[coop.scenarioId] || COOP_SCENARIOS.ayutthaya_flood;
+    var stage = sc.stages[coop.stageIdx];
+    if (!stage) return;
+    var votes = coop.votes || {};
+    var counts = {};
+    Object.keys(votes).forEach(function (k) {
+      var cid = votes[k] && votes[k].choiceId;
+      if (cid) counts[cid] = (counts[cid] || 0) + 1;
+    });
+    var bestChoice = stage.choices[0];
+    var bestCount = -1;
+    stage.choices.forEach(function (c) {
+      var ct = counts[c.id] || 0;
+      if (ct > bestCount) { bestCount = ct; bestChoice = c; }
+    });
+    coop.supplies = Math.max(0, Math.min(100, (coop.supplies || 60) + (bestChoice.supplies || 0)));
+    coop.morale = Math.max(0, Math.min(100, (coop.morale || 60) + (bestChoice.morale || 0)));
+    coop.community = Math.max(0, Math.min(100, (coop.community || 60) + (bestChoice.community || 0)));
+    coop.stageIdx = (coop.stageIdx || 0) + 1;
+    coop.votes = {};
+    coop.updatedAt = Date.now();
+    if (coop.stageIdx >= sc.stages.length) {
+      coop.completed = true;
+      try {
+        var prevStats = JSON.parse(localStorage.getItem("th_coop_stats_v12_1") || "{}");
+        prevStats.completedCount = (prevStats.completedCount || 0) + 1;
+        prevStats.lastScenario = coop.scenarioId;
+        prevStats.lastScore = coop.supplies + coop.morale + coop.community;
+        prevStats.updatedAt = Date.now();
+        localStorage.setItem("th_coop_stats_v12_1", JSON.stringify(prevStats));
+      } catch (e) {}
+    }
+    fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code), { coop: coop, lastActivity: Date.now() }).catch(function () {});
+    renderCoopState();
+    var msg = coop.completed
+      ? ("สรุปมติทีมเลือก: " + bestChoice.label + " — ผ่านภารกิจร่วมมือครบทุกด่านแล้ว! คะแนนทีมรวม " + (coop.supplies + coop.morale + coop.community))
+      : ("สรุปมติทีมเลือก: " + bestChoice.label + " — เดินหน้าเข้าสู่ด่านที่ " + (coop.stageIdx + 1) + " แล้วครับ");
+    var stMsg = getEl("coop-status-msg");
+    if (stMsg) stMsg.textContent = msg;
+    announceSR(msg, "assertive");
+  }
+
+  function syncCoopFromServer() {
+    if (!activeGroupRoom || !activeGroupRoom.code) return;
+    fbGet("duels/" + getGroupRoomKey(activeGroupRoom.code)).then(function (remote) {
+      if (remote && remote.type === "group_room") {
+        activeGroupRoom = remote;
+        renderActiveGroupRoom();
+        renderCoopState();
+        announceSR("อัปเดตสถานะห้องและภารกิจร่วมมือล่าสุดจากเซิร์ฟเวอร์เรียบร้อยแล้ว");
+      }
+    }).catch(function () {
+      renderCoopState();
+      announceSR("แสดงสถานะภารกิจร่วมมือล่าสุดในเครื่องแล้ว");
+    });
+  }
+
+  // === Wire GamesForAllAdapter Callbacks to real Firebase Room Sync ===
+  window.onGames4AllJoinRoom = function (roomCode, playerInfo) {
+    if (!roomCode) return { roomSeed: "local-room-seed", synced: false };
+    var cleanCode = String(roomCode).trim().toUpperCase();
+    var mKey = safeFbKey((playerInfo && playerInfo.name) || getPlayerAliasSafe());
+    fbPatch("duels/GRP_" + cleanCode + "/members/" + mKey, {
+      name: (playerInfo && playerInfo.name) || getPlayerAliasSafe(),
+      role: (playerInfo && playerInfo.role) || "ผู้สำรวจ",
+      joinedAt: Date.now(),
+      ready: true
+    }).catch(function () {});
+    return { roomSeed: "FB_" + cleanCode, synced: true };
+  };
+  window.onGames4AllRoomEvent = function (roomCode, eventPayload) {
+    if (!roomCode || !eventPayload) return;
+    var cleanCode = String(roomCode).trim().toUpperCase();
+    fbPost("duels/GRP_" + cleanCode + "/events", Object.assign({ ts: Date.now(), sender: getPlayerAliasSafe() }, eventPayload)).catch(function () {});
+  };
+  window.onGames4AllSendChat = function (chatPayload) {
+    if (activeGroupRoom && chatPayload && chatPayload.text) {
+      sendGroupChat(chatPayload.text);
+      return true;
+    }
+    return false;
+  };
+  window.onGames4AllSaveCloud = function () {
+    cloudSaveUpload();
+    return true;
+  };
+  window.onGames4AllLoadCloud = function () {
+    cloudSaveDownload();
+    return true;
+  };
 
   function rollGroupDice() {
     if (!activeGroupRoom) return;
@@ -1775,6 +2324,79 @@
     bindClick("btn-group-send-chat", function () { sendGroupChat(); });
     bindClick("btn-group-roll-dice", rollGroupDice);
     bindClick("btn-group-leave", leaveGroupRoom);
+    bindClick("btn-group-join-spectator", joinGroupRoomAsSpectator);
+    bindClick("btn-coop-start", startCoopMission);
+    bindClick("btn-coop-start-solo-ai", startOfflineAiCoopMission);
+    bindClick("btn-coop-sync", syncCoopFromServer);
+    bindClick("btn-coop-resolve-stage", resolveCoopStage);
+    bindClick("btn-coop-read-status", function () {
+      var resEl = getEl("coop-resources-display");
+      var vEl = getEl("coop-votes-summary");
+      var msg = (resEl ? resEl.textContent : "") + (vEl && vEl.textContent ? (" | " + vEl.textContent) : "");
+      announceSR(msg || "ยังไม่ได้เริ่มภารกิจร่วมมือครับ");
+    });
+    bindClick("btn-group-chat-read-latest", function () {
+      var msgs = getVisibleGroupChatMessages();
+      if (!msgs.length) { announceSR("ยังไม่มีข้อความในห้องนี้ครับ"); return; }
+      groupChatCursor = msgs.length - 1;
+      var m = msgs[groupChatCursor];
+      announceSR("ข้อความล่าสุดจาก " + m.sender + ": " + m.text);
+    });
+    bindClick("btn-group-chat-prev", function () {
+      var msgs = getVisibleGroupChatMessages();
+      if (!msgs.length) { announceSR("ยังไม่มีข้อความในห้องนี้ครับ"); return; }
+      if (groupChatCursor <= 0 || groupChatCursor >= msgs.length) groupChatCursor = msgs.length - 1;
+      else groupChatCursor--;
+      var m = msgs[groupChatCursor];
+      announceSR("ข้อความที่ " + (groupChatCursor + 1) + " จาก " + msgs.length + " โดย " + m.sender + ": " + m.text);
+    });
+    bindClick("btn-group-chat-next", function () {
+      var msgs = getVisibleGroupChatMessages();
+      if (!msgs.length) { announceSR("ยังไม่มีข้อความในห้องนี้ครับ"); return; }
+      if (groupChatCursor < 0 || groupChatCursor >= msgs.length - 1) groupChatCursor = 0;
+      else groupChatCursor++;
+      var m = msgs[groupChatCursor];
+      announceSR("ข้อความที่ " + (groupChatCursor + 1) + " จาก " + msgs.length + " โดย " + m.sender + ": " + m.text);
+    });
+    bindClick("btn-group-block-user", function () {
+      var inp = getEl("input-group-block-name");
+      var st = getEl("group-safety-status");
+      var target = inp ? inp.value.trim() : "";
+      if (!target) { if (st) st.textContent = "กรุณาระบุชื่อเล่นผู้ส่งที่ต้องการซ่อนข้อความครับ"; return; }
+      var list = getBlockedSenders();
+      if (list.indexOf(target) === -1) list.push(target);
+      saveBlockedSenders(list);
+      if (inp) inp.value = "";
+      renderActiveGroupRoom();
+      var msg = "ซ่อนข้อความจาก " + target + " บนเครื่องของคุณเรียบร้อยแล้ว";
+      if (st) st.textContent = msg;
+      announceSR(msg);
+    });
+    bindClick("btn-group-unblock-all", function () {
+      saveBlockedSenders([]);
+      renderActiveGroupRoom();
+      var st = getEl("group-safety-status");
+      if (st) st.textContent = "ยกเลิกการซ่อนข้อความทั้งหมดเรียบร้อยแล้ว";
+      announceSR("ยกเลิกการซ่อนข้อความทั้งหมดเรียบร้อยแล้ว");
+    });
+    bindClick("btn-group-report-chat", function () {
+      var msgs = getVisibleGroupChatMessages();
+      var st = getEl("group-safety-status");
+      if (!msgs.length || !activeGroupRoom) { if (st) st.textContent = "ไม่มีข้อความให้รายงานครับ"; return; }
+      var latest = msgs[msgs.length - 1];
+      fbPost("moderation_reports", {
+        roomCode: activeGroupRoom.code,
+        reportedSender: latest.sender,
+        reportedText: cleanText(latest.text, 160),
+        reporter: getPlayerAliasSafe(),
+        ts: Date.now()
+      }).then(function () {
+        if (st) st.textContent = "ส่งรายงานข้อความไม่เหมาะสมให้ผู้ดูแลระบบตรวจสอบเรียบร้อยแล้วครับ";
+        announceSR("ส่งรายงานข้อความไม่เหมาะสมเรียบร้อยแล้ว");
+      }).catch(function () {
+        if (st) st.textContent = "ไม่สามารถส่งรายงานได้ในโหมดออฟไลน์ กรุณาใช้ปุ่มซ่อนข้อความบนเครื่องแทนครับ";
+      });
+    });
     bindClick("btn-online-tab-social", function () { switchOnlineTab("online-panel-social"); });
     bindClick("btn-online-tab-cloud", function () { switchOnlineTab("online-panel-cloud"); });
 

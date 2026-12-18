@@ -36,8 +36,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v12.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <title>THAI HISTORY – LIFE THROUGH TIME (v12.2) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -681,6 +681,103 @@
     }
     body.a11y-theme-hc .btn { background: #000000 !important; color: #fde047 !important; border: 2px solid #fde047 !important; }
     body.a11y-theme-hc .btn-primary { background: #fde047 !important; color: #000000 !important; border: 2px solid #ffffff !important; font-weight: 800 !important; }
+
+/* === v12.2 Dual-Interface Visual + Text/Audio Map, Inclusive Co-op & Evidence Metadata === */
+.dual-map-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(48px, 1fr));
+  gap: 6px;
+  max-width: 340px;
+  margin: 10px 0;
+}
+.dual-map-cell {
+  min-height: 52px;
+  padding: 4px;
+  border: 2px solid var(--border, #4a5568);
+  border-radius: 8px;
+  background: var(--card-bg, #1a202c);
+  color: var(--text, #f7fafc);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.dual-map-cell:focus-visible {
+  outline: 3px solid var(--accent, #f6e05e);
+  outline-offset: 2px;
+}
+.dual-map-cell.is-player {
+  border-color: var(--accent, #f6e05e);
+  box-shadow: inset 0 0 0 2px var(--accent, #f6e05e);
+  background: rgba(246, 224, 94, 0.18);
+}
+.dual-map-cell.is-landmark {
+  border-color: var(--ok, #48bb78);
+  background: rgba(72, 187, 120, 0.16);
+}
+.coop-panel {
+  margin-top: 14px;
+  padding: 12px;
+  border: 2px solid var(--accent, #f6e05e);
+  border-radius: 10px;
+}
+.coop-resource-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+  font-weight: 700;
+}
+.evidence-meta-card {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--accent, #f6e05e);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.92rem;
+}
+  
+    /* === v12.2 Stability, Simple Menu, Mobile Quick Pad & Accessible Dialog === */
+    body.th-simple-menu .th-advanced-menu-item { display: none !important; }
+    .th-quick-pad {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+      margin: 14px auto 6px; padding: 10px 12px;
+      border-radius: 14px; border: 1px solid var(--border, #444);
+      background: var(--card, rgba(20, 24, 34, 0.92));
+    }
+    .th-quick-pad .btn { min-height: 44px; font-size: 0.95rem; }
+    .th-modal-backdrop {
+      position: fixed; inset: 0; z-index: 9999;
+      background: rgba(0, 0, 0, 0.78);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .th-modal-backdrop.hidden { display: none !important; }
+    .th-modal-card {
+      width: 100%; max-width: 480px; padding: 20px; border-radius: 16px;
+      background: var(--card, #141824); color: var(--text, #f5f5f5);
+      border: 2px solid var(--accent, #d4a017);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.55);
+    }
+    .th-modal-card input[type="text"] {
+      width: 100%; min-height: 44px; padding: 10px 12px; margin: 10px 0 14px;
+      border-radius: 10px; border: 2px solid var(--accent, #d4a017);
+      background: var(--bg, #0b0e14); color: var(--text, #ffffff);
+      font-size: 1rem; box-sizing: border-box;
+    }
+    .th-voice-card {
+      border: 2px solid var(--accent, #d4a017);
+      border-radius: 12px; padding: 12px 14px; margin: 10px 0 14px;
+      background: rgba(212, 160, 23, 0.08);
+    }
+    .th-voice-card .btn[aria-pressed="true"] {
+      outline: 3px solid var(--accent, #d4a017);
+      font-weight: 700;
+    }
+
   </style>
 </head>
 <body>
@@ -760,9 +857,21 @@
         <div class="scene-box">
           <p id="greeting-time-line" style="font-weight:700; margin:0 0 6px 0;">สวัสดีครับ! ยินดีต้อนรับสู่เกมประวัติศาสตร์ไทย</p>
           <p style="margin:0;">เล่นได้ทั้งคนตาบอดและคนตาดี บน iPhone, Android และคอมพิวเตอร์ มีเสียงไทยคลอ บันทึกอัตโนมัติ ไม่ต้องล็อกอิน</p>
-          <div class="btn-group" style="margin-top:8px;" role="group" aria-label="ขยายหรือย่อหมวดทั้งหมดในหน้าแรก">
-            <button id="btn-expand-all-sections" type="button" class="btn">ขยายทุกหมวดในหน้านี้</button>
-            <button id="btn-collapse-all-sections" type="button" class="btn">ย่อทุกหมวดให้กระชับ</button>
+          <div class="btn-group" style="margin-top:8px;" role="group" aria-label="ทางลัดพอร์ทัลและการจัดหน้าแรกให้กระชับ">
+            <a id="link-games4all-portal" href="https://tabgroup.tab.or.th/games4all/" class="btn" aria-label="กลับหน้าหลักพอร์ทัล Games for All ของสมาคมคนตาบอดแห่งประเทศไทย">กลับหน้าหลัก Games for All</a>
+            <button id="btn-toggle-compact-portal" type="button" class="btn btn-primary" aria-pressed="true">โหมดเมนูเข้าใจง่าย: เปิดอยู่ (กดเพื่อแสดงเมนูครบทุกหมวด)</button>
+            <button id="btn-expand-all-sections" type="button" class="th-advanced-menu-item btn">ขยายทุกหมวดในหน้านี้</button>
+            <button id="btn-collapse-all-sections" type="button" class="th-advanced-menu-item btn">ย่อทุกหมวดให้กระชับ</button>
+          </div>
+        </div>
+
+        
+        <div id="voice-mode-card" class="th-voice-card" role="region" aria-labelledby="voice-mode-heading">
+          <h3 id="voice-mode-heading" style="margin:0 0 6px 0;">เลือกโหมดเสียงก่อนเริ่มเล่น</h3>
+          <p id="voice-mode-desc" class="muted" style="margin:0 0 8px 0;">เลือกให้ตรงกับการใช้งานของคุณ เพื่อไม่ให้เสียงพูดตีกัน (ระบบจำค่าไว้ให้ครั้งต่อไป)</p>
+          <div class="btn-group" role="group" aria-label="เลือกโหมดเสียงพูด">
+            <button id="btn-voice-mode-sr" type="button" class="btn btn-primary" aria-pressed="true">ใช้โปรแกรมอ่านหน้าจอ (VoiceOver / NVDA / TalkBack)</button>
+            <button id="btn-voice-mode-tts" type="button" class="btn" aria-pressed="false">ใช้เสียงพูดของเบราว์เซอร์ (สำหรับผู้ไม่เปิดโปรแกรมอ่านหน้าจอ)</button>
           </div>
         </div>
 
@@ -791,14 +900,14 @@
           <h3>เริ่มเล่นเลย</h3>
           <div class="btn-group">
             <button id="btn-quick-play" type="button" class="btn btn-primary">เริ่มเล่นทันที</button>
-            <button id="btn-random-destiny" type="button" class="btn">สุ่มชะตาชีวิต</button>
+            <button id="btn-random-destiny" type="button" class="th-advanced-menu-item btn">สุ่มชะตาชีวิต</button>
         <button id="btn-daily-challenge" type="button" class="btn btn-primary">ภารกิจท้าทายประจำวัน (เล่นสั้น 1 นาที)</button>
         <button id="btn-open-online-hub" type="button" class="btn btn-primary">ศูนย์กลางออนไลน์และห้องเล่นกลุ่ม (สร้างห้องเลือกยุคเอง, แข่งสด, โต๊ะเสรี, คลาวด์เซฟ)</button>
-        <button id="btn-open-social5" type="button" class="btn btn-primary">ภารกิจบูรณาการสังคมศึกษา 5 สาระ (ศาสนา พลเมือง เศรษฐศาสตร์ ประวัติศาสตร์ ภูมิศาสตร์)</button>
-        <button id="btn-open-thai-lang" type="button" class="btn btn-primary">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (วรรณคดี ราชาศัพท์ คำยืม ฉันทลักษณ์)</button>
-        <button id="btn-open-story-npc" type="button" class="btn btn-primary">ประวัติศาสตร์ท้องถิ่น 4 ภาค ความทรงจำ NPC และบรรณานุกรมวิชาการ</button>
-        <button id="btn-open-portfolio" type="button" class="btn">สมุดพกและใบรับรองผลการเรียนรู้รวม (ประวัติศาสตร์ + สังคม 5 สาระ + ภาษาไทย)</button>
-        <div id="online-status-strip" class="mission-box" style="margin-top:10px;" aria-label="สถานะเซิร์ฟเวอร์ออนไลน์และสถิติรวม">
+        <button id="btn-open-social5" type="button" class="th-advanced-menu-item btn btn-primary">ภารกิจบูรณาการสังคมศึกษา 5 สาระ (ศาสนา พลเมือง เศรษฐศาสตร์ ประวัติศาสตร์ ภูมิศาสตร์)</button>
+        <button id="btn-open-thai-lang" type="button" class="th-advanced-menu-item btn btn-primary">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (วรรณคดี ราชาศัพท์ คำยืม ฉันทลักษณ์)</button>
+        <button id="btn-open-story-npc" type="button" class="th-advanced-menu-item btn btn-primary">ประวัติศาสตร์ท้องถิ่น 4 ภาค ความทรงจำ NPC และบรรณานุกรมวิชาการ</button>
+        <button id="btn-open-portfolio" type="button" class="th-advanced-menu-item btn">สมุดพกและใบรับรองผลการเรียนรู้รวม (ประวัติศาสตร์ + สังคม 5 สาระ + ภาษาไทย)</button>
+        <div id="online-status-strip" class="th-advanced-menu-item mission-box" style="margin-top:10px;" aria-label="สถานะเซิร์ฟเวอร์ออนไลน์และสถิติรวม">
           <p id="online-server-status" style="margin:0 0 4px 0; font-weight:700;">ระบบออนไลน์: กำลังตรวจสอบ...</p>
           <p id="online-presence-count" style="margin:0 0 4px 0;">ผู้เล่นออนไลน์ขณะนี้: กำลังโหลด...</p>
           <p id="online-community-stats-line" style="margin:0 0 4px 0;">สถิติรวมทั้งเซิร์ฟเวอร์: กำลังโหลด...</p>
@@ -810,7 +919,7 @@
             <button id="btn-toggle-offline-mode" type="button" class="btn" aria-pressed="false">โหมดออฟไลน์แท้: ปิดอยู่ (แตะเพื่อตัดการเชื่อมต่อออนไลน์ทั้งหมด)</button>
           </div>
         </div>
-            <button id="btn-open-minigames" type="button" class="btn">มินิเกมประวัติศาสตร์ไทย (4 เกมต้นฉบับ)</button>
+            <button id="btn-open-minigames" type="button" class="th-advanced-menu-item btn">มินิเกมประวัติศาสตร์ไทย (4 เกมต้นฉบับ)</button>
 
           </div>
           <div style="margin-top:10px;">
@@ -821,12 +930,12 @@
           </div>
         </div>
 
-                <div id="mastery-progress-box" class="scene-box" style="margin-top:12px;">
+                <div id="mastery-progress-box" class="th-advanced-menu-item scene-box" style="margin-top:12px;">
           <p id="mastery-progress-text" style="margin:0; font-weight:700;">ความก้าวหน้าการพิชิตประวัติศาสตร์ไทย: พิชิตแล้ว 0 จาก 12 ยุคสมัย</p>
           <div class="mastery-bar-track" aria-hidden="true"><div id="mastery-bar-fill" class="mastery-bar-fill" style="width:0%;"></div></div>
         </div>
 
-        <details id="details-universal-search" class="category-accordion" style="margin-top:12px;">
+        <details id="details-universal-search" class="th-advanced-menu-item category-accordion" style="margin-top:12px;">
           <summary>ค้นหาความรู้ในเกมอย่างรวดเร็ว (คำศัพท์ วรรณคดี สังคม 5 สาระ ภาษาไทย และ 7 คลังความรู้)</summary>
           <div class="accordion-body">
             <p class="muted">พิมพ์คำที่ต้องการค้นหาเพื่อหาเนื้อหาข้ามทุกคลังความรู้ในเกมได้ทันที (คีย์ลัด Alt+F) แล้วกดปุ่มเปิดดูหน้านั้นได้เลยครับ</p>
@@ -852,7 +961,7 @@
           </div>
         </details>
 
-        <details id="setup-custom-box" class="category-accordion">
+        <details id="setup-custom-box" class="th-advanced-menu-item category-accordion">
           <summary>ตั้งค่าเกมเอง (เลือกยุค สงคราม อาชีพ และชื่อ)</summary>
           <div class="accordion-body">
             <div class="form-row">
@@ -921,11 +1030,13 @@
         </div>
 
         <div class="form-row">
-          <label for="select-vision">ลักษณะการมองเห็น</label>
+          <label for="select-vision">ลักษณะตัวละครในเนื้อเรื่อง (เลือกได้อิสระ ไม่เกี่ยวกับโหมดโปรแกรมอ่านหน้าจอของคุณ)</label>
           <select id="select-vision">
-            <option value="sighted">การมองเห็นปกติ</option>
-            <option value="blind">ผู้พิการทางการเห็น (จำลองการปรับตัวและโอกาสในสังคมตามหลักฐานยุคนั้น)</option>
+            <option value="sighted">ตัวละครตาดี (เล่นได้ด้วยระบบการเข้าถึงเต็มรูปแบบเช่นเดียวกัน)</option>
+            <option value="low-vision">ตัวละครสายตาเลือนราง (จำลองบทบาทและทางเลือกที่หลากหลายตามยุค)</option>
+            <option value="blind">ตัวละครตาบอด (จำลองการตัดสินใจ สิทธิ และบทบาทอาชีพที่หลากหลายตามยุค)</option>
           </select>
+          <p class="muted" style="margin-top:6px;">หมายเหตุ: การตั้งค่าการเข้าถึงจริง (VoiceOver, NVDA, TalkBack, เสียงบรรยาย, คอนทราสต์สูง และขนาดตัวอักษร) ทำงานเหมือนกันทุกตัวละครและปรับแยกได้ที่แถบเครื่องมือช่วยการเข้าถึงด้านบน</p>
         </div>
 
         <div class="form-row">
@@ -941,13 +1052,13 @@
           </div>
         </details>
 
-        <details id="encyclopedia-box" class="category-accordion">
+        <details id="encyclopedia-box" class="th-advanced-menu-item category-accordion">
           <summary>คลังความรู้ประวัติศาสตร์ไทย มินิเกม และทำเนียบตระกูล (11 รายการ)</summary>
           <div class="accordion-body">
             <div class="btn-group">
               <button id="btn-view-matching-game" type="button" class="btn btn-primary">มินิเกมจับคู่ประวัติศาสตร์ไทยกับยุคสมัย (10 คู่ พร้อมเสียงและแถบความก้าวหน้า)</button>
               <button id="btn-view-world-gps" type="button" class="btn btn-primary">นักสำรวจโลก 12 ประเทศ สังคมศึกษา ศาสนา และวัฒนธรรม</button>
-              <details id="details-knowledge-archives" style="width:100%; margin:8px 0;">
+              <details id="details-knowledge-archives" style="width:100%; margin:8px 0;" class="th-advanced-menu-item">
                 <summary class="btn" style="cursor:pointer;">เปิดดูคลังความรู้ประวัติศาสตร์และสังคมศึกษา (7 คลัง)</summary>
                 <div class="btn-group" style="margin-top:8px;">
                   <button id="btn-view-timeline" type="button" class="btn">ไทม์ไลน์ประวัติศาสตร์ไทย 12 ยุค (อ่านและกดเล่นทันที)</button>
@@ -965,7 +1076,7 @@
           </div>
         </details>
 
-        <details id="portable-save-box" class="category-accordion" style="margin-bottom:14px;">
+        <details id="portable-save-box" class="th-advanced-menu-item category-accordion" style="margin-bottom:14px;">
           <summary>การบันทึกข้อมูลและย้ายเครื่อง (ไม่ต้องล็อกอิน / รหัสเซฟพกพา)</summary>
           <div class="accordion-body">
             <p id="storage-status-note" class="muted">ไม่ต้องล็อกอิน: เกมบันทึกความคืบหน้าและประวัติตระกูลให้อัตโนมัติในเบราว์เซอร์ (Safari / Chrome) หากเปิดผ่านแอปแชท (เช่น LINE / Messenger) หรือโหมดไม่ระบุตัวตน ข้อมูลอาจหายเมื่อปิดหน้าต่าง แนะนำให้กดคัดลอกรหัสเซฟพกพาเก็บไว้ครับ</p>
@@ -981,7 +1092,7 @@
 
         
       
-        <details id="details-teacher-corner" class="category-accordion" style="margin-top:12px;">
+        <details id="details-teacher-corner" class="th-advanced-menu-item category-accordion" style="margin-top:12px;">
           <summary>มุมสำหรับครูผู้สอน (แผนสอน 50 นาทีและห้องเรียนสด)</summary>
           <div class="accordion-body">
             <p class="muted">ส่วนนี้จัดแยกไว้เฉพาะสำหรับครูผู้สอน เพื่อไม่ให้ปะปนกับหน้าจอเล่นเกมของนักเรียนครับ</p>
@@ -1068,6 +1179,7 @@
           </div>
           <div class="btn-group">
             <button id="btn-group-room-join" type="button" class="btn btn-primary">เข้าร่วมห้องด้วยรหัส</button>
+            <button id="btn-group-join-spectator" type="button" class="btn">เข้าร่วมเพื่อชม (ผู้สังเกตการณ์ / ครู)</button>
             <button id="btn-group-room-refresh-lobby" type="button" class="btn">รีเฟรชรายชื่อห้องสาธารณะ</button>
           </div>
           <p id="online-group-room-status" class="mission-box" aria-live="polite" style="margin-top:8px; font-weight:700;"></p>
@@ -1083,14 +1195,71 @@
             </div>
             <h4 style="margin-top:12px;">สมาชิกในห้อง</h4>
             <ul id="online-group-members"></ul>
-            <h4 style="margin-top:12px;">พูดคุยและทอยลูกเต๋าเฉพาะในห้องนี้</h4>
+            <div id="inclusive-coop-box" class="coop-panel" role="region" aria-label="ภารกิจร่วมมืออย่างเท่าเทียม Inclusive Co-op">
+              <h4 style="margin-top:0;">ภารกิจร่วมมืออย่างเท่าเทียม (Inclusive Co-op: ผจญภัยประวัติศาสตร์ร่วมกัน)</h4>
+              <p class="muted" style="margin-top:0;">ทุกคนในห้องเห็นและฟังข้อมูลสถานการณ์ชุดเดียวกัน เลือกหรือสลับบทบาทได้อิสระโดยไม่แบ่งแยกความพิการ และร่วมกันโหวตตัดสินใจเพื่อพาทีมผ่านภารกิจ</p>
+              <div class="form-row">
+                <label for="select-coop-scenario">เลือกภารกิจร่วมมือของห้อง:</label>
+                <select id="select-coop-scenario">
+                  <option value="ayutthaya_flood">1. ฟื้นฟูชุมชนหลังน้ำท่วมใหญ่สมัยอยุธยา (พ.ศ. 2250)</option>
+                  <option value="thonburi_trade">2. เจรจาการค้าและป้องกันเมืองท่าสมัยธนบุรี (พ.ศ. 2314)</option>
+                  <option value="modern_inclusive_2569">3. วางแผนสร้างสื่อและชุมชนการเรียนรู้เท่าเทียม พ.ศ. 2569</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="select-coop-role">เลือกบทบาทของคุณในทีม (สลับเปลี่ยนได้ตลอดเวลา):</label>
+                <select id="select-coop-role">
+                  <option value="analyst">ผู้วิเคราะห์หลักฐานทางประวัติศาสตร์</option>
+                  <option value="planner">ผู้วางแผนเสบียงและทรัพยากร</option>
+                  <option value="diplomat">ผู้เจรจาและประสานงานชุมชน</option>
+                  <option value="coordinator">ผู้สรุปมติและประสานงานทีม</option>
+                </select>
+              </div>
+              <div class="btn-group" style="margin-top:6px;">
+                <button id="btn-coop-start" type="button" class="btn btn-primary">เริ่มภารกิจร่วมมือของห้อง</button>
+                <button id="btn-coop-start-solo-ai" type="button" class="btn">เล่นร่วมมือออฟไลน์กับเพื่อนร่วมทีมจำลอง</button>
+                <button id="btn-coop-sync" type="button" class="btn">อัปเดตสถานะทีมล่าสุด</button>
+                <button id="btn-coop-read-status" type="button" class="btn">อ่านสถานะทีมและทรัพยากร</button>
+              </div>
+              <div id="coop-resources-display" class="coop-resource-bar" role="status" aria-live="polite"></div>
+              <div id="coop-stage-box" class="scene-box hidden" style="margin-top:8px;">
+                <h5 id="coop-stage-title" style="margin-top:0;"></h5>
+                <p id="coop-stage-situation"></p>
+                <div id="coop-stage-evidence" class="evidence-meta-card"></div>
+                <div id="coop-choices-container" class="btn-group" style="margin-top:8px;"></div>
+                <p id="coop-votes-summary" style="font-weight:700; margin-top:8px;" aria-live="polite"></p>
+                <div class="btn-group" style="margin-top:6px;">
+                  <button id="btn-coop-resolve-stage" type="button" class="btn btn-primary">สรุปมติทีมและเดินหน้าด่านถัดไป</button>
+                </div>
+              </div>
+              <p id="coop-status-msg" class="muted" style="font-weight:700; margin-top:6px;" aria-live="polite"></p>
+            </div>
+
+            <h4 style="margin-top:12px;">พูดคุยและทอยลูกเต๋าเฉพาะในห้องนี้ (รองรับโปรแกรมอ่านหน้าจอ)</h4>
+            <p id="group-chat-conn-status" class="muted" role="status" aria-live="polite">สถานะแชท: พร้อมรับส่งข้อความ (ข้อความใหม่จะประกาศโดยไม่แย่งโฟกัส)</p>
             <label for="input-group-chat-msg">พิมพ์ข้อความถึงเพื่อนในห้อง:</label>
             <input id="input-group-chat-msg" type="text" maxlength="160" placeholder="เช่น พร้อมลุยยุคอยุธยากันหรือยัง..." style="width:100%; padding:8px; margin-top:4px;" />
             <div class="btn-group" style="margin-top:6px;">
               <button id="btn-group-send-chat" type="button" class="btn btn-primary">ส่งข้อความในห้อง</button>
               <button id="btn-group-roll-dice" type="button" class="btn">ทอยลูกเต๋ากลุ่ม (1d6)</button>
+              <button id="btn-group-chat-read-latest" type="button" class="btn">อ่านข้อความล่าสุด</button>
+              <button id="btn-group-chat-prev" type="button" class="btn">ย้อนอ่านแชทก่อนหน้า</button>
+              <button id="btn-group-chat-next" type="button" class="btn">อ่านแชทถัดไป</button>
             </div>
-            <ul id="online-group-chat-list" style="margin-top:8px;"></ul>
+            <ul id="online-group-chat-list" style="margin-top:8px;" aria-label="ประวัติข้อความในห้องกลุ่ม"></ul>
+            <details style="margin-top:8px;">
+              <summary>ความปลอดภัยในห้องแชท (บล็อกผู้ส่ง หรือรายงานข้อความไม่เหมาะสม)</summary>
+              <div style="margin-top:6px;">
+                <label for="input-group-block-name">ระบุชื่อเล่นผู้ส่งที่ต้องการซ่อนข้อความ (เฉพาะเครื่องของคุณ):</label>
+                <input id="input-group-block-name" type="text" maxlength="24" placeholder="พิมพ์ชื่อเล่นที่ต้องการบล็อก" style="padding:6px; max-width:220px;" />
+                <div class="btn-group" style="margin-top:6px;">
+                  <button id="btn-group-block-user" type="button" class="btn">ซ่อนข้อความจากผู้เล่นนี้</button>
+                  <button id="btn-group-unblock-all" type="button" class="btn">ยกเลิกการซ่อนทั้งหมด</button>
+                  <button id="btn-group-report-chat" type="button" class="btn">รายงานข้อความล่าสุดให้ผู้ดูแล</button>
+                </div>
+                <p id="group-safety-status" class="muted" aria-live="polite" style="margin-top:6px;"></p>
+              </div>
+            </details>
           </div>
 
           <h3 style="margin-top:16px;">รายชื่อห้องสาธารณะที่เปิดอยู่</h3>
@@ -1262,7 +1431,7 @@
         </div>
       </section>
 
-      <!-- Screen: Thai Language x History Integration (v12.0) -->
+      <!-- Screen: Thai Language x History Integration (v12.2) -->
       <section id="screen-thai-lang" class="card screen hidden" aria-labelledby="thai-lang-heading">
         <h2 id="thai-lang-heading" tabindex="-1">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (ประถม-มัธยม)</h2>
         <p class="muted">เรียนรู้วรรณคดีคู่รัชกาล บทบาทในราชสำนัก คำราชาศัพท์ สำนวนไทย คำยืมข้ามยุค และเสียงสัมผัสฉันทลักษณ์ควบคู่กับประวัติศาสตร์ไทย</p>
@@ -1319,7 +1488,7 @@
         </div>
       </section>
 
-      <!-- Screen: Unified Learning Portfolio & Certificate (v12.0) -->
+      <!-- Screen: Unified Learning Portfolio & Certificate (v12.2) -->
       <section id="screen-portfolio" class="card screen hidden" aria-labelledby="portfolio-heading">
         <h2 id="portfolio-heading" tabindex="-1">สมุดพกและใบรับรองผลการเรียนรู้รวม (ประวัติศาสตร์ สังคม 5 สาระ และภาษาไทย)</h2>
         <p class="muted">รวมคะแนนและความก้าวหน้าของคุณจากทุกโหมดในที่เดียว ประเมินระดับสมรรถนะ 4 ระดับ (OBEC) และคัดลอกหรือดาวน์โหลดส่งครูได้ทันทีโดยไม่เปิดเผยชื่อจริงตามหลัก PDPA</p>
@@ -1341,7 +1510,7 @@
         <p id="portfolio-action-status" class="mission-box hidden" aria-live="polite" style="margin-top:8px; font-weight:700;"></p>
       </section>
 
-      <!-- Screen: 4-Region Local History, NPC Memory & Verified Bibliography (v12.0) -->
+      <!-- Screen: 4-Region Local History, NPC Memory & Verified Bibliography (v12.2) -->
       <section id="screen-story-npc" class="card screen hidden" aria-labelledby="story-npc-heading">
         <h2 id="story-npc-heading" tabindex="-1">ประวัติศาสตร์ท้องถิ่น 4 ภาค ระบบความทรงจำตัวละคร และบรรณานุกรม</h2>
         <p class="muted">สำรวจเรื่องราวท้องถิ่นเหนือ อีสาน กลาง และใต้ การตัดสินใจของคุณจะถูกตัวละคร NPC จดจำไว้และส่งผลต่อบทสนทนาและฉากจบจริง พร้อมแหล่งอ้างอิงวิชาการที่ตรวจสอบได้</p>
@@ -1582,11 +1751,14 @@
         <details id="cat-map-explore" class="category-accordion">
           <summary>หมวดที่ 1: เดินสำรวจแผนที่ 3 มิติ, ทิศทางรอบตัว, ย่าม และเต๋าชะตา</summary>
           <div class="accordion-body">
-            <!-- Historical Spatial Audio Grid Map Walk Box (v12.0) -->
+            <!-- Historical Spatial Audio Grid Map Walk Box (v12.2) -->
         <div id="map-walk-box" class="mission-box" style="border-color: var(--accent);">
-          <h3>เดินสำรวจแผนที่ประวัติศาสตร์ 3 มิติ (จากเรือนสู่วัดและย่านสำคัญ)</h3>
+          <h3>แผนที่ประวัติศาสตร์สองรูปแบบ (แผนที่ภาพควบคู่ข้อความและเสียงบอกทิศทาง)</h3>
           <p id="map-status-text" style="font-weight:700;" aria-live="polite">พิกัด: (0, 0) | หันหน้า: ทิศเหนือ</p>
-          <p id="map-radar-text" class="muted" aria-live="polite">กดสแกนเรดาร์ (ปุ่ม C) เพื่อฟังเสียง 3 มิติบอกทิศทางวัด ตลาด และสถานที่สำคัญรอบตัว</p>
+          <p id="map-radar-text" class="muted" aria-live="polite">กดปุ่มสแกนเรดาร์เพื่อรับข้อมูลทิศทาง ระยะห่าง และเสียงบอกตำแหน่งสถานที่สำคัญรอบตัว</p>
+          <div id="visual-map-grid" class="dual-map-grid" role="region" aria-label="แผนที่ภาพและข้อความแบบคู่ขนาน 5 คูณ 5 ช่อง"></div>
+          <p id="map-legend-text" class="muted" style="margin:4px 0 8px 0;">ผู้เล่นตาดีและคนตาบอดใช้แผนที่ชุดเดียวกัน: ตำแหน่งของคุณแสดงพร้อมทิศที่หัน ช่องสถานที่สำคัญมีป้ายชื่อและระยะทางชัดเจน</p>
+          <ul id="map-nearby-list" class="clean-list" aria-label="สถานที่และสิ่งกีดขวางรอบตัว"></ul>
           <div class="btn-group">
             <button id="btn-map-fwd" type="button" class="btn">เดินหน้า 1 ช่อง</button>
             <button id="btn-map-back" type="button" class="btn">ถอยหลัง 1 ช่อง</button>
@@ -1624,7 +1796,7 @@
         <details id="cat-economy-living" class="category-accordion">
           <summary>หมวดที่ 2: การดำรงชีพ, ที่ดิน/โฉนด, เรือนพัก, พระคลัง, ประมง และตลาด</summary>
           <div class="accordion-body">
-            <!-- Land Deed, Rest & Room Emote Audio Box (v12.0) -->
+            <!-- Land Deed, Rest & Room Emote Audio Box (v12.2) -->
         <div id="land-rest-box" class="mission-box" style="border-color: var(--ok);">
           <h3>ที่ดิน โฉนด การพักผ่อน และเสียงสัญญาณร่วมห้อง</h3>
           <p id="land-status-text" class="muted" aria-live="polite"></p>
@@ -1638,7 +1810,7 @@
         </div>
 
         
-            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v12.0) -->
+            <!-- Era Daily Order, River Fishing, Treasury/Bank & Thai House Box (v12.2) -->
         <div id="economy-house-box" class="mission-box" style="border-color: var(--accent);">
           <h3>เรือนพักส่วนตัว พระคลัง/ธนาคาร ประมงพื้นบ้าน และออเดอร์ประจำยุค</h3>
           <p id="house-bank-status" class="muted" aria-live="polite"></p>
@@ -1772,7 +1944,7 @@
         <details id="cat-api-research" class="category-accordion">
           <summary>หมวดที่ 4: ศูนย์เชื่อมต่อข้อมูลสด (Live APIs) และกระดานคะแนน</summary>
           <div class="accordion-body">
-            <!-- Live Public API Hub (v12.0) -->
+            <!-- Live Public API Hub (v12.2) -->
         <div id="live-api-hub" class="mission-box" style="border-color: var(--accent);">
           <h3>ศูนย์เชื่อมต่อข้อมูลสด (Live Public APIs และระบบบอร์ดคะแนน)</h3>
           <p class="muted">ดึงข้อมูลความรู้ สภาพอากาศ และอัตราแลกเปลี่ยนจริงแบบออนไลน์</p>
@@ -1808,7 +1980,7 @@
         </div>
 
         
-            <!-- Live Chat & Slash Commands Box (v12.0) -->
+            <!-- Live Chat & Slash Commands Box (v12.2) -->
         <div id="chat-panel" class="mission-box" style="border-color: var(--border);">
           <h3>ระบบแชทและสื่อสารในห้อง (รองรับเซิร์ฟเวอร์สมาคมฯ และทดสอบในเครื่อง)</h3>
           <p class="muted">คำสั่งลัด: กด / เพื่อพิมพ์ข้อความ | ใช้ /g (โลก), /m (แผนที่), /t (ทีม), /p ชื่อ ข้อความ (ส่วนตัว), /ignore ชื่อ, /clearpm ชื่อ | กด [ และ ] สลับตัวกรอง</p>
@@ -1993,7 +2165,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v12.0)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v12.2)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -2263,9 +2435,9 @@
         <div class="box">
           <h3>1. ความปลอดภัยและข้อมูลส่วนบุคคล (Privacy และ PDPA)</h3>
           <ul class="clean-list">
-            <li>ไม่มีระบบสมัครสมาชิก ไม่มีการเข้าสู่ระบบ และไม่เก็บข้อมูลระบุตัวตน เช่น ชื่อ-นามสกุลจริง เบอร์โทรศัพท์ ที่อยู่ หรืออีเมล</li>
-            <li>ไม่ส่งข้อมูลผู้เล่นขึ้นเซิร์ฟเวอร์ภายนอก บันทึกเกมทั้งหมด (ชื่อตัวละคร เซฟล่าสุด ประวัติตระกูล และสมุดโบราณวัตถุ) เก็บไว้เฉพาะในเบราว์เซอร์เครื่องของผู้เล่นเอง (localStorage)</li>
-            <li>ป้องกันช่องโหว่การฝังโค้ดอันตราย (XSS) ด้วยการกรองข้อความผ่านฟังก์ชัน escapeHtml ทุกจุดที่แสดงผล และกำหนดนโยบายความปลอดภัย Content-Security-Policy (CSP) ในส่วนหัวไฟล์เพื่อบล็อกสคริปต์ภายนอกทั้งหมด</li>
+            <li>โหมดเล่นหลักทำงานแบบออฟไลน์ในเบราว์เซอร์ของคุณ (localStorage) โดยไม่ต้องสมัครสมาชิกและไม่เก็บชื่อ-นามสกุลจริง เบอร์โทร ที่อยู่ หรืออีเมล</li>
+            <li>ระบบออนไลน์เสริม (ห้องเล่นกลุ่ม แชทห้อง ภารกิจร่วมมือ ห้องสอบครู และคลาวด์เซฟ) จะเชื่อมต่อฐานข้อมูล Firebase Realtime Database (ภูมิภาคสิงคโปร์) เฉพาะเมื่อคุณกดยินยอมเท่านั้น โดยส่งเฉพาะชื่อเล่นที่ตั้งเอง รหัสเครื่องแบบสุ่ม และข้อมูลห้องหรือเซฟที่คุณกดส่งเอง และคุณสามารถเปิดโหมดออฟไลน์แท้หรือถอนความยินยอมได้ทุกเมื่อ</li>
+            <li>ป้องกันช่องโหว่การฝังโค้ดอันตราย (XSS) ด้วยการกรองข้อความผ่านฟังก์ชัน escapeHtml ทุกจุดที่แสดงผล และกำหนดนโยบายความปลอดภัย Content-Security-Policy (CSP) อนุญาตเฉพาะแหล่งข้อมูลที่จำเป็น (เช่น Firebase Auth สำหรับผู้ดูแลและสถิติไม่ระบุตัวตน)</li>
           </ul>
         </div>
 
@@ -2426,7 +2598,7 @@
         <button id="btn-close-world-gps" type="button" class="btn btn-primary">กลับหน้าแรก</button>
       </section>
 
-      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v12.0) -->
+      <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v12.2) -->
       <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
         <div class="toolbar">
           <div>
@@ -2554,7 +2726,7 @@
         </div>
       </section>
 
-      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v12.0) -->
+      <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v12.2) -->
       <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
         <div class="toolbar">
           <div>
@@ -2585,13 +2757,13 @@
         </div>
       </section>
 
-      <!-- Screen: Admin & Smart Diagnostics Panel (v12.0) -->
-      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v12.0) -->
+      <!-- Screen: Admin & Smart Diagnostics Panel (v12.2) -->
+      <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v12.2) -->
       <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading">
         <div class="toolbar">
           <div>
             <h2 id="admin-pin-heading" tabindex="-1">เข้าสู่ศูนย์ผู้ดูแลระบบ</h2>
-            <p class="muted">ใส่รหัส PIN 4 หลักของผู้ดูแลระบบเพื่อเปิดหน้าควบคุมเกม (หากใส่ผิดเกิน 5 ครั้ง ระบบจะล็อกชั่วคราว 60 วินาที)</p>
+            <p class="muted">รหัส PIN 4 หลักนี้เป็นเพียงตัวล็อกหน้าเมนูฝั่งเครื่องเพื่อป้องกันการกดพลาดเท่านั้น สิทธิ์เขียนและจัดการฐานข้อมูลออนไลน์จริงทั้งหมดต้องยืนยันตัวตนผ่าน Firebase Authentication และกฎความปลอดภัยฝั่งเซิร์ฟเวอร์ (Firebase Security Rules)</p>
           </div>
           <div class="btn-group">
             <button id="btn-pin-back" type="button" class="btn">กลับหน้าเดิม</button>
@@ -2609,7 +2781,7 @@
         </div>
       </section>
 
-      <!-- Screen: Games for All Style Thai History Mini-Games (v12.0) -->
+      <!-- Screen: Games for All Style Thai History Mini-Games (v12.2) -->
       <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading">
         <div class="toolbar">
           <div>
@@ -2686,7 +2858,7 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v12.0)</h2>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v12.2)</h2>
             <p class="muted">ใช้ตรวจสุขภาพเสียง 24 ไฟล์ ตรวจการเชื่อมต่อระบบ ดูบันทึกปัญหา และทดสอบข้ามยุคจากมือถือหรือคอมพิวเตอร์ได้ทันที</p>
           </div>
 <div class="mission-box" style="margin-top:14px; border-color: var(--accent);">
@@ -2729,7 +2901,7 @@
 
         <div class="scene-box">
           <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v12.0...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v12.2...</p>
           <div class="btn-group">
             <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + การเชื่อมต่อ + ความจำเครื่อง)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
@@ -2835,30 +3007,68 @@
           </div>
         </div>
       </section>
+    
+      <section id="screen-safe-exit" class="card screen hidden" aria-labelledby="safe-exit-heading">
+        <h2 id="safe-exit-heading" tabindex="-1">บันทึกและออกจากเกมเรียบร้อยแล้ว</h2>
+        <p id="safe-exit-status" role="status">ระบบบันทึกความก้าวหน้าลงเครื่องเรียบร้อยแล้วครับ คุณสามารถปิดหน้าเว็บหรือแท็บนี้ได้อย่างปลอดภัย</p>
+        <div class="btn-group" style="margin-top:12px;">
+          <button id="btn-safe-exit-return" type="button" class="btn btn-primary">กลับเข้าเกมอีกครั้ง</button>
+          <a id="link-safe-exit-portal" href="https://tabgroup.tab.or.th/games4all/" target="_blank" rel="noopener noreferrer" class="btn">ไปหน้าพอร์ทัล Games for All</a>
+        </div>
+      </section>
+
     </main>
+
+    <div id="th-quick-pad" class="th-quick-pad" role="region" aria-label="แถบปุ่มควบคุมด่วนสำหรับมือถือและคีย์บอร์ด">
+      <button id="btn-quick-back" type="button" class="btn">ย้อนกลับหน้าแรก</button>
+      <button id="btn-quick-repeat" type="button" class="btn">อ่านข้อความล่าสุดซ้ำ</button>
+      <button id="btn-quick-vol-down" type="button" class="btn">ลดเสียงเกม</button>
+      <button id="btn-quick-vol-up" type="button" class="btn">เพิ่มเสียงเกม</button>
+      <button id="btn-quick-safe-exit" type="button" class="btn">บันทึกและออกจากเกม</button>
+    </div>
+
     <footer role="contentinfo" class="muted" style="text-align:center; font-size:0.9rem; margin-top:16px; padding:10px;">
       ออกแบบตามแนวทางมาตรฐานการเข้าถึงเว็บ WCAG 2.2 ระดับ AA (รองรับ VoiceOver, NVDA, TalkBack และผู้มีสายตาเลือนราง) | ไม่เก็บข้อมูลส่วนตัวจริงตามหลัก PDPA
     </footer>
 
     <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div id="sr-live-assertive" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+    <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+    
+    <div id="th-accessible-dialog" class="th-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="th-dialog-title" aria-describedby="th-dialog-desc">
+      <div class="th-modal-card">
+        <h2 id="th-dialog-title" tabindex="-1" style="margin-top:0;">กรอกข้อมูล</h2>
+        <p id="th-dialog-desc" class="muted" style="margin:0 0 8px 0;"></p>
+        <form id="th-dialog-form">
+          <label id="th-dialog-label" for="th-dialog-input" style="display:block; font-weight:700;">ข้อมูล</label>
+          <input id="th-dialog-input" type="text" autocomplete="off" enterkeyhint="done">
+          <div class="btn-group">
+            <button id="th-dialog-ok" type="submit" class="btn btn-primary">ตกลง</button>
+            <button id="th-dialog-cancel" type="button" class="btn">ยกเลิก</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div id="runtime-guard-banner" class="card hidden" role="status" aria-live="polite" style="border:2px solid var(--err); margin-bottom:14px;">
       <h2 id="guard-heading" tabindex="-1" style="margin-top:0;">ระบบกู้คืนความเสถียรอัตโนมัติ</h2>
       <p id="guard-message" class="muted">ตรวจพบข้อผิดพลาดชั่วคราว ระบบได้ซ่อมแซมสถานะเกมให้แล้วครับ</p>
       <div class="btn-row">
         <button id="btn-guard-recover" type="button" class="btn btn-primary">กู้คืนกลับสู่หน้าหลักอย่างปลอดภัย</button>
+        <button id="btn-guard-copy" type="button" class="btn">คัดลอกข้อความอาการขัดข้อง</button>
         <button id="btn-guard-dismiss" type="button" class="btn btn-secondary">ปิดการแจ้งเตือน</button>
       </div>
     </div>
   </div>
 
-  <script defer src="game_audio.js?v=12.0"></script>
-  <script defer src="game_data.js?v=12.0"></script>
-  <script defer src="game_content_lore.js?v=12.0"></script>
-  <script defer src="game_content_world.js?v=12.0"></script>
-  <script defer src="game_engine.js?v=12.0"></script>
-  <script defer src="game_online.js?v=12.0"></script>
-  <script defer src="game_social5.js?v=12.0"></script>
-  <script defer src="game_thai_lang.js?v=12.0"></script>
-  <script defer src="game_story_npc.js?v=12.0"></script>
+  <script defer src="game_audio.js?v=12.2"></script>
+  <script defer src="game_data.js?v=12.2"></script>
+  <script defer src="game_content_lore.js?v=12.2"></script>
+  <script defer src="game_content_world.js?v=12.2"></script>
+  <script defer src="game_engine.js?v=12.2"></script>
+  <script defer src="game_online.js?v=12.2"></script>
+  <script defer src="game_social5.js?v=12.2"></script>
+  <script defer src="game_thai_lang.js?v=12.2"></script>
+  <script defer src="game_story_npc.js?v=12.2"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: "10.1",
+        devVersion: "12.2",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -327,15 +327,219 @@
       var elGender = document.getElementById("select-gender");
       var elVision = document.getElementById("select-vision");
       var srLive = document.getElementById("sr-live");
+      var srLiveAssertive = document.getElementById("sr-live-assertive");
 
       var announceTimer = null;
-      function announce(text) {
+      var srLiveAssertiveB = document.getElementById("sr-live-assertive-b");
+      var __srAssertiveToggle = false;
+      window.__thLastAnnouncement = "";
+      function announce(text, priority) {
+        if (!text) return;
+        var msg = String(text);
+        window.__thLastAnnouncement = msg;
+        var useAssertive = (priority === "assertive");
+        var target = srLive;
+        if (useAssertive) {
+          __srAssertiveToggle = !__srAssertiveToggle;
+          var activeSlot = __srAssertiveToggle ? (srLiveAssertive || srLive) : (srLiveAssertiveB || srLiveAssertive || srLive);
+          var otherSlot = __srAssertiveToggle ? srLiveAssertiveB : srLiveAssertive;
+          if (otherSlot && otherSlot !== activeSlot) otherSlot.textContent = "";
+          target = activeSlot;
+        }
+        if (!target) return;
         clearTimeout(announceTimer);
         announceTimer = setTimeout(function () {
-          srLive.textContent = "";
-          setTimeout(function () { srLive.textContent = text; }, 30);
-        }, 120);
+          target.textContent = "";
+          setTimeout(function () { target.textContent = msg; }, 35);
+        }, 60);
       }
+      window.announceSR = announce;
+      window.repeatLastAnnouncement = function () {
+        var msg = window.__thLastAnnouncement;
+        if (!msg) {
+          var activeHeading = document.querySelector("section.screen:not(.hidden) h2");
+          msg = activeHeading ? ("หน้าปัจจุบัน: " + activeHeading.textContent.trim()) : "อยู่ในหน้าหลักของเกมประวัติศาสตร์ไทยครับ";
+        }
+        announce(msg, "assertive");
+        return msg;
+      };
+
+      // === Central Save Manager (v12.1) - Unified registry of ALL module keys ===
+      window.ThaiHistorySaveManager = (function () {
+        var REGISTRY = [
+          { field: "autosave", key: "th_life_autosave_v56", maxLen: 80000, type: "json_or_empty" },
+          { field: "legacy", key: "th_life_legacy_v56", maxLen: 50000, type: "json" },
+          { field: "codex", key: "th_life_codex_v56", maxLen: 50000, type: "json" },
+          { field: "npcMemory", key: "th_history_npc_memory_v12", maxLen: 50000, type: "json" },
+          { field: "social5", key: "th_social5_progress_v1", maxLen: 30000, type: "json" },
+          { field: "thailang", key: "th_history_thailang_scores_v11_3", maxLen: 30000, type: "json" },
+          { field: "passport", key: "th_world_passport_v10", maxLen: 50000, type: "json" },
+          { field: "relics", key: "th_time_relics_v1", maxLen: 30000, type: "json" },
+          { field: "endings", key: "th_unlocked_endings_v1", maxLen: 30000, type: "json" },
+          { field: "coopStats", key: "th_coop_stats_v12_1", maxLen: 30000, type: "json" },
+          { field: "guild", key: "th_my_guild_v1", maxLen: 40, type: "string" },
+          { field: "singleKeyPref", key: "th_single_key_enabled_v70", maxLen: 2, type: "flag" },
+          { field: "visualPrefs", key: "th_visual_prefs_v1", maxLen: 2000, type: "json" },
+          { field: "a11yPrefs", key: "th_a11y_prefs_v12", maxLen: 2000, type: "json" },
+          { field: "compactPortal", key: "th_compact_portal_v12", maxLen: 2, type: "flag" },
+          { field: "hapticsEnabled", key: "th_haptics_enabled_v12", maxLen: 2, type: "flag" },
+          { field: "voiceMode", key: "th_voice_mode_v12_2", maxLen: 8, type: "text" }
+        ];
+        function isValidJson(raw, maxLen) {
+          if (typeof raw !== "string" || raw.length > maxLen) return false;
+          if (!raw.trim()) return true;
+          try { JSON.parse(raw); return true; } catch (e) { return false; }
+        }
+        function exportBundle(alias) {
+          var bundle = { version: "12.2", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          REGISTRY.forEach(function (spec) {
+            var val = "";
+            try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
+            bundle[spec.field] = val;
+            if (val) bundle.modulesIncluded.push(spec.field);
+          });
+          bundle.moduleCount = bundle.modulesIncluded.length;
+          bundle.totalRegistryCount = REGISTRY.length;
+          return bundle;
+        }
+        function importBundle(data) {
+          var restored = [];
+          if (!data || typeof data !== "object") return { ok: false, restored: restored, total: REGISTRY.length };
+          REGISTRY.forEach(function (spec) {
+            if (!(spec.field in data)) return;
+            var val = data[spec.field];
+            if (typeof val !== "string") return;
+            if (spec.type === "flag") {
+              if (val === "0" || val === "1") {
+                try { localStorage.setItem(spec.key, val); restored.push(spec.field); } catch (e) {}
+              }
+            } else if (spec.type === "string") {
+              if (val.length <= spec.maxLen) {
+                try { localStorage.setItem(spec.key, val); restored.push(spec.field); } catch (e) {}
+              }
+            } else if (isValidJson(val, spec.maxLen)) {
+              if (val.trim()) {
+                try { localStorage.setItem(spec.key, val); restored.push(spec.field); } catch (e) {}
+              }
+            }
+          });
+          return { ok: true, restored: restored, total: REGISTRY.length };
+        }
+        return {
+          registry: REGISTRY,
+          exportBundle: exportBundle,
+          importBundle: importBundle
+        };
+      })();
+
+      // === Global WAI-ARIA Tablist Controller (Roving tabindex + ArrowLeft/Right/Home/End) ===
+      function initAccessibleTablists() {
+        var lists = document.querySelectorAll('[role="tablist"]');
+        for (var i = 0; i < lists.length; i++) {
+          (function (tablist) {
+            if (tablist.getAttribute("data-aria-tabs-init") === "1") return;
+            tablist.setAttribute("data-aria-tabs-init", "1");
+            function syncRovingTabIndex() {
+              var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
+              var hasSelected = false;
+              tabs.forEach(function (t) {
+                var sel = t.getAttribute("aria-selected") === "true";
+                if (sel) hasSelected = true;
+                t.setAttribute("tabindex", sel ? "0" : "-1");
+              });
+              if (!hasSelected && tabs.length > 0) {
+                tabs[0].setAttribute("tabindex", "0");
+              }
+            }
+            syncRovingTabIndex();
+            tablist.addEventListener("click", function () {
+              setTimeout(syncRovingTabIndex, 0);
+            });
+            tablist.addEventListener("keydown", function (ev) {
+              var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
+              if (!tabs.length) return;
+              var idx = tabs.indexOf(document.activeElement);
+              if (idx === -1) return;
+              var nextIdx = idx;
+              if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+                nextIdx = (idx + 1) % tabs.length;
+              } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+                nextIdx = (idx - 1 + tabs.length) % tabs.length;
+              } else if (ev.key === "Home") {
+                nextIdx = 0;
+              } else if (ev.key === "End") {
+                nextIdx = tabs.length - 1;
+              } else {
+                return;
+              }
+              ev.preventDefault();
+              tabs.forEach(function (t, j) { t.setAttribute("tabindex", j === nextIdx ? "0" : "-1"); });
+              tabs[nextIdx].focus();
+              tabs[nextIdx].click();
+              setTimeout(syncRovingTabIndex, 0);
+            });
+          })(lists[i]);
+        }
+      }
+      setTimeout(initAccessibleTablists, 0);
+
+      // === TAB Games for All Portal Integration & Compact First-Screen Mode (v12.1) ===
+      function initTabPortalIntegration() {
+        var portalLink = document.getElementById("link-games4all-portal");
+        if (portalLink) {
+          var isTabHost = false;
+          try {
+            var host = (window.location && window.location.hostname || "").toLowerCase();
+            var path = (window.location && window.location.pathname || "").toLowerCase();
+            isTabHost = (host.indexOf("tabgroup.tab.or.th") !== -1) || (path.indexOf("/games4all/") !== -1);
+          } catch (_) {}
+          if (isTabHost) {
+            portalLink.setAttribute("href", "../index.html");
+            portalLink.removeAttribute("target");
+            portalLink.textContent = "กลับหน้าหลัก Games for All";
+          } else {
+            portalLink.setAttribute("href", "https://tabgroup.tab.or.th/games4all/");
+            portalLink.setAttribute("target", "_blank");
+            portalLink.setAttribute("rel", "noopener noreferrer");
+            portalLink.textContent = "ไปหน้าพอร์ทัล Games for All (สมาคมคนตาบอดฯ)";
+          }
+        }
+        var compactBtn = document.getElementById("btn-toggle-compact-portal");
+        function applyCompactPortal(on) {
+          if (document.body) document.body.classList.toggle("th-simple-menu", !!on);
+          var strip = document.getElementById("online-status-strip");
+          if (strip) strip.classList.toggle("hidden", !!on);
+          var startSec = document.getElementById("screen-start");
+          if (startSec && on) {
+            var dets = startSec.querySelectorAll("details");
+            for (var d = 0; d < dets.length; d++) dets[d].open = false;
+          }
+          if (compactBtn) {
+            compactBtn.setAttribute("aria-pressed", on ? "true" : "false");
+            compactBtn.textContent = on
+              ? "โหมดเมนูเข้าใจง่าย: เปิดอยู่ (กดเพื่อแสดงเมนูครบทุกหมวด)"
+              : "โหมดเมนูครบทุกหมวด: เปิดอยู่ (กดเพื่อย่อเป็นเมนูเข้าใจง่าย)";
+          }
+        }
+        var savedCompact = true;
+        try {
+          var rawCompact = localStorage.getItem("th_compact_portal_v12");
+          if (rawCompact === "0") savedCompact = false;
+          else savedCompact = true;
+        } catch (_) {}
+        applyCompactPortal(savedCompact);
+        if (compactBtn) {
+          compactBtn.addEventListener("click", function () {
+            savedCompact = !savedCompact;
+            try { localStorage.setItem("th_compact_portal_v12", savedCompact ? "1" : "0"); } catch (_) {}
+            applyCompactPortal(savedCompact);
+            announce(savedCompact
+              ? "เปิดโหมดเมนูเข้าใจง่ายแล้ว แสดงเฉพาะ 4 เมนูหลักเพื่อให้เริ่มเล่นได้ทันที"
+              : "แสดงเมนูเสริมและคลังความรู้ครบทุกหมวดแล้วครับ", "assertive");
+          });
+        }
+      }
+      setTimeout(initTabPortalIntegration, 0);
 
       function saveAutoState() {
         try {
@@ -597,7 +801,7 @@
       function updateStatusUI() {
         var ctxObj = getCurrentContextObj();
         var st = state.stages[state.stageIndex];
-        document.getElementById("stat-name").textContent = state.name + " (" + state.gender + (state.vision === "blind" ? ", พิการทางการเห็น" : "") + ")";
+        document.getElementById("stat-name").textContent = state.name + " (" + state.gender + (state.vision === "blind" ? ", ตัวละครตาบอด" : (state.vision === "low-vision" ? ", ตัวละครสายตาเลือนราง" : "")) + ")";
         document.getElementById("stat-age").textContent = st ? st.ageLabel : "-";
         document.getElementById("stat-role").textContent = state.role;
         document.getElementById("stat-rank").textContent = getHistoricalRankLabel();
@@ -1282,8 +1486,10 @@
         document.getElementById("scene-audio-desc").textContent = "เสียงบรรยากาศรอบตัว: " + st.audioDesc;
 
         var visionNote = state.vision === "blind"
-          ? " [บริบทตัวละครผู้พิการทางการเห็น: คุณใช้ประสาทสัมผัสทางเสียง การฟัง และความช่วยเหลือจากชุมชนในการปรับตัวตามสังคมยุคนั้น] "
-          : "";
+          ? " [บริบทตัวละครตาบอด: คุณใช้ไหวพริบ การวิเคราะห์ข้อมูล การสื่อสาร และความสามารถเฉพาะตัวร่วมตัดสินใจกับชุมชนในยุคนั้นอย่างมีศักดิ์ศรี] "
+          : (state.vision === "low-vision"
+            ? " [บริบทตัวละครสายตาเลือนราง: คุณปรับวิธีรับรู้ข้อมูลและใช้ศักยภาพด้านการวางแผนและการสื่อสารร่วมกับผู้คนในยุคนั้น] "
+            : "");
         var altNote = state.mode === "alternative"
           ? " [หมายเหตุโหมดประวัติศาสตร์ทางเลือก: เหตุการณ์นี้เปิดให้ทดลองคิดต่างจากประวัติศาสตร์จริง] "
           : "";
@@ -1456,14 +1662,22 @@
             });
           }
 
-          if (state.vision === "blind") {
-            var blindTxt = (ctxObj.id === "present-2569")
-              ? "[ทางเลือกผู้พิการทางการเห็น] ใช้โปรแกรมอ่านหน้าจอ (VoiceOver/TalkBack/NVDA) สร้างงานและพิสูจน์ศักยภาพเท่าเทียม"
-              : "[ทางเลือกผู้พิการทางการเห็น] ใช้ทักษะการฟัง เสียงดนตรีไทย ขับเสภา หรือการนวดแผนไทยสร้างคุณค่าในชุมชน";
+          if (state.vision === "blind" || state.vision === "low-vision") {
+            var blindRolesPool = (ctxObj.id === "present-2569")
+              ? [
+                "[ทางเลือกความสามารถเฉพาะตัว] ใช้เทคโนโลยีช่วยการเข้าถึง (VoiceOver/TalkBack/NVDA) วางแผนงานวิชาการและร่วมพัฒนาชุมชนอย่างเท่าเทียม",
+                "[ทางเลือกความสามารถเฉพาะตัว] เป็นผู้นำเจรจาและออกแบบสื่อการเรียนรู้ที่ทุกคนเข้าถึงได้ร่วมกับเพื่อนตาดี"
+              ]
+              : [
+                "[ทางเลือกความสามารถเฉพาะตัว] ใช้ความจำแม่นยำด้านกฎหมาย จารีต และพงศาวดารเป็นที่ปรึกษาและผู้ไกล่เกลี่ยข้อพิพาทในชุมชน",
+                "[ทางเลือกความสามารถเฉพาะตัว] วางแผนกลยุทธ์การค้า การเจรจา และถ่ายทอดภูมิปัญญาประวัติศาสตร์มุขปาฐะให้คนรุ่นหลัง",
+                "[ทางเลือกความสามารถเฉพาะตัว] ใช้ทักษะการสื่อสาร การสอน และการประสานงานชุมชนเพื่อสร้างบทบาทนำอย่างมีศักดิ์ศรี"
+              ];
+            var blindTxt = blindRolesPool[(state.stageIndex || 0) % blindRolesPool.length];
             activeChoices.push({
               text: blindTxt,
-              health: 2, wealth: 10, wisdom: 16, rep: 10, skillGain: 1, trait: "scholar",
-              note: "คุณใช้ทักษะความสามารถเฉพาะตัวฝ่าข้อจำกัดทางสังคมจนได้รับการยอมรับ"
+              health: 2, wealth: 12, wisdom: 16, rep: 12, skillGain: 1, trait: "diplomat",
+              note: "คุณพิสูจน์ให้เห็นว่าความสามารถในการคิด วิเคราะห์ และตัดสินใจไม่ได้ถูกจำกัดด้วยสายตา และได้รับความเคารพจากชุมชน"
             });
           }
         }
@@ -2680,10 +2894,20 @@
       });
       document.getElementById("btn-back-start").addEventListener("click", function () { showScreen("screen-start", "start-heading"); });
 
+      function isInteractiveOrEditableEl(el) {
+        if (!el) return false;
+        if (el.isContentEditable) return true;
+        var tag = el.tagName ? el.tagName.toLowerCase() : "";
+        if (["input", "textarea", "select", "button", "a", "summary", "option"].indexOf(tag) !== -1) return true;
+        var role = el.getAttribute ? (el.getAttribute("role") || "").toLowerCase() : "";
+        if (["button", "tab", "menuitem", "textbox", "combobox", "listbox", "link", "checkbox", "radio"].indexOf(role) !== -1) return true;
+        return false;
+      }
+
       document.addEventListener("keydown", function (e) {
-        var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
-        if (tag === "input" || tag === "textarea" || tag === "select") return;
-        if (window.__singleKeyShortcutsEnabled === false) return;
+        if (!e || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (isInteractiveOrEditableEl(e.target) || isInteractiveOrEditableEl(document.activeElement)) return;
+        if (window.__singleKeyShortcutsEnabled !== true) return;
         var key = e.key.toLowerCase();
         if (key === "m") {
           var bBgm = document.getElementById("btn-toggle-bgm");
@@ -3115,6 +3339,73 @@
           statusEl.textContent = "พิกัด: (" + state.mapX + ", " + state.mapY + ") | หันหน้า: " + DIR_NAMES[state.mapDir] +
             (here ? (" | อยู่ ณ " + here.name) : " | ทางเดินริมย่าน");
         }
+        var gridEl = document.getElementById("visual-map-grid");
+        var nearbyEl = document.getElementById("map-nearby-list");
+        var dirArrows = ["↑", "→", "↓", "←"];
+        if (gridEl) {
+          gridEl.innerHTML = "";
+          for (var gy = 4; gy >= 0; gy--) {
+            for (var gx = 0; gx <= 4; gx++) {
+              (function (cx, cy) {
+                var lmHere = null;
+                for (var k = 0; k < landmarks.length; k++) {
+                  if (landmarks[k].x === cx && landmarks[k].y === cy) { lmHere = landmarks[k]; break; }
+                }
+                var isP = (cx === state.mapX && cy === state.mapY);
+                var cell = document.createElement("button");
+                cell.type = "button";
+                cell.className = "dual-map-cell" + (isP ? " is-player" : "") + (lmHere ? " is-landmark" : "");
+                var shortTxt = isP ? (dirArrows[state.mapDir] + " คุณ") : (lmHere ? ("★ " + lmHere.name.slice(0, 8)) : (cx + "," + cy));
+                cell.textContent = shortTxt;
+                var distC = Math.abs(cx - state.mapX) + Math.abs(cy - state.mapY);
+                cell.setAttribute("aria-label", "พิกัด " + cx + "," + cy + (isP ? " ตำแหน่งของคุณ หันหน้า" + DIR_NAMES[state.mapDir] : "") + (lmHere ? (" สถานที่สำคัญ " + lmHere.name) : " ทางเดิน") + (distC > 0 ? (" ห่าง " + distC + " ช่อง") : ""));
+                cell.addEventListener("click", function () {
+                  if (cx === state.mapX && cy === state.mapY) {
+                    interactMapHere();
+                  } else if (Math.abs(cx - state.mapX) + Math.abs(cy - state.mapY) === 1) {
+                    moveMapStep(cx - state.mapX, cy - state.mapY, "เดินไปยังพิกัด (" + cx + "," + cy + ")");
+                  } else {
+                    var dirDesc = (cy > state.mapY ? "ทิศเหนือ " : (cy < state.mapY ? "ทิศใต้ " : "")) + (cx > state.mapX ? "ทิศตะวันออก" : (cx < state.mapX ? "ทิศตะวันตก" : ""));
+                    var infoMsg = (lmHere ? ("สถานที่ " + lmHere.name) : ("ช่องพิกัด (" + cx + "," + cy + ")")) + " อยู่ทาง" + dirDesc.trim() + " ห่าง " + distC + " ช่อง";
+                    var rEl = document.getElementById("map-interact-reply");
+                    if (rEl) rEl.textContent = infoMsg;
+                    announce(infoMsg);
+                  }
+                });
+                gridEl.appendChild(cell);
+              })(gx, gy);
+            }
+          }
+        }
+        if (nearbyEl) {
+          nearbyEl.innerHTML = "";
+          var fx = DIR_DX[state.mapDir], fy = DIR_DY[state.mapDir];
+          var rx = DIR_DX[(state.mapDir + 1) % 4], ry = DIR_DY[(state.mapDir + 1) % 4];
+          landmarks.forEach(function (lm) {
+            var dx = lm.x - state.mapX, dy = lm.y - state.mapY;
+            var dist = Math.abs(dx) + Math.abs(dy);
+            var compass = [];
+            if (dy > 0) compass.push("ทิศเหนือ");
+            if (dy < 0) compass.push("ทิศใต้");
+            if (dx > 0) compass.push("ทิศตะวันออก");
+            if (dx < 0) compass.push("ทิศตะวันตก");
+            var fDot = dx * fx + dy * fy, rDot = dx * rx + dy * ry;
+            var rel = dist === 0 ? "อยู่ที่ตำแหน่งนี้แล้ว" : (Math.abs(rDot) > Math.abs(fDot) ? (rDot > 0 ? "ทางขวาของคุณ" : "ทางซ้ายของคุณ") : (fDot >= 0 ? "ด้านหน้าของคุณ" : "ด้านหลังของคุณ"));
+            var li = document.createElement("li");
+            li.textContent = lm.name + ": " + (dist === 0 ? "อยู่ที่นี่ (กดสำรวจสถานที่ตรงหน้าได้เลย)" : ("อยู่ทาง" + compass.join("เฉียง") + " (" + rel + ") ห่างประมาณ " + dist + " ช่อง"));
+            nearbyEl.appendChild(li);
+          });
+          var walls = [];
+          if (state.mapY >= 4) walls.push("ทิศเหนือ");
+          if (state.mapY <= 0) walls.push("ทิศใต้");
+          if (state.mapX >= 4) walls.push("ทิศตะวันออก");
+          if (state.mapX <= 0) walls.push("ทิศตะวันตก");
+          if (walls.length > 0) {
+            var wLi = document.createElement("li");
+            wLi.textContent = "ขอบเขตพื้นที่: ชิดขอบแผนที่ด้าน" + walls.join(" และ ");
+            nearbyEl.appendChild(wLi);
+          }
+        }
         var landEl = document.getElementById("land-status-text");
         if (landEl) {
           if (state.mode === "war") {
@@ -3464,7 +3755,9 @@
           }
           return;
         }
-        if (window.__singleKeyShortcutsEnabled === false) return;
+        if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+        if (isInteractiveOrEditableEl(ev.target) || isInteractiveOrEditableEl(document.activeElement)) return;
+        if (window.__singleKeyShortcutsEnabled !== true) return;
         var k = ev.key;
         var kl = k.toLowerCase();
         if (kl === "h") { var bH = document.getElementById("btn-read-status"); if (bH) bH.click(); }
@@ -7472,5 +7765,255 @@
         showScreen("screen-start", "start-heading");
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
+
+
+      /* =========================================================
+         v12.2 STABILITY, VOICE MODE, QUICK PAD, DIALOG & ERROR GUARD
+         ========================================================= */
+      (function initV122StabilitySuite() {
+        // 1. Voice Mode Selector (Screen Reader vs Browser TTS)
+        var btnVoiceSR = document.getElementById("btn-voice-mode-sr");
+        var btnVoiceTTS = document.getElementById("btn-voice-mode-tts");
+        var voiceDesc = document.getElementById("voice-mode-desc");
+        var currentVoiceMode = "sr";
+        try {
+          var savedVM = localStorage.getItem("th_voice_mode_v12_2");
+          if (savedVM === "tts" || savedVM === "sr") currentVoiceMode = savedVM;
+        } catch (_) {}
+
+        function applyVoiceMode(mode, shouldAnnounce) {
+          currentVoiceMode = (mode === "tts") ? "tts" : "sr";
+          window.__thVoiceMode = currentVoiceMode;
+          try { localStorage.setItem("th_voice_mode_v12_2", currentVoiceMode); } catch (_) {}
+          if (btnVoiceSR) btnVoiceSR.setAttribute("aria-pressed", currentVoiceMode === "sr" ? "true" : "false");
+          if (btnVoiceTTS) btnVoiceTTS.setAttribute("aria-pressed", currentVoiceMode === "tts" ? "true" : "false");
+          if (currentVoiceMode === "sr") {
+            if (typeof window.__stopThaiNarrator === "function") {
+              try { window.__stopThaiNarrator(true); } catch (_) {}
+            }
+            if (voiceDesc) voiceDesc.textContent = "กำลังใช้โหมดโปรแกรมอ่านหน้าจอ (ปิดเสียงอ่านเบราว์เซอร์เพื่อไม่ให้พูดตีกัน)";
+          } else {
+            if (voiceDesc) voiceDesc.textContent = "กำลังใช้โหมดเสียงพูดของเบราว์เซอร์ (เหมาะกับผู้ที่ไม่ได้เปิดโปรแกรมอ่านหน้าจอ)";
+          }
+          if (shouldAnnounce) {
+            announce(currentVoiceMode === "sr"
+              ? "ตั้งค่าเป็นโหมดโปรแกรมอ่านหน้าจอแล้ว ปิดเสียงอ่านของเบราว์เซอร์เพื่อไม่ให้พูดตีกันครับ"
+              : "ตั้งค่าเป็นโหมดเสียงพูดของเบราว์เซอร์แล้วครับ", "assertive");
+          }
+        }
+        applyVoiceMode(currentVoiceMode, false);
+        if (btnVoiceSR) btnVoiceSR.addEventListener("click", function () { applyVoiceMode("sr", true); });
+        if (btnVoiceTTS) btnVoiceTTS.addEventListener("click", function () { applyVoiceMode("tts", true); });
+
+        // 2. Persistent Mobile Quick-Access Utility Bar
+        var btnQBack = document.getElementById("btn-quick-back");
+        var btnQRepeat = document.getElementById("btn-quick-repeat");
+        var btnQVolDown = document.getElementById("btn-quick-vol-down");
+        var btnQVolUp = document.getElementById("btn-quick-vol-up");
+        var btnQExit = document.getElementById("btn-quick-safe-exit");
+        var btnSafeReturn = document.getElementById("btn-safe-exit-return");
+
+        if (btnQBack) {
+          btnQBack.addEventListener("click", function () {
+            try { if (typeof saveAutoState === "function") saveAutoState(); } catch (_) {}
+            if (typeof showScreen === "function") showScreen("screen-start", "start-heading");
+            announce("บันทึกสถานะและกลับสู่หน้าแรกแล้วครับ", "assertive");
+          });
+        }
+        if (btnQRepeat) {
+          btnQRepeat.addEventListener("click", function () {
+            if (typeof window.repeatLastAnnouncement === "function") window.repeatLastAnnouncement();
+          });
+        }
+        if (btnQVolDown) {
+          btnQVolDown.addEventListener("click", function () {
+            if (window.AudioEngine && typeof window.AudioEngine.stepVolume === "function") {
+              var res = window.AudioEngine.stepVolume(-1);
+              announce("ระดับเสียงเกม: " + (res ? res.label : "ลดเสียงแล้ว"), "assertive");
+            }
+          });
+        }
+        if (btnQVolUp) {
+          btnQVolUp.addEventListener("click", function () {
+            if (window.AudioEngine && typeof window.AudioEngine.stepVolume === "function") {
+              var res = window.AudioEngine.stepVolume(1);
+              announce("ระดับเสียงเกม: " + (res ? res.label : "เพิ่มเสียงแล้ว"), "assertive");
+            }
+          });
+        }
+        if (btnQExit) {
+          btnQExit.addEventListener("click", function () {
+            try { if (typeof saveAutoState === "function") saveAutoState(); } catch (_) {}
+            try { if (window.AudioEngine && typeof window.AudioEngine.stopAll === "function") window.AudioEngine.stopAll(); } catch (_) {}
+            try { if (typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true); } catch (_) {}
+            if (typeof showScreen === "function") showScreen("screen-safe-exit", "safe-exit-heading");
+            announce("บันทึกความก้าวหน้าและออกจากเกมอย่างปลอดภัยแล้วครับ สามารถปิดแท็บนี้ได้ทันที", "assertive");
+          });
+        }
+        if (btnSafeReturn) {
+          btnSafeReturn.addEventListener("click", function () {
+            if (typeof showScreen === "function") showScreen("screen-start", "start-heading");
+            announce("กลับเข้าสู่หน้าแรกของเกมแล้วครับ", "assertive");
+          });
+        }
+
+        // Alt+R keyboard shortcut to repeat last announcement safely without colliding with inputs
+        document.addEventListener("keydown", function (ev) {
+          if (ev.altKey && !ev.ctrlKey && !ev.metaKey && (ev.key === "r" || ev.key === "R")) {
+            ev.preventDefault();
+            if (typeof window.repeatLastAnnouncement === "function") window.repeatLastAnnouncement();
+          }
+        });
+
+        // 3. Accessible Modal Dialog (replaces browser prompt/confirm safely for VoiceOver/NVDA)
+        var dlg = document.getElementById("th-accessible-dialog");
+        var dlgTitle = document.getElementById("th-dialog-title");
+        var dlgDesc = document.getElementById("th-dialog-desc");
+        var dlgLabel = document.getElementById("th-dialog-label");
+        var dlgInput = document.getElementById("th-dialog-input");
+        var dlgForm = document.getElementById("th-dialog-form");
+        var dlgCancel = document.getElementById("th-dialog-cancel");
+        var dlgOk = document.getElementById("th-dialog-ok");
+        var dlgResolve = null;
+        var dlgPrevFocus = null;
+        var dlgMode = "prompt";
+
+        function closeAccessibleDialog(result) {
+          if (!dlg) return;
+          dlg.classList.add("hidden");
+          var resFn = dlgResolve;
+          dlgResolve = null;
+          if (dlgPrevFocus && typeof dlgPrevFocus.focus === "function") {
+            try { dlgPrevFocus.focus(); } catch (_) {}
+          }
+          dlgPrevFocus = null;
+          if (typeof resFn === "function") resFn(result);
+        }
+
+        if (dlg && dlgForm) {
+          dlgForm.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            if (dlgMode === "confirm") closeAccessibleDialog(true);
+            else closeAccessibleDialog(dlgInput ? dlgInput.value : "");
+          });
+          if (dlgCancel) {
+            dlgCancel.addEventListener("click", function () {
+              closeAccessibleDialog(dlgMode === "confirm" ? false : null);
+            });
+          }
+          dlg.addEventListener("keydown", function (ev) {
+            if (ev.key === "Escape") {
+              ev.preventDefault();
+              closeAccessibleDialog(dlgMode === "confirm" ? false : null);
+            }
+          });
+        }
+
+        window.thAccessiblePrompt = function (opts) {
+          opts = opts || {};
+          if (!dlg || !dlgInput) return Promise.resolve(null);
+          dlgMode = "prompt";
+          dlgPrevFocus = document.activeElement;
+          if (dlgTitle) dlgTitle.textContent = opts.title || "กรอกข้อมูล";
+          if (dlgDesc) dlgDesc.textContent = opts.description || "";
+          if (dlgLabel) { dlgLabel.textContent = opts.label || "ข้อความ"; dlgLabel.style.display = "block"; }
+          dlgInput.style.display = "block";
+          dlgInput.value = opts.defaultValue || "";
+          dlgInput.placeholder = opts.placeholder || "";
+          if (dlgOk) dlgOk.textContent = opts.okText || "ตกลง";
+          if (dlgCancel) dlgCancel.textContent = opts.cancelText || "ยกเลิก";
+          dlg.classList.remove("hidden");
+          setTimeout(function () { try { dlgInput.focus(); } catch (_) {} }, 40);
+          announce((opts.title || "กรอกข้อมูล") + " " + (opts.description || ""), "assertive");
+          return new Promise(function (resolve) { dlgResolve = resolve; });
+        };
+
+        window.thAccessibleConfirm = function (opts) {
+          opts = opts || {};
+          if (!dlg || !dlgInput) return Promise.resolve(false);
+          dlgMode = "confirm";
+          dlgPrevFocus = document.activeElement;
+          if (dlgTitle) dlgTitle.textContent = opts.title || "ยืนยันการทำรายการ";
+          if (dlgDesc) dlgDesc.textContent = opts.description || "";
+          if (dlgLabel) dlgLabel.style.display = "none";
+          dlgInput.style.display = "none";
+          if (dlgOk) dlgOk.textContent = opts.okText || "ยืนยัน";
+          if (dlgCancel) dlgCancel.textContent = opts.cancelText || "ยกเลิก";
+          dlg.classList.remove("hidden");
+          setTimeout(function () { try { if (dlgOk) dlgOk.focus(); } catch (_) {} }, 40);
+          announce((opts.title || "ยืนยันการทำรายการ") + " " + (opts.description || ""), "assertive");
+          return new Promise(function (resolve) { dlgResolve = resolve; });
+        };
+
+        // 4. Global Runtime Error Guard & Self-Recovery
+        var errorLogs = [];
+        var guardBanner = document.getElementById("runtime-guard-banner");
+        var guardMsg = document.getElementById("guard-message");
+        var btnGuardRecover = document.getElementById("btn-guard-recover");
+        var btnGuardCopy = document.getElementById("btn-guard-copy");
+        var btnGuardDismiss = document.getElementById("btn-guard-dismiss");
+
+        function recordRuntimeError(source, detail) {
+          var entry = {
+            ts: new Date().toISOString(),
+            source: String(source || "runtime").slice(0, 40),
+            detail: String(detail || "ไม่ทราบสาเหตุ").slice(0, 220)
+          };
+          errorLogs.push(entry);
+          if (errorLogs.length > 10) errorLogs.shift();
+          if (guardMsg) {
+            guardMsg.textContent = "ตรวจพบอาการขัดข้องชั่วคราว (" + entry.source + ") ระบบป้องกันไม่ให้เกมค้างแล้ว คุณสามารถกดกู้คืนกลับหน้าหลักได้ทันที";
+          }
+          if (guardBanner) guardBanner.classList.remove("hidden");
+          announce("ตรวจพบอาการขัดข้องชั่วคราว ระบบได้ป้องกันไม่ให้เกมค้างแล้ว สามารถกดปุ่มกู้คืนกลับสู่หน้าหลักได้ครับ", "assertive");
+        }
+
+        window.ThaiHistoryErrorGuard = {
+          getLogs: function () { return errorLogs.slice(); },
+          report: recordRuntimeError,
+          clear: function () {
+            errorLogs = [];
+            if (guardBanner) guardBanner.classList.add("hidden");
+          }
+        };
+
+        window.addEventListener("error", function (ev) {
+          if (ev && ev.message) recordRuntimeError("script", ev.message);
+        });
+        window.addEventListener("unhandledrejection", function (ev) {
+          var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "network_or_async";
+          recordRuntimeError("async", reason);
+        });
+
+        if (btnGuardRecover) {
+          btnGuardRecover.addEventListener("click", function () {
+            if (guardBanner) guardBanner.classList.add("hidden");
+            if (typeof showScreen === "function") showScreen("screen-start", "start-heading");
+            announce("กู้คืนกลับสู่หน้าหลักอย่างปลอดภัยแล้วครับ", "assertive");
+          });
+        }
+        if (btnGuardDismiss) {
+          btnGuardDismiss.addEventListener("click", function () {
+            if (guardBanner) guardBanner.classList.add("hidden");
+            announce("ปิดแถบแจ้งเตือนอาการขัดข้องแล้วครับ");
+          });
+        }
+        if (btnGuardCopy) {
+          btnGuardCopy.addEventListener("click", function () {
+            var reportText = "THAI HISTORY v12.2 Diagnostic Log:\n" + errorLogs.map(function (e) {
+              return "[" + e.ts + "] " + e.source + ": " + e.detail;
+            }).join("\n");
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(reportText).then(function () {
+                announce("คัดลอกข้อความอาการขัดข้องเรียบร้อยแล้ว สามารถส่งให้ผู้พัฒนาได้เลยครับ", "assertive");
+              }).catch(function () {
+                announce("ไม่สามารถคัดลอกอัตโนมัติได้ครับ", "assertive");
+              });
+            } else {
+              announce("เบราว์เซอร์นี้ไม่รองรับการคัดลอกอัตโนมัติครับ", "assertive");
+            }
+          });
+        }
+      })();
 
 })();

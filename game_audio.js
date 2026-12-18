@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v8.0 Modular Audio Engine) */
+/* THAI HISTORY – LIFE THROUGH TIME (v12.2 Modular Audio Engine) */
 (function () {
   "use strict";
       window.AudioEngine = (function () {
@@ -33,6 +33,24 @@
             sfxVol = VOL_PRESETS[savedPreset].sfx;
           }
         } catch (e) {}
+
+        function stepVolume(delta) {
+          var order = ["mute", "low", "medium", "high"];
+          var cur = muted ? "mute" : (VOL_PRESETS[volPreset] ? volPreset : "low");
+          var idx = order.indexOf(cur);
+          if (idx < 0) idx = 1;
+          var nextIdx = Math.max(0, Math.min(order.length - 1, idx + (delta > 0 ? 1 : -1)));
+          var nextKey = order[nextIdx];
+          if (nextKey === "mute") {
+            muted = true;
+            stopAll();
+            return { key: "mute", label: "ปิดเสียงเกมแล้ว", muted: true };
+          }
+          muted = false;
+          var info = setVolumePreset(nextKey);
+          try { playSfx("click"); } catch (_) {}
+          return { key: nextKey, label: info.label, muted: false };
+        }
 
         function setVolumePreset(preset) {
           var p = VOL_PRESETS[preset] ? preset : "low";
@@ -687,10 +705,42 @@
           playSpatialTone: playSpatialTone,
           ensureContext: ensureContext,
           playCue: playCue,
+          playSfx: function (name) {
+            var map = {
+              victory: "win",
+              win: "win",
+              error: "end",
+              fail: "end",
+              choice: "choice",
+              click: "choice",
+              dice: "dice",
+              step: "step",
+              alert: "era-select",
+              notification: "choice"
+            };
+            var cue = map[String(name || "").toLowerCase()] || "choice";
+            playCue(cue);
+            try {
+              if (navigator && typeof navigator.vibrate === "function" && localStorage.getItem("th_haptics_enabled_v12") !== "0") {
+                if (cue === "win") navigator.vibrate([35, 45, 65]);
+                else if (cue === "end") navigator.vibrate([80, 40, 80]);
+                else if (cue === "step") navigator.vibrate(18);
+                else navigator.vibrate(25);
+              }
+            } catch (_) {}
+          },
+          vibrate: function (pattern) {
+            try {
+              if (navigator && typeof navigator.vibrate === "function" && localStorage.getItem("th_haptics_enabled_v12") !== "0") {
+                navigator.vibrate(pattern || 25);
+              }
+            } catch (_) {}
+          },
           playDirectionalCue: playDirectionalCue,
           startAmbientLoop: startAmbientLoop,
           previewEraAtmosphere: previewEraAtmosphere,
           setVolumePreset: setVolumePreset,
+          stepVolume: stepVolume,
           getVolumePreset: getVolumePreset,
           stopAll: stopAll,
           toggleMuteKeyboard: toggleMuteKeyboard,
