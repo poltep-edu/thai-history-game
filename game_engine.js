@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: "12.3",
+        devVersion: "12.4",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -335,7 +335,8 @@
       window.__thLastAnnouncement = "";
       function announce(text, priority) {
         if (!text) return;
-        var msg = String(text);
+        var msg = (typeof window.thApplyPoliteParticle === "function") ? window.thApplyPoliteParticle(String(text)) : String(text);
+        if (typeof window.__thPushMessageLog === "function") { try { window.__thPushMessageLog(msg); } catch (_) {} }
         window.__thLastAnnouncement = msg;
         var useAssertive = (priority === "assertive");
         var target = srLive;
@@ -384,7 +385,9 @@
           { field: "compactPortal", key: "th_compact_portal_v12", maxLen: 2, type: "flag" },
           { field: "hapticsEnabled", key: "th_haptics_enabled_v12", maxLen: 2, type: "flag" },
           { field: "voiceMode", key: "th_voice_mode_v12_2", maxLen: 8, type: "text" },
-          { field: "chronicleStreak", key: "th_chronicle_streak_v12_3", maxLen: 4000, type: "json" }
+          { field: "chronicleStreak", key: "th_chronicle_streak_v12_3", maxLen: 4000, type: "json" },
+          { field: "politeParticle", key: "th_polite_particle_v12_4", maxLen: 12, type: "text" },
+          { field: "placeStamps", key: "th_place_stamps_v12_4", maxLen: 6000, type: "json" }
         ];
         function isValidJson(raw, maxLen) {
           if (typeof raw !== "string" || raw.length > maxLen) return false;
@@ -392,7 +395,7 @@
           try { JSON.parse(raw); return true; } catch (e) { return false; }
         }
         function exportBundle(alias) {
-          var bundle = { version: "12.3", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          var bundle = { version: "12.4", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
           REGISTRY.forEach(function (spec) {
             var val = "";
             try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
@@ -8265,6 +8268,236 @@
         }
 
         renderChronicleUI();
+      })();
+
+
+      /* =========================================================
+         v12.4 WHERE-AM-I, PAST LOG, POLITE PARTICLE, STAMPS & QUICK FEEDBACK
+         ========================================================= */
+      (function initV124ExplorerSuite() {
+        // 1. Polite Particle Personalization (ครับ / ค่ะ / ไม่ระบุ)
+        var PARTICLE_KEY = "th_polite_particle_v12_4";
+        var particleMode = "khrap";
+        try {
+          var savedP = localStorage.getItem(PARTICLE_KEY);
+          if (savedP === "khrap" || savedP === "kha" || savedP === "neutral") particleMode = savedP;
+        } catch (_) {}
+
+        window.thParticle = function () {
+          if (particleMode === "kha") return "ค่ะ";
+          if (particleMode === "neutral") return "";
+          return "ครับ";
+        };
+        window.thApplyPoliteParticle = function (text) {
+          var s = String(text || "");
+          if (particleMode === "khrap") return s;
+          if (particleMode === "kha") {
+            return s.replace(/ครับ(?=$|[\s.!?,)»"'])/g, "ค่ะ");
+          }
+          return s.replace(/\s*ครับ(?=$|[\s.!?,)»"'])/g, "");
+        };
+
+        var bKhrap = document.getElementById("btn-particle-khrap");
+        var bKha = document.getElementById("btn-particle-kha");
+        var bNeutral = document.getElementById("btn-particle-neutral");
+        function applyParticleUI(mode, doAnnounce) {
+          particleMode = (mode === "kha" || mode === "neutral") ? mode : "khrap";
+          try { localStorage.setItem(PARTICLE_KEY, particleMode); } catch (_) {}
+          if (bKhrap) bKhrap.setAttribute("aria-pressed", particleMode === "khrap" ? "true" : "false");
+          if (bKha) bKha.setAttribute("aria-pressed", particleMode === "kha" ? "true" : "false");
+          if (bNeutral) bNeutral.setAttribute("aria-pressed", particleMode === "neutral" ? "true" : "false");
+          if (doAnnounce) {
+            if (particleMode === "khrap") announce("ตั้งค่าคำลงท้ายเป็น ครับ เรียบร้อยแล้วครับ", "assertive");
+            else if (particleMode === "kha") announce("ตั้งค่าคำลงท้ายเป็น ค่ะ เรียบร้อยแล้วค่ะ", "assertive");
+            else announce("ตั้งค่าคำลงท้ายเป็นแบบกลางๆ ไม่ระบุเพศเรียบร้อยแล้ว", "assertive");
+          }
+        }
+        applyParticleUI(particleMode, false);
+        if (bKhrap) bKhrap.addEventListener("click", function () { applyParticleUI("khrap", true); });
+        if (bKha) bKha.addEventListener("click", function () { applyParticleUI("kha", true); });
+        if (bNeutral) bNeutral.addEventListener("click", function () { applyParticleUI("neutral", true); });
+
+        // 2. Past Messages Log (<ol reversed>, latest 15 items)
+        var historyItems = [];
+        var logEl = document.getElementById("th-message-history-log");
+        window.__thPushMessageLog = function (msg) {
+          if (!msg) return;
+          var d = new Date();
+          var hh = String(d.getHours()).padStart(2, "0");
+          var mm = String(d.getMinutes()).padStart(2, "0");
+          var entry = "[" + hh + ":" + mm + "] " + String(msg).slice(0, 260);
+          if (historyItems.length > 0 && historyItems[0] === entry) return;
+          historyItems.unshift(entry);
+          if (historyItems.length > 15) historyItems.pop();
+          if (logEl) {
+            logEl.innerHTML = "";
+            historyItems.forEach(function (item) {
+              var li = document.createElement("li");
+              li.textContent = item;
+              logEl.appendChild(li);
+            });
+          }
+        };
+        window.getPastMessagesLog = function () { return historyItems.slice(); };
+
+        // 3. "ฉันอยู่ที่ไหน" (Where Am I? Instant Status Summary + Alt+W)
+        window.announceWhereAmI = function () {
+          var activeSec = document.querySelector("section.screen:not(.hidden)");
+          var secId = activeSec ? activeSec.id : "screen-start";
+          var headingEl = activeSec ? activeSec.querySelector("h2") : null;
+          var pageName = headingEl ? headingEl.textContent.trim() : "หน้าแรก";
+          var parts = ["ตอนนี้คุณอยู่ที่หน้า: " + pageName];
+          if (secId === "screen-play" && typeof state !== "undefined" && state) {
+            var eraName = (typeof ERAS !== "undefined" && ERAS[state.eraIndex]) ? ERAS[state.eraIndex].name : "";
+            if (eraName) parts.push("ยุคสมัย: " + eraName);
+            if (typeof state.turn === "number") parts.push("รอบที่ " + (state.turn + 1));
+            if (typeof state.hp === "number") parts.push("พลังกาย " + state.hp);
+            if (typeof state.morale === "number") parts.push("ขวัญกำลังใจ " + state.morale);
+          } else {
+            if (window.ThaiHistoryChronicle) {
+              var curSeason = window.ThaiHistoryChronicle.getCurrentSeason();
+              var cst = window.ThaiHistoryChronicle.getState();
+              if (curSeason) parts.push("ฤดูกาลปัจจุบัน: " + curSeason.name);
+              if (cst) parts.push("สถิติจดหมายเหตุต่อเนื่อง " + cst.streak + " วัน");
+            }
+            if (window.ThaiHistoryStamps) {
+              var count = window.ThaiHistoryStamps.getCount();
+              parts.push("สะสมตราประทับประวัติศาสตร์แล้ว " + count + " จาก 8 แห่ง");
+            }
+          }
+          var summary = parts.join(" | ") + " ครับ";
+          announce(summary, "assertive");
+          return window.thApplyPoliteParticle(summary);
+        };
+
+        var btnWhere = document.getElementById("btn-quick-where");
+        if (btnWhere) btnWhere.addEventListener("click", function () { window.announceWhereAmI(); });
+        document.addEventListener("keydown", function (ev) {
+          if (ev.altKey && !ev.ctrlKey && !ev.metaKey && (ev.key === "w" || ev.key === "W")) {
+            ev.preventDefault();
+            window.announceWhereAmI();
+          }
+        });
+
+        // 4. Thai Historical Place Stamps Passport (8 places across 4 regions)
+        var STAMPS_KEY = "th_place_stamps_v12_4";
+        var PLACES = [
+          { id: "sukhothai", name: "สุโขทัย", region: "ภาคเหนือตอนล่าง", desc: "ราชธานีแห่งศิลาจารึกและชลประทานสรีดภงส์" },
+          { id: "sisatchanalai", name: "ศรีสัชนาลัย", region: "ภาคเหนือตอนล่าง", desc: "ศูนย์กลางเตาเผาเครื่องสังคโลกส่งออกทั่วเอเชีย" },
+          { id: "ayutthaya", name: "พระนครศรีอยุธยา", region: "ภาคกลาง", desc: "ศูนย์กลางการค้าทางน้ำและนานาชาติกว่า 417 ปี" },
+          { id: "thonburi", name: "กรุงธนบุรี", region: "ภาคกลาง", desc: "ราชธานีแห่งการกอบกู้เอกราชและฟื้นฟูบ้านเมือง" },
+          { id: "rattanakosin", name: "กรุงรัตนโกสินทร์", region: "ภาคกลาง", desc: "ศูนย์กลางศิลปวัฒนธรรม การปฏิรูป และการศึกษาไทย" },
+          { id: "chiangmai", name: "เชียงใหม่ (ล้านนา)", region: "ภาคเหนือ", desc: "เมืองหลวงล้านนา ต้นแบบระบบเหมืองฝายและอักษรธรรม" },
+          { id: "phimai", name: "พิมาย", region: "ภาคตะวันออกเฉียงเหนือ", desc: "ปราสาทหินทรายโบราณบนเส้นทางวัฒนธรรมที่ราบสูงโคราช" },
+          { id: "chaiya", name: "ไชยา (ศรีวิชัย)", region: "ภาคใต้", desc: "เมืองท่าโบราณและศูนย์กลางพระพุทธศาสนาแห่งคาบสมุทรภาคใต้" }
+        ];
+
+        function loadStamps() {
+          try {
+            var raw = localStorage.getItem(STAMPS_KEY);
+            if (raw) {
+              var obj = JSON.parse(raw);
+              if (obj && typeof obj === "object") return obj;
+            }
+          } catch (_) {}
+          return {};
+        }
+        function saveStamps(map) {
+          try { localStorage.setItem(STAMPS_KEY, JSON.stringify(map)); } catch (_) {}
+        }
+        function renderStampsUI() {
+          var map = loadStamps();
+          var listEl = document.getElementById("place-stamps-list");
+          var sumEl = document.getElementById("place-stamps-summary");
+          var collected = Object.keys(map).length;
+          if (sumEl) sumEl.textContent = "สะสมตราประทับแล้ว " + collected + " จาก " + PLACES.length + " แห่ง";
+          if (!listEl) return;
+          listEl.innerHTML = "";
+          PLACES.forEach(function (pl) {
+            var has = !!map[pl.id];
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = has ? "btn btn-primary" : "btn";
+            btn.setAttribute("aria-pressed", has ? "true" : "false");
+            btn.textContent = pl.name + " (" + (has ? "ประทับตราแล้ว " + map[pl.id] : "กดเพื่อเรียนรู้และรับตราประทับ") + ")";
+            btn.addEventListener("click", function () {
+              var cur = loadStamps();
+              var isNew = !cur[pl.id];
+              if (isNew) {
+                var d = new Date();
+                cur[pl.id] = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+                saveStamps(cur);
+                try { if (window.AudioEngine && AudioEngine.playCue) AudioEngine.playCue("win"); } catch (_) {}
+                try {
+                  var p = getPassportState();
+                  p.points = (p.points || 0) + 15;
+                  savePassportState(p);
+                } catch (_) {}
+              }
+              var detEl = document.getElementById("place-stamps-detail");
+              var infoMsg = pl.name + " (" + pl.region + "): " + pl.desc + (isNew ? " ได้รับตราประทับใหม่และ 15 แต้มครับ" : " ประทับตราแล้วเมื่อวันที่ " + cur[pl.id] + " ครับ");
+              if (detEl) detEl.textContent = window.thApplyPoliteParticle(infoMsg);
+              renderStampsUI();
+              announce(infoMsg, "assertive");
+            });
+            listEl.appendChild(btn);
+          });
+        }
+        window.ThaiHistoryStamps = {
+          getCount: function () { return Object.keys(loadStamps()).length; },
+          stamp: function (placeId) {
+            var cur = loadStamps();
+            if (!cur[placeId]) {
+              var d = new Date();
+              cur[placeId] = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+              saveStamps(cur);
+              renderStampsUI();
+            }
+          },
+          render: renderStampsUI
+        };
+        renderStampsUI();
+
+        // 5. Quick In-Game Feedback Box -> Firebase bug_reports (admin-only read)
+        var fbForm = document.getElementById("th-quick-feedback-form");
+        var fbInput = document.getElementById("th-quick-feedback-input");
+        var fbStatus = document.getElementById("th-quick-feedback-status");
+        if (fbForm && fbInput) {
+          fbForm.addEventListener("submit", function (ev) {
+            ev.preventDefault();
+            var txt = String(fbInput.value || "").trim();
+            if (txt.length < 3) {
+              var errM = "กรุณาพิมพ์ความคิดเห็นอย่างน้อย 3 ตัวอักษรก่อนส่งครับ";
+              if (fbStatus) fbStatus.textContent = window.thApplyPoliteParticle(errM);
+              announce(errM, "assertive");
+              return;
+            }
+            var payload = {
+              alias: (function () { try { return localStorage.getItem("th_online_alias_v1") || "ผู้เล่น"; } catch (_) { return "ผู้เล่น"; } })(),
+              text: txt.slice(0, 500),
+              version: "12.4",
+              type: "quick_feedback",
+              ts: Date.now()
+            };
+            var url = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app/bug_reports.json";
+            if (fbStatus) fbStatus.textContent = "กำลังส่งความคิดเห็น...";
+            fetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            }).then(function (r) {
+              if (!r.ok) throw new Error("HTTP " + r.status);
+              fbInput.value = "";
+              var okM = "ส่งความคิดเห็นถึงผู้พัฒนาเรียบร้อยแล้ว ขอบคุณมากครับ";
+              if (fbStatus) fbStatus.textContent = window.thApplyPoliteParticle(okM);
+              announce(okM, "assertive");
+            }).catch(function () {
+              var offM = "ยังส่งออนไลน์ไม่สำเร็จในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้งครับ";
+              if (fbStatus) fbStatus.textContent = window.thApplyPoliteParticle(offM);
+              announce(offM, "assertive");
+            });
+          });
+        }
       })();
 
 })();
