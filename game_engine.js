@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: "12.2",
+        devVersion: "12.3",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -383,7 +383,8 @@
           { field: "a11yPrefs", key: "th_a11y_prefs_v12", maxLen: 2000, type: "json" },
           { field: "compactPortal", key: "th_compact_portal_v12", maxLen: 2, type: "flag" },
           { field: "hapticsEnabled", key: "th_haptics_enabled_v12", maxLen: 2, type: "flag" },
-          { field: "voiceMode", key: "th_voice_mode_v12_2", maxLen: 8, type: "text" }
+          { field: "voiceMode", key: "th_voice_mode_v12_2", maxLen: 8, type: "text" },
+          { field: "chronicleStreak", key: "th_chronicle_streak_v12_3", maxLen: 4000, type: "json" }
         ];
         function isValidJson(raw, maxLen) {
           if (typeof raw !== "string" || raw.length > maxLen) return false;
@@ -391,7 +392,7 @@
           try { JSON.parse(raw); return true; } catch (e) { return false; }
         }
         function exportBundle(alias) {
-          var bundle = { version: "12.2", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          var bundle = { version: "12.3", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
           REGISTRY.forEach(function (spec) {
             var val = "";
             try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
@@ -7744,6 +7745,7 @@
               try { alreadyDone = localStorage.getItem("th_daily_challenge_done_v1") === todayKey; } catch (e) {}
               if (!alreadyDone) {
                 try { localStorage.setItem("th_daily_challenge_done_v1", todayKey); } catch (e) {}
+                try { if (window.ThaiHistoryChronicle) window.ThaiHistoryChronicle.markTask("dailyQuiz"); } catch (_) {}
                 var p = getPassportState();
                 p.points += opt.pts;
                 savePassportState(p);
@@ -8014,6 +8016,255 @@
             }
           });
         }
+      })();
+
+
+      /* =========================================================
+         v12.3 THAI SEASONAL CALENDAR & DAILY CHRONICLE STREAK
+         ========================================================= */
+      (function initV123SeasonalChronicle() {
+        var STORAGE_KEY = "th_chronicle_streak_v12_3";
+        var SEASONS = [
+          {
+            id: "summer",
+            name: "ฤดูร้อน (มีนาคม ถึง พฤษภาคม)",
+            festival: "เทศกาลสงกรานต์และตลาดน้ำแลกเปลี่ยนสินค้า",
+            bonus: "โบนัสประจำฤดูกาล: การค้าและมิตรไมตรีในชุมชนเพิ่มขึ้น 15 เปอร์เซ็นต์",
+            lore: "ในสังคมไทยโบราณ ช่วงหลังฤดูเก็บเกี่ยวและก่อนลงมือทำนารอบใหม่ ผู้คนจะร่วมทำบุญสงกรานต์ ซ่อมแซมเหมืองฝาย และแลกเปลี่ยนผลผลิตตามตลาดน้ำประจำท้องถิ่น"
+          },
+          {
+            id: "rainy",
+            name: "ฤดูฝน (มิถุนายน ถึง สิงหาคม)",
+            festival: "ฤดูแรกนาขวัญและเทศกาลเข้าพรรษา",
+            bonus: "โบนัสประจำฤดูกาล: แต้มภูมิปัญญาและคุณธรรมเพิ่มขึ้น 15 เปอร์เซ็นต์",
+            lore: "เมื่อฝนต้นฤดูตกลงมา ชุมชนไทยจะเริ่มไถหว่านและปักดำข้าว ควบคู่กับประเพณีเข้าพรรษาที่เป็นศูนย์รวมการศึกษาธรรมะ ภาษา และศิลปวัฒนธรรมในวัดประจำหมู่บ้าน"
+          },
+          {
+            id: "flood",
+            name: "ฤดูน้ำหลาก (กันยายน ถึง พฤศจิกายน)",
+            festival: "เทศกาลลอยกระทงและฤดูเดินเรือสำเภาค้าขาย",
+            bonus: "โบนัสประจำฤดูกาล: การสำรวจเส้นทางน้ำและทรัพยากรเพิ่มขึ้น 15 เปอร์เซ็นต์",
+            lore: "น้ำหลากจากภาคเหนือพัดพาตะกอนดินอันอุดมสมบูรณ์สู่ที่ราบลุ่มเจ้าพระยา เกิดวิถีชีวิตเรือนแพ การคมนาคมทางน้ำ และเทศกาลลอยกระทงเพื่อขอขมาและขอบคุณสายน้ำ"
+          },
+          {
+            id: "cool",
+            name: "ฤดูหนาว (ธันวาคม ถึง กุมภาพันธ์)",
+            festival: "ฤดูเก็บเกี่ยว งานบุญข้าวใหม่ และการป้องกันบ้านเมือง",
+            bonus: "โบนัสประจำฤดูกาล: ความสามัคคีและเกียรติยศเพิ่มขึ้น 15 เปอร์เซ็นต์",
+            lore: "เมื่อน้ำลดและลมหนาวมาเยือน ชาวบ้านจะร่วมลงแขกเกี่ยวข้าว ทำบุญข้าวใหม่ และในเชิงประวัติศาสตร์การเมือง ฤดูแล้งยังเป็นช่วงสำคัญของการจัดทัพและดูแลความมั่นคงของหัวเมือง"
+          }
+        ];
+
+        var DAILY_BULLETINS = [
+          "จดหมายเหตุวันนี้: การลงแขกเกี่ยวข้าวสะท้อนหลักเศรษฐกิจพอพึ่งพาและความร่วมมือในชุมชนไทยตั้งแต่อดีต",
+          "จดหมายเหตุวันนี้: เส้นทางการค้าทางน้ำในสมัยอยุธยาเชื่อมโยงสินค้าจากหัวเมืองในประเทศสู่เรือสำเภาต่างชาติ",
+          "จดหมายเหตุวันนี้: ศิลาจารึกและสมุดไทยขาว-ดำ คือหลักฐานชั้นต้นที่ช่วยให้เราเข้าใจชีวิตคนธรรมดาในอดีต",
+          "จดหมายเหตุวันนี้: วัดในชุมชนไทยโบราณทำหน้าที่ทั้งศูนย์กลางศาสนา โรงเรียน โรงพยาบาล และคลังศิลปะ",
+          "จดหมายเหตุวันนี้: ภูมิปัญญาการสร้างเหมืองฝายของล้านนาเป็นต้นแบบการจัดการทรัพยากรน้ำอย่างมีส่วนร่วม"
+        ];
+
+        function getTodayStr() {
+          var d = new Date();
+          return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        }
+
+        function getYesterdayStr() {
+          var d = new Date(Date.now() - 86400000);
+          return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        }
+
+        function getRealSeasonIndex() {
+          var m = new Date().getMonth() + 1;
+          if (m >= 3 && m <= 5) return 0;
+          if (m >= 6 && m <= 8) return 1;
+          if (m >= 9 && m <= 11) return 2;
+          return 3;
+        }
+
+        var viewedSeasonIdx = getRealSeasonIndex();
+
+        function loadChronicle() {
+          var today = getTodayStr();
+          var def = {
+            streak: 0,
+            bestStreak: 0,
+            totalMedals: 0,
+            lastCompletedDay: "",
+            today: today,
+            tasks: { dailyQuiz: false, readSeason: false, playRound: false },
+            medalAwardedToday: false
+          };
+          try {
+            var raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object") {
+                def.streak = Number(parsed.streak) || 0;
+                def.bestStreak = Number(parsed.bestStreak) || 0;
+                def.totalMedals = Number(parsed.totalMedals) || 0;
+                def.lastCompletedDay = String(parsed.lastCompletedDay || "");
+                if (parsed.today === today && parsed.tasks) {
+                  def.tasks.dailyQuiz = !!parsed.tasks.dailyQuiz;
+                  def.tasks.readSeason = !!parsed.tasks.readSeason;
+                  def.tasks.playRound = !!parsed.tasks.playRound;
+                  def.medalAwardedToday = !!parsed.medalAwardedToday;
+                }
+              }
+            }
+          } catch (_) {}
+          return def;
+        }
+
+        function saveChronicle(st) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (_) {}
+        }
+
+        function renderChronicleUI() {
+          var st = loadChronicle();
+          var s = SEASONS[viewedSeasonIdx] || SEASONS[0];
+          var realSeason = SEASONS[getRealSeasonIndex()];
+          var today = getTodayStr();
+          var bIdx = 0;
+          for (var i = 0; i < today.length; i++) bIdx += today.charCodeAt(i);
+          var bulletin = DAILY_BULLETINS[bIdx % DAILY_BULLETINS.length];
+
+          var startStrip = document.getElementById("start-season-streak-line");
+          if (startStrip) {
+            startStrip.textContent = "ปฏิทินฤดูกาลไทย: " + realSeason.name + " (" + realSeason.festival + ") | สถิติจดหมายเหตุต่อเนื่อง: " + st.streak + " วัน";
+          }
+
+          var sTitle = document.getElementById("season-current-title");
+          var sBonus = document.getElementById("season-current-bonus");
+          var sLore = document.getElementById("season-current-lore");
+          if (sTitle) sTitle.textContent = s.name + " : " + s.festival;
+          if (sBonus) sBonus.textContent = s.bonus;
+          if (sLore) sLore.textContent = s.lore;
+
+          var streakSum = document.getElementById("chronicle-streak-summary");
+          if (streakSum) {
+            streakSum.textContent = "สถิติเข้าเล่นต่อเนื่อง: " + st.streak + " วัน (สูงสุด " + st.bestStreak + " วัน | เหรียญตราจดหมายเหตุสะสม " + st.totalMedals + " เหรียญ)";
+          }
+          var bulEl = document.getElementById("chronicle-daily-bulletin");
+          if (bulEl) bulEl.textContent = bulletin;
+
+          var t1 = document.getElementById("cm-task-1");
+          var t2 = document.getElementById("cm-task-2");
+          var t3 = document.getElementById("cm-task-3");
+          if (t1) t1.textContent = "ภารกิจที่ 1: ตอบโจทย์ท้าทายประวัติศาสตร์ประจำวันด้านล่าง (" + (st.tasks.dailyQuiz ? "สำเร็จแล้ว" : "ยังไม่สำเร็จ") + ")";
+          if (t2) t2.textContent = "ภารกิจที่ 2: อ่านเกร็ดปฏิทินฤดูกาลไทยประจำวันนี้ (" + (st.tasks.readSeason ? "สำเร็จแล้ว" : "ยังไม่สำเร็จ") + ")";
+          if (t3) t3.textContent = "ภารกิจที่ 3: เริ่มเล่นหรือสำรวจประวัติศาสตร์อย่างน้อย 1 รอบในวันนี้ (" + (st.tasks.playRound ? "สำเร็จแล้ว" : "ยังไม่สำเร็จ") + ")";
+
+          var doneCount = (st.tasks.dailyQuiz ? 1 : 0) + (st.tasks.readSeason ? 1 : 0) + (st.tasks.playRound ? 1 : 0);
+          var rewEl = document.getElementById("chronicle-reward-status");
+          if (rewEl) {
+            rewEl.textContent = st.medalAwardedToday
+              ? "ยินดีด้วยครับ คุณทำภารกิจจดหมายเหตุครบทั้ง 3 ข้อและรับเหรียญตราประจำวันนี้แล้ว"
+              : "ความคืบหน้าวันนี้: สำเร็จแล้ว " + doneCount + " จาก 3 ภารกิจ (ทำครบ 3 ข้อเพื่อรับเหรียญตราจดหมายเหตุและเพิ่มสถิติต่อเนื่อง)";
+          }
+
+          var safeNote = document.getElementById("safe-exit-chronicle-note");
+          if (safeNote) {
+            safeNote.textContent = "สรุปล่าสุด: " + realSeason.name + " | ภารกิจจดหมายเหตุวันนี้ " + doneCount + "/3 ข้อ | สถิติต่อเนื่อง " + st.streak + " วัน";
+          }
+        }
+
+        function markTask(taskName) {
+          var st = loadChronicle();
+          if (!st.tasks.hasOwnProperty(taskName)) return st;
+          var already = st.tasks[taskName];
+          st.tasks[taskName] = true;
+          var allDone = st.tasks.dailyQuiz && st.tasks.readSeason && st.tasks.playRound;
+          if (allDone && !st.medalAwardedToday) {
+            var yest = getYesterdayStr();
+            st.streak = (st.lastCompletedDay === yest) ? (st.streak + 1) : Math.max(1, st.streak === 0 ? 1 : st.streak + 1);
+            if (st.streak > st.bestStreak) st.bestStreak = st.streak;
+            st.totalMedals += 1;
+            st.lastCompletedDay = st.today;
+            st.medalAwardedToday = true;
+            try {
+              var p = getPassportState();
+              p.points = (p.points || 0) + 50;
+              savePassportState(p);
+            } catch (_) {}
+          }
+          saveChronicle(st);
+          renderChronicleUI();
+          if (!already && st.medalAwardedToday) {
+            announce("ยินดีด้วยครับ ทำภารกิจจดหมายเหตุครบทั้ง 3 ข้อแล้ว ได้รับเหรียญตราจดหมายเหตุและโบนัส 50 แต้ม สถิติต่อเนื่อง " + st.streak + " วัน", "assertive");
+          }
+          return st;
+        }
+
+        window.ThaiHistoryChronicle = {
+          getCurrentSeason: function () { return SEASONS[getRealSeasonIndex()]; },
+          getState: loadChronicle,
+          markTask: markTask,
+          render: renderChronicleUI
+        };
+
+        var btnPrev = document.getElementById("btn-season-prev");
+        var btnNext = document.getElementById("btn-season-next");
+        var btnReadDone = document.getElementById("btn-season-read-done");
+
+        if (btnPrev) {
+          btnPrev.addEventListener("click", function () {
+            viewedSeasonIdx = (viewedSeasonIdx + SEASONS.length - 1) % SEASONS.length;
+            renderChronicleUI();
+            var s = SEASONS[viewedSeasonIdx];
+            announce(s.name + " " + s.festival + " " + s.bonus, "assertive");
+          });
+        }
+        if (btnNext) {
+          btnNext.addEventListener("click", function () {
+            viewedSeasonIdx = (viewedSeasonIdx + 1) % SEASONS.length;
+            renderChronicleUI();
+            var s = SEASONS[viewedSeasonIdx];
+            announce(s.name + " " + s.festival + " " + s.bonus, "assertive");
+          });
+        }
+        if (btnReadDone) {
+          btnReadDone.addEventListener("click", function () {
+            var before = loadChronicle().tasks.readSeason;
+            if (!before) {
+              try {
+                var p = getPassportState();
+                p.points = (p.points || 0) + 20;
+                savePassportState(p);
+              } catch (_) {}
+            }
+            markTask("readSeason");
+            if (!before) {
+              announce("บันทึกการอ่านเกร็ดปฏิทินฤดูกาลวันนี้เรียบร้อยแล้ว ได้รับ 20 แต้มครับ", "assertive");
+            } else {
+              announce("วันนี้คุณบันทึกการอ่านเกร็ดฤดูกาลไปแล้วครับ", "assertive");
+            }
+          });
+        }
+
+        // Automatically mark Task 3 when player starts a game round or opens daily challenge
+        ["btn-quick-play", "btn-start-life", "btn-random-destiny"].forEach(function (bid) {
+          var el = document.getElementById(bid);
+          if (el) {
+            el.addEventListener("click", function () {
+              markTask("playRound");
+            });
+          }
+        });
+
+        var btnDailyOpen = document.getElementById("btn-daily-challenge");
+        if (btnDailyOpen) {
+          btnDailyOpen.addEventListener("click", function () {
+            renderChronicleUI();
+          });
+        }
+        var btnSafeExit = document.getElementById("btn-quick-safe-exit");
+        if (btnSafeExit) {
+          btnSafeExit.addEventListener("click", function () {
+            renderChronicleUI();
+          });
+        }
+
+        renderChronicleUI();
       })();
 
 })();
