@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: "12.4",
+        devVersion: "13.4",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -333,14 +333,61 @@
       var srLiveAssertiveB = document.getElementById("sr-live-assertive-b");
       var __srAssertiveToggle = false;
       window.__thLastAnnouncement = "";
+      var __srLastSent = { polite: "", assertive: "", result: "", modal: "" };
+      var __srLastTime = { polite: 0, assertive: 0, result: 0, modal: 0 };
+      var __srClearTimers = { polite: null, assertive: null, result: null, modal: null };
+      var __srResultLockUntil = 0;
+      var __srLastKeyAt = 0;
+      var __srIsIOS = (typeof navigator !== "undefined") && (/iPad|iPhone|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1));
+
+      window.thNotifyKeyInput = function () {
+        __srLastKeyAt = Date.now();
+      };
+      window.thClearLiveRegions = function () {
+        __srResultLockUntil = 0;
+        clearTimeout(announceTimer);
+        ["polite", "assertive", "result", "modal"].forEach(function (k) {
+          if (__srClearTimers[k]) { clearTimeout(__srClearTimers[k]); __srClearTimers[k] = null; }
+        });
+        [srLive, srLiveAssertive, srLiveAssertiveB, document.getElementById("sr-live-result"), document.getElementById("th-dialog-live")].forEach(function (el) {
+          if (el) el.textContent = "";
+        });
+      };
+
       function announce(text, priority) {
         if (!text) return;
         var msg = (typeof window.thApplyPoliteParticle === "function") ? window.thApplyPoliteParticle(String(text)) : String(text);
         if (typeof window.__thPushMessageLog === "function") { try { window.__thPushMessageLog(msg); } catch (_) {} }
         window.__thLastAnnouncement = msg;
-        var useAssertive = (priority === "assertive");
+
+        var now = Date.now();
+        var prio = (priority === "result" || priority === "assertive") ? priority : "polite";
+        if (prio === "polite" && now < __srResultLockUntil) return;
+        if (prio === "result") {
+          __srResultLockUntil = now + 1500;
+          if (window.AudioEngine && typeof window.AudioEngine.duckMusic === "function") window.AudioEngine.duckMusic(1400, 0.25);
+        } else if (prio === "assertive") {
+          if (window.AudioEngine && typeof window.AudioEngine.duckMusic === "function") window.AudioEngine.duckMusic(800, 0.35);
+        }
+
+        var dlgEl = document.getElementById("th-accessible-dialog");
+        var modalOpen = !!(dlgEl && !dlgEl.classList.contains("hidden") && !dlgEl.hidden);
+        var modalLive = document.getElementById("th-dialog-live");
+        var srResult = document.getElementById("sr-live-result");
+
+        var slotKey = modalOpen && modalLive ? "modal" : prio;
+        var minGap = (slotKey === "polite") ? 220 : 80;
+        if (__srLastSent[slotKey] === msg && (now - __srLastTime[slotKey]) < 2500 && prio === "polite") return;
+        if ((now - __srLastTime[slotKey]) < minGap && prio === "polite") return;
+        __srLastSent[slotKey] = msg;
+        __srLastTime[slotKey] = now;
+
         var target = srLive;
-        if (useAssertive) {
+        if (modalOpen && modalLive) {
+          target = modalLive;
+        } else if (prio === "result" && srResult) {
+          target = srResult;
+        } else if (prio === "assertive") {
           __srAssertiveToggle = !__srAssertiveToggle;
           var activeSlot = __srAssertiveToggle ? (srLiveAssertive || srLive) : (srLiveAssertiveB || srLiveAssertive || srLive);
           var otherSlot = __srAssertiveToggle ? srLiveAssertiveB : srLiveAssertive;
@@ -348,11 +395,22 @@
           target = activeSlot;
         }
         if (!target) return;
+
+        var sinceKey = now - __srLastKeyAt;
+        var waitMs = (prio !== "polite" && sinceKey < 220) ? Math.max(80, 220 - sinceKey) : 50;
         clearTimeout(announceTimer);
         announceTimer = setTimeout(function () {
           target.textContent = "";
-          setTimeout(function () { target.textContent = msg; }, 35);
-        }, 60);
+          setTimeout(function () {
+            target.textContent = msg;
+            if (__srClearTimers[slotKey]) clearTimeout(__srClearTimers[slotKey]);
+            var clearDelay = (__srIsIOS && slotKey === "polite") ? 450 : 1000;
+            __srClearTimers[slotKey] = setTimeout(function () {
+              if (target.textContent === msg) target.textContent = "";
+              __srClearTimers[slotKey] = null;
+            }, clearDelay);
+          }, 30);
+        }, waitMs);
       }
       window.announceSR = announce;
       window.repeatLastAnnouncement = function () {
@@ -395,7 +453,7 @@
           try { JSON.parse(raw); return true; } catch (e) { return false; }
         }
         function exportBundle(alias) {
-          var bundle = { version: "12.4", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          var bundle = { version: "13.0", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
           REGISTRY.forEach(function (spec) {
             var val = "";
             try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
@@ -708,15 +766,29 @@
         "screen-online-hub": "ศูนย์กลางออนไลน์ 30 ระบบ"
       };
       function showScreen(screenId, focusId) {
-        document.querySelectorAll(".screen").forEach(function (s) { s.classList.add("hidden"); });
+        document.querySelectorAll(".screen").forEach(function (s) {
+          s.classList.add("hidden");
+          s.hidden = true;
+          s.setAttribute("aria-hidden", "true");
+        });
         var target = document.getElementById(screenId);
-        if (target) target.classList.remove("hidden");
+        if (target) {
+          target.classList.remove("hidden");
+          target.hidden = false;
+          target.setAttribute("aria-hidden", "false");
+        }
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
         if (screenId !== "screen-play" && typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v9.0)"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "13.4") + ")"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
+        } else if (target) {
+          var autoH = target.querySelector("h2, h1");
+          if (autoH) {
+            if (!autoH.hasAttribute("tabindex")) autoH.setAttribute("tabindex", "-1");
+            try { autoH.focus(); } catch (_) {}
+          }
         }
       }
 
@@ -5331,19 +5403,19 @@
           if (guardMsg) {
             guardMsg.textContent = "ระบบซ่อมแซมข้อมูลเกมชั่วคราวให้เรียบร้อยแล้ว สามารถเล่นต่อหรือกดกลับหน้าหลักได้ครับ";
           }
-          if (guardBanner) guardBanner.classList.remove("hidden");
+          if (guardBanner) guardBanner.hidden = false; guardBanner.classList.remove("hidden");
         } catch (e) {}
       }
 
       safeBind("btn-guard-recover", "click", function () {
         sanitizeGameState();
-        if (guardBanner) guardBanner.classList.add("hidden");
+        if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
         showScreen("screen-start", "start-heading");
         announce("กู้คืนและกลับสู่หน้าหลักเรียบร้อยแล้ว");
       });
 
       safeBind("btn-guard-dismiss", "click", function () {
-        if (guardBanner) guardBanner.classList.add("hidden");
+        if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
         announce("ปิดข้อความแจ้งเตือนแล้ว");
       });
 
@@ -5381,7 +5453,7 @@
             if (guardMsg) {
               guardMsg.textContent = "ตรวจพบข้อผิดพลาดที่บรรทัด " + (entry.line || "ไม่ระบุ") + ": " + entry.reason + " (กดเปิดห้องควบคุมผู้พัฒนาเพื่อก๊อปปี้รายงานส่งผู้ช่วย AI ได้ทันที)";
             }
-            if (guardBanner) guardBanner.classList.remove("hidden");
+            if (guardBanner) guardBanner.hidden = false; guardBanner.classList.remove("hidden");
             announce("ระบบตรวจพบข้อผิดพลาดที่บรรทัด " + (entry.line || "ไม่ระบุ") + " และบันทึกไว้ในห้องควบคุมผู้พัฒนาแล้วครับ");
           }
         } catch (e) {}
@@ -7319,9 +7391,28 @@
         }
       }
 
+      function isOnlineConsentGrantedEngine() {
+        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
+        try { return localStorage.getItem("th_history_online_consent_v1") === "1"; } catch (_) { return false; }
+      }
+
+      function stopFirebaseRealtimeListener() {
+        if (firebaseEventSource) {
+          try { firebaseEventSource.close(); } catch (_) {}
+          firebaseEventSource = null;
+        }
+        firebaseConnected = false;
+      }
+
+      window.__thStopBroadcastListener = stopFirebaseRealtimeListener;
+
       function fetchFirebaseBroadcastOnce() {
         if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) {
           updateFirebaseStatusUI(false, "โหมดออฟไลน์");
+          return Promise.resolve(null);
+        }
+        if (!isOnlineConsentGrantedEngine()) {
+          updateFirebaseStatusUI(false, "รอความยินยอมออนไลน์");
           return Promise.resolve(null);
         }
         if (typeof fetch !== "function") return Promise.resolve(null);
@@ -7342,7 +7433,11 @@
       }
 
       function startFirebaseRealtimeListener() {
-        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return;
+        if (!isOnlineConsentGrantedEngine()) {
+          stopFirebaseRealtimeListener();
+          updateFirebaseStatusUI(false, (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) ? "โหมดออฟไลน์" : "รอความยินยอมออนไลน์");
+          return;
+        }
         fetchFirebaseBroadcastOnce();
         if (typeof EventSource === "function" && !firebaseEventSource) {
           try {
@@ -7450,8 +7545,10 @@
       function refreshGlobalLeaderboard() {
         var st = document.getElementById("gps-leaderboard-status");
         var ul = document.getElementById("gps-leaderboard-list");
-        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) {
-          if (st) st.textContent = "ปิดโหมดออฟไลน์ก่อนเพื่อดูอันดับคะแนนออนไลน์ครับ";
+        if (!isOnlineConsentGrantedEngine()) {
+          if (st) st.textContent = (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled())
+            ? "ปิดโหมดออฟไลน์ก่อนเพื่อดูอันดับคะแนนออนไลน์ครับ"
+            : "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ที่หน้าแรกก่อนดูอันดับคะแนนรวมครับ";
           return;
         }
         if (typeof fetch !== "function") return;
@@ -7488,22 +7585,34 @@
       });
 
       safeBind("btn-sync-leaderboard", "click", function () {
+        var st = document.getElementById("gps-leaderboard-status");
+        if (!isOnlineConsentGrantedEngine()) {
+          var m = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ที่หน้าแรกก่อนส่งคะแนนขึ้นกระดานรวมครับ";
+          if (st) st.textContent = m;
+          announce(m, "assertive");
+          return;
+        }
         var inp = document.getElementById("input-leaderboard-name");
         var alias = inp ? inp.value.trim() : "";
         if (!alias) alias = "นักเดินทางไทย";
         var p = getPassportState();
-        var uid = getAnonPlayerUid();
-        var st = document.getElementById("gps-leaderboard-status");
         if (typeof fetch !== "function") return;
-        fetch(FIREBASE_DB_URL + "/leaderboard/" + encodeURIComponent(uid) + ".json", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            alias: alias.slice(0, 24),
-            points: p.points || 0,
-            countries: (p.stamped && p.stamped.length) || 0,
-            updatedAt: Date.now()
-          })
+        var authP = (window.ThaiHistoryFirebaseAuth && typeof window.ThaiHistoryFirebaseAuth.ensureAnonAuth === "function")
+          ? window.ThaiHistoryFirebaseAuth.ensureAnonAuth()
+          : Promise.resolve(null);
+        authP.then(function (sess) {
+          var uid = (sess && sess.localId) ? sess.localId : getAnonPlayerUid();
+          var tok = (sess && sess.idToken) ? ("?auth=" + encodeURIComponent(sess.idToken)) : "";
+          return fetch(FIREBASE_DB_URL + "/leaderboard/" + encodeURIComponent(uid) + ".json" + tok, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              alias: alias.slice(0, 24),
+              points: p.points || 0,
+              countries: (p.stamped && p.stamped.length) || 0,
+              updatedAt: Date.now()
+            })
+          });
         }).then(function (r) {
           if (!r.ok) throw new Error("HTTP " + r.status);
           try { AudioEngine.playCue("win"); } catch (e) {}
@@ -7524,6 +7633,7 @@
         announce("เข้าสู่โหมดออกเดินทางข้ามยุค 12 ประเทศและกระดานคะแนนออนไลน์แล้วครับ");
       });
 
+      window.__thStartBroadcastIfConsented = startFirebaseRealtimeListener;
       startFirebaseRealtimeListener();
 
     
@@ -7883,9 +7993,25 @@
         var dlgPrevFocus = null;
         var dlgMode = "prompt";
 
+        function setBackgroundInert(isInert) {
+          var shell = document.getElementById("app-shell");
+          if (!shell) return;
+          if (isInert) {
+            shell.setAttribute("aria-hidden", "true");
+            try { shell.inert = true; } catch (_) {}
+          } else {
+            shell.removeAttribute("aria-hidden");
+            try { shell.inert = false; } catch (_) {}
+          }
+        }
+
         function closeAccessibleDialog(result) {
           if (!dlg) return;
           dlg.classList.add("hidden");
+          dlg.hidden = true;
+          var mLive = document.getElementById("th-dialog-live");
+          if (mLive) mLive.textContent = "";
+          setBackgroundInert(false);
           var resFn = dlgResolve;
           dlgResolve = null;
           if (dlgPrevFocus && typeof dlgPrevFocus.focus === "function") {
@@ -7910,6 +8036,28 @@
             if (ev.key === "Escape") {
               ev.preventDefault();
               closeAccessibleDialog(dlgMode === "confirm" ? false : null);
+              return;
+            }
+            if (ev.key === "Tab") {
+              var focusables = Array.prototype.slice.call(
+                dlg.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
+              ).filter(function (el) {
+                return !el.hidden && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden" && el.getClientRects().length > 0;
+              });
+              if (!focusables.length) return;
+              var firstEl = focusables[0];
+              var lastEl = focusables[focusables.length - 1];
+              if (ev.shiftKey) {
+                if (document.activeElement === firstEl || !dlg.contains(document.activeElement)) {
+                  ev.preventDefault();
+                  lastEl.focus();
+                }
+              } else {
+                if (document.activeElement === lastEl || !dlg.contains(document.activeElement)) {
+                  ev.preventDefault();
+                  firstEl.focus();
+                }
+              }
             }
           });
         }
@@ -7927,6 +8075,8 @@
           dlgInput.placeholder = opts.placeholder || "";
           if (dlgOk) dlgOk.textContent = opts.okText || "ตกลง";
           if (dlgCancel) dlgCancel.textContent = opts.cancelText || "ยกเลิก";
+          setBackgroundInert(true);
+          dlg.hidden = false;
           dlg.classList.remove("hidden");
           setTimeout(function () { try { dlgInput.focus(); } catch (_) {} }, 40);
           announce((opts.title || "กรอกข้อมูล") + " " + (opts.description || ""), "assertive");
@@ -7944,6 +8094,8 @@
           dlgInput.style.display = "none";
           if (dlgOk) dlgOk.textContent = opts.okText || "ยืนยัน";
           if (dlgCancel) dlgCancel.textContent = opts.cancelText || "ยกเลิก";
+          setBackgroundInert(true);
+          dlg.hidden = false;
           dlg.classList.remove("hidden");
           setTimeout(function () { try { if (dlgOk) dlgOk.focus(); } catch (_) {} }, 40);
           announce((opts.title || "ยืนยันการทำรายการ") + " " + (opts.description || ""), "assertive");
@@ -7969,7 +8121,7 @@
           if (guardMsg) {
             guardMsg.textContent = "ตรวจพบอาการขัดข้องชั่วคราว (" + entry.source + ") ระบบป้องกันไม่ให้เกมค้างแล้ว คุณสามารถกดกู้คืนกลับหน้าหลักได้ทันที";
           }
-          if (guardBanner) guardBanner.classList.remove("hidden");
+          if (guardBanner) guardBanner.hidden = false; guardBanner.classList.remove("hidden");
           announce("ตรวจพบอาการขัดข้องชั่วคราว ระบบได้ป้องกันไม่ให้เกมค้างแล้ว สามารถกดปุ่มกู้คืนกลับสู่หน้าหลักได้ครับ", "assertive");
         }
 
@@ -7978,7 +8130,7 @@
           report: recordRuntimeError,
           clear: function () {
             errorLogs = [];
-            if (guardBanner) guardBanner.classList.add("hidden");
+            if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
           }
         };
 
@@ -7992,14 +8144,14 @@
 
         if (btnGuardRecover) {
           btnGuardRecover.addEventListener("click", function () {
-            if (guardBanner) guardBanner.classList.add("hidden");
+            if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
             if (typeof showScreen === "function") showScreen("screen-start", "start-heading");
             announce("กู้คืนกลับสู่หน้าหลักอย่างปลอดภัยแล้วครับ", "assertive");
           });
         }
         if (btnGuardDismiss) {
           btnGuardDismiss.addEventListener("click", function () {
-            if (guardBanner) guardBanner.classList.add("hidden");
+            if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
             announce("ปิดแถบแจ้งเตือนอาการขัดข้องแล้วครับ");
           });
         }
@@ -8475,16 +8627,33 @@
             var payload = {
               alias: (function () { try { return localStorage.getItem("th_online_alias_v1") || "ผู้เล่น"; } catch (_) { return "ผู้เล่น"; } })(),
               text: txt.slice(0, 500),
-              version: "12.4",
+              version: "13.0",
               type: "quick_feedback",
               ts: Date.now()
             };
-            var url = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app/bug_reports.json";
+            var canSendOnline = (function () {
+              if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
+              try { return localStorage.getItem("th_history_online_consent_v1") === "1"; } catch (_) { return false; }
+            })();
+            if (!canSendOnline) {
+              var cMsg = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ที่หน้าแรกก่อนส่งความคิดเห็นออนไลน์ครับ";
+              if (fbStatus) fbStatus.textContent = window.thApplyPoliteParticle(cMsg);
+              announce(cMsg, "assertive");
+              return;
+            }
             if (fbStatus) fbStatus.textContent = "กำลังส่งความคิดเห็น...";
-            fetch(url, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
+            var authP = (window.ThaiHistoryFirebaseAuth && typeof window.ThaiHistoryFirebaseAuth.ensureAnonAuth === "function")
+              ? window.ThaiHistoryFirebaseAuth.ensureAnonAuth()
+              : Promise.resolve(null);
+            authP.then(function (sess) {
+              if (sess && sess.localId) payload.uid = sess.localId;
+              var tok = (sess && sess.idToken) ? ("?auth=" + encodeURIComponent(sess.idToken)) : "";
+              var url = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app/bug_reports.json" + tok;
+              return fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+              });
             }).then(function (r) {
               if (!r.ok) throw new Error("HTTP " + r.status);
               fbInput.value = "";
@@ -8498,6 +8667,1327 @@
             });
           });
         }
+      })();
+
+
+      // =========================================================================
+      // v13.0 BLIND-FIRST MILESTONE UPGRADE
+      // 1. Haptic Tactile Feedback Engine (ThaiHistoryHaptics)
+      // 2. TTS Speech Speed Control + Instant Stop Speech (Alt+S)
+      // 3. Unified Keyboard Shortcut Cheat-Sheet Modal (Alt+H)
+      // 4. Auto-Checkpoint Crash Recovery (ThaiHistoryAutoRecovery)
+      // 5. 12-Era Academic & Thesis Citation Explorer (APA Copy)
+      // =========================================================================
+      (function initV13MilestoneSystems() {
+        var HAPTICS_KEY = "th_haptics_enabled_v13_0";
+        var TTS_RATE_KEY = "th_tts_rate_v13_0";
+        var CHECKPOINT_KEY = "th_v13_recovery_checkpoint";
+
+        // 1. Haptic Tactile Feedback Engine
+        function isHapticsEnabled() {
+          try {
+            var v = localStorage.getItem(HAPTICS_KEY);
+            return v === null ? true : v === "1";
+          } catch (_) { return true; }
+        }
+        function vibrateSafe(pattern) {
+          if (!isHapticsEnabled()) return false;
+          try {
+            if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+              return navigator.vibrate(pattern);
+            }
+          } catch (_) {}
+          return false;
+        }
+        window.ThaiHistoryHaptics = {
+          isEnabled: isHapticsEnabled,
+          setEnabled: function (flag) {
+            try { localStorage.setItem(HAPTICS_KEY, flag ? "1" : "0"); } catch (_) {}
+            syncHapticsUI();
+          },
+          tap: function () { return vibrateSafe([25]); },
+          success: function () { return vibrateSafe([60, 40, 60]); },
+          milestone: function () { return vibrateSafe([90, 50, 140, 50, 200]); },
+          warn: function () { return vibrateSafe([140, 60, 140]); }
+        };
+
+        function syncHapticsUI() {
+          var btn = document.getElementById("btn-haptics-toggle");
+          if (!btn) return;
+          var on = isHapticsEnabled();
+          btn.setAttribute("aria-pressed", on ? "true" : "false");
+          btn.textContent = on ? "ระบบสั่นนำทางมือถือ: เปิดอยู่" : "ระบบสั่นนำทางมือถือ: ปิดอยู่";
+        }
+
+        var btnHap = document.getElementById("btn-haptics-toggle");
+        if (btnHap) {
+          syncHapticsUI();
+          btnHap.addEventListener("click", function () {
+            var next = !isHapticsEnabled();
+            window.ThaiHistoryHaptics.setEnabled(next);
+            if (next) window.ThaiHistoryHaptics.tap();
+            announce(next ? "เปิดระบบสั่นนำทางมือถือแล้วครับ" : "ปิดระบบสั่นนำทางมือถือแล้วครับ", "assertive");
+          });
+        }
+
+        // 2. TTS Speech Speed Control + Instant Stop Speech (Alt+S)
+        function getTtsRate() {
+          try {
+            var v = parseFloat(localStorage.getItem(TTS_RATE_KEY) || "1.0");
+            if (isFinite(v) && v >= 0.5 && v <= 2.0) return v;
+          } catch (_) {}
+          return 1.0;
+        }
+        function setTtsRate(rate) {
+          var r = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
+          try { localStorage.setItem(TTS_RATE_KEY, String(r)); } catch (_) {}
+          syncTtsRateUI();
+          return r;
+        }
+        window.thGetTtsRate = getTtsRate;
+        window.thSetTtsRate = setTtsRate;
+        window.thStopAllSpeech = function () {
+          try {
+            if (typeof window.speechSynthesis !== "undefined" && typeof window.speechSynthesis.cancel === "function") {
+              window.speechSynthesis.cancel();
+            }
+          } catch (_) {}
+          window.ThaiHistoryHaptics.tap();
+          return true;
+        };
+
+        var rateMap = [
+          { id: "btn-tts-rate-08", rate: 0.8, label: "ช้า 0.8 เท่า" },
+          { id: "btn-tts-rate-10", rate: 1.0, label: "ปกติ 1.0 เท่า" },
+          { id: "btn-tts-rate-125", rate: 1.25, label: "เร็ว 1.25 เท่า" },
+          { id: "btn-tts-rate-15", rate: 1.5, label: "เร็วมาก 1.5 เท่า" }
+        ];
+        function syncTtsRateUI() {
+          var cur = getTtsRate();
+          rateMap.forEach(function (item) {
+            var b = document.getElementById(item.id);
+            if (b) b.setAttribute("aria-pressed", Math.abs(cur - item.rate) < 0.05 ? "true" : "false");
+          });
+        }
+        rateMap.forEach(function (item) {
+          var b = document.getElementById(item.id);
+          if (b) {
+            b.addEventListener("click", function () {
+              setTtsRate(item.rate);
+              window.ThaiHistoryHaptics.tap();
+              announce("ปรับความเร็วเสียงบรรยายเป็น " + item.label + " แล้วครับ", "assertive");
+            });
+          }
+        });
+        syncTtsRateUI();
+
+        var btnStopSpeech = document.getElementById("btn-quick-stop-speech");
+        if (btnStopSpeech) {
+          btnStopSpeech.addEventListener("click", function () {
+            window.thStopAllSpeech();
+            var live = document.getElementById("sr-live-polite") || document.getElementById("sr-live");
+            if (live) live.textContent = "หยุดเสียงอ่านแล้ว";
+          });
+        }
+
+        // 3. Unified Keyboard Shortcut Cheat-Sheet (Alt+H)
+        function openShortcutsCheatSheet() {
+          var text = "คีย์ลัดหลักของเกม: กด Alt+W เพื่อถามว่าฉันอยู่ที่ไหน, กด Alt+R เพื่อฟังข้อความล่าสุดซ้ำ, กด Alt+S เพื่อหยุดเสียงอ่านทันที, กด Alt+H เพื่อเปิดดูคีย์ลัดทั้งหมด และกด Escape เพื่อปิดหน้าต่างโต้ตอบครับ";
+          if (typeof window.thAccessibleConfirm === "function") {
+            window.thAccessibleConfirm({
+              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v13.0)",
+              description: text,
+              okText: "รับทราบ",
+              cancelText: "ปิด"
+            });
+          } else {
+            announce(text, "assertive");
+          }
+        }
+        window.thOpenShortcutsHelp = openShortcutsCheatSheet;
+
+        var btnShort = document.getElementById("btn-quick-shortcuts");
+        if (btnShort) {
+          btnShort.addEventListener("click", function () {
+            window.ThaiHistoryHaptics.tap();
+            openShortcutsCheatSheet();
+          });
+        }
+
+        function announceFullStatusSummary() {
+          var active = document.querySelector("section.screen:not(.hidden)");
+          var h = active ? active.querySelector("h2") : null;
+          var screenName = h ? h.textContent.trim() : "หน้าหลัก";
+          var parts = ["หน้าปัจจุบัน: " + screenName];
+          try {
+            if (typeof state !== "undefined" && state) {
+              var eraObj = (typeof ERAS !== "undefined" && ERAS[state.eraIndex]) ? ERAS[state.eraIndex] : null;
+              if (eraObj && eraObj.name) parts.push("ยุค: " + eraObj.name);
+              if (typeof state.wisdom === "number") parts.push("ปัญญา " + state.wisdom);
+              if (typeof state.reputation === "number") parts.push("ชื่อเสียง " + state.reputation);
+            }
+          } catch (_) {}
+          parts.push("ความเร็วเสียงอ่าน " + getTtsRate() + " เท่า");
+          parts.push("ระบบสั่น " + (window.ThaiHistoryHaptics && window.ThaiHistoryHaptics.isEnabled() ? "เปิด" : "ปิด"));
+          var summary = parts.join(" | ");
+          if (typeof announce === "function") announce(summary, "result");
+          return summary;
+        }
+        window.thAnnounceFullStatusSummary = announceFullStatusSummary;
+
+        var btnQuickStatusRead = document.getElementById("btn-quick-status-read");
+        if (btnQuickStatusRead) {
+          btnQuickStatusRead.addEventListener("click", function () {
+            if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.tap();
+            announceFullStatusSummary();
+          });
+        }
+
+        document.addEventListener("keydown", function (ev) {
+          if (typeof window.thNotifyKeyInput === "function") window.thNotifyKeyInput();
+          if (ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+            var k = String(ev.key || "").toLowerCase();
+            if (k === "s") {
+              ev.preventDefault();
+              window.thStopAllSpeech();
+            } else if (k === "i") {
+              ev.preventDefault();
+              announceFullStatusSummary();
+            } else if (k === "h") {
+              ev.preventDefault();
+              openShortcutsCheatSheet();
+            }
+          }
+        });
+
+        // 4. Auto-Checkpoint Crash Recovery (ThaiHistoryAutoRecovery)
+        function captureCheckpoint(reason) {
+          try {
+            var active = document.querySelector(".screen:not(.hidden)");
+            var screenId = active && active.id ? active.id : "screen-start";
+            var snap = {
+              screenId: screenId,
+              reason: reason || "auto",
+              ts: Date.now(),
+              version: "13.0"
+            };
+            sessionStorage.setItem(CHECKPOINT_KEY, JSON.stringify(snap));
+            return snap;
+          } catch (_) { return null; }
+        }
+        function restoreLastCheckpoint() {
+          try {
+            var raw = sessionStorage.getItem(CHECKPOINT_KEY);
+            if (!raw) return false;
+            var snap = JSON.parse(raw);
+            if (!snap || !snap.screenId) return false;
+            var target = document.getElementById(snap.screenId);
+            if (!target) return false;
+            var screens = document.querySelectorAll(".screen");
+            for (var i = 0; i < screens.length; i++) {
+              screens[i].classList.toggle("hidden", screens[i].id !== snap.screenId);
+            }
+            var h = target.querySelector("h1, h2, h3");
+            if (h) {
+              if (!h.hasAttribute("tabindex")) h.setAttribute("tabindex", "-1");
+              try { h.focus(); } catch (_) {}
+            }
+            var banner = document.getElementById("runtime-guard-banner");
+            if (banner) banner.classList.add("hidden");
+            window.ThaiHistoryHaptics.success();
+            announce("กู้คืนจุดเล่นล่าสุดกลับมาเรียบร้อยแล้วครับ", "assertive");
+            return true;
+          } catch (_) { return false; }
+        }
+        window.ThaiHistoryAutoRecovery = {
+          capture: captureCheckpoint,
+          restore: restoreLastCheckpoint,
+          getLast: function () {
+            try { return JSON.parse(sessionStorage.getItem(CHECKPOINT_KEY) || "null"); } catch (_) { return null; }
+          }
+        };
+        captureCheckpoint("boot");
+        document.addEventListener("click", function (ev) {
+          if (ev.target && ev.target.closest && ev.target.closest("button")) {
+            setTimeout(function () { captureCheckpoint("interaction"); }, 120);
+          }
+        }, true);
+
+        var btnRestoreCp = document.getElementById("btn-guard-restore-checkpoint");
+        if (btnRestoreCp) {
+          btnRestoreCp.addEventListener("click", function () {
+            if (!restoreLastCheckpoint()) {
+              var rec = document.getElementById("btn-guard-recover");
+              if (rec) rec.click();
+            }
+          });
+        }
+
+        // 5. 12-Era Academic & Thesis Citation Explorer (APA Copy)
+        var ERA_CITATIONS = [
+          { id: "era1", era: "1. ยุคก่อนประวัติศาสตร์และทวารวดี", org: "กรมศิลปากร และศูนย์มานุษยวิทยาสิรินธร (องค์การมหาชน)", apa: "กรมศิลปากร. (2564). โบราณคดีสมัยก่อนประวัติศาสตร์และวัฒนธรรมทวารวดีในประเทศไทย. กรุงเทพฯ: สำนักโบราณคดี กรมศิลปากร." },
+          { id: "era2", era: "2. อาณาจักรสุโขทัย", org: "กรมศิลปากร และ UNESCO World Heritage Centre", apa: "กรมศิลปากร. (2563). อุทยานประวัติศาสตร์สุโขทัย ศรีสัชนาลัย และกำแพงเพชร มรดกโลก. กรุงเทพฯ: กรมศิลปากร." },
+          { id: "era3", era: "3. อาณาจักรล้านนาและหัวเมืองเหนือ", org: "สถาบันวิจัยสังคม มหาวิทยาลัยเชียงใหม่ และกรมศิลปากร", apa: "กรมศิลปากร. (2562). ประวัติศาสตร์และจารึกล้านนา. กรุงเทพฯ: สำนักหอสมุดแห่งชาติ." },
+          { id: "era4", era: "4. กรุงศรีอยุธยาตอนต้นและตอนกลาง", org: "กรมศิลปากร และสำนักหอสมุดแห่งชาติ", apa: "กรมศิลปากร. (2561). พระราชพงศาวดารกรุงศรีอยุธยา ฉบับพันจันทนุมาศ (เจิม). กรุงเทพฯ: สำนักวรรณกรรมและประวัติศาสตร์." },
+          { id: "era5", era: "5. กรุงศรีอยุธยาตอนปลาย", org: "กรมศิลปากร และศูนย์มานุษยวิทยาสิรินธร", apa: "กรมศิลปากร. (2562). ประวัติศาสตร์เศรษฐกิจ สังคม และการทูตสมัยอยุธยาตอนปลาย. กรุงเทพฯ: กรมศิลปากร." },
+          { id: "era6", era: "6. กรุงธนบุรี", org: "สำนักวรรณกรรมและประวัติศาสตร์ กรมศิลปากร", apa: "กรมศิลปากร. (2560). ประวัติศาสตร์กรุงธนบุรีและการฟื้นฟูบ้านเมือง. กรุงเทพฯ: กรมศิลปากร." },
+          { id: "era7", era: "7. รัตนโกสินทร์ตอนต้น (ร.1 ถึง ร.3)", org: "สำนักหอจดหมายเหตุแห่งชาติ กรมศิลปากร", apa: "กรมศิลปากร. (2561). จดหมายเหตุและพระราชพงศาวดารกรุงรัตนโกสินทร์ตอนต้น. กรุงเทพฯ: สำนักหอจดหมายเหตุแห่งชาติ." },
+          { id: "era8", era: "8. การปฏิรูปประเทศสู่สมัยใหม่ (ร.4 ถึง ร.5)", org: "สำนักหอจดหมายเหตุแห่งชาติ และราชบัณฑิตยสภา", apa: "สำนักหอจดหมายเหตุแห่งชาติ. (2563). เอกสารจดหมายเหตุการปฏิรูปการปกครองและการศึกษาในสมัยรัชกาลที่ 5. กรุงเทพฯ: กรมศิลปากร." },
+          { id: "era9", era: "9. สมัยรัชกาลที่ 6 ถึง พ.ศ. 2475", org: "สถาบันพระปกเกล้า และสำนักหอจดหมายเหตุแห่งชาติ", apa: "สถาบันพระปกเกล้า. (2564). วิวัฒนาการการเมืองการปกครองไทย พ.ศ. 2475. กรุงเทพฯ: พิพิธภัณฑ์พระบาทสมเด็จพระปกเกล้าเจ้าอยู่หัว." },
+          { id: "era10", era: "10. ช่วงสงครามโลกครั้งที่ 2 และหลังสงคราม", org: "สำนักหอจดหมายเหตุแห่งชาติ กรมศิลปากร", apa: "สำนักหอจดหมายเหตุแห่งชาติ. (2562). บันทึกเหตุการณ์ประเทศไทยในสมัยสงครามโลกครั้งที่ 2. กรุงเทพฯ: กรมศิลปากร." },
+          { id: "era11", era: "11. ยุคพัฒนาเศรษฐกิจและสังคม (พ.ศ. 2500 ถึง 2540)", org: "สำนักงานสภาพัฒนาการเศรษฐกิจและสังคมแห่งชาติ และสถาบันพระปกเกล้า", apa: "สถาบันพระปกเกล้า. (2563). ประวัติศาสตร์สังคมและการพัฒนาประชาธิปไตยไทยร่วมสมัย. กรุงเทพฯ: สถาบันพระปกเกล้า." },
+          { id: "era12", era: "12. ประเทศไทยยุคดิจิทัลและสังคมพหุวัฒนธรรม (พ.ศ. 2541 ถึง 2569)", org: "ศูนย์มานุษยวิทยาสิรินธร (องค์การมหาชน) และกระทรวงศึกษาธิการ", apa: "ศูนย์มานุษยวิทยาสิรินธร (องค์การมหาชน). (2567). ฐานข้อมูลกลุ่มชาติพันธุ์และประวัติศาสตร์ท้องถิ่นร่วมสมัยในประเทศไทย. กรุงเทพฯ: ศูนย์มานุษยวิทยาสิรินธร." }
+        ];
+
+        var selectedEraCitation = ERA_CITATIONS[0];
+        var listEl = document.getElementById("era-citations-list");
+        var detailEl = document.getElementById("era-citation-detail");
+        var copyBtn = document.getElementById("btn-copy-era-citation");
+
+        function renderEraCitationDetail(item, shouldAnnounce) {
+          selectedEraCitation = item;
+          if (detailEl) {
+            detailEl.textContent = item.era + " | หน่วยงานวิชาการต้นทาง: " + item.org + " | บรรณานุกรม APA: " + item.apa;
+          }
+          if (listEl) {
+            var btns = listEl.querySelectorAll("button");
+            for (var i = 0; i < btns.length; i++) {
+              btns[i].setAttribute("aria-pressed", btns[i].getAttribute("data-era-id") === item.id ? "true" : "false");
+            }
+          }
+          if (shouldAnnounce) {
+            window.ThaiHistoryHaptics.tap();
+            announce(item.era + " อ้างอิงจาก " + item.org, "polite");
+          }
+        }
+
+        if (listEl) {
+          listEl.innerHTML = "";
+          ERA_CITATIONS.forEach(function (item) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn";
+            b.setAttribute("data-era-id", item.id);
+            b.setAttribute("aria-pressed", item.id === selectedEraCitation.id ? "true" : "false");
+            b.textContent = item.era;
+            b.addEventListener("click", function () { renderEraCitationDetail(item, true); });
+            listEl.appendChild(b);
+          });
+          renderEraCitationDetail(selectedEraCitation, false);
+        }
+
+        if (copyBtn) {
+          copyBtn.addEventListener("click", function () {
+            var txt = selectedEraCitation.apa;
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+              navigator.clipboard.writeText(txt).then(function () {
+                window.ThaiHistoryHaptics.success();
+                announce("คัดลอกบรรณานุกรม APA ของ" + selectedEraCitation.era + " เรียบร้อยแล้วครับ", "assertive");
+              }).catch(function () {
+                announce("บรรณานุกรม APA: " + txt, "assertive");
+              });
+            } else {
+              announce("บรรณานุกรม APA: " + txt, "assertive");
+            }
+          });
+        }
+
+        window.ThaiHistoryAcademicCitations = {
+          getAll: function () { return ERA_CITATIONS.slice(); },
+          getSelected: function () { return selectedEraCitation; }
+        };
+      })();
+
+
+      /* =========================================================
+         v13.2 GAMES4ALL COMPLETE STABILITY & IMMERSIVE MODULE
+         (SR Status Overlay Sync, Action Lockout Guard, Visibility Pause/Save,
+          Historical Dex 12 Eras / 24 Items, Stereo Directional Radar, Social Queue)
+         ========================================================= */
+      (function initV132Games4AllComplete() {
+        // 1. Action Lockout Guard (prevents accidental double-taps on VoiceOver/TalkBack)
+        var __lockUntil = 0;
+        window.ThaiHistoryActionGuard = {
+          lock: function (ms) {
+            var dur = Math.max(100, Math.min(2000, Number(ms) || 380));
+            __lockUntil = Date.now() + dur;
+          },
+          isLocked: function () {
+            return Date.now() < __lockUntil;
+          },
+          reset: function () { __lockUntil = 0; }
+        };
+
+        document.addEventListener("click", function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest("#choices button, #quiz-choices button") : null;
+          if (!btn) return;
+          if (ev.isTrusted && window.ThaiHistoryActionGuard.isLocked()) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            return;
+          }
+          window.ThaiHistoryActionGuard.lock(380);
+        }, true);
+
+        // 2. SR Status Overlay 1-Line Sync (#play-sr-status-summary)
+        function syncPlayStatusOverlay() {
+          var el = document.getElementById("play-sr-status-summary");
+          var list = document.querySelector("#screen-play ul.status-list");
+          if (!el || !list) return;
+          var eraText = (document.getElementById("era-banner") && document.getElementById("era-banner").textContent || "").trim();
+          var items = Array.prototype.slice.call(list.querySelectorAll("li")).map(function (li) {
+            return (li.textContent || "").replace(/\s+/g, " ").trim();
+          }).filter(Boolean);
+          var summary = (eraText ? (eraText + " | ") : "") + items.join(" | ");
+          if (summary && el.textContent !== summary) {
+            el.textContent = summary;
+          }
+        }
+        window.thSyncPlayStatusOverlay = syncPlayStatusOverlay;
+
+        try {
+          var statusUl = document.querySelector("#screen-play ul.status-list");
+          if (statusUl && typeof MutationObserver === "function") {
+            var mo = new MutationObserver(syncPlayStatusOverlay);
+            mo.observe(statusUl, { childList: true, subtree: true, characterData: true });
+          }
+          syncPlayStatusOverlay();
+        } catch (_) {}
+
+        // 3. Page Visibility & Background Guard (Auto-Pause Audio + Auto-Save Checkpoint)
+        function handleBackgroundPause(reason) {
+          try {
+            if (typeof window.thStopAllSpeech === "function") {
+              try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {}
+            }
+            if (window.AudioEngine && typeof window.AudioEngine.pauseForBackground === "function") {
+              window.AudioEngine.pauseForBackground();
+            }
+            if (window.ThaiHistoryAutoRecovery && typeof window.ThaiHistoryAutoRecovery.capture === "function") {
+              window.ThaiHistoryAutoRecovery.capture(reason || "background-pause");
+            }
+          } catch (_) {}
+        }
+        window.thHandleBackgroundPause = handleBackgroundPause;
+
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden) {
+            handleBackgroundPause("visibilitychange-hidden");
+          } else {
+            if (window.AudioEngine && typeof window.AudioEngine.resumeFromBackground === "function") {
+              window.AudioEngine.resumeFromBackground();
+            }
+          }
+        });
+        window.addEventListener("pagehide", function () {
+          handleBackgroundPause("pagehide");
+        });
+
+        // 4. Stereo Directional Audio Radar enhancement on #btn-audio-radar
+        function playHistoricalStereoRadar() {
+          var eraIdx = (typeof state !== "undefined" && state && typeof state.eraIndex === "number") ? state.eraIndex : 0;
+          var landmarks = [
+            { pan: -0.75, freq: 440, label: "ทางซ้าย: ศาสนสถานและวัดสำคัญประจำยุค" },
+            { pan: 0.0, freq: 554, label: "ด้านหน้า: ย่านตลาดและวิถีชีวิตชุมชน" },
+            { pan: 0.75, freq: 659, label: "ทางขวา: กำแพงเมือง ป้อมปราการ และเส้นทางคมนาคม" }
+          ];
+          if (eraIdx >= 9) {
+            landmarks = [
+              { pan: -0.75, freq: 440, label: "ทางซ้าย: สถานศึกษาและสถาบันทางสังคม" },
+              { pan: 0.0, freq: 554, label: "ด้านหน้า: ชุมชนเมืองและศูนย์กลางเศรษฐกิจ" },
+              { pan: 0.75, freq: 659, label: "ทางขวา: สถานีคมนาคมและเครือข่ายสื่อสารร่วมสมัย" }
+            ];
+          }
+          if (window.AudioEngine && typeof window.AudioEngine.playStereoBeacon === "function") {
+            landmarks.forEach(function (lm, i) {
+              setTimeout(function () {
+                window.AudioEngine.playStereoBeacon(lm.pan, lm.freq, 0.2);
+              }, i * 240);
+            });
+          }
+          var desc = "เรดาร์เสียงรอบทิศทาง: " + landmarks.map(function (l) { return l.label; }).join(" | ");
+          if (typeof announce === "function") announce(desc, "result");
+          return desc;
+        }
+        window.thPlayHistoricalStereoRadar = playHistoricalStereoRadar;
+
+        var radarBtn = document.getElementById("btn-audio-radar");
+        if (radarBtn) {
+          radarBtn.addEventListener("click", function () {
+            playHistoricalStereoRadar();
+          });
+        }
+
+        // 5. Non-Interrupting Social Queue (holds social/classroom alerts during active play/quiz)
+        var __socialQueue = [];
+        var __socialTimer = null;
+        var __socialForceBusy = false;
+
+        function isGameplayBusy() {
+          if (__socialForceBusy) return true;
+          var dlg = document.getElementById("th-accessible-dialog");
+          if (dlg && !dlg.hidden && !dlg.classList.contains("hidden")) return true;
+          var playScr = document.getElementById("screen-play");
+          if (playScr && !playScr.hidden && !playScr.classList.contains("hidden")) return true;
+          return false;
+        }
+
+        function processSocialQueue() {
+          __socialTimer = null;
+          if (!__socialQueue.length) return;
+          if (isGameplayBusy()) {
+            __socialTimer = setTimeout(processSocialQueue, 1200);
+            return;
+          }
+          var msg = __socialQueue.shift();
+          if (msg && typeof announce === "function") {
+            announce("ข่าวชุมชน: " + msg, "polite");
+          }
+          if (__socialQueue.length) {
+            __socialTimer = setTimeout(processSocialQueue, 950);
+          }
+        }
+
+        window.ThaiHistorySocialQueue = {
+          enqueue: function (text) {
+            var clean = String(text || "").trim();
+            if (!clean) return 0;
+            if (__socialQueue.length >= 6) __socialQueue.shift();
+            __socialQueue.push(clean);
+            if (!__socialTimer) {
+              __socialTimer = setTimeout(processSocialQueue, 120);
+            }
+            return __socialQueue.length;
+          },
+          setBusy: function (val) {
+            __socialForceBusy = !!val;
+            if (!__socialForceBusy && __socialQueue.length && !__socialTimer) {
+              __socialTimer = setTimeout(processSocialQueue, 200);
+            }
+          },
+          flushNow: function () {
+            __socialForceBusy = false;
+            if (__socialTimer) { clearTimeout(__socialTimer); __socialTimer = null; }
+            processSocialQueue();
+          },
+          getPendingCount: function () { return __socialQueue.length; }
+        };
+
+        // 6. Historical Dex (สมุดสะสมบุคคลสำคัญและโบราณวัตถุ 12 ยุค — 24 รายการ)
+        var DEX_KEY = "th_historical_dex_v13_2";
+        var DEX_CATALOG = [
+          { id: "era1_fig", era: 1, type: "บุคคลสำคัญ", name: "พ่อขุนรามคำแหงมหาราช", strand: "ประวัติศาสตร์และหน้าที่พลเมือง", desc: "ทรงประดิษฐ์ลายสือไทยและวางรากฐานการปกครองแบบพ่อปกครองลูกในสมัยสุโขทัย" },
+          { id: "era1_art", era: 1, type: "โบราณวัตถุ", name: "ศิลาจารึกหลักที่ 1", strand: "ประวัติศาสตร์และภาษาไทย", desc: "หลักฐานชั้นต้นบันทึกวิถีชีวิต เศรษฐกิจการค้าเสรี และตัวอักษรไทยยุคเริ่มต้น" },
+          { id: "era2_fig", era: 2, type: "บุคคลสำคัญ", name: "สมเด็จพระรามาธิบดีที่ 1 (พระเจ้าอู่ทอง)", strand: "หน้าที่พลเมืองและประวัติศาสตร์", desc: "ผู้สถาปนากรุงศรีอยุธยาและวางระบบจตุสดมภ์ เวียง วัง คลัง นา" },
+          { id: "era2_art", era: 2, type: "โบราณวัตถุ", name: "เครื่องสังคโลกและตราประทับการค้า", strand: "เศรษฐศาสตร์และภูมิศาสตร์", desc: "สะท้อนบทบาทเมืองท่าลุ่มน้ำเจ้าพระยาที่เชื่อมการค้ากับจีนและเอเชียตะวันออกเฉียงใต้" },
+          { id: "era3_fig", era: 3, type: "บุคคลสำคัญ", name: "สมเด็จพระบรมไตรโลกนาถ", strand: "หน้าที่พลเมืองและกฎหมาย", desc: "ปฏิรูปการปกครองรวมศูนย์ แยกฝ่ายทหารและพลเรือน และตรากฎหมายศักดินา" },
+          { id: "era3_art", era: 3, type: "โบราณวัตถุ", name: "พระราชพงศาวดารและกฎมณเฑียรบาล", strand: "ประวัติศาสตร์", desc: "เอกสารหลักฐานการจัดระเบียบราชสำนักและโครงสร้างสังคมอยุธยาตอนกลาง" },
+          { id: "era4_fig", era: 4, type: "บุคคลสำคัญ", name: "สมเด็จพระนารายณ์มหาราช", strand: "ประวัติศาสตร์และความสัมพันธ์ระหว่างประเทศ", desc: "ยุคทองแห่งการทูตอยุธยา ส่งคณะทูตไปฝรั่งเศสและส่งเสริมวรรณคดีไทย" },
+          { id: "era4_art", era: 4, type: "โบราณวัตถุ", name: "หนังสือจินดามณี", strand: "ภาษาไทยและประวัติศาสตร์", desc: "ตำราเรียนภาษาไทยเล่มแรกที่รวบรวมอักขรวิธีและฉันทลักษณ์สมัยอยุธยา" },
+          { id: "era5_fig", era: 5, type: "บุคคลสำคัญ", name: "สมเด็จพระเจ้าตากสินมหาราช", strand: "ประวัติศาสตร์และภูมิศาสตร์", desc: "ทรงกอบกู้เอกราชและสถาปนากรุงธนบุรีเป็นราชธานีริมแม่น้ำเจ้าพระยา" },
+          { id: "era5_art", era: 5, type: "โบราณวัตถุ", name: "สมุดภาพไตรภูมิสมัยกรุงธนบุรี", strand: "ศาสนาและศิลปวัฒนธรรม", desc: "งานจิตรกรรมพุทธศิลป์ที่ฟื้นฟูภูมิปัญญาและศรัทธาหลังสงคราม" },
+          { id: "era6_fig", era: 6, type: "บุคคลสำคัญ", name: "พระบาทสมเด็จพระพุทธยอดฟ้าจุฬาโลกมหาราช", strand: "ประวัติศาสตร์และกฎหมาย", desc: "ทรงสถาปนากรุงรัตนโกสินทร์และโปรดเกล้าฯ ชำระกฎหมายตราสามดวง" },
+          { id: "era6_art", era: 6, type: "โบราณวัตถุ", name: "กฎหมายตราสามดวง", strand: "หน้าที่พลเมืองและประวัติศาสตร์", desc: "ประมวลกฎหมายหลักของราชอาณาจักรที่ประทับตราพระราชสีห์ คชสีห์ และบัวแก้ว" },
+          { id: "era7_fig", era: 7, type: "บุคคลสำคัญ", name: "พระบาทสมเด็จพระจอมเกล้าเจ้าอยู่หัว", strand: "วิทยาศาสตร์ ประวัติศาสตร์ และการทูต", desc: "ทรงเปิดประเทศทำสนธิสัญญาเบาว์ริงและทรงคำนวณสุริยุปราคาเต็มดวงที่หว้ากอ" },
+          { id: "era7_art", era: 7, type: "โบราณวัตถุ", name: "เหรียญกษาปณ์แปแบบสากลยุคแรก", strand: "เศรษฐศาสตร์", desc: "สัญลักษณ์การเปลี่ยนผ่านจากเงินพดด้วงสู่ระบบเงินตราสากลเพื่อการค้าโลก" },
+          { id: "era8_fig", era: 8, type: "บุคคลสำคัญ", name: "พระบาทสมเด็จพระจุลจอมเกล้าเจ้าอยู่หัว", strand: "หน้าที่พลเมือง เศรษฐศาสตร์ และประวัติศาสตร์", desc: "ทรงปฏิรูปการปกครอง เลิกทาส เลิกไพร่ และวางรากฐานรถไฟ ประปา การศึกษาสมัยใหม่" },
+          { id: "era8_art", era: 8, type: "โบราณวัตถุ", name: "พระราชบัญญัติเลิกทาสและตั๋วรถไฟสายแรก", strand: "เศรษฐศาสตร์และภูมิศาสตร์", desc: "หลักฐานการยกระดับสิทธิมนุษยชนและการเชื่อมโยงภูมิภาคด้วยระบบราง" },
+          { id: "era9_fig", era: 9, type: "บุคคลสำคัญ", name: "คณะราษฎรและผู้นำการเปลี่ยนแปลง พ.ศ. 2475", strand: "หน้าที่พลเมืองและการเมืองการปกครอง", desc: "จุดเปลี่ยนสำคัญสู่ระบอบประชาธิปไตยอันมีพระมหากษัตริย์ทรงเป็นประมุข" },
+          { id: "era9_art", era: 9, type: "โบราณวัตถุ", name: "รัฐธรรมนูญแห่งราชอาณาจักรไทย ฉบับ พ.ศ. 2475", strand: "หน้าที่พลเมือง", desc: "กฎหมายสูงสุดฉบับถาวรฉบับแรกที่วางโครงสร้างอำนาจอธิปไตยของปวงชนชาวไทย" },
+          { id: "era10_fig", era: 10, type: "บุคคลสำคัญ", name: "ศาสตราจารย์ ดร.ป๋วย อึ๊งภากรณ์", strand: "เศรษฐศาสตร์และธรรมาภิบาล", desc: "ผู้วางรากฐานนโยบายการคลัง ธนาคารแห่งประเทศไทย และแนวคิดคุณภาพชีวิตจากครรภ์มารดาถึงเชิงตะกอน" },
+          { id: "era10_art", era: 10, type: "โบราณวัตถุ", name: "แผนพัฒนาเศรษฐกิจและสังคมแห่งชาติ ฉบับที่ 1", strand: "เศรษฐศาสตร์และภูมิศาสตร์", desc: "เอกสารกำหนดทิศทางโครงสร้างพื้นฐาน ไฟฟ้า ชลประทาน และคมนาคมของประเทศ" },
+          { id: "era11_fig", era: 11, type: "บุคคลสำคัญ", name: "ภาคประชาชนและนักวิชาการปฏิรูป พ.ศ. 2540", strand: "หน้าที่พลเมืองและสิทธิมนุษยชน", desc: "ผลักดันการมีส่วนร่วมของประชาชน สิทธิชุมชน และองค์กรอิสระตามรัฐธรรมนูญ" },
+          { id: "era11_art", era: 11, type: "โบราณวัตถุ", name: "บันทึกการปฏิรูปการศึกษาและสิทธิคนพิการไทย", strand: "หน้าที่พลเมืองและสังคมศึกษา", desc: "หมุดหมายสำคัญด้านความเสมอภาคทางการศึกษาและการเข้าถึงสิทธิของคนทุกกลุ่ม" },
+          { id: "era12_fig", era: 12, type: "บุคคลสำคัญ", name: "พลเมืองดิจิทัลและนวัตกรเพื่อความเท่าเทียม พ.ศ. 2569", strand: "สังคมศึกษาและเทคโนโลยี", desc: "คนรุ่นใหม่ที่ผสานความรู้ประวัติศาสตร์ สิทธิพลเมือง และเทคโนโลยีเข้าถึงได้เพื่อทุกคน" },
+          { id: "era12_art", era: 12, type: "โบราณวัตถุ", name: "คลังข้อมูลดิจิทัลและสื่อการเรียนรู้เข้าถึงได้", strand: "ประวัติศาสตร์และภาษาไทย", desc: "สื่อความรู้ยุคใหม่ที่เชื่อมคนตาบอดและคนตาดีให้เรียนรู้ประวัติศาสตร์ไทยร่วมกัน" }
+        ];
+
+        function loadUnlockedDex() {
+          try {
+            var raw = localStorage.getItem(DEX_KEY);
+            var arr = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(arr) && arr.length) return arr;
+          } catch (_) {}
+          return ["era1_fig", "era1_art"];
+        }
+        function saveUnlockedDex(arr) {
+          try { localStorage.setItem(DEX_KEY, JSON.stringify(arr)); } catch (_) {}
+        }
+
+        function unlockDexItem(id) {
+          var list = loadUnlockedDex();
+          if (list.indexOf(id) === -1 && DEX_CATALOG.some(function (x) { return x.id === id; })) {
+            list.push(id);
+            saveUnlockedDex(list);
+            renderHistoricalDex();
+            return true;
+          }
+          return false;
+        }
+
+        function renderHistoricalDex() {
+          var progEl = document.getElementById("th-dex-progress");
+          var listEl = document.getElementById("th-dex-list");
+          var detailEl = document.getElementById("th-dex-detail");
+          if (!progEl || !listEl) return;
+          var unlocked = loadUnlockedDex();
+          progEl.textContent = "สะสมแล้ว " + unlocked.length + " จาก " + DEX_CATALOG.length + " รายการ (ครบ 12 ยุคประวัติศาสตร์ไทย)";
+          listEl.innerHTML = "";
+          DEX_CATALOG.forEach(function (item) {
+            var isOpen = unlocked.indexOf(item.id) !== -1;
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = isOpen ? "btn btn-primary" : "btn";
+            b.setAttribute("data-dex-id", item.id);
+            b.textContent = "ยุค " + item.era + " " + item.type + ": " + item.name + (isOpen ? " (ปลดล็อกแล้ว)" : " (แตะเพื่อเรียนรู้และปลดล็อก)");
+            b.addEventListener("click", function () {
+              if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.tap();
+              var newly = unlockDexItem(item.id);
+              var text = "ยุคที่ " + item.era + " | " + item.type + ": " + item.name + " | สาระ: " + item.strand + " | " + item.desc;
+              if (detailEl) detailEl.textContent = text;
+              if (newly && window.AudioEngine && typeof window.AudioEngine.playAlertQueued === "function") {
+                window.AudioEngine.playAlertQueued("win", { duck: true });
+              }
+              if (typeof announce === "function") announce((newly ? "ปลดล็อกรายการใหม่ในสมุดสะสม! " : "") + text, "result");
+            });
+            listEl.appendChild(b);
+          });
+        }
+
+        var copyDexBtn = document.getElementById("btn-dex-copy-summary");
+        if (copyDexBtn) {
+          copyDexBtn.addEventListener("click", function () {
+            var unlocked = loadUnlockedDex();
+            var txt = "รายงานสมุดสะสมประวัติศาสตร์ไทย (THAI HISTORY – LIFE THROUGH TIME v13.4): สะสมแล้ว " + unlocked.length + "/" + DEX_CATALOG.length + " รายการ (" + Math.round((unlocked.length / DEX_CATALOG.length) * 100) + "%)";
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+              navigator.clipboard.writeText(txt).catch(function () {});
+            }
+            if (typeof announce === "function") announce("คัดลอกสถิติสมุดสะสมเรียบร้อยแล้ว: " + txt, "result");
+          });
+        }
+
+        window.ThaiHistoryDex = {
+          getAll: function () { return DEX_CATALOG.slice(); },
+          getUnlocked: loadUnlockedDex,
+          unlock: unlockDexItem,
+          getProgress: function () {
+            var u = loadUnlockedDex();
+            return { unlocked: u.length, total: DEX_CATALOG.length, percent: Math.round((u.length / DEX_CATALOG.length) * 100) };
+          },
+          render: renderHistoricalDex
+        };
+
+        renderHistoricalDex();
+      })();
+
+
+      /* =========================================================
+         v13.3 RPG FUN, CLASS/SKILL/XP/COMBO, ERA CRISIS BATTLE & SECURITY GUARD
+         (Inspired by Dark Horizon: Blind Odyssey, tailored 100% to Thai History)
+         ========================================================= */
+      (function initV133RpgAndSecurity() {
+        // 1. Client-Side Security Guard (Sanitization, Nickname Validation, Anti-Spam Rate Limiter)
+        var __rateMap = {};
+        window.ThaiHistorySecurityGuard = {
+          sanitizeText: function (input, maxLen) {
+            var s = String(input == null ? "" : input);
+            s = s.replace(/<[^>]*>/g, "");
+            s = s.replace(/javascript:/gi, "");
+            s = s.replace(/on\w+\s*=/gi, "");
+            s = s.replace(/[\u0000-\u001F\u007F]/g, " ").trim();
+            var limit = Math.max(1, Number(maxLen) || 300);
+            return s.length > limit ? s.slice(0, limit) : s;
+          },
+          validateNickname: function (nick) {
+            var clean = this.sanitizeText(nick, 16);
+            if (clean.length < 2) return { ok: false, clean: clean, reason: "ชื่อเล่นต้องมีอย่างน้อย 2 ตัวอักษรครับ" };
+            if (clean.length > 16) return { ok: false, clean: clean.slice(0, 16), reason: "ชื่อเล่นต้องไม่เกิน 16 ตัวอักษรครับ" };
+            return { ok: true, clean: clean, reason: "" };
+          },
+          checkRateLimit: function (actionKey, cooldownMs) {
+            var key = String(actionKey || "default");
+            var cd = Math.max(200, Number(cooldownMs) || 1500);
+            var now = Date.now();
+            var last = __rateMap[key] || 0;
+            if (now - last < cd) {
+              return { allowed: false, waitMs: cd - (now - last) };
+            }
+            __rateMap[key] = now;
+            return { allowed: true, waitMs: 0 };
+          }
+        };
+
+        // Auto-sanitize quick feedback input on submit
+        var qfForm = document.getElementById("th-quick-feedback-form");
+        if (qfForm) {
+          qfForm.addEventListener("submit", function (ev) {
+            var inp = document.getElementById("th-quick-feedback-input");
+            if (inp) inp.value = window.ThaiHistorySecurityGuard.sanitizeText(inp.value, 500);
+            var rl = window.ThaiHistorySecurityGuard.checkRateLimit("quick_feedback", 3000);
+            if (!rl.allowed) {
+              ev.preventDefault();
+              ev.stopImmediatePropagation();
+              if (typeof announce === "function") announce("กรุณารอสักครู่ก่อนส่งความคิดเห็นอีกครั้งครับ", "assertive");
+            }
+          }, true);
+        }
+
+        // 2. Historical RPG Class, XP, Level, Title & Combo System
+        var RPG_KEY = "th_historical_rpg_v13_3";
+        var CLASSES = {
+          farmer: {
+            id: "farmer", category: "เกษตรกรรมและวิถีไพร่", minEra: 1,
+            name: "ชาวนาลุ่มน้ำและระบบเหมืองฝาย (ไพร่สามัญ)",
+            strand: "ภูมิศาสตร์ เศรษฐศาสตร์ และประวัติศาสตร์",
+            bonusDesc: "เข้าใจฤดูกาลน้ำหลากและเสบียงชุมชน",
+            skillName: "บริหารน้ำเหมืองฝาย",
+            skillDesc: "จัดสรรน้ำเข้าผืนนาอย่างเป็นธรรม เพิ่มเสบียงและความมั่นคงชุมชน",
+            eraContext: "วิถีชีวิตหลักของไพร่สามัญไทยตั้งแต่สุโขทัยถึงรัตนโกสินทร์ ดำรงชีพด้วยการทำนาอาศัยน้ำฝนและน้ำหลากลุ่มน้ำเจ้าพระยา-ยม-ปิง ต้องแบ่งเวลาไปเข้าเดือนออกเดือนรับใช้มูลนายในระบบไพร่ และหลังสนธิสัญญาเบาว์ริง พ.ศ. 2398 ข้าวกลายเป็นสินค้าส่งออกหลักของประเทศ",
+            obstacle: "ปีนี้น้ำหลากมาช้ากว่าฤดูกาลแถมถึงกำหนดเกณฑ์แรงงานเข้าเดือนพอดี หากจัดการไม่ดีข้าวจะเสียหายและครอบครัวจะขาดเสบียง",
+            choices: [
+              { label: "ร่วมแรงลงแขกกับเพื่อนบ้านซ่อมฝายทดน้ำและแบ่งเวรดูแลแปลงนาสลับกับเวรเข้าเดือน", outcome: "ชุมชนร่วมใจกันรักษาต้นข้าวไว้ได้ครบ ผลผลิตพอเลี้ยงครอบครัวและส่งส่วยตามกำหนด สะท้อนหลักเศรษฐกิจพึ่งพาอาศัยของสังคมเกษตรไทย", xp: 40, success: true },
+              { label: "ยืมข้าวเปลือกจากพ่อค้านายทุนดอกเบี้ยสูงเพื่อแก้ปัญหาเฉพาะหน้า", outcome: "รอดพ้นฤดูกาลนี้ไปได้ แต่เกิดภาระหนี้สินผูกพันในฤดูถัดไป ซึ่งเป็นปัญหาจริงของชาวนาหลังเข้าสู่ระบบเศรษฐกิจเงินตรา", xp: 25, success: false }
+            ],
+            achievement: "ผลผลิตข้าวอุดมสมบูรณ์ ครอบครัวมั่นคง และได้เรียนรู้ความเชื่อมโยงระหว่างภูมิศาสตร์ลุ่มน้ำ ระบบไพร่ และเศรษฐกิจข้าวไทย"
+          },
+          fisherman: {
+            id: "fisherman", category: "เกษตรกรรมและวิถีไพร่", minEra: 1,
+            name: "ชาวประมงพื้นบ้านและคนเรือลำเลียง",
+            strand: "ภูมิศาสตร์และเศรษฐศาสตร์",
+            bonusDesc: "เชี่ยวชาญเส้นทางแม่น้ำลำคลองและลมมรสุม",
+            skillName: "อ่านทิศทางน้ำและลมมรสุม",
+            skillDesc: "นำเรือลำเลียงผ่านช่วงน้ำเชี่ยวได้อย่างปลอดภัย",
+            eraContext: "ในอดีตถนนหนทางยังมีน้อย แม่น้ำเจ้าพระยา แม่น้ำท่าจีน และลำคลองคือเส้นทางคมนาคมหลัก ชาวประมงและคนเรือเอี้ยมจุ๊นทำหน้าที่จับสัตว์น้ำและลำเลียงข้าว เกลือ และสินค้าเกษตรจากหัวเมืองเข้าสู่พระนคร",
+            obstacle: "เกิดพายุลมมรสุมตะวันตกเฉียงใต้พัดแรงกลางลำน้ำ ขณะกำลังลำเลียงข้าวเปลือกและปลาแห้งไปส่งตลาดเมืองท่า",
+            choices: [
+              { label: "นำเรือเข้าจอดหลบคลื่นลมในคุ้งน้ำที่ปลอดภัย ตรวจผูกเชือกและคลุมสินค้าด้วยใบจากกันฝน", outcome: "สินค้าปลอดภัยไม่เปียกเสียหาย แม้ถึงตลาดช้ากว่ากำหนดครึ่งวันแต่ได้ราคาดีเพราะคุณภาพสินค้าครบถ้วน", xp: 40, success: true },
+              { label: "ฝืนพายเรือฝ่ากระแสน้ำเชี่ยวเพื่อรีบไปให้ทันตลาดเช้า", outcome: "เรือโคลงเคลงจนสินค้าบางส่วนเปียกน้ำและเสียหาย ต้องขายลดราคา ได้บทเรียนเรื่องการประเมินความเสี่ยงตามธรรมชาติ", xp: 25, success: false }
+            ],
+            achievement: "สร้างเครือข่ายการค้าทางน้ำที่เชื่อถือได้ และเข้าใจบทบาทของภูมิศาสตร์แม่น้ำต่อการตั้งถิ่นฐานของชุมชนไทย"
+          },
+          orchard: {
+            id: "orchard", category: "เกษตรกรรมและวิถีไพร่", minEra: 4,
+            name: "ชาวสวนเศรษฐกิจและเกษตรกรสหกรณ์",
+            strand: "เศรษฐศาสตร์และภูมิศาสตร์",
+            bonusDesc: "เชี่ยวชาญการยกร่องสวนและรวมกลุ่มสหกรณ์",
+            skillName: "ยกร่องสวนและรวมกลุ่มสหกรณ์",
+            skillDesc: "ลดความเสี่ยงราคาผลผลิตตกต่ำและสร้างมูลค่าเพิ่ม",
+            eraContext: "ตั้งแต่สมัยอยุธยาตอนปลาย-ธนบุรี ชาวสวนแถบธนบุรี นนทบุรี และบางช้างพัฒนาภูมิปัญญายกร่องสวนปลูกทุเรียน มะพร้าว หมาก พลู จนถึงยุคปัจจุบันที่รวมกลุ่มเป็นสหกรณ์การเกษตรและแปรรูปผลไม้เพื่อเพิ่มรายได้",
+            obstacle: "ผลผลิตออกสู่ตลาดพร้อมกันจำนวนมากในฤดูกาล ทำให้พ่อค้าคนกลางกดราคารับซื้อต่ำกว่าต้นทุน",
+            choices: [
+              { label: "รวมกลุ่มชาวสวนตั้งสหกรณ์ คัดเกรดผลผลิต และแปรรูปผลไม้อบแห้งเก็บไว้ขายได้นานขึ้น", outcome: "สามารถควบคุมคุณภาพและเพิ่มอำนาจต่อรองราคาได้จริง สอดคล้องกับหลักเศรษฐศาสตร์เรื่องการสร้างมูลค่าเพิ่มและสหกรณ์", xp: 45, success: true },
+              { label: "รีบขายเหมาสวนในราคาถูกทั้งหมดเพื่อตัดความกังวล", outcome: "ได้เงินสดเร็วแต่ขาดทุนแรงงานและต้นทุนดูแลสวนตลอดทั้งปี", xp: 25, success: false }
+            ],
+            achievement: "ยกระดับสินค้าเกษตรชุมชนให้มั่นคงด้วยภูมิปัญญาท้องถิ่นและหลักเศรษฐศาสตร์สหกรณ์"
+          },
+          potter: {
+            id: "potter", category: "หัตถกรรม ช่างสิบหมู่ และการค้า", minEra: 1,
+            name: "ช่างปั้นสังคโลกและช่างหัตถกรรมพื้นบ้าน",
+            strand: "ประวัติศาสตร์ เศรษฐศาสตร์ และศิลปวัฒนธรรม",
+            bonusDesc: "สร้างงานฝีมือมาตรฐานส่งออกทางทะเล",
+            skillName: "คุมอุณหภูมิเตาทุเรียง",
+            skillDesc: "เผาเครื่องสังคโลกเคลือบเขียวไข่กาได้สมบูรณ์ไม่แตกร้าว",
+            eraContext: "สมัยสุโขทัยและศรีสัชนาลัยมีแหล่งเตาเผาทุเรียงริมแม่น้ำยม ผลิตเครื่องสังคโลกส่งออกไปยังอินโดนีเซีย ฟิลิปปินส์ และญี่ปุ่น รวมถึงงานทอผ้าและจักสานที่เป็นอาชีพเสริมสำคัญของครัวเรือนไทยทุกยุค",
+            obstacle: "ดินเหนียวล็อตใหม่มีความชื้นสูง หากเร่งเผาไฟแรงทันทีเครื่องปั้นจะแตกร้าวเสียหายทั้งเตา",
+            choices: [
+              { label: "ตากดินให้แห้งสนิท นวดไล่ฟองอากาศ และค่อยๆ ไต่ระดับความร้อนในเตาตามตำราช่างโบราณ", outcome: "ได้เครื่องสังคโลกเคลือบเงางามเกรดส่งออก เรือสำเภาต่างชาติรับซื้อในราคาสูง", xp: 40, success: true },
+              { label: "เร่งเผาไฟแรงทันทีเพื่อให้ทันกำหนดเรือสำเภาออกจากท่า", outcome: "ภาชนะเกินครึ่งแตกร้าว ต้องคัดทิ้งและสูญเสียฟืนกับวัตถุดิบจำนวนมาก", xp: 25, success: false }
+            ],
+            achievement: "สืบสานหัตถกรรมไทยสู่การค้าระหว่างประเทศ และเข้าใจหลักฐานทางโบราณคดีจากแหล่งเตาเผาโบราณ"
+          },
+          artisan: {
+            id: "artisan", category: "หัตถกรรม ช่างสิบหมู่ และการค้า", minEra: 2,
+            name: "ช่างสิบหมู่และช่างศิลป์ราชสำนัก",
+            strand: "ศาสนา ศิลปวัฒนธรรม และประวัติศาสตร์",
+            bonusDesc: "อนุรักษ์งานประณีตศิลป์ไทยชั้นสูง",
+            skillName: "ลายไทยประณีตศิลป์",
+            skillDesc: "สร้างสรรค์งานจิตรกรรมและแกะสลักอันทรงคุณค่าทางวัฒนธรรม",
+            eraContext: "กรมช่างสิบหมู่ก่อตั้งขึ้นอย่างเป็นระบบตั้งแต่สมัยอยุธยาและสืบต่อถึงรัตนโกสินทร์ รวมช่างฝีมือ 10 แขนง เช่น ช่างเขียน ช่างแกะ ช่างสลัก ช่างปั้น ช่างรัก เพื่อสร้างสรรค์พระอุโบสถ พระเมรุมาศ และงานพุทธศิลป์",
+            obstacle: "ได้รับมอบหมายให้บูรณะหน้าบันไม้สักและภาพจิตรกรรมฝาผนังวัดสำคัญที่ชำรุดจากความชื้นในเวลาจำกัด",
+            choices: [
+              { label: "ศึกษาสัดส่วนลวดลายดั้งเดิม คัดเลือกไม้และสีฝุ่นธรรมชาติที่ได้มาตรฐาน แล้วถ่ายทอดงานให้ลูกศิษย์ช่วยกันทำ", outcome: "งานบูรณะงดงามตรงตามขนบศิลปกรรมดั้งเดิมและยังได้สร้างช่างรุ่นใหม่สืบต่อภูมิปัญญา", xp: 45, success: true },
+              { label: "ใช้วัสดุราคาถูกและลดทอนรายละเอียดลวดลายเพื่อให้งานเสร็จเร็วที่สุด", outcome: "งานเสร็จไวแต่สีหลุดลอกเร็วและสูญเสียคุณค่าทางประวัติศาสตร์ศิลป์", xp: 25, success: false }
+            ],
+            achievement: "ฝากผลงานพุทธศิลป์และสถาปัตยกรรมไทยไว้เป็นมรดกวัฒนธรรมของชาติ"
+          },
+          merchant: {
+            id: "merchant", category: "หัตถกรรม ช่างสิบหมู่ และการค้า", minEra: 1,
+            name: "พ่อค้าสำเภาหลวงและนายอากร (พระคลังสินค้า)",
+            strand: "เศรษฐศาสตร์และประวัติศาสตร์",
+            bonusDesc: "โบนัสทรัพยากรและ XP +15% จากการค้า",
+            skillName: "เจรจาการค้าสำเภาหลวง",
+            skillDesc: "บริหารสินค้าต้องห้ามและเส้นทางเดินเรือให้ได้กำไรเป็นธรรม",
+            eraContext: "ตั้งแต่การค้าเสรีสมัยสุโขทัย ระบบผูกขาดพระคลังสินค้าสมัยอยุธยา-รัตนโกสินทร์ตอนต้น (ค้าไม้ฝาง ดีบุก งาช้าง พริกไทยกับจีน ญี่ปุ่น เปอร์เซีย และยุโรป) จนถึงระบบการค้าเสรีหลังสนธิสัญญาเบาว์ริง พ.ศ. 2398",
+            obstacle: "เรือสำเภาต่างชาติเข้ามาเสนอแลกเปลี่ยนผ้าพิมพ์และอาวุธกับสินค้าหายากของสยาม โดยพยายามกดราคาสินค้าท้องถิ่น",
+            choices: [
+              { label: "ตรวจสอบราคาตลาดกลางในเมืองท่าอื่น เจรจาแลกเปลี่ยนตามพิกัดอัตราอากรอย่างโปร่งใส และสร้างพันธมิตรระยะยาว", outcome: "ปิดการค้าได้กำไรยุติธรรมทั้งสองฝ่าย ท้องพระคลังมีรายได้เพิ่มและเมืองท่าได้รับความไว้วางใจ", xp: 45, success: true },
+              { label: "รีบตกลงขายตัดราคาโดยไม่ตรวจคุณภาพสินค้าแลกเปลี่ยน", outcome: "ได้สินค้าแลกเปลี่ยนที่ชำรุดบางส่วน ทำให้ขาดทุนเมื่อนำไปจำหน่ายต่อในตลาดในเมือง", xp: 25, success: false }
+            ],
+            achievement: "เชื่อมเศรษฐกิจสยามเข้าสู่เครือข่ายการค้าโลกอย่างมั่นคงและโปร่งใส"
+          },
+          smith: {
+            id: "smith", category: "หัตถกรรม ช่างสิบหมู่ และการค้า", minEra: 1,
+            name: "ช่างตีเหล็กและช่างต่อเรือโบราณ",
+            strand: "ประวัติศาสตร์ ภูมิศาสตร์ และเทคโนโลยีพื้นบ้าน",
+            bonusDesc: "ผลิตเครื่องมือเกษตรและยุทธภัณฑ์คุณภาพสูง",
+            skillName: "ตีเหล็กกล้าและต่อเรือ",
+            skillDesc: "ซ่อมบำรุงเครื่องมือทำกินและเรือลาดตระเวนได้อย่างรวดเร็ว",
+            eraContext: "หมู่บ้านช่างตีเหล็ก (เช่น บ้านอรัญญิก) และอู่ต่อเรือริมแม่น้ำมีบทบาทสำคัญทั้งยามสงบ (ผลิตผาลไถ มีด พร้า เรือค้าขาย) และยามศึกสงคราม (ผลิตดาบ หอก และเรือรบป้องกันพระนคร)",
+            obstacle: "ชุมชนต้องการทั้งผาลไถนาสำหรับฤดูเพาะปลูกและอาวุธซ่อมแซมสำหรับกองลาดตระเวนพร้อมกัน ขณะที่ถ่านไม้เนื้อแข็งมีจำกัด",
+            choices: [
+              { label: "จัดลำดับงานตามความเร่งด่วน ใช้เทคนิคชุบเหล็กให้คมทนทาน และนำเศษเหล็กเก่ามาหลอมใช้ซ้ำอย่างคุ้มค่า", outcome: "ส่งมอบทั้งเครื่องมือเกษตรและอุปกรณ์ป้องกันชุมชนได้ทันเวลาโดยไม่สิ้นเปลืองทรัพยากร", xp: 40, success: true },
+              { label: "เร่งผลิตให้ได้จำนวนมากที่สุดโดยลดขั้นตอนการชุบแข็ง", outcome: "อุปกรณ์บิ่นและหักง่ายเมื่อใช้งานจริง ต้องเสียเวลากลับมาซ่อมใหม่ทั้งหมด", xp: 25, success: false }
+            ],
+            achievement: "เป็นกำลังสำคัญด้านเทคโนโลยีการผลิตและการป้องกันชุมชนไทยในทุกยุคสมัย"
+          },
+          warrior: {
+            id: "warrior", category: "การปกครอง กฎหมาย การทูต และการทหาร", minEra: 1,
+            name: "ไพร่ทหารและขุนศึกป้องกันพระนคร",
+            strand: "ประวัติศาสตร์ หน้าที่พลเมือง และภูมิศาสตร์",
+            bonusDesc: "ชื่อเสียง +15% และโบนัสพลังป้องกันในด่านวิกฤต",
+            skillName: "ปลุกขวัญกำลังใจกองทัพ",
+            skillDesc: "เพิ่มชื่อเสียง +10 และฟื้นพลังความมั่นคง +20 ในด่านวิกฤต",
+            eraContext: "ตั้งแต่ระบบเกณฑ์ไพร่พลยามศึกและกรมพระสุรัสวดีในสมัยอยุธยา การกอบกู้เอกราชสมัยกรุงธนบุรี จนถึงการปฏิรูปกองทัพสมัยใหม่ในสมัยรัชกาลที่ 5 ที่เปลี่ยนจากระบบไพร่มาเป็นทหารประจำการและโรงเรียนนายร้อย",
+            obstacle: "ได้รับรายงานข่าวกรองว่าฝ่ายตรงข้ามกำลังเคลื่อนทัพใกล้ชายแดน ขณะที่กำลังพลในพื้นที่ยังมีน้อยและชาวบ้านกำลังตื่นตระหนก",
+            choices: [
+              { label: "อพยพชาวบ้านและเสบียงเข้าพื้นที่ปลอดภัยก่อน วางแนวป้องกันตามชัยภูมิแม่น้ำ และส่งม้าเร็วประสานหัวเมืองข้างเคียง", outcome: "ลดความสูญเสียของพลเรือนได้เกือบทั้งหมด และต้านทานแนวรบไว้ได้จนทัพหนุนมาถึง", xp: 45, success: true },
+              { label: "นำกำลังส่วนน้อยออกปะทะในที่โล่งทันทีโดยไม่รอข่าวกรองและทัพหนุน", outcome: "เสียเปรียบด้านชัยภูมิและกำลังพล ทำให้แนวป้องกันอ่อนแอลง", xp: 25, success: false }
+            ],
+            achievement: "ปกป้องเอกราชและความปลอดภัยของราษฎรด้วยยุทธศาสตร์และความเสียสละ"
+          },
+          scholar: {
+            id: "scholar", category: "การปกครอง กฎหมาย การทูต และการทหาร", minEra: 1,
+            name: "อาลักษณ์และเสมียนจดหมายเหตุราชสำนัก",
+            strand: "ประวัติศาสตร์ ภาษาไทย และหน้าที่พลเมือง",
+            bonusDesc: "ปัญญา +15% จากการบันทึกและวิเคราะห์หลักฐาน",
+            skillName: "ค้นหอสมุดหลวงและจดหมายเหตุ",
+            skillDesc: "เพิ่มปัญญา +10 และลดระดับวิกฤตด้วยหลักฐานทางประวัติศาสตร์",
+            eraContext: "อาลักษณ์คือผู้เชี่ยวชาญอักษรศาสตร์และงานสารบรรณของแผ่นดิน ทำหน้าที่จารึกศิลา เขียนสมุดไทยดำ-สมุดไทยขาว ร่างพระราชสาสน์ บันทึกพระราชพงศาวดาร และตรวจสอบความถูกต้องของเอกสารราชการ",
+            obstacle: "พบเอกสารบันทึกเหตุการณ์ 2 ฉบับที่มีรายละเอียดปีศักราชและข้อเท็จจริงขัดแย้งกัน ก่อนจะต้องจัดทำรายงานเสนอผู้ปกครอง",
+            choices: [
+              { label: "ใช้วิธีการทางประวัติศาสตร์ ตรวจสอบเทียบเคียงหลักฐานชั้นต้น จดหมายเหตุต่างชาติ และปฏิทินจันทรคติอย่างรอบคอบ", outcome: "พบข้อเท็จจริงที่แม่นยำและจัดทำเอกสารได้ถูกต้องน่าเชื่อถือ เป็นต้นแบบงานวิชาการประวัติศาสตร์", xp: 45, success: true },
+              { label: "เลือกคัดลอกฉบับที่เขียนสั้นกว่าโดยไม่ได้ตรวจทานหลักฐานอื่นประกอบ", outcome: "เกิดความคลาดเคลื่อนในเอกสารราชการจนต้องเรียกแก้ไขภายหลัง", xp: 25, success: false }
+            ],
+            achievement: "รักษามรดกอักษรศาสตร์และความเที่ยงตรงของหลักฐานประวัติศาสตร์ไทย"
+          },
+          judge: {
+            id: "judge", category: "การปกครอง กฎหมาย การทูต และการทหาร", minEra: 2,
+            name: "ตระลาการและนักกฎหมาย (กฎหมายตราสามดวงถึงศาลยุติธรรม)",
+            strand: "หน้าที่พลเมือง กฎหมาย และประวัติศาสตร์",
+            bonusDesc: "เชี่ยวชาญหลักนิติธรรมและการไกล่เกลี่ยข้อพิพาท",
+            skillName: "วินิจฉัยด้วยหลักนิติธรรม",
+            skillDesc: "คลี่คลายข้อพิพาทอย่างเป็นธรรมโดยอิงพยานหลักฐาน",
+            eraContext: "วิวัฒนาการระบบยุติธรรมไทยจากกฎหมายลักษณะพยานและกฎหมายตราสามดวงสมัยรัชกาลที่ 1 สู่การปฏิรูปศาลยุติธรรมและประมวลกฎหมายสมัยใหม่ในรัชกาลที่ 5 เพื่อยกเลิกสิทธิสภาพนอกอาณาเขตและคุ้มครองสิทธิพลเมือง",
+            obstacle: "เกิดข้อพิพาทเรื่องกรรมสิทธิ์ที่ดินทำกินระหว่างชาวบ้านยากจนกับผู้มีอิทธิพลในท้องถิ่น โดยฝ่ายผู้มีอิทธิพลพยายามเข้ามาขอให้ตัดสินเข้าข้างตน",
+            choices: [
+              { label: "รับฟังพยานหลักฐานทั้งสองฝ่ายอย่างเท่าเทียม ตรวจรังวัดแนวเขตที่ดินจริง และตัดสินตามตัวบทกฎหมายอย่างตรงไปตรงมา", outcome: "ความยุติธรรมได้รับความเชื่อมั่นจากประชาชน สะท้อนหลักธรรมาภิบาลและต่อต้านการทุจริต", xp: 45, success: true },
+              { label: "เลื่อนการพิจารณาคดีออกไปเรื่อยๆ เพื่อหลีกเลี่ยงความขัดแย้งกับผู้มีอิทธิพล", outcome: "ชาวบ้านได้รับความเดือดร้อนยืดเยื้อและความเชื่อมั่นต่อกระบวนการยุติธรรมลดลง", xp: 25, success: false }
+            ],
+            achievement: "ผดุงความยุติธรรมและหลักนิติธรรมที่เป็นรากฐานความสงบสุขของสังคมไทย"
+          },
+          diplomat: {
+            id: "diplomat", category: "การปกครอง กฎหมาย การทูต และการทหาร", minEra: 4,
+            name: "ล่ามหลวงและนักการทูตแห่งสยาม",
+            strand: "ประวัติศาสตร์ หน้าที่พลเมือง และความสัมพันธ์ระหว่างประเทศ",
+            bonusDesc: "เชี่ยวชาญการเจรจาและรักษาอธิปไตยด้วยสันติวิธี",
+            skillName: "เจรจาการทูตสันติวิธี",
+            skillDesc: "ลดความตึงเครียดและสร้างพันธมิตรทางการทูต",
+            eraContext: "ตั้งแต่คณะราชทูตโกษาปานสมัยสมเด็จพระนารายณ์มหาราช จนถึงนักการทูตสมัยรัชกาลที่ 4 และรัชกาลที่ 5 ที่ใช้ไหวพริบด้านภาษา กฎหมายระหว่างประเทศ และดุลอำนาจเพื่อรักษาเอกราชของไทยในยุคล่าอาณานิคม",
+            obstacle: "คณะทูตมหาอำนาจต่างชาติยื่นข้อเรียกร้องทางการค้าและเขตแดนที่ไม่เป็นธรรม พร้อมขู่จะใช้กำลังทางเรือหากไม่ยินยอม",
+            choices: [
+              { label: "ศึกษากฎหมายระหว่างประเทศอย่างละเอียด เจรจาถ่วงดุลอำนาจกับชาติอื่น และใช้ถ้อยคำทางการทูตที่สุขุมแต่หนักแน่น", outcome: "รักษาอธิปไตยหลักของประเทศไว้ได้และเปิดช่องเจรจาแก้ไขสนธิสัญญาที่ไม่เป็นธรรมในอนาคต", xp: 45, success: true },
+              { label: "ปฏิเสธการเจรจาทุกรูปแบบโดยไม่เตรียมแผนรองรับด้านการทูตและความมั่นคง", outcome: "สถานการณ์ตึงเครียดขึ้นอย่างรวดเร็วและเสี่ยงต่อการเผชิญหน้าทางทหารที่เสียเปรียบ", xp: 25, success: false }
+            ],
+            achievement: "สืบสานศิลปะการทูตไทยที่นำพาบ้านเมืองผ่านวิกฤตระดับโลกมาได้ด้วยปัญญา"
+          },
+          healer: {
+            id: "healer", category: "ศาสนา การแพทย์ การศึกษา และพลเมืองยุคใหม่", minEra: 1,
+            name: "หมอยาแผนไทยและแพทย์หลวง (กรมหมอ)",
+            strand: "ประวัติศาสตร์ วิทยาศาสตร์สุขภาพ และศาสนา",
+            bonusDesc: "ลดผลกระทบความเสียหายในด่านวิกฤตลงครึ่งหนึ่ง",
+            skillName: "โอสถโบราณและสาธารณสุข",
+            skillDesc: "ฟื้นฟูความมั่นคง +30 และปกป้องชุมชนจากโรคระบาด",
+            eraContext: "ภูมิปัญญาการแพทย์แผนไทยจากตำราโอสถพระนารายณ์ จารึกตำรายาวัดโพธิ์สมัยรัชกาลที่ 3 จนถึงการก่อตั้งโรงพยาบาลศิริราช (พ.ศ. 2431) และการสาธารณสุขสมัยใหม่ที่ช่วยเหลือผู้คนโดยไม่เลือกชนชั้น",
+            obstacle: "เกิดโรคระบาดทางเดินอาหาร (เช่น อหิวาตกโรคในอดีต) แพร่กระจายในชุมชนริมคลอง ชาวบ้านส่วนหนึ่งตื่นตระหนกและเชื่อข่าวลือ",
+            choices: [
+              { label: "จัดตั้งจุดจ่ายยาสมุนไพรและน้ำสะอาดต้มสุก แนะนำสุขอนามัยด้วยภาษาที่เข้าใจง่าย และแยกพื้นที่ดูแลผู้ป่วยอย่างเป็นระบบ", outcome: "ควบคุมการแพร่ระบาดได้เร็ว ลดอัตราการสูญเสีย และสร้างความเข้าใจด้านสาธารณสุขให้ชุมชน", xp: 45, success: true },
+              { label: "รักษาเฉพาะผู้ป่วยที่มาหาถึงบ้านโดยไม่ได้ออกไปให้ความรู้เรื่องน้ำสะอาดแก่ชุมชน", outcome: "จำนวนผู้ป่วยใหม่ยังคงเพิ่มขึ้นต่อเนื่องเพราะต้นตอของโรคยังไม่ได้รับการแก้ไข", xp: 25, success: false }
+            ],
+            achievement: "ผสานภูมิปัญญาแพทย์แผนไทยกับหลักสาธารณสุขเพื่อรักษาชีวิตผู้คนในสังคม"
+          },
+          teacher: {
+            id: "teacher", category: "ศาสนา การแพทย์ การศึกษา และพลเมืองยุคใหม่", minEra: 1,
+            name: "ครูวัด ครูโรงเรียนหลวง และนักการศึกษา",
+            strand: "ศาสนา สังคมศึกษา และภาษาไทย",
+            bonusDesc: "ถ่ายทอดความรู้และออกแบบสื่อเข้าถึงได้สำหรับผู้เรียนทุกคน",
+            skillName: "ออกแบบการเรียนรู้เพื่อทุกคน (UDL)",
+            skillDesc: "ช่วยให้ผู้เรียนทั้งคนตาบอดและคนตาดีเข้าใจบทเรียนอย่างเท่าเทียม",
+            eraContext: "การศึกษาไทยเริ่มจากวัดและวังที่ใช้ตำราจินดามณี ขยายสู่โรงเรียนหลวงในสมัยรัชกาลที่ 5 การประกาศใช้ พ.ร.บ.ประถมศึกษา พ.ศ. 2464 จนถึงการก่อตั้งโรงเรียนสอนคนตาบอดกรุงเทพ (พ.ศ. 2482) และการจัดการศึกษาแบบเรียนรวมในปัจจุบัน",
+            obstacle: "ในห้องเรียนมีผู้เรียนที่หลากหลาย ทั้งนักเรียนตาบอด นักเรียนสายตาเลือนราง และนักเรียนทั่วไป แต่สื่อการสอนเดิมมีเพียงแผนที่ภาพและตัวหนังสือเล็ก",
+            choices: [
+              { label: "ปรับสื่อเป็นแผนที่นูน เสียงบรรยายชัดเจน และกิจกรรมกลุ่มที่ให้ทุกคนมีส่วนร่วมเท่าเทียมตามหลัก UDL", outcome: "ผู้เรียนทุกคนเข้าใจประวัติศาสตร์และทำงานร่วมกันได้อย่างสนุกและภาคภูมิใจ ไม่มีใครถูกทิ้งไว้ข้างหลัง", xp: 50, success: true },
+              { label: "สอนตามหนังสือเรียนเดิมต่อไปแล้วให้นักเรียนที่มองไม่เห็นนั่งฟังเฉยๆ", outcome: "ผู้เรียนขาดโอกาสลงมือปฏิบัติและเกิดช่องว่างทางการเรียนรู้ในชั้นเรียน", xp: 25, success: false }
+            ],
+            achievement: "สร้างห้องเรียนที่เปิดกว้างและเป็นธรรม สืบสานอุดมการณ์ครูผู้สร้างคนในทุกยุคสมัย"
+          },
+          journalist: {
+            id: "journalist", category: "ศาสนา การแพทย์ การศึกษา และพลเมืองยุคใหม่", minEra: 7,
+            name: "นักหนังสือพิมพ์และปัญญาชนสื่อสารมวลชน",
+            strand: "หน้าที่พลเมือง ประวัติศาสตร์ และภาษาไทย",
+            bonusDesc: "ตรวจสอบข้อเท็จจริงและสื่อสารประเด็นสาธารณะอย่างรอบด้าน",
+            skillName: "ตรวจสอบข้อเท็จจริง (Fact-Check)",
+            skillDesc: "แยกแยะข่าวลือออกจากข้อเท็จจริงเพื่อปกป้องสังคม",
+            eraContext: "เริ่มจากการออกหนังสือพิมพ์บางกอกรีคอเดอร์ (พ.ศ. 2387) โดยหมอบรัดเลย์และหนังสือพิมพ์ดรุโณวาทในสมัยรัชกาลที่ 5 จนถึงสื่อมวลชนยุคประชาธิปไตยและยุคดิจิทัลที่ทำหน้าที่ตรวจสอบสังคมและให้ความรู้ประชาชน",
+            obstacle: "มีข่าวลือแพร่สะพัดอย่างรวดเร็วในเมืองเรื่องการปรับขึ้นภาษีและราคาข้าว ทำให้ประชาชนแห่กักตุนสินค้าจนตลาดปั่นป่วน",
+            choices: [
+              { label: "ลงพื้นที่ตรวจสอบข้อมูลจากแหล่งข่าวทางการและพ่อค้าหลายตลาด แล้วรายงานข้อเท็จจริงที่ยืนยันแล้วอย่างชัดเจน", outcome: "สังคมคลายความตื่นตระหนก ตลาดกลับสู่ภาวะปกติ และประชาชนเชื่อมั่นในจรรยาบรรณสื่อ", xp: 45, success: true },
+              { label: "รีบตีพิมพ์พาดหัวข่าวตามข่าวลือเพื่อให้ขายดีที่สุดก่อนตรวจสอบ", outcome: "สร้างความแตกตื่นในวงกว้างและทำลายความน่าเชื่อถือของสื่อในระยะยาว", xp: 25, success: false }
+            ],
+            achievement: "ยึดมั่นจรรยาบรรณสื่อและพลังการตรวจสอบข้อเท็จจริงเพื่อประโยชน์ส่วนรวม"
+          },
+          engineer: {
+            id: "engineer", category: "ศาสนา การแพทย์ การศึกษา และพลเมืองยุคใหม่", minEra: 8,
+            name: "วิศวกรรถไฟ ชลประทาน และโครงสร้างพื้นฐาน",
+            strand: "ภูมิศาสตร์ เศรษฐศาสตร์ และประวัติศาสตร์สมัยใหม่",
+            bonusDesc: "วางโครงสร้างคมนาคมและระบบน้ำเชื่อมภูมิภาค",
+            skillName: "วางโครงข่ายคมนาคมและชลประทาน",
+            skillDesc: "ลดต้นทุนการขนส่งและพัฒนาคุณภาพชีวิตประชาชน",
+            eraContext: "ตั้งแต่การสร้างทางรถไฟหลวงสายกรุงเทพ-นครราชสีมา (เปิดเดินรถ พ.ศ. 2439) การขุดคลองรังสิต การสร้างระบบประปา ไฟฟ้า จนถึงแผนพัฒนาเศรษฐกิจและสังคมแห่งชาติฉบับที่ 1 พ.ศ. 2504 ที่พลิกโฉมการคมนาคมไทย",
+            obstacle: "เส้นทางวางรางรถไฟและคลองชลประทานต้องผ่านพื้นที่ป่าเขาสลับที่ราบลุ่มน้ำท่วมถึง ซึ่งเสี่ยงต่อดินทรุดตัวและกระทบพื้นที่ทำกินของชาวบ้าน",
+            choices: [
+              { label: "สำรวจภูมิประเทศอย่างละเอียด รับฟังความคิดเห็นชุมชนในพื้นที่ และออกแบบสะพานกับทางระบายน้ำที่ปลอดภัยต่อสิ่งแวดล้อม", outcome: "โครงสร้างพื้นฐานแข็งแรงใช้งานได้ยาวนาน เชื่อมเศรษฐกิจหัวเมืองเข้ากับเมืองหลวงได้สำเร็จ", xp: 45, success: true },
+              { label: "ตัดเส้นทางตรงโดยไม่สำรวจชั้นดินและไม่ปรึกษาชุมชนท้องถิ่น", outcome: "เกิดปัญหาน้ำท่วมขังและต้องใช้งบประมาณซ่อมแซมรางซ้ำซ้อนในฤดูฝน", xp: 25, success: false }
+            ],
+            achievement: "วางรากฐานโครงสร้างพื้นฐานที่เชื่อมโยงเศรษฐกิจและสังคมไทยเข้าด้วยกัน"
+          },
+          digital_citizen: {
+            id: "digital_citizen", category: "ศาสนา การแพทย์ การศึกษา และพลเมืองยุคใหม่", minEra: 11,
+            name: "นักนวัตกรรมและพลเมืองดิจิทัลเพื่อความเท่าเทียม",
+            strand: "หน้าที่พลเมือง เศรษฐศาสตร์ และเทคโนโลยี",
+            bonusDesc: "สร้างนวัตกรรมเข้าถึงได้และเคารพสิทธิข้อมูลส่วนบุคคล (PDPA)",
+            skillName: "นวัตกรรมเข้าถึงได้เพื่อทุกคน (Accessibility First)",
+            skillDesc: "พัฒนาบริการดิจิทัลที่คนตาบอดและคนตาดีใช้งานร่วมกันได้จริง",
+            eraContext: "ยุคประเทศไทยร่วมสมัย (พ.ศ. 2540–2569) ที่เทคโนโลยีดิจิทัล AI โปรแกรมอ่านหน้าจอ (VoiceOver, NVDA, TalkBack) และ พ.ร.บ.ส่งเสริมและพัฒนาคุณภาพชีวิตคนพิการ เปิดโอกาสให้ทุกคนสร้างสรรค์งานและมีส่วนร่วมทางสังคมอย่างเท่าเทียม",
+            obstacle: "ได้รับโจทย์ให้พัฒนาสื่อการเรียนรู้หรือบริการออนไลน์ของชุมชน แต่ต้นแบบเดิมมีปุ่มที่ไม่มีป้ายกำกับและเก็บข้อมูลส่วนตัวผู้ใช้เกินจำเป็น",
+            choices: [
+              { label: "ออกแบบใหม่ตามมาตรฐานการเข้าถึงเว็บ WCAG ใส่ป้ายกำกับเสียงครบทุกปุ่ม ทดสอบจริงกับคนตาบอด และไม่เก็บข้อมูลส่วนตัวเกินจำเป็นตามหลัก PDPA", outcome: "ผลงานใช้งานได้จริงทั้งคนตาบอดและคนตาดี ได้รับการยอมรับจากชุมชนและต่อยอดเป็นนวัตกรรมเพื่อสังคม", xp: 50, success: true },
+              { label: "เน้นเฉพาะภาพกราฟิกสวยงามแล้วค่อยหาทางแก้เรื่องการเข้าถึงทีหลัง", outcome: "ผู้พิการทางสายตาไม่สามารถเข้าใช้งานได้จริงและต้องรื้อโครงสร้างใหม่ทั้งหมด", xp: 25, success: false }
+            ],
+            achievement: "พิสูจน์ว่าเทคโนโลยีที่ออกแบบด้วยหัวใจแห่งความเท่าเทียมช่วยยกระดับคุณภาพชีวิตคนทั้งสังคมได้จริง"
+          }
+        };
+
+        var TITLES = [
+          { minLv: 1, title: "ผู้เริ่มต้นท่องกาลเวลา" },
+          { minLv: 2, title: "นักสำรวจพงศาวดาร" },
+          { minLv: 4, title: "ราชบัณฑิตฝึกหัด" },
+          { minLv: 6, title: "ผู้พิทักษ์ภูมิปัญญาไทย" },
+          { minLv: 9, title: "มหาปราชญ์แห่งแผ่นดิน" }
+        ];
+
+        function loadRpg() {
+          try {
+            var raw = localStorage.getItem(RPG_KEY);
+            var obj = raw ? JSON.parse(raw) : null;
+            if (obj && typeof obj === "object") {
+              return {
+                classId: CLASSES[obj.classId] ? obj.classId : "scholar",
+                xp: Math.max(0, Number(obj.xp) || 0),
+                combo: Math.max(0, Number(obj.combo) || 0),
+                crisisWins: Math.max(0, Number(obj.crisisWins) || 0),
+                skillUsedInEra: false
+              };
+            }
+          } catch (_) {}
+          return { classId: "scholar", xp: 0, combo: 0, crisisWins: 0, skillUsedInEra: false };
+        }
+        var rpg = loadRpg();
+        function saveRpg() {
+          try {
+            localStorage.setItem(RPG_KEY, JSON.stringify({
+              classId: rpg.classId,
+              xp: rpg.xp,
+              combo: rpg.combo,
+              crisisWins: rpg.crisisWins
+            }));
+          } catch (_) {}
+        }
+
+        function getLevel(xp) {
+          return Math.floor((xp || 0) / 100) + 1;
+        }
+        function getTitle(lv) {
+          var t = TITLES[0].title;
+          TITLES.forEach(function (item) { if (lv >= item.minLv) t = item.title; });
+          return t;
+        }
+
+        function renderRpgBar() {
+          var line = document.getElementById("th-rpg-status-line");
+          var sel = document.getElementById("select-historical-class");
+          var lv = getLevel(rpg.xp);
+          var cls = CLASSES[rpg.classId] || CLASSES.scholar;
+          if (sel && sel.value !== rpg.classId) sel.value = rpg.classId;
+          if (line) {
+            line.textContent = "เลเวล " + lv + " (" + rpg.xp + " XP) | ฉายา: " + getTitle(lv) + " | สายอาชีพ: " + cls.name + " | คอมโบต่อเนื่อง: " + rpg.combo + " | ชนะวิกฤตการณ์: " + rpg.crisisWins + " ครั้ง";
+          }
+        }
+
+        function awardXp(amount, reason, incrementCombo) {
+          var prevLv = getLevel(rpg.xp);
+          var gain = Math.max(5, Number(amount) || 15);
+          if (incrementCombo) {
+            rpg.combo += 1;
+            if (rpg.combo >= 3) gain += 10;
+          }
+          if (rpg.classId === "merchant") gain = Math.round(gain * 1.15);
+          rpg.xp += gain;
+          saveRpg();
+          renderRpgBar();
+          var newLv = getLevel(rpg.xp);
+          if (newLv > prevLv) {
+            if (window.AudioEngine && typeof window.AudioEngine.playAlertQueued === "function") {
+              window.AudioEngine.playAlertQueued("win", { duck: true });
+            }
+            if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.milestone();
+            if (typeof announce === "function") {
+              announce("เลื่อนระดับเป็นเลเวล " + newLv + "! ได้รับฉายาใหม่: " + getTitle(newLv), "result");
+            }
+          }
+          return { gain: gain, level: newLv, leveledUp: newLv > prevLv, combo: rpg.combo };
+        }
+
+        function useClassSkill() {
+          var cls = CLASSES[rpg.classId] || CLASSES.scholar;
+          if (rpg.skillUsedInEra) {
+            if (typeof announce === "function") announce("คุณใช้สกิล " + cls.skillName + " ไปแล้วในรอบนี้ กรุณาเล่นต่อหรือเริ่มด่านวิกฤตใหม่เพื่อรีเซ็ตครับ", "assertive");
+            return false;
+          }
+          rpg.skillUsedInEra = true;
+          try {
+            if (typeof state !== "undefined" && state) {
+              if (rpg.classId === "scholar") state.wisdom = (state.wisdom || 0) + 10;
+              else if (rpg.classId === "warrior") state.reputation = (state.reputation || 0) + 10;
+            }
+          } catch (_) {}
+          if (crisisState && crisisState.active) {
+            if (rpg.classId === "warrior") crisisState.hp = Math.min(100, crisisState.hp + 20);
+            else if (rpg.classId === "healer") crisisState.hp = Math.min(100, crisisState.hp + 30);
+            else if (rpg.classId === "scholar") crisisState.crisis = Math.max(0, crisisState.crisis - 25);
+            else if (rpg.classId === "merchant") {
+              crisisState.hp = Math.min(100, crisisState.hp + 15);
+              crisisState.crisis = Math.max(0, crisisState.crisis - 15);
+            }
+            renderCrisisBattle();
+          }
+          awardXp(25, cls.skillName, false);
+          if (window.AudioEngine && typeof window.AudioEngine.playAlertQueued === "function") {
+            window.AudioEngine.playAlertQueued("win", { duck: true });
+          }
+          if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.success();
+          if (typeof announce === "function") {
+            announce("เปิดใช้สกิลประจำสายอาชีพ: " + cls.skillName + "! " + cls.skillDesc, "result");
+          }
+          return true;
+        }
+
+        // 3. Era Crisis 3-Round Turn-Based RPG Battle
+        var CRISIS_SCENARIOS = [
+          {
+            title: "ศึกป้องกันกำแพงเมืองและเสบียงอาหาร",
+            rounds: [
+              {
+                text: "รอบที่ 1: ข้าศึกตั้งค่ายประชิดแนวแม่น้ำทางทิศตะวันออก เสบียงในคลังหลวงเหลือจำกัด คุณจะสั่งการอย่างไร?",
+                options: [
+                  { label: "จัดตั้งกองลำเลียงทางน้ำตอนกลางคืนและเสริมป้อมปืนใหญ่", dmg: 38, selfDmg: 10, note: "แผนลำเลียงสำเร็จ ขวัญทหารเพิ่มขึ้นมาก!" },
+                  { label: "ส่งทูตเจรจาถ่วงเวลาพร้อมระดมชาวบ้านขุดคูเมืองเพิ่ม", dmg: 34, selfDmg: 8, note: "การทูตช่วยซื้อเวลาและลดความสูญเสียได้ดีเยี่ยม!" },
+                  { label: "ส่งกองม้าเร็วตีโอบด้านข้างทันทีโดยไม่รอเสบียง", dmg: 42, selfDmg: 22, note: "โจมตีหนักหน่วงแต่ฝ่ายเราเสียกำลังพลไปไม่น้อย" }
+                ]
+              },
+              {
+                text: "รอบที่ 2: ฤดูน้ำหลากกำลังมาถึง ระดับน้ำเริ่มเอ่อท่วมทุ่งนาหน้าเมือง นี่คือจุดพลิกผันของสถานการณ์!",
+                options: [
+                  { label: "ใช้ภูมิศาสตร์น้ำหลากเป็นแนวป้องกันธรรมชาติและใช้เรือเร็วลาดตระเวน", dmg: 40, selfDmg: 6, note: "ใช้ภูมิปัญญาภูมิศาสตร์ไทยได้อย่างเฉียบขาด ฝ่ายตรงข้ามต้องถอยร่น!" },
+                  { label: "เร่งเก็บเกี่ยวข้าวที่เหลือเข้าคลังและแจกจ่ายราษฎรอย่างเป็นธรรม", dmg: 32, selfDmg: 5, note: "ราษฎรมีกำลังใจและร่วมแรงร่วมใจป้องกันเมืองเต็มที่" },
+                  { label: "ปิดประตูเมืองทั้งหมดและตั้งรับอยู่ภายในอย่างเดียว", dmg: 24, selfDmg: 16, note: "ตั้งรับปลอดภัยระดับหนึ่งแต่เปิดช่องให้ฝ่ายตรงข้ามปิดล้อม" }
+                ]
+              },
+              {
+                text: "รอบที่ 3 (รอบตัดสิน): ฝ่ายตรงข้ามเริ่มขาดเสบียงและขวัญเสีย คุณจะปิดเกมวิกฤตการณ์นี้อย่างไร?",
+                options: [
+                  { label: "เปิดแนวรบประสานเสียงกลองศึกพร้อมประกาศเงื่อนไขสันติภาพที่เป็นธรรม", dmg: 45, selfDmg: 5, note: "ยุติวิกฤตการณ์ได้อย่างสง่างาม ทั้งมั่นคงและรักษาเกียรติภูมิบ้านเมือง!" },
+                  { label: "ใช้เครือข่ายการค้าและพันธมิตรหัวเมืองกดดันจนต้องถอนทัพ", dmg: 38, selfDmg: 6, note: "พลังความร่วมมือทางเศรษฐกิจและการทูตนำมาซึ่งชัยชนะ!" },
+                  { label: "ระดมสรรพกำลังทั้งหมดตีโต้ครั้งสุดท้าย", dmg: 40, selfDmg: 18, note: "ขับไล่ภัยคุกคามสำเร็จแม้ฝ่ายเราจะเหน็ดเหนื่อยอย่างหนัก" }
+                ]
+              }
+            ]
+          }
+        ];
+
+        var crisisState = { active: false, scenarioIdx: 0, round: 0, hp: 100, crisis: 100 };
+
+        function renderCrisisBattle() {
+          var box = document.getElementById("th-crisis-battle-box");
+          var titleEl = document.getElementById("th-crisis-title");
+          var statsEl = document.getElementById("th-crisis-stats");
+          var narEl = document.getElementById("th-crisis-narrative");
+          var actEl = document.getElementById("th-crisis-actions");
+          if (!box || !statsEl || !narEl || !actEl) return;
+          if (!crisisState.active) {
+            box.hidden = true;
+            box.classList.add("hidden");
+            return;
+          }
+          box.hidden = false;
+          box.classList.remove("hidden");
+          var sc = CRISIS_SCENARIOS[crisisState.scenarioIdx] || CRISIS_SCENARIOS[0];
+          if (titleEl) titleEl.textContent = "บททดสอบวิกฤตการณ์: " + sc.title;
+          statsEl.textContent = "ความมั่นคงบ้านเมือง: " + crisisState.hp + "/100 | ระดับวิกฤตที่เหลือ: " + crisisState.crisis + "/100 | รอบที่ " + (crisisState.round + 1) + " จาก " + sc.rounds.length;
+          var rObj = sc.rounds[crisisState.round];
+          narEl.textContent = rObj ? rObj.text : "";
+          actEl.innerHTML = "";
+          if (!rObj) return;
+          rObj.options.forEach(function (opt, idx) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = idx === 0 ? "btn btn-primary" : "btn";
+            b.textContent = (idx + 1) + ". " + opt.label;
+            b.addEventListener("click", function () {
+              executeCrisisTurn(opt);
+            });
+            actEl.appendChild(b);
+          });
+        }
+
+        function startCrisisBattle() {
+          crisisState = { active: true, scenarioIdx: 0, round: 0, hp: 100, crisis: 100 };
+          rpg.skillUsedInEra = false;
+          renderCrisisBattle();
+          if (window.AudioEngine && typeof window.AudioEngine.playStereoBeacon === "function") {
+            window.AudioEngine.playStereoBeacon(0, 480, 0.25);
+          }
+          if (typeof announce === "function") {
+            announce("เริ่มด่านท้าทายวิกฤตการณ์ประจำยุค! ความมั่นคงบ้านเมือง 100 และระดับวิกฤต 100 เลือกกลยุทธ์รอบที่ 1 ได้เลยครับ", "result");
+          }
+        }
+
+        function executeCrisisTurn(opt) {
+          if (!crisisState.active) return;
+          var dmg = opt.dmg;
+          var selfDmg = rpg.classId === "healer" ? Math.ceil(opt.selfDmg / 2) : opt.selfDmg;
+          if (rpg.classId === "warrior") dmg += 6;
+          crisisState.crisis = Math.max(0, crisisState.crisis - dmg);
+          crisisState.hp = Math.max(0, crisisState.hp - selfDmg);
+
+          var sc = CRISIS_SCENARIOS[crisisState.scenarioIdx] || CRISIS_SCENARIOS[0];
+          var isVictory = crisisState.crisis <= 0 || (crisisState.round + 1 >= sc.rounds.length && crisisState.hp > 0);
+          var isDefeat = crisisState.hp <= 0;
+
+          if (isDefeat) {
+            crisisState.active = false;
+            rpg.combo = 0;
+            saveRpg();
+            renderRpgBar();
+            renderCrisisBattle();
+            if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.warn();
+            if (typeof announce === "function") announce("บ้านเมืองเผชิญความเสียหายหนักในรอบนี้ สามารถกดเริ่มด่านวิกฤตการณ์เพื่อลองวางแผนใหม่ได้ครับ", "result");
+            return;
+          }
+
+          if (isVictory) {
+            crisisState.active = false;
+            rpg.crisisWins += 1;
+            var xpRes = awardXp(60, "ชนะวิกฤตการณ์ประจำยุค", true);
+            renderCrisisBattle();
+            if (window.AudioEngine && typeof window.AudioEngine.playAlertQueued === "function") {
+              window.AudioEngine.playAlertQueued("win", { duck: true });
+            }
+            if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.milestone();
+            if (typeof announce === "function") {
+              announce("ชัยชนะ! " + opt.note + " ผ่านด่านวิกฤตการณ์ประจำยุค รับ " + xpRes.gain + " XP (คอมโบ " + xpRes.combo + ")", "result");
+            }
+            return;
+          }
+
+          crisisState.round += 1;
+          awardXp(20, "ผ่านรอบวิกฤตการณ์", true);
+          renderCrisisBattle();
+          if (window.AudioEngine && typeof window.AudioEngine.playStereoBeacon === "function") {
+            window.AudioEngine.playStereoBeacon(0.35, 587, 0.18);
+          }
+          if (typeof announce === "function") {
+            announce(opt.note + " | ความมั่นคง " + crisisState.hp + " | วิกฤตคงเหลือ " + crisisState.crisis + " | เข้าสู่รอบที่ " + (crisisState.round + 1), "result");
+          }
+        }
+
+        var selCls = document.getElementById("select-historical-class");
+        if (selCls) {
+          selCls.addEventListener("change", function () {
+            if (CLASSES[selCls.value]) {
+              rpg.classId = selCls.value;
+              rpg.skillUsedInEra = false;
+              saveRpg();
+              renderRpgBar();
+              var c = CLASSES[rpg.classId];
+              if (typeof announce === "function") {
+                announce("เปลี่ยนสายอาชีพเป็น " + c.name + " (" + c.bonusDesc + " และสกิล " + c.skillName + ")", "result");
+              }
+            }
+          });
+        }
+        var btnSkill = document.getElementById("btn-use-class-skill");
+        if (btnSkill) btnSkill.addEventListener("click", useClassSkill);
+        // 3B. Living Career Simulation (3-Stage Authentic Historical Experience for Blind & Sighted Players)
+        var careerSimState = { active: false, careerId: "scholar", stage: 0, lastChoice: null };
+
+        function getCurrentEraNumber() {
+          try {
+            if (typeof state !== "undefined" && state && typeof state.eraIndex === "number") {
+              return state.eraIndex + 1;
+            }
+          } catch (_) {}
+          return 1;
+        }
+        function getCurrentEraName() {
+          try {
+            if (typeof ERAS !== "undefined" && typeof state !== "undefined" && state && ERAS[state.eraIndex]) {
+              return ERAS[state.eraIndex].name || ("ยุคที่ " + (state.eraIndex + 1));
+            }
+          } catch (_) {}
+          return "ยุคที่ 1 สมัยสุโขทัย";
+        }
+
+        function renderCareerSimulation() {
+          var box = document.getElementById("th-career-sim-box");
+          var titleEl = document.getElementById("th-career-sim-title");
+          var metaEl = document.getElementById("th-career-sim-meta");
+          var bodyEl = document.getElementById("th-career-sim-body");
+          var actEl = document.getElementById("th-career-sim-actions");
+          if (!box || !bodyEl || !actEl) return;
+          if (!careerSimState.active) {
+            box.hidden = true;
+            box.classList.add("hidden");
+            return;
+          }
+          box.hidden = false;
+          box.classList.remove("hidden");
+          var cls = CLASSES[careerSimState.careerId] || CLASSES.scholar;
+          var eraNum = getCurrentEraNumber();
+          var eraName = getCurrentEraName();
+          var eraNote = (cls.minEra && eraNum < cls.minEra)
+            ? ("หมายเหตุทางประวัติศาสตร์: อาชีพนี้เกิดขึ้นชัดเจนตั้งแต่ยุคที่ " + cls.minEra + " เป็นต้นไป ใน" + eraName + " จึงจำลองรากฐานและบทบาทดั้งเดิมที่เทียบเคียงกันจริงในประวัติศาสตร์")
+            : ("สอดคล้องกับบริบทจริงของ" + eraName);
+
+          if (titleEl) titleEl.textContent = "จำลองชีวิตจริง: " + cls.name;
+          if (metaEl) metaEl.textContent = "หมวด: " + cls.category + " | สาระสังคมศึกษา: " + cls.strand + " | " + eraNote;
+          actEl.innerHTML = "";
+
+          if (careerSimState.stage === 1) {
+            bodyEl.textContent = "ขั้นที่ 1 จาก 3 (บริบทชีวิตจริงในประวัติศาสตร์): " + cls.eraContext;
+            var btnNext = document.createElement("button");
+            btnNext.type = "button";
+            btnNext.className = "btn btn-primary";
+            btnNext.textContent = "เผชิญอุปสรรคจริงของอาชีพนี้ (ขั้นที่ 2)";
+            btnNext.addEventListener("click", function () {
+              careerSimState.stage = 2;
+              renderCareerSimulation();
+              if (window.AudioEngine && typeof window.AudioEngine.playStereoBeacon === "function") {
+                window.AudioEngine.playStereoBeacon(-0.4, 490, 0.2);
+              }
+              if (typeof announce === "function") {
+                announce("ขั้นที่ 2 อุปสรรคจริงในประวัติศาสตร์: " + cls.obstacle + " เลือกแนวทางรับมือด้านล่างได้เลยครับ", "result");
+              }
+            });
+            actEl.appendChild(btnNext);
+          } else if (careerSimState.stage === 2) {
+            bodyEl.textContent = "ขั้นที่ 2 จาก 3 (อุปสรรคและวิกฤตจริงในประวัติศาสตร์): " + cls.obstacle;
+            (cls.choices || []).forEach(function (ch, idx) {
+              var b = document.createElement("button");
+              b.type = "button";
+              b.className = idx === 0 ? "btn btn-primary" : "btn";
+              b.textContent = "ทางเลือกที่ " + (idx + 1) + ": " + ch.label;
+              b.addEventListener("click", function () {
+                careerSimState.lastChoice = ch;
+                careerSimState.stage = 3;
+                var xpRes = awardXp(ch.xp || 35, "จำลองอาชีพ " + cls.name, !!ch.success);
+                if (window.AudioEngine && typeof window.AudioEngine.playAlertQueued === "function") {
+                  window.AudioEngine.playAlertQueued(ch.success ? "win" : "choice", { duck: true });
+                }
+                if (window.ThaiHistoryHaptics) {
+                  if (ch.success) window.ThaiHistoryHaptics.milestone();
+                  else window.ThaiHistoryHaptics.tap();
+                }
+                renderCareerSimulation();
+                if (typeof announce === "function") {
+                  announce("ขั้นที่ 3 ผลลัพธ์และบทเรียน: " + ch.outcome + " | ความสำเร็จของอาชีพ: " + cls.achievement + " (ได้รับ " + xpRes.gain + " XP)", "result");
+                }
+              });
+              actEl.appendChild(b);
+            });
+          } else {
+            var chObj = careerSimState.lastChoice || { outcome: cls.achievement, success: true };
+            bodyEl.textContent = "ขั้นที่ 3 จาก 3 (ผลลัพธ์และความสำเร็จจริง): " + chObj.outcome + " | บทสรุปความสำเร็จของอาชีพนี้: " + cls.achievement;
+            var btnDone = document.createElement("button");
+            btnDone.type = "button";
+            btnDone.className = "btn btn-primary";
+            btnDone.textContent = "ปิดหน้าต่างจำลองอาชีพและเล่นต่อ";
+            btnDone.addEventListener("click", function () {
+              careerSimState.active = false;
+              renderCareerSimulation();
+              if (typeof announce === "function") announce("บันทึกประสบการณ์อาชีพ " + cls.name + " เรียบร้อยแล้วครับ", "polite");
+            });
+            actEl.appendChild(btnDone);
+          }
+        }
+
+        function startCareerSimulation(careerId) {
+          var id = (careerId && CLASSES[careerId]) ? careerId : rpg.classId;
+          if (CLASSES[id]) rpg.classId = id;
+          saveRpg();
+          renderRpgBar();
+          careerSimState = { active: true, careerId: rpg.classId, stage: 1, lastChoice: null };
+          renderCareerSimulation();
+          var cls = CLASSES[rpg.classId] || CLASSES.scholar;
+          if (window.AudioEngine && typeof window.AudioEngine.playStereoBeacon === "function") {
+            window.AudioEngine.playStereoBeacon(0, 520, 0.22);
+          }
+          if (typeof announce === "function") {
+            announce("เริ่มจำลองชีวิตจริงอาชีพ " + cls.name + " ใน" + getCurrentEraName() + " ขั้นที่ 1: " + cls.eraContext, "result");
+          }
+          return true;
+        }
+
+        var btnCareerSim = document.getElementById("btn-start-career-sim");
+        if (btnCareerSim) {
+          btnCareerSim.addEventListener("click", function () {
+            startCareerSimulation(rpg.classId);
+          });
+        }
+
+        var btnCrisis = document.getElementById("btn-start-era-crisis");
+        if (btnCrisis) btnCrisis.addEventListener("click", startCrisisBattle);
+
+        window.ThaiHistoryRPG = {
+          getState: function () { return Object.assign({}, rpg, { level: getLevel(rpg.xp), title: getTitle(getLevel(rpg.xp)) }); },
+          setClass: function (id) {
+            if (!CLASSES[id]) return false;
+            rpg.classId = id;
+            rpg.skillUsedInEra = false;
+            saveRpg();
+            renderRpgBar();
+            return true;
+          },
+          awardXp: awardXp,
+          useSkill: useClassSkill,
+          startCrisis: startCrisisBattle,
+          getCrisisState: function () { return Object.assign({}, crisisState); },
+          getClasses: function () { return Object.keys(CLASSES); },
+          getClassDetail: function (id) { return CLASSES[id] ? Object.assign({}, CLASSES[id]) : null; },
+          startCareerSim: startCareerSimulation,
+          getCareerSimState: function () { return Object.assign({}, careerSimState); }
+        };
+
+        renderRpgBar();
       })();
 
 })();

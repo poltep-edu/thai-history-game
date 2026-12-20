@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v12.2 Modular Audio Engine) */
+/* THAI HISTORY – LIFE THROUGH TIME (v13.2 Modular Audio Engine) */
 (function () {
   "use strict";
       window.AudioEngine = (function () {
@@ -749,6 +749,98 @@
             try { localStorage.setItem("th_history_sfx_only_v1", sfxOnly ? "1" : "0"); } catch (e) {}
             if (sfxOnly) stopAll();
             return sfxOnly;
+          },
+          // === v13.2 Games4All Audio Stability: Ducking, Alert Queue, Stereo Panning, Background Pause ===
+          duckMusic: function (durationMs, ratio) {
+            try {
+              var ctx = ensureContext();
+              if (!ctx || !masterGain) return false;
+              var dur = Math.max(250, Math.min(6000, Number(durationMs) || 1200));
+              var targetRatio = Math.max(0.1, Math.min(0.8, Number(ratio) || 0.25));
+              var baseVol = (typeof masterGain.gain.value === "number" && masterGain.gain.value > 0) ? masterGain.gain.value : 0.25;
+              var duckVol = Math.max(0.02, baseVol * targetRatio);
+              var now = ctx.currentTime;
+              masterGain.gain.cancelScheduledValues(now);
+              masterGain.gain.setValueAtTime(baseVol, now);
+              masterGain.gain.linearRampToValueAtTime(duckVol, now + 0.08);
+              masterGain.gain.setValueAtTime(duckVol, now + (dur / 1000) - 0.12);
+              masterGain.gain.linearRampToValueAtTime(baseVol, now + (dur / 1000));
+              return true;
+            } catch (_) { return false; }
+          },
+          playAlertQueued: (function () {
+            var q = [];
+            var busy = false;
+            function next() {
+              if (busy || !q.length) return;
+              busy = true;
+              var item = q.shift();
+              try {
+                if (item.duck && window.AudioEngine && typeof window.AudioEngine.duckMusic === "function") {
+                  window.AudioEngine.duckMusic(item.duckMs || 900, 0.28);
+                }
+                playCue(item.cue || "choice");
+              } catch (_) {}
+              setTimeout(function () {
+                busy = false;
+                if (q.length) next();
+              }, item.gapMs || 340);
+            }
+            return function (cueName, opts) {
+              if (q.length >= 6) q.shift();
+              var o = opts || {};
+              q.push({ cue: String(cueName || "choice"), duck: o.duck !== false, duckMs: o.duckMs || 900, gapMs: o.gapMs || 340 });
+              next();
+              return q.length;
+            };
+          })(),
+          playStereoBeacon: function (panValue, freqHz, durationSec) {
+            try {
+              var ctx = ensureContext();
+              if (!ctx) return false;
+              var now = ctx.currentTime;
+              var dur = Math.max(0.08, Math.min(1.2, Number(durationSec) || 0.22));
+              var osc = ctx.createOscillator();
+              var gain = ctx.createGain();
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(Number(freqHz) || 520, now);
+              gain.gain.setValueAtTime(0.0001, now);
+              gain.gain.linearRampToValueAtTime(0.14, now + 0.03);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+              var pan = Math.max(-1, Math.min(1, Number(panValue) || 0));
+              if (typeof ctx.createStereoPanner === "function") {
+                var panner = ctx.createStereoPanner();
+                panner.pan.setValueAtTime(pan, now);
+                osc.connect(gain);
+                gain.connect(panner);
+                panner.connect(ctx.destination);
+              } else {
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+              }
+              osc.start(now);
+              osc.stop(now + dur + 0.02);
+              return true;
+            } catch (_) { return false; }
+          },
+          pauseForBackground: function () {
+            try {
+              stopAll();
+              var c = (typeof ctx !== "undefined" && ctx) ? ctx : null;
+              if (c && c.state === "running" && typeof c.suspend === "function") {
+                c.suspend().catch(function () {});
+              }
+              return true;
+            } catch (_) { return false; }
+          },
+          resumeFromBackground: function () {
+            try {
+              var c = (typeof ctx !== "undefined" && ctx) ? ctx : null;
+              if (c && c.state === "suspended" && typeof c.resume === "function") {
+                c.resume().catch(function () {});
+              }
+              return true;
+            } catch (_) { return false; }
           },
           isSfxOnly: function () { return sfxOnly; }
         };

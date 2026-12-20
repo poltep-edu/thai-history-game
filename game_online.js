@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = "12.2";
+  var CURRENT_APP_VERSION = "13.0";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -110,6 +110,11 @@
 
   function getClientId() {
     try {
+      var anonRaw = localStorage.getItem("th_fb_anon_session_v12_5");
+      if (anonRaw) {
+        var anonParsed = JSON.parse(anonRaw);
+        if (anonParsed && anonParsed.localId) return anonParsed.localId;
+      }
       var cid = localStorage.getItem("th_online_cid_v1");
       if (!cid) {
         cid = "p_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
@@ -168,26 +173,163 @@
     }
   }
 
-  function fbGet(path) {
+  // =========================================================================
+  // v12.5 ANONYMOUS AUTH HELPER (Pure Vanilla REST, Zero External SDK)
+  // Enables Firebase Rules `auth != null` and `auth.uid` ownership checks
+  // =========================================================================
+  var ANON_SESSION_KEY = "th_fb_anon_session_v12_5";
+  var PUBLIC_API_KEY_STORAGE = "th_fb_public_apikey_v12_5";
+  var __anonAuthPromise = null;
+  var __cachedPublicApiKey = "";
+
+  function loadAnonSession() {
+    try {
+      var raw = localStorage.getItem(ANON_SESSION_KEY);
+      if (!raw) return null;
+      var s = JSON.parse(raw);
+      if (s && s.idToken && s.localId) return s;
+    } catch (_) {}
+    return null;
+  }
+
+  function saveAnonSession(s) {
+    try { localStorage.setItem(ANON_SESSION_KEY, JSON.stringify(s)); } catch (_) {}
+  }
+
+  function resolvePublicWebApiKey() {
+    if (__cachedPublicApiKey) return Promise.resolve(__cachedPublicApiKey);
+    try {
+      var k = localStorage.getItem(PUBLIC_API_KEY_STORAGE) || localStorage.getItem("th_fb_web_apikey_v1") || "";
+      if (k) {
+        __cachedPublicApiKey = k.trim();
+        return Promise.resolve(__cachedPublicApiKey);
+      }
+    } catch (_) {}
+    if (isOfflineModeActive() || !hasOnlineConsent()) return Promise.resolve("");
+    return fetch(FB_BASE + "/platform_meta/publicWebApiKey.json?t=" + Date.now())
+      .then(function (r) { return r.ok ? r.json() : ""; })
+      .then(function (val) {
+        if (typeof val === "string" && val.length > 20) {
+          __cachedPublicApiKey = val.trim();
+          try { localStorage.setItem(PUBLIC_API_KEY_STORAGE, __cachedPublicApiKey); } catch (_) {}
+          return __cachedPublicApiKey;
+        }
+        return "";
+      })
+      .catch(function () { return ""; });
+  }
+
+  function ensureAnonAuth() {
+    if (isOfflineModeActive() || !hasOnlineConsent()) return Promise.resolve(null);
+    var cur = loadAnonSession();
+    if (cur && cur.expiresAt && Date.now() < cur.expiresAt - 60000) {
+      return Promise.resolve(cur);
+    }
+    if (__anonAuthPromise) return __anonAuthPromise;
+    __anonAuthPromise = resolvePublicWebApiKey().then(function (apiKey) {
+      if (!apiKey) return null;
+      if (cur && cur.refreshToken) {
+        return fetch("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(apiKey), {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(cur.refreshToken)
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (d && d.id_token && d.user_id) {
+              var next = {
+                idToken: d.id_token,
+                refreshToken: d.refresh_token || cur.refreshToken,
+                localId: d.user_id,
+                expiresAt: Date.now() + (Number(d.expires_in || 3600) * 1000)
+              };
+              saveAnonSession(next);
+              return next;
+            }
+            return null;
+          })
+          .catch(function () { return null; });
+      }
+      return fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(apiKey), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ returnSecureToken: true })
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (d && d.idToken && d.localId) {
+            var next = {
+              idToken: d.idToken,
+              refreshToken: d.refreshToken || "",
+              localId: d.localId,
+              expiresAt: Date.now() + (Number(d.expiresIn || 3600) * 1000)
+            };
+            saveAnonSession(next);
+            return next;
+          }
+          return null;
+        })
+        .catch(function () { return null; });
+    }).then(function (res) {
+      __anonAuthPromise = null;
+      return res;
+    }).catch(function () {
+      __anonAuthPromise = null;
+      return null;
+    });
+    return __anonAuthPromise;
+  }
+
+  window.ThaiHistoryFirebaseAuth = {
+    ensureAnonAuth: ensureAnonAuth,
+    getUid: function () {
+      var s = loadAnonSession();
+      return (s && s.localId) ? s.localId : getClientId();
+    },
+    getToken: function () {
+      var s = loadAnonSession();
+      return (s && s.idToken) ? s.idToken : "";
+    },
+    hasConsent: function () {
+      return !isOfflineModeActive() && hasOnlineConsent();
+    },
+    setPublicWebApiKey: function (key) {
+      if (typeof key === "string" && key.trim().length > 20) {
+        __cachedPublicApiKey = key.trim();
+        try { localStorage.setItem(PUBLIC_API_KEY_STORAGE, __cachedPublicApiKey); } catch (_) {}
+      }
+    }
+  };
+
+  function resolveAuthToken(explicitToken) {
+    if (explicitToken) return Promise.resolve(explicitToken);
+    if (adminAuthToken) return Promise.resolve(adminAuthToken);
+    return ensureAnonAuth().then(function (s) { return (s && s.idToken) ? s.idToken : ""; });
+  }
+
+  function fbGet(path, authToken) {
     var blocked = checkOnlineAllowed();
     if (blocked) return blocked;
-    var opts = {};
-    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
-    var timer = null;
-    if (ctrl) {
-      opts.signal = ctrl.signal;
-      timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 4000);
-    }
-    return fetch(FB_BASE + "/" + path + ".json?t=" + Date.now(), opts)
-      .then(function (r) {
-        if (timer) clearTimeout(timer);
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.json();
-      })
-      .catch(function (err) {
-        if (timer) clearTimeout(timer);
-        throw err;
-      });
+    return resolveAuthToken(authToken).then(function (tok) {
+      var opts = {};
+      var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+      var timer = null;
+      if (ctrl) {
+        opts.signal = ctrl.signal;
+        timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 4000);
+      }
+      var qs = "?t=" + Date.now() + (tok ? ("&auth=" + encodeURIComponent(tok)) : "");
+      return fetch(FB_BASE + "/" + path + ".json" + qs, opts)
+        .then(function (r) {
+          if (timer) clearTimeout(timer);
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .catch(function (err) {
+          if (timer) clearTimeout(timer);
+          throw err;
+        });
+    });
   }
 
   var adminAuthToken = null;
@@ -207,50 +349,62 @@
   function fbPut(path, data, authToken) {
     var blocked = checkOnlineAllowed();
     if (blocked) return blocked;
-    var url = FB_BASE + "/" + path + ".json" + (authToken ? ("?auth=" + encodeURIComponent(authToken)) : "");
-    return fetch(url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data)
-    }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+    return resolveAuthToken(authToken).then(function (tok) {
+      var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
+      return fetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
     });
   }
 
   function fbPatch(path, data, authToken) {
     var blocked = checkOnlineAllowed();
     if (blocked) return blocked;
-    var url = FB_BASE + "/" + path + ".json" + (authToken ? ("?auth=" + encodeURIComponent(authToken)) : "");
-    return fetch(url, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data)
-    }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    });
-  }
-
-  function fbPost(path, data) {
-    var blocked = checkOnlineAllowed();
-    if (blocked) return blocked;
-    return fetch(FB_BASE + "/" + path + ".json", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data)
-    }).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    });
-  }
-
-  function fbDelete(path) {
-    return fetch(FB_BASE + "/" + path + ".json", { method: "DELETE" })
-      .then(function (r) {
+    return resolveAuthToken(authToken).then(function (tok) {
+      var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
+      return fetch(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      }).then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       });
+    });
+  }
+
+  function fbPost(path, data, authToken) {
+    var blocked = checkOnlineAllowed();
+    if (blocked) return blocked;
+    return resolveAuthToken(authToken).then(function (tok) {
+      var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      }).then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      });
+    });
+  }
+
+  function fbDelete(path, authToken) {
+    var blocked = checkOnlineAllowed();
+    if (blocked) return blocked;
+    return resolveAuthToken(authToken).then(function (tok) {
+      var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
+      return fetch(url, { method: "DELETE" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        });
+    });
   }
 
   function bindClick(id, fn) {
@@ -671,6 +825,7 @@
     var countInfo = payload.moduleCount !== undefined
       ? (" (" + payload.moduleCount + "/" + payload.totalRegistryCount + " โมดูล รวมความทรงจำ NPC, สังคม 5 สาระ, ภาษาไทย, ภารกิจร่วมมือ และการตั้งค่า)")
       : "";
+    payload.ownerUid = getClientId();
     fbPut("cloud_saves/" + code, payload).then(function () {
       var inp = getEl("input-cloud-code");
       if (inp) inp.value = code;
@@ -740,7 +895,7 @@
       try { relics = JSON.parse(localStorage.getItem("th_time_relics_v1") || "[]"); } catch (e) {}
       var offer = relics[0] || "relic-bailan";
       var code = "TR" + Math.floor(1000 + Math.random() * 9000);
-      fbPut("relic_trades/" + code, { from: getPlayerAlias(), relicId: offer, ts: Date.now() }).then(function () {
+      fbPut("relic_trades/" + code, { from: getPlayerAlias(), ownerUid: getClientId(), relicId: offer, ts: Date.now() }).then(function () {
         if (inp) inp.value = code;
         if (st) st.textContent = "สร้างรหัสแลกเปลี่ยนมรดกสำเร็จ: " + code + " ส่งรหัสนี้ให้เพื่อนกดรับได้เลย!";
         announceSR("สร้างรหัสแลกเปลี่ยนสำเร็จ " + code);
@@ -1234,6 +1389,8 @@
     }
     fbGet("platform_meta").then(function (cur) {
       cur = cur || {};
+      var pubKey = getSavedApiKey();
+      if (pubKey && !cur.publicWebApiKey) cur.publicWebApiKey = pubKey;
       Object.keys(overrides).forEach(function (k) { cur[k] = overrides[k]; });
       cur.auth = key;
       cur.updatedAt = Date.now();
@@ -1299,6 +1456,9 @@
   }
 
   function renderActiveGroupRoom() {
+    if (activeGroupRoom && activeGroupRoom.code && groupRoomSyncedCode !== String(activeGroupRoom.code).trim().toUpperCase()) {
+      startGroupRoomRealtimeSync(activeGroupRoom.code);
+    }
     var box = getEl("online-active-group-room");
     var titleEl = getEl("online-group-room-title");
     var metaEl = getEl("online-group-room-meta");
@@ -1965,8 +2125,84 @@
     announceSR(msg, "assertive");
   }
 
+  // =========================================================================
+  // v12.5 REAL-TIME GROUP ROOM SYNC (EventSource SSE + Safe Fallback Poll)
+  // =========================================================================
+  var groupRoomEventSource = null;
+  var groupRoomFallbackTimer = null;
+  var groupRoomSyncedCode = "";
+
+  function stopGroupRoomRealtimeSync() {
+    if (groupRoomEventSource) {
+      try { groupRoomEventSource.close(); } catch (_) {}
+      groupRoomEventSource = null;
+    }
+    if (groupRoomFallbackTimer) {
+      clearInterval(groupRoomFallbackTimer);
+      groupRoomFallbackTimer = null;
+    }
+    groupRoomSyncedCode = "";
+  }
+
+  function applyRemoteGroupRoomSnapshot(remote) {
+    if (!remote || remote.type !== "group_room") return;
+    activeGroupRoom = remote;
+    renderActiveGroupRoom();
+    renderCoopState();
+  }
+
+  function startGroupRoomRealtimeSync(roomCode) {
+    stopGroupRoomRealtimeSync();
+    if (!roomCode || isOfflineModeActive() || !hasOnlineConsent()) return;
+    var cleanCode = String(roomCode).trim().toUpperCase();
+    groupRoomSyncedCode = cleanCode;
+    var path = "duels/" + getGroupRoomKey(cleanCode);
+
+    resolveAuthToken().then(function (tok) {
+      if (groupRoomSyncedCode !== cleanCode) return;
+      if (typeof EventSource === "function") {
+        try {
+          var sseUrl = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
+          groupRoomEventSource = new EventSource(sseUrl);
+          groupRoomEventSource.addEventListener("put", function (ev) {
+            try {
+              var parsed = JSON.parse(ev.data);
+              if (parsed && parsed.path === "/" && parsed.data && parsed.data.type === "group_room") {
+                applyRemoteGroupRoomSnapshot(parsed.data);
+              } else if (parsed && parsed.path && parsed.path !== "/") {
+                // Partial child update (members, chat, votes) -> fetch fresh room snapshot cleanly
+                fbGet(path).then(applyRemoteGroupRoomSnapshot).catch(function () {});
+              }
+            } catch (_) {}
+          });
+          groupRoomEventSource.addEventListener("patch", function () {
+            fbGet(path).then(applyRemoteGroupRoomSnapshot).catch(function () {});
+          });
+          groupRoomEventSource.onerror = function () {
+            if (!groupRoomFallbackTimer && groupRoomSyncedCode === cleanCode) {
+              groupRoomFallbackTimer = setInterval(function () {
+                if (!activeGroupRoom || isOfflineModeActive() || !hasOnlineConsent()) {
+                  stopGroupRoomRealtimeSync();
+                  return;
+                }
+                fbGet(path).then(applyRemoteGroupRoomSnapshot).catch(function () {});
+              }, 8000);
+            }
+          };
+        } catch (_) {}
+      }
+    }).catch(function () {});
+  }
+
+  window.ThaiHistoryRoomSync = {
+    start: startGroupRoomRealtimeSync,
+    stop: stopGroupRoomRealtimeSync,
+    getActiveCode: function () { return groupRoomSyncedCode; }
+  };
+
   function syncCoopFromServer() {
     if (!activeGroupRoom || !activeGroupRoom.code) return;
+    startGroupRoomRealtimeSync(activeGroupRoom.code);
     fbGet("duels/" + getGroupRoomKey(activeGroupRoom.code)).then(function (remote) {
       if (remote && remote.type === "group_room") {
         activeGroupRoom = remote;
@@ -1982,16 +2218,22 @@
 
   // === Wire GamesForAllAdapter Callbacks to real Firebase Room Sync ===
   window.onGames4AllJoinRoom = function (roomCode, playerInfo) {
-    if (!roomCode) return { roomSeed: "local-room-seed", synced: false };
+    if (!roomCode) return { roomSeed: "local-room-seed", synced: false, pending: false };
     var cleanCode = String(roomCode).trim().toUpperCase();
-    var mKey = safeFbKey((playerInfo && playerInfo.name) || getPlayerAliasSafe());
-    fbPatch("duels/GRP_" + cleanCode + "/members/" + mKey, {
+    var mKey = safeFbKey(getClientId() || (playerInfo && playerInfo.name) || getPlayerAliasSafe());
+    var req = fbPatch("duels/GRP_" + cleanCode + "/members/" + mKey, {
       name: (playerInfo && playerInfo.name) || getPlayerAliasSafe(),
+      uid: getClientId(),
       role: (playerInfo && playerInfo.role) || "ผู้สำรวจ",
       joinedAt: Date.now(),
       ready: true
-    }).catch(function () {});
-    return { roomSeed: "FB_" + cleanCode, synced: true };
+    }).then(function () {
+      startGroupRoomRealtimeSync(cleanCode);
+      return { roomSeed: "FB_" + cleanCode, synced: true };
+    }).catch(function (err) {
+      return { roomSeed: "FB_" + cleanCode, synced: false, error: err && err.message ? err.message : "SYNC_FAILED" };
+    });
+    return { roomSeed: "FB_" + cleanCode, synced: false, pending: true, promise: req };
   };
   window.onGames4AllRoomEvent = function (roomCode, eventPayload) {
     if (!roomCode || !eventPayload) return;
@@ -2042,6 +2284,7 @@
   }
 
   function leaveGroupRoom() {
+    stopGroupRoomRealtimeSync();
     if (!activeGroupRoom) return;
     var oldName = activeGroupRoom.name;
     activeGroupRoom = null;
@@ -2467,6 +2710,10 @@
         localStorage.setItem(ONLINE_CONSENT_KEY, "1");
         localStorage.setItem(OFFLINE_MODE_KEY, "0");
       } catch (e) {}
+      ensureAnonAuth().catch(function () {});
+      if (typeof window.__thStartBroadcastIfConsented === "function") {
+        try { window.__thStartBroadcastIfConsented(); } catch (_) {}
+      }
       syncOnlinePrivacyUI();
       updateServerStatusAndPresence();
       announceSR("เปิดใช้งานระบบออนไลน์เรียบร้อยแล้วครับ");
