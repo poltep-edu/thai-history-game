@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.0 Modular Audio Engine) */
+/* THAI HISTORY – LIFE THROUGH TIME (v14.1 Modular Audio Engine) */
 (function () {
   "use strict";
       window.AudioEngine = (function () {
@@ -256,7 +256,7 @@
 
             src.connect(filter);
             filter.connect(gain);
-            connectPan(gain, pan);
+            connectPan(gain, pan, true);
             src.start(now);
             src.stop(now + 1.85);
             trackNode(src);
@@ -277,7 +277,7 @@
               gain.gain.setValueAtTime(Math.max(0.002, (ambientVol * 0.32) / (idx + 1)), now);
               gain.gain.exponentialRampToValueAtTime(0.001, now + (1.6 / (idx + 1)));
               osc.connect(gain);
-              connectPan(gain, pan);
+              connectPan(gain, pan, true);
               osc.start(now);
               osc.stop(now + 1.7);
               trackNode(osc);
@@ -302,7 +302,7 @@
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
             src.connect(filter);
             filter.connect(gain);
-            connectPan(gain, pan);
+            connectPan(gain, pan, true);
             src.start(now);
             src.stop(now + 0.16);
             trackNode(src);
@@ -323,7 +323,7 @@
               gain.gain.setValueAtTime(Math.max(0.002, ambientVol * 0.25), now);
               gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
               osc.connect(gain);
-              connectPan(gain, pan);
+              connectPan(gain, pan, true);
               osc.start(now);
               osc.stop(now + 0.38);
               trackNode(osc);
@@ -345,7 +345,7 @@
             gain.gain.setValueAtTime(Math.max(0.002, ambientVol * 0.42), now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
             osc.connect(gain);
-            connectPan(gain, pan);
+            connectPan(gain, pan, true);
             osc.start(now);
             osc.stop(now + 0.38);
             trackNode(osc);
@@ -439,7 +439,7 @@
               gain.gain.setValueAtTime(Math.max(0.002, ambientVol * 0.16), now);
               gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
               osc.connect(gain);
-              connectPan(gain, pan);
+              connectPan(gain, pan, true);
               osc.start(now);
               osc.stop(now + 0.09);
               trackNode(osc);
@@ -465,7 +465,7 @@
               gain.gain.linearRampToValueAtTime(Math.max(0.002, ambientVol * 0.14), now + off + 0.02);
               gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.12);
               osc.connect(gain);
-              connectPan(gain, pan);
+              connectPan(gain, pan, true);
               osc.start(now + off);
               osc.stop(now + off + 0.13);
               trackNode(osc);
@@ -483,7 +483,7 @@
             gain.gain.linearRampToValueAtTime(Math.max(0.002, gainLevel), t0 + 0.05);
             gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
             osc.connect(gain);
-            connectPan(gain, panVal || 0);
+            connectPan(gain, panVal || 0, false);
             osc.start(t0);
             osc.stop(t0 + dur + 0.05);
             trackNode(osc);
@@ -733,7 +733,7 @@
             var cue = map[String(name || "").toLowerCase()] || "choice";
             playCue(cue);
             try {
-              if (navigator && typeof navigator.vibrate === "function" && localStorage.getItem("th_haptics_enabled_v12") !== "0") {
+              if (navigator && typeof navigator.vibrate === "function" && (localStorage.getItem("th_haptics_enabled_v13_0") !== "0" && localStorage.getItem("th_haptics_enabled_v12") !== "0")) {
                 if (cue === "win") navigator.vibrate([35, 45, 65]);
                 else if (cue === "end") navigator.vibrate([80, 40, 80]);
                 else if (cue === "step") navigator.vibrate(18);
@@ -743,12 +743,12 @@
           },
           vibrate: function (pattern) {
             try {
-              if (navigator && typeof navigator.vibrate === "function" && localStorage.getItem("th_haptics_enabled_v12") !== "0") {
+              if (navigator && typeof navigator.vibrate === "function" && (localStorage.getItem("th_haptics_enabled_v13_0") !== "0" && localStorage.getItem("th_haptics_enabled_v12") !== "0")) {
                 navigator.vibrate(pattern || 25);
               }
             } catch (_) {}
           },
-          version: (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.0",
+          version: (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.1",
           playDirectionalCue: playDirectionalCue,
           startAmbientLoop: startAmbientLoop,
           previewEraAtmosphere: previewEraAtmosphere,
@@ -763,7 +763,7 @@
             if (sfxOnly) stopAll();
             return sfxOnly;
           },
-          // === v14.0 Games4All Audio Stability: Real masterGain/musicGain + HTML5 Ambient Ducking ===
+          // === v14.1 Games4All Audio Stability: Real masterGain/musicGain + HTML5 Ambient Ducking ===
           duckMusic: function (durationMs, ratio) {
             try {
               if (muted) return false;
@@ -844,10 +844,10 @@
                 panner.pan.setValueAtTime(pan, now);
                 osc.connect(gain);
                 gain.connect(panner);
-                panner.connect(ctx.destination);
+                panner.connect(masterGain || ctx.destination);
               } else {
                 osc.connect(gain);
-                gain.connect(ctx.destination);
+                gain.connect(masterGain || ctx.destination);
               }
               osc.start(now);
               osc.stop(now + dur + 0.02);

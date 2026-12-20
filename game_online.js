@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.0";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.1";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -488,10 +488,12 @@
   function incrementCommunityStat(pointsAdd, eraName) {
     fbGet("community_stats").then(function (st) {
       st = st || { totalPlays: 0, coopPoints: 0 };
-      st.totalPlays = (st.totalPlays || 0) + 1;
-      st.coopPoints = (st.coopPoints || 0) + (pointsAdd || 10);
-      if (eraName) st.topEra = eraName;
-      return fbPut("community_stats", st);
+      var nextPlays = Math.min(100000000, (Number(st.totalPlays) || 0) + 1);
+      var nextPoints = Math.min(100000000, (Number(st.coopPoints) || 0) + (Number(pointsAdd) || 10));
+      return Promise.all([
+        fbPut("community_stats/totalPlays", nextPlays),
+        fbPut("community_stats/coopPoints", nextPoints)
+      ]);
     }).catch(function () {});
   }
 
@@ -506,6 +508,16 @@
     return clean || "CLASS-01";
   }
 
+  function hashQuizAnswer(roomCode, salt, idx) {
+    var str = String(roomCode || "") + "|" + String(salt || "") + "|" + String(idx);
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return "qh_" + ((h >>> 0).toString(16));
+  }
+
   function renderQuizIntoBox(box, q) {
     if (!q || !q.active || !q.question) {
       box.innerHTML = "<p>ยังไม่มีโจทย์ที่เปิดรับคำตอบในห้องนี้ (ตรวจสอบรหัสห้องเรียนกับครู หรือรอครูปล่อยโจทย์ข้อใหม่ครับ)</p>";
@@ -514,7 +526,7 @@
     var roomLabel = q.roomCode || "CLASS-01";
     var html = "<p><strong>ห้องเรียน (" + escapeHtml(roomLabel) + "):</strong> " + escapeHtml(q.question) + "</p>";
     html += '<div id="live-quiz-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>';
-    html += '<p id="live-quiz-feedback" aria-live="polite" style="font-weight:700; margin-top:8px;"></p>';
+    html += '<p id="live-quiz-feedback" style="font-weight:700; margin-top:8px;"></p>';
     box.innerHTML = html;
     var optsDiv = getEl("live-quiz-opts");
     (q.options || []).forEach(function (optText, idx) {
@@ -523,20 +535,26 @@
       b.className = "btn btn-block";
       b.textContent = (idx + 1) + ". " + optText;
       b.addEventListener("click", function () {
-        var isRight = (idx === Number(q.correctIndex));
+        var isRight = q.answerHash && q.answerSalt
+          ? (hashQuizAnswer(roomLabel, q.answerSalt, idx) === q.answerHash)
+          : (typeof q.correctIndex === "number" && idx === Number(q.correctIndex));
         var score = isRight ? 100 : 20;
         var fb = getEl("live-quiz-feedback");
         var alias = getPlayerAlias();
-        var scoreKey = getClientId() + "_" + sanitizeRoomKey(roomLabel);
-        var rec = {
-          alias: alias,
-          roomCode: roomLabel,
-          score: score,
-          correct: isRight,
-          ts: Date.now()
-        };
-        localLiveQuizScores[scoreKey] = rec;
-        fbPut("live_quiz_scores/" + scoreKey, rec).catch(function () {});
+        ensureAnonAuth().then(function (sess) {
+          var uid = (sess && sess.localId) ? sess.localId : getClientId();
+          var rec = {
+            uid: uid,
+            alias: alias,
+            roomCode: sanitizeRoomKey(roomLabel),
+            selectedIndex: idx,
+            score: score,
+            correct: isRight,
+            ts: Date.now()
+          };
+          localLiveQuizScores[uid] = rec;
+          return fbPut("live_quiz_scores/" + uid, rec).catch(function () {});
+        });
         incrementCommunityStat(score);
         if (fb) fb.textContent = isRight ? "ตอบถูกต้อง! ส่งคะแนน +100 เข้าห้อง " + roomLabel + " เรียบร้อยแล้ว" : "ยังไม่ตรงเฉลย แต่ได้รับ +20 คะแนนความพยายามและส่งเข้าห้อง " + roomLabel + " แล้ว";
         announceSR(fb ? fb.textContent : "ส่งคำตอบแล้ว");
@@ -746,27 +764,37 @@
         opts: ["การศึกษาและโรงเรียน", "การเลิกทาสและกฎหมาย", "รถไฟและโทรเลข"],
         votes: [0, 0, 0]
       };
-      var votes = poll.votes || [0, 0, 0];
-      var total = votes.reduce(function (a, b) { return a + Number(b || 0); }, 0);
-      var html = "<p><strong>ประเด็นโหวตสด:</strong> " + escapeHtml(poll.question) + " (โหวตรวม " + total + " เสียง)</p>";
+      var optsList = Array.isArray(poll.opts) ? poll.opts : ["การศึกษาและโรงเรียน", "การเลิกทาสและกฎหมาย", "รถไฟและโทรเลข"];
+      var counts = optsList.map(function (_, idx) {
+        if (typeof poll["opt_" + idx] === "number") return Number(poll["opt_" + idx]);
+        if (Array.isArray(poll.votes)) return Number(poll.votes[idx] || 0);
+        return 0;
+      });
+      var total = counts.reduce(function (a, b) { return a + b; }, 0);
+      var html = "<p><strong>ประเด็นโหวตสด:</strong> " + escapeHtml(poll.question || "ประเด็นประวัติศาสตร์ไทย") + " (โหวตรวม " + total + " เสียง)</p>";
       html += '<div id="live-poll-btns" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>';
       box.innerHTML = html;
       var btns = getEl("live-poll-btns");
-      (poll.opts || []).forEach(function (label, idx) {
-        var cnt = Number(votes[idx] || 0);
+      optsList.forEach(function (label, idx) {
+        var cnt = counts[idx] || 0;
         var pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
         var b = document.createElement("button");
         b.type = "button";
         b.className = "btn btn-block";
-        b.textContent = (idx + 1) + ". " + label + " — " + pct + "% (" + cnt + " เสียง)";
+        b.textContent = (idx + 1) + ". " + label + " (" + pct + "% / " + cnt + " เสียง)";
         b.addEventListener("click", function () {
-          votes[idx] = cnt + 1;
-          poll.votes = votes;
-          fbPut("live_poll", poll).then(function () {
+          ensureAnonAuth().then(function (sess) {
+            var uid = (sess && sess.localId) ? sess.localId : getClientId();
+            var nextCnt = Math.min(10000000, cnt + 1);
+            return Promise.all([
+              fbPut("live_poll/votes/" + uid, { choice: idx, ts: Date.now() }),
+              fbPut("live_poll/opt_" + idx, nextCnt)
+            ]);
+          }).then(function () {
             announceSR("โหวต " + label + " เรียบร้อยแล้ว");
             loadLivePoll();
           }).catch(function () {
-            announceSR("โหวตไม่สำเร็จ");
+            announceSR("โหวตไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อออนไลน์ครับ");
           });
         });
         btns.appendChild(b);
@@ -805,13 +833,38 @@
     return out;
   }
 
+  function generateSecureCloudCode12() {
+    var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var out = "TH";
+    try {
+      if (typeof window !== "undefined" && window.crypto && typeof window.crypto.getRandomValues === "function") {
+        var bytes = new Uint8Array(10);
+        window.crypto.getRandomValues(bytes);
+        for (var i = 0; i < 10; i++) out += chars[bytes[i] % chars.length];
+        return out;
+      }
+    } catch (_) {}
+    for (var j = 0; j < 10; j++) out += chars[Math.floor(Math.random() * chars.length)];
+    return out;
+  }
+
   function cloudSaveUpload() {
     var st = getEl("online-cloud-status");
-    var code = generateCloudCode8();
+    if (isOfflineModeActive()) {
+      if (st) st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนใช้คลาวด์เซฟครับ";
+      announceSR("ไม่สามารถใช้คลาวด์เซฟในโหมดออฟไลน์ได้ครับ", "assertive");
+      return;
+    }
+    if (!hasOnlineConsent()) {
+      if (st) st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนใช้คลาวด์เซฟครับ";
+      announceSR("กรุณากดยินยอมระบบออนไลน์ก่อนครับ", "assertive");
+      return;
+    }
+    var code = generateSecureCloudCode12();
     var payload = (window.ThaiHistorySaveManager && typeof window.ThaiHistorySaveManager.exportBundle === "function")
       ? window.ThaiHistorySaveManager.exportBundle(getPlayerAlias())
       : {
-          version: "12.2",
+          version: CURRENT_APP_VERSION,
           alias: getPlayerAlias(),
           autosave: localStorage.getItem("th_life_autosave_v56") || "",
           legacy: localStorage.getItem("th_life_legacy_v56") || "{}",
@@ -828,20 +881,23 @@
           ts: Date.now()
         };
     var countInfo = payload.moduleCount !== undefined
-      ? (" (" + payload.moduleCount + "/" + payload.totalRegistryCount + " โมดูล รวมความทรงจำ NPC, สังคม 5 สาระ, ภาษาไทย, ภารกิจร่วมมือ และการตั้งค่า)")
+      ? (" (" + payload.moduleCount + "/" + payload.totalRegistryCount + " โมดูล รวม RPG สมุดสะสม ความทรงจำ NPC สังคม 5 สาระ ภาษาไทย และการตั้งค่า)")
       : "";
-    payload.ownerUid = getClientId();
-    fbPut("cloud_saves/" + code, payload).then(function () {
+    ensureAnonAuth().then(function (sess) {
+      if (!sess || !sess.localId) throw new Error("AUTH_SESSION_UNAVAILABLE");
+      payload.ownerUid = sess.localId;
+      return fbPut("cloud_saves/" + code, payload);
+    }).then(function () {
       var inp = getEl("input-cloud-code");
       if (inp) inp.value = code;
       try { localStorage.setItem("th_last_cloud_backup_ts", String(Date.now())); } catch (_) {}
-      if (st) st.textContent = "บันทึกเซฟครบทุกโมดูล" + countInfo + " สำเร็จ! รหัส 8 หลักคือ: " + code;
-      announceSR("บันทึกเซฟครบทุกโมดูลขึ้นคลาวด์สำเร็จ รหัสแปดหลักคือ " + code.split("").join(" "));
+      if (st) st.textContent = "บันทึกเซฟครบทุกโมดูล" + countInfo + " สำเร็จ! รหัสปลอดภัย 12 หลักคือ: " + code;
+      announceSR("บันทึกเซฟขึ้นคลาวด์สำเร็จ รหัสสิบสองหลักคือ " + code.split("").join(" "));
     }).catch(function (err) {
       if (st) {
         if (err && err.message === "OFFLINE_MODE_ACTIVE") st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนใช้คลาวด์เซฟครับ";
         else if (err && err.message === "ONLINE_CONSENT_REQUIRED") st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนใช้คลาวด์เซฟครับ";
-        else st.textContent = "บันทึกคลาวด์ไม่สำเร็จ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต";
+        else st.textContent = "บันทึกคลาวด์ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่ครับ";
       }
       announceSR("บันทึกคลาวด์ไม่สำเร็จ", "assertive");
     });
@@ -851,8 +907,8 @@
     var inp = getEl("input-cloud-code");
     var st = getEl("online-cloud-status");
     var code = inp ? inp.value.trim().toUpperCase() : "";
-    if (!/^[A-Z0-9]{6,8}$/.test(code)) {
-      if (st) st.textContent = "กรุณากรอกรหัสคลาวด์ 8 หลัก (หรือรหัสเดิม 6 หลัก) ให้ครบนะครับ";
+    if (!/^[A-Z0-9]{6,12}$/.test(code)) {
+      if (st) st.textContent = "กรุณากรอกรหัสคลาวด์ 12 หลัก (หรือรหัสเดิม 6 ถึง 8 หลัก) ให้ครบนะครับ";
       return;
     }
     fbGet("cloud_saves/" + code).then(function (data) {
@@ -972,12 +1028,14 @@
       choicesBox.addEventListener("click", function (ev) {
         var btn = ev.target && ev.target.closest ? ev.target.closest("button[data-choice]") : null;
         if (!btn) return;
-        var chIdx = btn.getAttribute("data-choice") || "1";
+        var chIdx = String(btn.getAttribute("data-choice") || "1").replace(/[^a-zA-Z0-9_-]/g, "");
+        var sceneTitleEl = getEl("scene-title");
+        var eventBucket = "scene_" + String((sceneTitleEl && sceneTitleEl.textContent) ? sceneTitleEl.textContent.length : "main");
         var key = "choice_" + chIdx;
-        fbGet("choice_stats/" + key).then(function (val) {
-          var nextVal = Number(val || 0) + 1;
-          fbPut("choice_stats/" + key, nextVal).catch(function () {});
-          return fbGet("choice_stats").then(function (all) {
+        fbGet("choice_stats/" + eventBucket + "/" + key).then(function (val) {
+          var nextVal = Math.min(100000000, Number(val || 0) + 1);
+          fbPut("choice_stats/" + eventBucket + "/" + key, nextVal).catch(function () {});
+          return fbGet("choice_stats/" + eventBucket).then(function (all) {
             all = all || {};
             var sum = 0;
             Object.keys(all).forEach(function (k) { sum += Number(all[k] || 0); });
@@ -1122,22 +1180,38 @@
       if (st) st.textContent = "กรุณาพิมพ์คำถามหรือกดโหลดโจทย์ตัวอย่างก่อนปล่อยโจทย์นะครับ";
       return;
     }
-    var payload = {
-      active: true,
-      roomCode: room,
-      question: q,
-      options: [
-        (o1 && o1.value.trim()) || "ตัวเลือก ก",
-        (o2 && o2.value.trim()) || "ตัวเลือก ข",
-        (o3 && o3.value.trim()) || "ตัวเลือก ค"
-      ],
-      correctIndex: ansSel ? Number(ansSel.value) : 0,
-      ts: Date.now()
-    };
-    localLiveQuizRooms[room] = payload;
-    fbPut("live_quiz/rooms/" + room, payload).then(function () {
-      if (st) st.textContent = "ปล่อยโจทย์สดลงห้อง " + room + " สำเร็จแล้ว! (แยกห้องอิสระ ไม่ทับโรงเรียนอื่น)";
-      announceSR("ปล่อยโจทย์สดลงห้อง " + room + " เรียบร้อยแล้ว");
+    var correctIdx = ansSel ? Number(ansSel.value) : 0;
+    var salt = "s" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    ensureAnonAuth().then(function (sess) {
+      var hostUid = (sess && sess.localId) ? sess.localId : getClientId();
+      var publicPayload = {
+        active: true,
+        roomCode: room,
+        hostUid: hostUid,
+        question: q,
+        options: [
+          (o1 && o1.value.trim()) || "ตัวเลือก ก",
+          (o2 && o2.value.trim()) || "ตัวเลือก ข",
+          (o3 && o3.value.trim()) || "ตัวเลือก ค"
+        ],
+        answerSalt: salt,
+        answerHash: hashQuizAnswer(room, salt, correctIdx),
+        ts: Date.now()
+      };
+      var privateKeyPayload = {
+        hostUid: hostUid,
+        roomCode: room,
+        correctIndex: correctIdx,
+        ts: Date.now()
+      };
+      localLiveQuizRooms[room] = publicPayload;
+      return Promise.all([
+        fbPut("live_quiz/rooms/" + room, publicPayload),
+        fbPut("live_quiz_keys/" + room, privateKeyPayload).catch(function () {})
+      ]).then(function () {
+        if (st) st.textContent = "ปล่อยโจทย์สดลงห้อง " + room + " สำเร็จแล้ว! (แยกเฉลยออกจากข้อมูลสาธารณะและระบุเจ้าของห้องเรียบร้อย)";
+        announceSR("ปล่อยโจทย์สดลงห้อง " + room + " เรียบร้อยแล้ว");
+      });
     }).catch(function () {
       if (st) st.textContent = "บันทึกโจทย์ห้อง " + room + " ไว้ในเครื่องแล้ว (ตรวจสอบอินเทอร์เน็ตหากต้องการซิงก์ออนไลน์)";
     });
@@ -1147,9 +1221,12 @@
     var roomInp = getEl("teacher-live-room-code");
     var st = getEl("teacher-live-status");
     var room = sanitizeRoomKey(roomInp ? roomInp.value : "CLASS-01");
-    var closedPayload = { active: false, roomCode: room, question: "", ts: Date.now() };
-    localLiveQuizRooms[room] = closedPayload;
-    fbPut("live_quiz/rooms/" + room, closedPayload).then(function () {
+    ensureAnonAuth().then(function (sess) {
+      var hostUid = (sess && sess.localId) ? sess.localId : getClientId();
+      var closedPayload = { active: false, roomCode: room, hostUid: hostUid, question: "", ts: Date.now() };
+      localLiveQuizRooms[room] = closedPayload;
+      return fbPut("live_quiz/rooms/" + room, closedPayload);
+    }).then(function () {
       if (st) st.textContent = "ปิดรับคำตอบห้อง " + room + " เรียบร้อยแล้วครับ";
       announceSR("ปิดรับคำตอบห้อง " + room + " แล้ว");
     }).catch(function () {
@@ -1390,17 +1467,19 @@
       return;
     }
     var st = getEl("admin-liveops-status");
-    var key = getAdminKey();
-    if (!adminAuthToken && !key) {
-      if (st) st.textContent = "กรุณาเข้าสู่ระบบ Firebase Auth หรือกรอก Server Admin Key ก่อนสั่งการเซิร์ฟเวอร์นะครับ";
+    if (!adminAuthToken) {
+      if (st) st.textContent = "กรุณาเข้าสู่ระบบผู้ดูแลผ่าน Firebase Auth ก่อนบันทึกข้อมูลสาธารณะ (ระบบ v14.1 ไม่เก็บ Admin Key ใน platform_meta เพื่อความปลอดภัย)";
+      announceSR("กรุณาเข้าสู่ระบบผู้ดูแลระบบก่อนบันทึกครับ");
       return;
     }
     fbGet("platform_meta").then(function (cur) {
       cur = cur || {};
+      if (Object.prototype.hasOwnProperty.call(cur, "auth")) delete cur.auth;
       var pubKey = getSavedApiKey();
       if (pubKey && !cur.publicWebApiKey) cur.publicWebApiKey = pubKey;
-      Object.keys(overrides).forEach(function (k) { cur[k] = overrides[k]; });
-      cur.auth = key;
+      Object.keys(overrides).forEach(function (k) {
+        if (k !== "auth") cur[k] = overrides[k];
+      });
       cur.updatedAt = Date.now();
       return fbPut("platform_meta", cur, adminAuthToken).then(function () {
         if (st) st.textContent = successMsg;
@@ -1546,27 +1625,58 @@
     var era = (eraSel && eraSel.value) || "ayutthaya";
     var privacy = (privSel && privSel.value) || "private";
     var pass = (passInp && passInp.value.trim()) || "";
+    var fbRoomKey = getGroupRoomKey(code);
 
-    var room = {
-      type: "group_room",
-      code: code,
-      name: roomName,
-      era: era,
-      privacy: privacy,
-      passHash: hashRoomPasscode(code, pass),
-      host: hostName,
-      createdAt: Date.now(),
-      members: {},
-      chat: [{ sender: "ระบบห้องกลุ่ม", text: hostName + " สร้างห้อง " + roomName + " (" + (GROUP_ERA_LABELS[era] || era) + ") เรียบร้อยแล้ว" }]
-    };
-    room.members[hostName] = { name: hostName, isHost: true, ready: true, joinedAt: Date.now() };
-    activeGroupRoom = room;
-    saveGroupRoomRemote(room);
-    renderActiveGroupRoom();
+    if (statusEl) statusEl.textContent = "กำลังสร้างห้อง '" + roomName + "' และเชื่อมต่อเซิร์ฟเวอร์...";
 
-    var msg = "สร้างห้อง '" + roomName + "' สำเร็จ! รหัสห้องคือ " + code + " ส่งรหัสนี้ให้เพื่อนเข้ามาร่วมยุคเดียวกันได้เลยครับ";
-    if (statusEl) statusEl.textContent = msg;
-    announceSR(msg);
+    ensureAnonAuth().then(function (sess) {
+      var uid = (sess && sess.localId) ? sess.localId : getClientId();
+      var now = Date.now();
+      var room = {
+        type: "group_room",
+        code: code,
+        name: roomName,
+        era: era,
+        visibility: privacy,
+        privacy: privacy,
+        passHash: hashRoomPasscode(code, pass),
+        host: hostName,
+        hostUid: uid,
+        createdAt: now,
+        lastActivity: now,
+        members: {},
+        chat: [{ sender: "ระบบห้องกลุ่ม", uid: uid, text: hostName + " สร้างห้อง " + roomName + " (" + (GROUP_ERA_LABELS[era] || era) + ") เรียบร้อยแล้ว", ts: now }]
+      };
+      room.members[uid] = { uid: uid, name: hostName, isHost: true, ready: true, joinedAt: now };
+      activeGroupRoom = room;
+      localGroupRoomsCache[code] = room;
+      renderActiveGroupRoom();
+
+      return fbPut("duels/" + fbRoomKey, room).then(function () {
+        if (privacy === "public") {
+          var pubSummary = {
+            type: "group_room",
+            code: code,
+            name: roomName,
+            era: era,
+            visibility: "public",
+            host: hostName,
+            hostUid: uid,
+            memberCount: 1,
+            createdAt: now
+          };
+          return fbPut("public_rooms/" + fbRoomKey, pubSummary).catch(function () {});
+        }
+      }).then(function () {
+        var msg = "สร้างห้อง '" + roomName + "' และซิงก์ออนไลน์สำเร็จ! รหัสห้องคือ " + code + " ส่งรหัสนี้ให้เพื่อนเข้ามาร่วมยุคเดียวกันได้เลยครับ";
+        if (statusEl) statusEl.textContent = msg;
+        announceSR(msg);
+      }).catch(function () {
+        var offMsg = "สร้างห้อง '" + roomName + "' (รหัส " + code + ") บนเครื่องนี้แล้ว แต่ยังไม่ได้ซิงก์ออนไลน์ (ตรวจสอบอินเทอร์เน็ตหรือเปิดยินยอมออนไลน์หากต้องการเล่นกับเพื่อน)";
+        if (statusEl) statusEl.textContent = offMsg;
+        announceSR(offMsg);
+      });
+    });
   }
 
   function joinGroupRoomByCode(codeArg, passArg) {
@@ -1598,16 +1708,36 @@
         return;
       }
       var myName = getPlayerAliasSafe();
-      room.members = room.members || {};
-      room.members[myName] = { name: myName, isHost: room.host === myName, ready: false, joinedAt: Date.now() };
-      room.chat = Array.isArray(room.chat) ? room.chat : [];
-      room.chat.push({ sender: "ระบบห้องกลุ่ม", text: myName + " เข้าร่วมห้องแล้ว" });
-      activeGroupRoom = room;
-      saveGroupRoomRemote(room);
-      renderActiveGroupRoom();
-      var okMsg = "เข้าร่วมห้อง '" + room.name + "' (รหัส " + room.code + ") เรียบร้อยแล้วครับ";
-      if (statusEl) statusEl.textContent = okMsg;
-      announceSR(okMsg);
+      var fbRoomKey = getGroupRoomKey(room.code);
+      ensureAnonAuth().then(function (sess) {
+        var uid = (sess && sess.localId) ? sess.localId : getClientId();
+        var memberObj = { uid: uid, name: myName, isHost: room.hostUid === uid, ready: false, joinedAt: Date.now() };
+        room.members = room.members || {};
+        room.members[uid] = memberObj;
+        room.chat = Array.isArray(room.chat) ? room.chat : [];
+        var joinMsg = { sender: "ระบบห้องกลุ่ม", uid: uid, text: myName + " เข้าร่วมห้องแล้ว", ts: Date.now() };
+        room.chat.push(joinMsg);
+        activeGroupRoom = room;
+        localGroupRoomsCache[room.code] = room;
+        renderActiveGroupRoom();
+        return fbPut("duels/" + fbRoomKey + "/members/" + uid, memberObj)
+          .then(function () {
+            return fbPost("duels/" + fbRoomKey + "/chat_stream", joinMsg).catch(function () {});
+          })
+          .then(function () {
+            return fbPut("duels/" + fbRoomKey + "/lastActivity", Date.now()).catch(function () {});
+          })
+          .then(function () {
+            var okMsg = "เข้าร่วมห้อง '" + room.name + "' (รหัส " + room.code + ") และซิงก์ออนไลน์เรียบร้อยแล้วครับ";
+            if (statusEl) statusEl.textContent = okMsg;
+            announceSR(okMsg);
+          })
+          .catch(function () {
+            var locMsg = "เปิดห้อง '" + room.name + "' (รหัส " + room.code + ") บนเครื่องนี้แล้ว แต่ยังไม่สามารถซิงก์สมาชิกออนไลน์ได้";
+            if (statusEl) statusEl.textContent = locMsg;
+            announceSR(locMsg);
+          });
+      });
     }
 
     if (localGroupRoomsCache[rawCode]) {
@@ -1627,7 +1757,7 @@
     ul.innerHTML = "<li>กำลังโหลดรายชื่อห้องสาธารณะ...</li>";
     function renderLobby(rooms) {
       ul.innerHTML = "";
-      var pub = rooms.filter(function (r) { return r && r.type === "group_room" && r.privacy === "public"; });
+      var pub = rooms.filter(function (r) { return r && r.type === "group_room" && (r.visibility === "public" || r.privacy === "public"); });
       if (!pub.length) {
         ul.innerHTML = "<li>ยังไม่มีห้องสาธารณะเปิดอยู่ คุณสามารถสร้างห้องใหม่แล้วชวนเพื่อนได้เลยครับ</li>";
         return;
@@ -1636,7 +1766,7 @@
       pub.slice(0, 10).forEach(function (r) {
         var li = document.createElement("li");
         var eraLabel = GROUP_ERA_LABELS[r.era] || r.era;
-        var count = r.members ? Object.keys(r.members).length : 1;
+        var count = r.memberCount || (r.members ? Object.keys(r.members).length : 1);
         var span = document.createElement("span");
         span.textContent = r.name + " | รหัส: " + r.code + " | " + eraLabel + " | สมาชิก " + count + " คน ";
         var btn = document.createElement("button");
@@ -1649,7 +1779,7 @@
         ul.appendChild(li);
       });
     }
-    fbGet("duels").then(function (data) {
+    fbGet("public_rooms").then(function (data) {
       var list = [];
       if (data && typeof data === "object") {
         Object.keys(data).forEach(function (k) {
@@ -1706,22 +1836,25 @@
     if (!txt) return;
     txt = cleanText(txt, 160);
     if (inp && customText === undefined) inp.value = "";
-    var entry = { sender: getPlayerAliasSafe(), text: txt, ts: Date.now() };
-    activeGroupRoom.chat = Array.isArray(activeGroupRoom.chat) ? activeGroupRoom.chat : [];
-    activeGroupRoom.chat.push(entry);
-    groupChatCursor = activeGroupRoom.chat.length - 1;
+    var fbRoomKey = getGroupRoomKey(activeGroupRoom.code);
     var connSt = getEl("group-chat-conn-status");
     if (connSt) connSt.textContent = "สถานะแชท: กำลังส่งข้อความ...";
-    fbPost("duels/" + getGroupRoomKey(activeGroupRoom.code) + "/chat_stream", entry)
-      .then(function () {
-        return fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code), { chat: activeGroupRoom.chat.slice(-40), lastActivity: Date.now() });
-      })
-      .then(function () {
-        if (connSt) connSt.textContent = "สถานะแชท: ส่งข้อความสำเร็จ (เชื่อมต่อปกติ)";
-      })
-      .catch(function () {
-        if (connSt) connSt.textContent = "สถานะแชท: บันทึกในเครื่องชั่วคราว (ออฟไลน์หรือยังไม่ได้ยินยอมออนไลน์)";
-      });
+    ensureAnonAuth().then(function (sess) {
+      var uid = (sess && sess.localId) ? sess.localId : getClientId();
+      var entry = { sender: getPlayerAliasSafe(), uid: uid, text: txt, ts: Date.now() };
+      activeGroupRoom.chat = Array.isArray(activeGroupRoom.chat) ? activeGroupRoom.chat : [];
+      activeGroupRoom.chat.push(entry);
+      groupChatCursor = activeGroupRoom.chat.length - 1;
+      renderActiveGroupRoom();
+      return fbPost("duels/" + fbRoomKey + "/chat_stream", entry)
+        .then(function () {
+          return fbPut("duels/" + fbRoomKey + "/lastActivity", Date.now()).catch(function () {});
+        });
+    }).then(function () {
+      if (connSt) connSt.textContent = "สถานะแชท: ส่งข้อความสำเร็จ (เชื่อมต่อปกติ)";
+    }).catch(function () {
+      if (connSt) connSt.textContent = "สถานะแชท: บันทึกในเครื่องชั่วคราว (ออฟไลน์หรือยังไม่ได้ยินยอมออนไลน์)";
+    });
     renderActiveGroupRoom();
     announceSR("ส่งข้อความในห้องเรียบร้อยแล้ว");
   }

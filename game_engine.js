@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.0",
+        devVersion: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.1",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -361,6 +361,7 @@
         __thSpeechHistory.push({ text: msg, priority: prio || "polite", ts: Date.now() });
         if (__thSpeechHistory.length > 10) __thSpeechHistory.shift();
       }
+      window.announce = function (t, p) { return announce(t, p); };
       window.ThaiHistorySpeechHistory = {
         getAll: function () { return __thSpeechHistory.slice(); },
         getLast: function () { return __thSpeechHistory.length ? __thSpeechHistory[__thSpeechHistory.length - 1] : null; },
@@ -479,14 +480,14 @@
           { field: "visualPrefs", key: "th_visual_prefs_v1", maxLen: 2000, type: "json" },
           { field: "a11yPrefs", key: "th_a11y_prefs_v12", maxLen: 2000, type: "json" },
           { field: "compactPortal", key: "th_compact_portal_v12", maxLen: 2, type: "flag" },
-          { field: "hapticsEnabled", key: "th_haptics_enabled_v12", maxLen: 2, type: "flag" },
+          { field: "hapticsEnabled", key: "th_haptics_enabled_v13_0", maxLen: 2, type: "flag" },
           { field: "voiceMode", key: "th_voice_mode_v12_2", maxLen: 8, type: "text" },
           { field: "chronicleStreak", key: "th_chronicle_streak_v12_3", maxLen: 4000, type: "json" },
           { field: "politeParticle", key: "th_polite_particle_v12_4", maxLen: 12, type: "text" },
           { field: "placeStamps", key: "th_place_stamps_v12_4", maxLen: 6000, type: "json" },
           { field: "rpgProgress", key: "th_historical_rpg_v13_3", maxLen: 10000, type: "json" },
           { field: "historicalDex", key: "th_historical_dex_v13_2", maxLen: 20000, type: "json" },
-          { field: "ttsRate", key: "th_tts_rate_v13", maxLen: 10, type: "text" }
+          { field: "ttsRate", key: "th_tts_rate_v13_0", maxLen: 10, type: "text" }
         ];
         function isValidJson(raw, maxLen) {
           if (typeof raw !== "string" || raw.length > maxLen) return false;
@@ -494,7 +495,7 @@
           try { JSON.parse(raw); return true; } catch (e) { return false; }
         }
         function exportBundle(alias) {
-          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.0", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.1", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
           REGISTRY.forEach(function (spec) {
             var val = "";
             try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
@@ -820,7 +821,7 @@
         }
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
         if (screenId !== "screen-play" && typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "14.0") + ")"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "14.1") + ")"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -6367,7 +6368,7 @@
       // v9.0 ULTRA-STABILITY & PRIVACY-SAFE ANALYTICS ENGINE (GOATCOUNTER READY)
       // =========================================================================
 
-      // v14.0 Privacy-First: ปิด GoatCounter เป็นค่าเริ่มต้น (ต้องตั้งรหัสโดยผู้ดูแล และผู้เล่นต้องยินยอมออนไลน์และไม่อยู่ในโหมดออฟไลน์เท่านั้น)
+      // v14.1 Privacy-First: ปิด GoatCounter เป็นค่าเริ่มต้น (ต้องตั้งรหัสโดยผู้ดูแล และผู้เล่นต้องยินยอมออนไลน์และไม่อยู่ในโหมดออฟไลน์เท่านั้น)
       var GOATCOUNTER_SITE_CODE = "";
       var ANALYTICS_LOCAL_KEY = "th_history_analytics_local_v1";
       var GC_SITE_STORAGE_KEY = "th_history_gc_site_v1";
@@ -6467,7 +6468,7 @@
           ? "ปิดอยู่โดยค่าเริ่มต้น (นับเฉพาะบนเครื่องนี้)"
           : (allowed ? ("เชื่อมต่อแล้ว (" + code + ".goatcounter.com)") : ("ผูกโค้ด " + code + " แล้ว แต่พักการส่งข้อมูลเพราะอยู่โหมดออฟไลน์หรือยังไม่ยินยอมออนไลน์"));
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v14.0):",
+          "สถิติการใช้งานบนอุปกรณ์นี้ (v14.1):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
@@ -8706,7 +8707,7 @@
             var payload = {
               alias: (function () { try { return localStorage.getItem("th_online_alias_v1") || "ผู้เล่น"; } catch (_) { return "ผู้เล่น"; } })(),
               text: txt.slice(0, 500),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.0",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.1",
               type: "quick_feedback",
               ts: Date.now()
             };
@@ -8874,7 +8875,7 @@
           var text = "คีย์ลัดหลักของเกม: กด Alt+W เพื่อถามว่าฉันอยู่ที่ไหน, กด Alt+R เพื่อฟังข้อความล่าสุดซ้ำ, กด Alt+S เพื่อหยุดเสียงอ่านทันที, กด Alt+H เพื่อเปิดดูคีย์ลัดทั้งหมด และกด Escape เพื่อปิดหน้าต่างโต้ตอบครับ";
           if (typeof window.thAccessibleConfirm === "function") {
             window.thAccessibleConfirm({
-              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v14.0)",
+              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v14.1)",
               description: text,
               okText: "รับทราบ",
               cancelText: "ปิด"
@@ -8939,11 +8940,11 @@
           }
         });
 
-        // 4. Auto-Checkpoint Crash Recovery (ThaiHistoryAutoRecovery v14.0)
+        // 4. Auto-Checkpoint Crash Recovery (ThaiHistoryAutoRecovery v14.1)
         function captureCheckpoint(reason) {
           try {
             var why = reason || "auto";
-            // v14.0: ห้ามเขียนทับจุดเซฟฉุกเฉินเดิมตอนเปิดหน้าเกมใหม่ (boot)
+            // v14.1: ห้ามเขียนทับจุดเซฟฉุกเฉินเดิมตอนเปิดหน้าเกมใหม่ (boot)
             if (why === "boot") {
               var existingRaw = sessionStorage.getItem(CHECKPOINT_KEY);
               if (existingRaw) {
@@ -8973,7 +8974,18 @@
                   wisdom: state.wisdom,
                   supplies: state.supplies,
                   bond: state.bond,
-                  reputation: state.reputation
+                  reputation: state.reputation,
+                  mapX: state.mapX,
+                  mapY: state.mapY,
+                  mapDir: state.mapDir,
+                  mapVisited: Array.isArray(state.mapVisited) ? state.mapVisited.slice(0, 60) : [],
+                  bagItem: state.bagItem,
+                  bagUsed: !!state.bagUsed,
+                  missionsDone: state.missionsDone,
+                  landDeeds: state.landDeeds,
+                  bankBalance: state.bankBalance,
+                  houseLevel: state.houseLevel,
+                  sessionArtifacts: Array.isArray(state.sessionArtifacts) ? state.sessionArtifacts.slice(0, 40) : []
                 };
               }
             } catch (_) {}
@@ -8987,7 +8999,7 @@
               screenId: screenId,
               reason: why,
               ts: Date.now(),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.0",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.1",
               gameplay: gameplaySnap,
               rpg: rpgSnap
             };
@@ -9393,7 +9405,7 @@
         if (copyDexBtn) {
           copyDexBtn.addEventListener("click", function () {
             var unlocked = loadUnlockedDex();
-            var txt = "รายงานสมุดสะสมประวัติศาสตร์ไทย (THAI HISTORY – LIFE THROUGH TIME v14.0): สะสมแล้ว " + unlocked.length + "/" + DEX_CATALOG.length + " รายการ (" + Math.round((unlocked.length / DEX_CATALOG.length) * 100) + "%)";
+            var txt = "รายงานสมุดสะสมประวัติศาสตร์ไทย (THAI HISTORY – LIFE THROUGH TIME v14.1): สะสมแล้ว " + unlocked.length + "/" + DEX_CATALOG.length + " รายการ (" + Math.round((unlocked.length / DEX_CATALOG.length) * 100) + "%)";
             if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
               navigator.clipboard.writeText(txt).catch(function () {});
             }
@@ -9768,7 +9780,7 @@
           }
         }
 
-        // v14.0 Distinct Mechanical Bonuses for ALL 16 Historical Careers
+        // v14.1 Distinct Mechanical Bonuses for ALL 16 Historical Careers
         var CAREER_MECHANICS = {
           farmer:          { stateBuff: { supplies: 14, health: 6 },      crisisHp: 18, crisisDmg: 12, xpMult: 1.0,  favoredTags: ["drought", "flood"],       turnDmgBonus: 4, selfDmgReduce: 3, summary: "เสบียง +14 สุขภาพ +6 และลดความเสียหายวิกฤตภัยแล้งหรือน้ำหลาก" },
           fisherman:       { stateBuff: { supplies: 10, wealth: 8 },      crisisHp: 12, crisisDmg: 18, xpMult: 1.0,  favoredTags: ["flood", "trade"],         turnDmgBonus: 5, selfDmgReduce: 2, summary: "เสบียง +10 ทรัพย์สิน +8 และลดวิกฤตทางน้ำหรือการค้าได้แรงขึ้น" },
@@ -9850,7 +9862,7 @@
           return true;
         }
 
-        // 3. Era Crisis 3-Round Turn-Based RPG Battle (v14.0: 6 Authentic Scenarios + Source Citations + Clear Victory Distinction)
+        // 3. Era Crisis 3-Round Turn-Based RPG Battle (v14.1: 6 Authentic Scenarios + Source Citations + Clear Victory Distinction)
         var CRISIS_SCENARIOS = [
           {
             id: "sukhothai_drought",

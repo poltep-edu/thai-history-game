@@ -8,10 +8,14 @@
   function getEl(id) { return document.getElementById(id); }
 
   function announceSR(msg) {
-    var live = getEl("sr-live-region") || getEl("live-status") || getEl("sr-announcer");
+    if (!msg) return;
+    if (typeof window !== "undefined" && typeof window.announce === "function") {
+      try { window.announce(String(msg), "result"); return; } catch (_) {}
+    }
+    var live = getEl("sr-live-result") || getEl("sr-live") || getEl("sr-live-assertive");
     if (live) {
       live.textContent = "";
-      setTimeout(function () { live.textContent = msg; }, 30);
+      setTimeout(function () { live.textContent = String(msg); }, 30);
     }
   }
 
