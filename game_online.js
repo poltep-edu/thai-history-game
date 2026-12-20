@@ -334,6 +334,7 @@
   }
 
   var adminAuthToken = null;
+  window.ThaiHistoryGetAdminToken = function () { return adminAuthToken || ""; };
   var adminAuthEmail = "";
   window.__clearAdminAuthToken = function () {
     adminAuthToken = null;
@@ -438,6 +439,7 @@
         var bt = getEl("global-broadcast-text");
         if (b && bt) {
           b.classList.remove("hidden");
+          b.hidden = false;
           bt.textContent = "ระบบอยู่ในโหมดปรับปรุงชั่วคราวโดยผู้ดูแลระบบ: " + (meta.maintenanceMsg || "กำลังอัปเดตข้อมูล");
         }
       }
@@ -449,9 +451,11 @@
       if (statusEl) statusEl.textContent = "ระบบออนไลน์: โหมดออฟไลน์ (เล่นคนเดียวได้ปกติ)";
     });
 
-    // Heartbeat Presence
-    var cid = getClientId();
-    fbPut("presence/" + cid, { alias: getPlayerAlias(), ts: Date.now() }).catch(function () {});
+    // Heartbeat Presence (uses Firebase Auth UID to match security rules)
+    ensureAnonAuth().then(function (sess) {
+      var uid = (sess && sess.localId) ? sess.localId : "";
+      if (uid) fbPut("presence/" + uid, { alias: getPlayerAlias(), ts: Date.now() }).catch(function () {});
+    }).catch(function () {});
     fbGet("presence").then(function (data) {
       var count = 0;
       var now = Date.now();

@@ -805,7 +805,7 @@
           <a id="btn-community-home" href="https://tabgroup.tab.or.th/games4all/" class="btn" aria-label="กลับสู่ชุมชน Games for All ของสมาคมคนตาบอดแห่งประเทศไทย">กลับสู่ชุมชน Games for All</a>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 13.4) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 13.5) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer">
         <summary id="header-menu-summary">เมนูตั้งค่าและระบบเกม</summary>
@@ -860,15 +860,15 @@
     </header>
 
     <main id="main-content" tabindex="-1">
-      <div id="v8-boot-status" class="v8-boot-banner" role="status">กำลังโหลดเกม...</div>
-    <div id="global-broadcast-banner" class="broadcast-banner hidden" role="alert" aria-live="assertive">
+      <div id="v8-boot-status" class="v8-boot-banner">กำลังโหลดเกม...</div>
+    <div id="global-broadcast-banner" class="broadcast-banner hidden" hidden role="region" aria-label="แถบประกาศจากผู้ดูแลระบบ">
       <p id="global-broadcast-text" style="margin:0 0 8px 0;"></p>
       <div class="btn-group">
-        <button id="btn-cancel-countdown" type="button" class="btn btn-secondary hidden">ยกเลิกการนับถอยหลัง</button>
+        <button id="btn-cancel-countdown" type="button" class="btn btn-secondary hidden" hidden>ยกเลิกการนับถอยหลัง</button>
         <button id="btn-dismiss-broadcast" type="button" class="btn">รับทราบ</button>
       </div>
     </div>
-      <div id="network-status-banner" class="scene-box hidden" role="status" style="margin-bottom:12px; border-color: var(--warn);"></div>
+      <div id="network-status-banner" class="scene-box hidden" style="margin-bottom:12px; border-color: var(--warn);"></div>
       <!-- Screen 1: Welcome, Auto-Save Resume & Setup -->
       <section id="screen-start" class="card screen" aria-labelledby="start-heading">
         <h2 id="start-heading" tabindex="-1">เลือกโหมดการเล่น</h2>
@@ -1139,7 +1139,7 @@
         </details>
       </section>
 
-      <section id="screen-daily-challenge" class="card screen hidden" aria-labelledby="daily-heading">
+      <section id="screen-daily-challenge" class="card screen hidden" aria-labelledby="daily-heading" hidden>
         <h2 id="daily-heading" tabindex="-1">ภารกิจท้าทายประวัติศาสตร์ประจำวัน</h2>
         <p id="daily-date-label" class="muted"></p>
 
@@ -1164,21 +1164,21 @@
             <li id="cm-task-2">ภารกิจที่ 2: อ่านเกร็ดปฏิทินฤดูกาลไทยประจำวันนี้ (ยังไม่สำเร็จ)</li>
             <li id="cm-task-3">ภารกิจที่ 3: เริ่มเล่นหรือสำรวจประวัติศาสตร์อย่างน้อย 1 รอบในวันนี้ (ยังไม่สำเร็จ)</li>
           </ul>
-          <p id="chronicle-reward-status" role="status" class="muted" style="margin:0;"></p>
+          <p id="chronicle-reward-status" class="muted" style="margin:0;"></p>
         </div>
 
         <div id="th-place-stamps-box" class="mission-box" role="region" aria-labelledby="place-stamps-heading" style="margin-bottom:12px;">
           <h3 id="place-stamps-heading" style="margin-top:0;">สมุดตราประทับเมืองและโบราณสถานประวัติศาสตร์ไทย</h3>
           <p id="place-stamps-summary" class="muted" style="margin:0 0 8px 0;">สะสมตราประทับแล้ว 0 จาก 8 แห่ง</p>
           <div id="place-stamps-list" class="btn-group" role="group" aria-label="รายชื่อเมืองและโบราณสถานสำหรับสะสมตราประทับ"></div>
-          <p id="place-stamps-detail" role="status" class="muted" style="margin:8px 0 0 0;"></p>
+          <p id="place-stamps-detail" class="muted" style="margin:8px 0 0 0;"></p>
         </div>
 
         <details id="th-era-citations-box" class="mission-box" style="margin-bottom:12px;">
           <summary style="cursor:pointer; font-weight:700;">คลังแหล่งอ้างอิงวิชาการรายยุค (12 ยุคประวัติศาสตร์ไทย สำหรับงานวิจัยและห้องเรียน)</summary>
           <p class="muted" style="margin:6px 0 8px 0;">เลือกยุคประวัติศาสตร์เพื่อดูหน่วยงานวิชาการต้นทางและคัดลอกบรรณานุกรมแบบ APA ได้ทันที</p>
           <div id="era-citations-list" class="btn-group" role="group" aria-label="รายชื่อ 12 ยุคประวัติศาสตร์สำหรับดูแหล่งอ้างอิง"></div>
-          <p id="era-citation-detail" role="status" class="muted" style="margin:8px 0;"></p>
+          <p id="era-citation-detail" class="muted" style="margin:8px 0;"></p>
           <button id="btn-copy-era-citation" type="button" class="btn">คัดลอกบรรณานุกรม APA ของยุคที่เลือก</button>
         </details>
 
@@ -1197,7 +1197,7 @@
         </div>
       </section>
 
-      <section id="screen-online-hub" class="card screen hidden" aria-labelledby="online-hub-heading">
+      <section id="screen-online-hub" class="card screen hidden" aria-labelledby="online-hub-heading" hidden>
         <h2 id="online-hub-heading" tabindex="-1">ศูนย์กลางออนไลน์ (สำหรับผู้เล่นทุกเครื่อง)</h2>
         <p class="muted">เลือกระบบออนไลน์ที่ต้องการใช้งาน (ระบบโหลดข้อมูลเฉพาะแท็บที่เปิด เกมจึงลื่นไหลและไม่อืดครับ)</p>
 
@@ -1298,7 +1298,7 @@
                 <button id="btn-coop-sync" type="button" class="btn">อัปเดตสถานะทีมล่าสุด</button>
                 <button id="btn-coop-read-status" type="button" class="btn">อ่านสถานะทีมและทรัพยากร</button>
               </div>
-              <div id="coop-resources-display" class="coop-resource-bar" role="status"></div>
+              <div id="coop-resources-display" class="coop-resource-bar"></div>
               <div id="coop-stage-box" class="scene-box hidden" style="margin-top:8px;">
                 <h5 id="coop-stage-title" style="margin-top:0;"></h5>
                 <p id="coop-stage-situation"></p>
@@ -1313,7 +1313,7 @@
             </div>
 
             <h4 style="margin-top:12px;">พูดคุยและทอยลูกเต๋าเฉพาะในห้องนี้ (รองรับโปรแกรมอ่านหน้าจอ)</h4>
-            <p id="group-chat-conn-status" class="muted" role="status">สถานะแชท: พร้อมรับส่งข้อความ (ข้อความใหม่จะประกาศโดยไม่แย่งโฟกัส)</p>
+            <p id="group-chat-conn-status" class="muted">สถานะแชท: พร้อมรับส่งข้อความ (ข้อความใหม่จะประกาศโดยไม่แย่งโฟกัส)</p>
             <label for="input-group-chat-msg">พิมพ์ข้อความถึงเพื่อนในห้อง:</label>
             <input id="input-group-chat-msg" type="text" maxlength="160" placeholder="เช่น พร้อมลุยยุคอยุธยากันหรือยัง..." style="width:100%; padding:8px; margin-top:4px;" />
             <div class="btn-group" style="margin-top:6px;">
@@ -1435,7 +1435,7 @@
         </div>
       </section>
 
-      <section id="screen-social5" class="card screen hidden" aria-labelledby="social5-heading">
+      <section id="screen-social5" class="card screen hidden" aria-labelledby="social5-heading" hidden>
         <h2 id="social5-heading" tabindex="-1">ภารกิจบูรณาการสังคมศึกษาครบ 5 สาระ</h2>
         <p class="muted">ฝึกคิดและเล่นเกมครบทั้ง 5 สาระวิชาสังคมศึกษา (ศาสนา หน้าที่พลเมือง เศรษฐศาสตร์ ประวัติศาสตร์ และภูมิศาสตร์ 6 ภาคแบบเข็มทิศเสียง)</p>
         <p id="social5-mastery-summary" class="mission-box" style="font-weight:700;"></p>
@@ -1509,7 +1509,7 @@
       </section>
 
       <!-- Screen: Thai Language x History Integration (v13.0) -->
-      <section id="screen-thai-lang" class="card screen hidden" aria-labelledby="thai-lang-heading">
+      <section id="screen-thai-lang" class="card screen hidden" aria-labelledby="thai-lang-heading" hidden>
         <h2 id="thai-lang-heading" tabindex="-1">ภารกิจบูรณาการภาษาไทยคู่ประวัติศาสตร์ (ประถม-มัธยม)</h2>
         <p class="muted">เรียนรู้วรรณคดีคู่รัชกาล บทบาทในราชสำนัก คำราชาศัพท์ สำนวนไทย คำยืมข้ามยุค และเสียงสัมผัสฉันทลักษณ์ควบคู่กับประวัติศาสตร์ไทย</p>
         <p id="thai-lang-mastery-summary" class="mission-box" style="font-weight:700;"></p>
@@ -1566,7 +1566,7 @@
       </section>
 
       <!-- Screen: Unified Learning Portfolio & Certificate (v13.0) -->
-      <section id="screen-portfolio" class="card screen hidden" aria-labelledby="portfolio-heading">
+      <section id="screen-portfolio" class="card screen hidden" aria-labelledby="portfolio-heading" hidden>
         <h2 id="portfolio-heading" tabindex="-1">สมุดพกและใบรับรองผลการเรียนรู้รวม (ประวัติศาสตร์ สังคม 5 สาระ และภาษาไทย)</h2>
         <p class="muted">รวมคะแนนและความก้าวหน้าของคุณจากทุกโหมดในที่เดียว ประเมินระดับสมรรถนะ 4 ระดับ (OBEC) และคัดลอกหรือดาวน์โหลดส่งครูได้ทันทีโดยไม่เปิดเผยชื่อจริงตามหลัก PDPA</p>
 
@@ -1598,7 +1598,7 @@
       </section>
 
       <!-- Screen: 4-Region Local History, NPC Memory & Verified Bibliography (v13.0) -->
-      <section id="screen-story-npc" class="card screen hidden" aria-labelledby="story-npc-heading">
+      <section id="screen-story-npc" class="card screen hidden" aria-labelledby="story-npc-heading" hidden>
         <h2 id="story-npc-heading" tabindex="-1">ประวัติศาสตร์ท้องถิ่น 4 ภาค ระบบความทรงจำตัวละคร และบรรณานุกรม</h2>
         <p class="muted">สำรวจเรื่องราวท้องถิ่นเหนือ อีสาน กลาง และใต้ การตัดสินใจของคุณจะถูกตัวละคร NPC จดจำไว้และส่งผลต่อบทสนทนาและฉากจบจริง พร้อมแหล่งอ้างอิงวิชาการที่ตรวจสอบได้</p>
 
@@ -1653,7 +1653,7 @@
       </section>
 
       <!-- Screen 2: Active Play Screen -->
-      <section id="screen-play" class="card screen hidden" aria-labelledby="play-heading">
+      <section id="screen-play" class="card screen hidden" aria-labelledby="play-heading" hidden>
         <div class="toolbar">
           <div>
             <h2 id="play-heading" tabindex="-1">บันทึกการเดินทาง</h2>
@@ -2150,7 +2150,7 @@
       </section>
 
       <!-- Screen 3: Summary, Classroom Quiz & Living Museum -->
-      <section id="screen-summary" class="card screen hidden" aria-labelledby="summary-heading">
+      <section id="screen-summary" class="card screen hidden" aria-labelledby="summary-heading" hidden>
         <h2 id="summary-heading" tabindex="-1">สารคดีสรุปชีวิตและพิพิธภัณฑ์ประวัติศาสตร์</h2>
         <div id="summary-body" class="scene-box"></div>
 
@@ -2206,7 +2206,7 @@
       </section>
 
       <!-- Screen 4: Family Legacy & Artifact Codex -->
-      <section id="screen-legacy" class="card screen hidden" aria-labelledby="legacy-heading">
+      <section id="screen-legacy" class="card screen hidden" aria-labelledby="legacy-heading" hidden>
         <h2 id="legacy-heading" tabindex="-1">ทำเนียบตระกูลและสมุดสะสมโบราณวัตถุ</h2>
         <div id="lifetime-stats-box" class="scene-box"></div>
         <h3>สมุดสะสมโบราณวัตถุและมรดกยุคสมัย</h3>
@@ -2220,7 +2220,7 @@
       </section>
 
       <!-- Screen 5: Glossary -->
-      <section id="screen-glossary" class="card screen hidden" aria-labelledby="glossary-heading">
+      <section id="screen-glossary" class="card screen hidden" aria-labelledby="glossary-heading" hidden>
         <h2 id="glossary-heading" tabindex="-1">คลังคำศัพท์และเกร็ดประวัติศาสตร์ประจำยุค</h2>
         <div class="scene-box">
           <p><strong>เบี้ยและเงินพดด้วง:</strong> สื่อกลางแลกเปลี่ยนในสมัยสุโขทัย อยุธยา ธนบุรี และรัตนโกสินทร์ตอนต้น ก่อนเปลี่ยนเป็นเงินเหรียญและธนบัตรในสมัยรัชกาลที่ 4–5</p>
@@ -2253,7 +2253,7 @@
       </section>
 
       <!-- Screen 6: Friend Playtest Feedback -->
-      <section id="screen-feedback" class="card screen hidden" aria-labelledby="feedback-heading">
+      <section id="screen-feedback" class="card screen hidden" aria-labelledby="feedback-heading" hidden>
         <h2 id="feedback-heading" tabindex="-1">ส่งข้อเสนอแนะและรายงานปัญหา (สำหรับเพื่อนผู้ทดสอบ)</h2>
         <div class="scene-box">
           <p>กรอกความเห็นหลังลองเล่น แล้วกดคัดลอกรายงานส่งกลับมาทาง LINE หรือแชทได้เลยครับ</p>
@@ -2301,7 +2301,7 @@
       </section>
 
       <!-- Screen 7: Play Manual -->
-      <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading">
+      <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading" hidden>
         <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v13.0)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
@@ -2332,7 +2332,7 @@
         <button id="btn-close-help" type="button" class="btn btn-primary">ปิดคู่มือและกลับไปเล่นต่อ</button>
       </section>
       <!-- Screen 8: UNESCO Thailand Complete Registry -->
-      <section id="screen-unesco" class="card screen hidden" aria-labelledby="unesco-heading">
+      <section id="screen-unesco" class="card screen hidden" aria-labelledby="unesco-heading" hidden>
         <h2 id="unesco-heading" tabindex="-1">มรดกไทยที่ขึ้นทะเบียนระดับโลก (UNESCO ครบทุกหมวดถึง ธ.ค. 2569)</h2>
         <div class="scene-box">
           <h3>1. มรดกโลกทางวัฒนธรรม (5 แห่ง)</h3>
@@ -2379,7 +2379,7 @@
         <button id="btn-close-unesco" type="button" class="btn btn-primary">กลับไปหน้าก่อนหน้า</button>
       </section>
       <!-- Screen 9: Blind Education History in Thailand & the World -->
-      <section id="screen-blind-history" class="card screen hidden" aria-labelledby="blind-history-heading">
+      <section id="screen-blind-history" class="card screen hidden" aria-labelledby="blind-history-heading" hidden>
         <h2 id="blind-history-heading" tabindex="-1">ประวัติศาสตร์คนตาบอดและการศึกษาคนตาบอดไทยและโลก (สุโขทัย–2569)</h2>
         <div class="scene-box">
           <h3>1. สมัยสุโขทัยถึงรัตนโกสินทร์ตอนต้น (พ.ศ. 1780–2394)</h3>
@@ -2398,14 +2398,14 @@
         <button id="btn-close-blind-history" type="button" class="btn btn-primary">กลับไปหน้าก่อนหน้า</button>
       </section>
       <!-- Screen 10: Interactive Linear Timeline Browser -->
-      <section id="screen-timeline" class="card screen hidden" aria-labelledby="timeline-heading">
+      <section id="screen-timeline" class="card screen hidden" aria-labelledby="timeline-heading" hidden>
         <h2 id="timeline-heading" tabindex="-1">ไทม์ไลน์ประวัติศาสตร์ไทย 12 ยุค (สุโขทัย–พ.ศ. 2569)</h2>
         <p class="muted">เลื่อนอ่านลำดับเวลาตั้งแต่ก่อตั้งสุโขทัยจนถึงปัจจุบัน และกดปุ่ม "เล่นยุคนี้ทันที" เพื่อเริ่มต้นในสมัยนั้นได้เลย</p>
         <div id="timeline-browser-list"></div>
         <button id="btn-close-timeline" type="button" class="btn btn-primary">กลับไปหน้าก่อนหน้า</button>
       </section>
       <!-- Screen 11: Complete Thai Literature & Language History -->
-      <section id="screen-literature" class="card screen hidden" aria-labelledby="literature-heading">
+      <section id="screen-literature" class="card screen hidden" aria-labelledby="literature-heading" hidden>
         <h2 id="literature-heading" tabindex="-1">คลังวรรณคดี วรรณกรรม และพัฒนาการภาษาไทย (สุโขทัย–พ.ศ. 2569)</h2>
         <div class="scene-box">
           <h3>1. สมัยสุโขทัย (พ.ศ. 1780–1981)</h3>
@@ -2439,7 +2439,7 @@
       </section>
 
       <!-- Screen 12: Thai Technology, Innovation & Industry Timeline (Sukhothai - 2569) -->
-      <section id="screen-tech" class="card screen hidden" aria-labelledby="tech-heading">
+      <section id="screen-tech" class="card screen hidden" aria-labelledby="tech-heading" hidden>
         <h2 id="tech-heading" tabindex="-1">คลังวิวัฒนาการเทคโนโลยี นวัตกรรม และอุตสาหกรรมไทย (สุโขทัย–2569)</h2>
         <div class="scene-box">
           <h3>1. สมัยสุโขทัย (พ.ศ. 1780–1981): ชลประทาน เตาเผา และตัวอักษร</h3>
@@ -2488,7 +2488,7 @@
       </section>
 
       <!-- Screen 13: Thai Buddhism, Tripitaka & Ordination Timeline (Sukhothai - 2569) -->
-      <section id="screen-buddhism" class="card screen hidden" aria-labelledby="buddhism-heading">
+      <section id="screen-buddhism" class="card screen hidden" aria-labelledby="buddhism-heading" hidden>
         <h2 id="buddhism-heading" tabindex="-1">คลังวิวัฒนาการพระพุทธศาสนา พระไตรปิฎก และการบวชในสังคมไทย (สุโขทัย–2569)</h2>
         <div class="scene-box">
           <h3>1. สมัยสุโขทัย (พ.ศ. 1780–1981): ลังกาวงศ์และพระมหาธรรมราชาทรงผนวช</h3>
@@ -2529,7 +2529,7 @@
         <button id="btn-close-buddhism" type="button" class="btn btn-primary">กลับไปหน้าก่อนหน้า</button>
       </section>
 
-      <section id="screen-society" class="card screen hidden" aria-labelledby="society-heading">
+      <section id="screen-society" class="card screen hidden" aria-labelledby="society-heading" hidden>
         <h2 id="society-heading" tabindex="-1">คลังกฎหมาย เงินตรา การแพทย์ กีฬา-มหรสพ การศึกษา และพหุวัฒนธรรม 4 ภาค (สุโขทัย–2569)</h2>
         <p class="muted">รวบรวมพัฒนาการสังคมไทยรอบด้านจากหลักฐานกรมศิลปากร หอสมุดแห่งชาติ ธนาคารแห่งประเทศไทย และสารานุกรมไทยสำหรับเยาวชน</p>
         <div class="box">
@@ -2565,7 +2565,7 @@
         <button id="btn-close-society" type="button" class="btn btn-primary">กลับไปหน้าก่อนหน้า</button>
       </section>
 
-      <section id="screen-governance" class="card screen hidden" aria-labelledby="governance-heading">
+      <section id="screen-governance" class="card screen hidden" aria-labelledby="governance-heading" hidden>
         <h2 id="governance-heading" tabindex="-1">ความปลอดภัย ข้อมูลส่วนบุคคล ลิขสิทธิ์ การใช้ AI และการสำรองข้อมูล</h2>
         <p class="muted">เอกสารเปิดเผยข้อมูลอย่างโปร่งใสสำหรับผู้เล่นและคณะผู้ตรวจสอบเกม (เช่น ทีม Games for All สมาคมคนตาบอดแห่งประเทศไทย)</p>
 
@@ -2622,7 +2622,7 @@
         <button id="btn-close-governance" type="button" class="btn btn-primary">กลับไปหน้าแรก</button>
       </section>
 
-      <section id="screen-matching-game" class="card screen hidden" aria-labelledby="matching-heading">
+      <section id="screen-matching-game" class="card screen hidden" aria-labelledby="matching-heading" hidden>
         <h2 id="matching-heading" tabindex="-1">มินิเกมจับคู่ประวัติศาสตร์ไทยกับยุคสมัย (10 คู่ เข้าถึงได้ 100% ไม่ต้องลากวาง)</h2>
         <p class="muted">ออกแบบมาเพื่อผู้ใช้ VoiceOver, NVDA และผู้เล่นทั่วไปโดยเฉพาะ: อ่านเหตุการณ์หรือมรดกทางประวัติศาสตร์ แล้วกดเลือกปุ่มยุคสมัยที่ตรงกัน</p>
 
@@ -2643,7 +2643,7 @@
         <button id="btn-close-matching" type="button" class="btn btn-primary">กลับไปหน้าแรก</button>
       </section>
 
-      <section id="screen-world-gps" class="card screen hidden" aria-labelledby="world-gps-heading">
+      <section id="screen-world-gps" class="card screen hidden" aria-labelledby="world-gps-heading" hidden>
         <h2 id="world-gps-heading" tabindex="-1">ออกเดินทางข้ามยุค 12 ประเทศ (GPS Time-Travel Voyage)</h2>
         <p class="muted">เลือกยุคสมัยและประเทศปลายทาง แล้วออกเดินทางจริงด้วยยานพาหนะประจำยุคนั้น ฟังเสียงบรรยายประเทศที่แล่นผ่าน เจอเหตุการณ์กลางทางให้ตัดสินใจ และสะสมตราประทับพาสปอร์ตให้ครบ 12 ประเทศ</p>
 
@@ -2736,7 +2736,7 @@
       </section>
 
       <!-- Screen: Teacher Social Studies 50-Minute Classroom Mode (v13.0) -->
-      <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading">
+      <section id="screen-teacher-mode" class="card screen hidden" aria-labelledby="teacher-heading" hidden>
         <div class="toolbar">
           <div>
             <h2 id="teacher-heading" tabindex="-1">โหมดครูผู้สอน สังคมศึกษาและภาษาไทย (แผนสอน 50 นาทีและห้องเรียนสดแยกห้อง)</h2>
@@ -2864,7 +2864,7 @@
       </section>
 
       <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v13.0) -->
-      <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading">
+      <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading" hidden>
         <div class="toolbar">
           <div>
             <h2 id="pdpa-heading" tabindex="-1">นโยบายความเป็นส่วนตัว (PDPA) การเชื่อมต่อข้อมูล และลิขสิทธิ์เสียง</h2>
@@ -2896,7 +2896,7 @@
 
       <!-- Screen: Admin & Smart Diagnostics Panel (v13.0) -->
       <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v13.0) -->
-      <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading">
+      <section id="screen-admin-pin" class="card screen hidden" aria-labelledby="admin-pin-heading" hidden>
         <div class="toolbar">
           <div>
             <h2 id="admin-pin-heading" tabindex="-1">เข้าสู่ศูนย์ผู้ดูแลระบบ</h2>
@@ -2919,7 +2919,7 @@
       </section>
 
       <!-- Screen: Games for All Style Thai History Mini-Games (v13.0) -->
-      <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading">
+      <section id="screen-minigames" class="card screen hidden" aria-labelledby="minigames-heading" hidden>
         <div class="toolbar">
           <div>
             <h2 id="minigames-heading" tabindex="-1">มินิเกมประวัติศาสตร์ไทย (พัฒนาเฉพาะสำหรับเกมนี้)</h2>
@@ -2992,7 +2992,7 @@
 
       </section>
 
-      <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading">
+      <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading" hidden>
         <div class="toolbar">
           <div>
             <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v12.4)</h2>
@@ -3145,9 +3145,9 @@
         </div>
       </section>
     
-      <section id="screen-safe-exit" class="card screen hidden" aria-labelledby="safe-exit-heading">
+      <section id="screen-safe-exit" class="card screen hidden" aria-labelledby="safe-exit-heading" hidden>
         <h2 id="safe-exit-heading" tabindex="-1">บันทึกและออกจากเกมเรียบร้อยแล้ว</h2>
-        <p id="safe-exit-status" role="status">ระบบบันทึกความก้าวหน้าลงเครื่องเรียบร้อยแล้วครับ คุณสามารถปิดหน้าเว็บหรือแท็บนี้ได้อย่างปลอดภัย</p>
+        <p id="safe-exit-status">ระบบบันทึกความก้าวหน้าลงเครื่องเรียบร้อยแล้วครับ คุณสามารถปิดหน้าเว็บหรือแท็บนี้ได้อย่างปลอดภัย</p>
         <p id="safe-exit-chronicle-note" class="muted" style="margin-top:6px;"></p>
         <div class="btn-group" style="margin-top:12px;">
           <button id="btn-safe-exit-return" type="button" class="btn btn-primary">กลับเข้าเกมอีกครั้ง</button>
@@ -3182,7 +3182,7 @@
         <div class="btn-group" style="margin-top:8px;">
           <button id="btn-quick-feedback-send" type="submit" class="btn btn-primary">ส่งความคิดเห็น</button>
         </div>
-        <p id="th-quick-feedback-status" role="status" class="muted" style="margin:6px 0 0 0;"></p>
+        <p id="th-quick-feedback-status" class="muted" style="margin:6px 0 0 0;"></p>
       </form>
     </details>
 
@@ -3210,7 +3210,7 @@
     </div>
   </div>
 
-  <div id="runtime-guard-banner" class="card hidden" hidden role="status" aria-live="polite" style="border:2px solid var(--err); margin:14px auto; max-width:960px;">
+  <div id="runtime-guard-banner" class="card hidden" hidden style="border:2px solid var(--err); margin:14px auto; max-width:960px;">
     <h2 id="guard-heading" tabindex="-1" style="margin-top:0;">ระบบกู้คืนความเสถียรอัตโนมัติ</h2>
     <p id="guard-message" class="muted">ตรวจพบข้อผิดพลาดชั่วคราว ระบบได้ซ่อมแซมสถานะเกมให้แล้วครับ</p>
     <div class="btn-row">
@@ -3227,14 +3227,14 @@
   <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="sr-live-result" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <script defer src="game_audio.js?v=13.4"></script>
-  <script defer src="game_data.js?v=13.4"></script>
-  <script defer src="game_content_lore.js?v=13.4"></script>
-  <script defer src="game_content_world.js?v=13.4"></script>
-  <script defer src="game_engine.js?v=13.4"></script>
-  <script defer src="game_online.js?v=13.4"></script>
-  <script defer src="game_social5.js?v=13.4"></script>
-  <script defer src="game_thai_lang.js?v=13.4"></script>
-  <script defer src="game_story_npc.js?v=13.4"></script>
+  <script defer src="game_audio.js?v=13.5"></script>
+  <script defer src="game_data.js?v=13.5"></script>
+  <script defer src="game_content_lore.js?v=13.5"></script>
+  <script defer src="game_content_world.js?v=13.5"></script>
+  <script defer src="game_engine.js?v=13.5"></script>
+  <script defer src="game_online.js?v=13.5"></script>
+  <script defer src="game_social5.js?v=13.5"></script>
+  <script defer src="game_thai_lang.js?v=13.5"></script>
+  <script defer src="game_story_npc.js?v=13.5"></script>
 </body>
 </html>

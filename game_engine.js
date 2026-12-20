@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: "13.4",
+        devVersion: "13.5",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -6847,13 +6847,27 @@
         var txt = document.getElementById("global-broadcast-text");
         var cancelBtn = document.getElementById("btn-cancel-countdown");
         if (txt) txt.textContent = message;
-        if (cancelBtn) cancelBtn.classList.toggle("hidden", !showCancelBtn);
-        if (banner) banner.classList.remove("hidden");
+        if (cancelBtn) {
+          cancelBtn.classList.toggle("hidden", !showCancelBtn);
+          cancelBtn.hidden = !showCancelBtn;
+        }
+        if (banner) {
+          banner.classList.remove("hidden");
+          banner.hidden = false;
+        }
       }
 
       function hideGlobalBroadcast() {
         var banner = document.getElementById("global-broadcast-banner");
-        if (banner) banner.classList.add("hidden");
+        var cancelBtn = document.getElementById("btn-cancel-countdown");
+        if (cancelBtn) {
+          cancelBtn.classList.add("hidden");
+          cancelBtn.hidden = true;
+        }
+        if (banner) {
+          banner.classList.add("hidden");
+          banner.hidden = true;
+        }
       }
 
       function cancelActiveCountdown(silent) {
@@ -6867,9 +6881,10 @@
 
       function startAdminCountdown(actionLabel, seconds, onComplete) {
         cancelActiveCountdown(true);
-        var rem = parseInt(seconds, 10) || 10;
-        var msg0 = "แจ้งเตือนจากผู้ดูแลระบบ: " + actionLabel + " ในอีก " + rem + " วินาที";
-        showGlobalBroadcast(msg0, true);
+        var totalSec = parseInt(seconds, 10) || 10;
+        var rem = totalSec;
+        var msg0 = "แจ้งเตือนจากผู้ดูแลระบบ: " + actionLabel + " ในอีก " + rem + " วินาที หากต้องการยกเลิกให้กดปุ่มยกเลิกการนับถอยหลัง";
+        showGlobalBroadcast("แจ้งเตือนจากผู้ดูแลระบบ: " + actionLabel + " ในอีก " + rem + " วินาที", true);
         announce(msg0);
         try { AudioEngine.playCue("choice"); } catch (e) {}
 
@@ -6878,14 +6893,16 @@
           if (rem > 0) {
             var msg = "แจ้งเตือนจากผู้ดูแลระบบ: " + actionLabel + " ในอีก " + rem + " วินาที";
             showGlobalBroadcast(msg, true);
-            if (rem === 5 || rem <= 3) {
-              announce("เหลืออีก " + rem + " วินาที");
+            // Announce once at 5s (if total > 5) to avoid spamming VoiceOver/NVDA every second
+            if (rem === 5 && totalSec > 5) {
+              announce("เหลืออีก 5 วินาที");
               try { AudioEngine.playCue("choice"); } catch (e) {}
             }
           } else {
             clearInterval(countdownTimerId);
             countdownTimerId = null;
             showGlobalBroadcast("กำลังดำเนินการ: " + actionLabel + "...", false);
+            announce("กำลังดำเนินการ " + actionLabel);
             try { AudioEngine.playCue("win"); } catch (e) {}
             if (typeof onComplete === "function") onComplete();
           }
@@ -6901,14 +6918,7 @@
         hideGlobalBroadcast();
       });
 
-      // Auto-announce new version update to ALL players on first load of v10.0
-      try {
-        var seenVer = localStorage.getItem("th_history_seen_version_v10");
-        if (seenVer !== V10_APP_VERSION) {
-          localStorage.setItem("th_history_seen_version_v10", V10_APP_VERSION);
-          showGlobalBroadcast("แจ้งเตือนอัปเดตเกมเวอร์ชัน 10.1: ผู้ดูแลระบบล้างแคชเก่าและเพิ่มโหมดออกเดินทางข้ามยุค 12 ประเทศพร้อมยานพาหนะประจำยุคแล้วครับ กดรับทราบเพื่อปิดแถบนี้", false);
-        }
-      } catch (e) {}
+      // Stale v10.1 auto-banner removed in v13.5 for clean VoiceOver boot
 
       // Override Admin Restart & Clear Junk buttons to use real live countdown
       function rebindClean(id, handler) {
@@ -7474,12 +7484,14 @@
           issuedAt: Date.now(),
           auth: getServerAdminKey() || "testmode"
         };
-        return fetch(FIREBASE_DB_URL + "/admin_broadcast.json", {
+        var adminTok = (typeof window.ThaiHistoryGetAdminToken === "function") ? window.ThaiHistoryGetAdminToken() : "";
+        var fbUrl = FIREBASE_DB_URL + "/admin_broadcast.json" + (adminTok ? ("?auth=" + encodeURIComponent(adminTok)) : "");
+        return fetch(fbUrl, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         }).then(function (r) {
-          if (!r.ok) throw new Error("HTTP " + r.status);
+          if (!r.ok) throw new Error(r.status === 401 ? "กรุณาเข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ก่อนส่งคำสั่งข้ามเครื่อง" : ("HTTP " + r.status));
           updateFirebaseStatusUI(true, "ส่งคำสั่งขึ้นเซิร์ฟเวอร์แล้ว");
           return true;
         }).catch(function (err) {
