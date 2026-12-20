@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.1 Modular Audio Engine) */
+/* THAI HISTORY – LIFE THROUGH TIME (v14.2 Modular Audio Engine) */
 (function () {
   "use strict";
       window.AudioEngine = (function () {
@@ -733,7 +733,15 @@
             var cue = map[String(name || "").toLowerCase()] || "choice";
             playCue(cue);
             try {
-              if (navigator && typeof navigator.vibrate === "function" && (localStorage.getItem("th_haptics_enabled_v13_0") !== "0" && localStorage.getItem("th_haptics_enabled_v12") !== "0")) {
+              var _hv13 = localStorage.getItem("th_haptics_enabled_v13_0");
+              if (_hv13 === null) {
+                var _hv12 = localStorage.getItem("th_haptics_enabled_v12");
+                if (_hv12 === "0" || _hv12 === "1") {
+                  localStorage.setItem("th_haptics_enabled_v13_0", _hv12);
+                  _hv13 = _hv12;
+                }
+              }
+              if (navigator && typeof navigator.vibrate === "function" && _hv13 !== "0") {
                 if (cue === "win") navigator.vibrate([35, 45, 65]);
                 else if (cue === "end") navigator.vibrate([80, 40, 80]);
                 else if (cue === "step") navigator.vibrate(18);
@@ -743,12 +751,20 @@
           },
           vibrate: function (pattern) {
             try {
-              if (navigator && typeof navigator.vibrate === "function" && (localStorage.getItem("th_haptics_enabled_v13_0") !== "0" && localStorage.getItem("th_haptics_enabled_v12") !== "0")) {
+              var _hv13 = localStorage.getItem("th_haptics_enabled_v13_0");
+              if (_hv13 === null) {
+                var _hv12 = localStorage.getItem("th_haptics_enabled_v12");
+                if (_hv12 === "0" || _hv12 === "1") {
+                  localStorage.setItem("th_haptics_enabled_v13_0", _hv12);
+                  _hv13 = _hv12;
+                }
+              }
+              if (navigator && typeof navigator.vibrate === "function" && _hv13 !== "0") {
                 navigator.vibrate(pattern || 25);
               }
             } catch (_) {}
           },
-          version: (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.1",
+          version: (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.2",
           playDirectionalCue: playDirectionalCue,
           startAmbientLoop: startAmbientLoop,
           previewEraAtmosphere: previewEraAtmosphere,
@@ -763,7 +779,7 @@
             if (sfxOnly) stopAll();
             return sfxOnly;
           },
-          // === v14.1 Games4All Audio Stability: Real masterGain/musicGain + HTML5 Ambient Ducking ===
+          // === v14.2 Games4All Audio Stability: Real masterGain/musicGain + HTML5 Ambient Ducking ===
           duckMusic: function (durationMs, ratio) {
             try {
               if (muted) return false;
