@@ -179,8 +179,9 @@
   // =========================================================================
   var ANON_SESSION_KEY = "th_fb_anon_session_v12_5";
   var PUBLIC_API_KEY_STORAGE = "th_fb_public_apikey_v12_5";
+  var DEFAULT_PUBLIC_WEB_API_KEY = "AIzaSyCjmKwySSlfNdxPq1gO32PbwL1Hrvu69ZA";
   var __anonAuthPromise = null;
-  var __cachedPublicApiKey = "";
+  var __cachedPublicApiKey = DEFAULT_PUBLIC_WEB_API_KEY;
 
   function loadAnonSession() {
     try {
@@ -1270,10 +1271,13 @@
     return fbAuthSdkPromise.then(function () {
       if (!window.firebase.apps.length) {
         window.firebase.initializeApp({
-          apiKey: apiKey,
+          apiKey: apiKey || DEFAULT_PUBLIC_WEB_API_KEY,
           authDomain: "thai-history-game-b7bda.firebaseapp.com",
           databaseURL: FB_BASE,
-          projectId: "thai-history-game-b7bda"
+          projectId: "thai-history-game-b7bda",
+          storageBucket: "thai-history-game-b7bda.firebasestorage.app",
+          messagingSenderId: "1065275847983",
+          appId: "1:1065275847983:web:c9d78fd469e4a08b765dda"
         });
       }
       return window.firebase.auth();
@@ -1287,14 +1291,14 @@
       try { localStorage.setItem(FB_API_KEY_STORAGE, typed); } catch (_) {}
       return typed;
     }
-    try { return localStorage.getItem(FB_API_KEY_STORAGE) || ""; } catch (_) { return ""; }
+    try { return localStorage.getItem(FB_API_KEY_STORAGE) || DEFAULT_PUBLIC_WEB_API_KEY; } catch (_) { return DEFAULT_PUBLIC_WEB_API_KEY; }
   }
 
   function restoreSavedApiKeyField() {
     var apiInp = getEl("input-admin-auth-apikey");
     if (!apiInp) return;
     try {
-      var saved = localStorage.getItem(FB_API_KEY_STORAGE);
+      var saved = localStorage.getItem(FB_API_KEY_STORAGE) || DEFAULT_PUBLIC_WEB_API_KEY;
       if (saved && !apiInp.value) apiInp.value = saved;
     } catch (_) {}
   }
@@ -1346,7 +1350,7 @@
     var emailInp = getEl("input-admin-auth-email");
     var passInp = getEl("input-admin-auth-password");
     var st = getEl("admin-auth-status");
-    var apiKey = apiInp ? apiInp.value.trim() : "";
+    var apiKey = (apiInp ? apiInp.value.trim() : "") || DEFAULT_PUBLIC_WEB_API_KEY;
     var email = emailInp ? emailInp.value.trim() : "";
     var password = passInp ? passInp.value : "";
     if (!apiKey || !email || !password) {
