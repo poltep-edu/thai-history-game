@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.2 Modular Audio Engine) */
+/* THAI HISTORY – LIFE THROUGH TIME (v14.3 Modular Audio Engine) */
 (function () {
   "use strict";
       window.AudioEngine = (function () {
@@ -764,7 +764,7 @@
               }
             } catch (_) {}
           },
-          version: (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.2",
+          version: (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.3",
           playDirectionalCue: playDirectionalCue,
           startAmbientLoop: startAmbientLoop,
           previewEraAtmosphere: previewEraAtmosphere,
@@ -779,7 +779,7 @@
             if (sfxOnly) stopAll();
             return sfxOnly;
           },
-          // === v14.2 Games4All Audio Stability: Real masterGain/musicGain + HTML5 Ambient Ducking ===
+          // === v14.3 Games4All Audio Stability: Real masterGain/musicGain + HTML5 Ambient Ducking ===
           duckMusic: function (durationMs, ratio) {
             try {
               if (muted) return false;

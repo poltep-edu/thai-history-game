@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.2";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.3";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -1498,7 +1498,7 @@
     }
     var st = getEl("admin-liveops-status");
     if (!adminAuthToken) {
-      if (st) st.textContent = "กรุณาเข้าสู่ระบบผู้ดูแลผ่าน Firebase Auth ก่อนบันทึกข้อมูลสาธารณะ (ระบบ v14.2 ไม่เก็บ Admin Key ใน platform_meta เพื่อความปลอดภัย)";
+      if (st) st.textContent = "กรุณาเข้าสู่ระบบผู้ดูแลผ่าน Firebase Auth ก่อนบันทึกข้อมูลสาธารณะ (ระบบ v14.3 ไม่เก็บ Admin Key ใน platform_meta เพื่อความปลอดภัย)";
       announceSR("กรุณาเข้าสู่ระบบผู้ดูแลระบบก่อนบันทึกครับ");
       return;
     }
@@ -3257,6 +3257,70 @@
   }
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initV117AccessibilityTools); } else { initV117AccessibilityTools(); }
+
+  // === v14.3 Clean Welcome Alias Sync + Invisible Anonymous Online Ready ===
+  function initStartAliasBar() {
+    var startInp = getEl("start-player-alias");
+    var onlineInp = getEl("online-player-alias");
+    var saveBtn = getEl("btn-start-save-alias");
+    var st = getEl("start-alias-status");
+    if (!startInp) return;
+
+    function loadSavedAlias() {
+      try { return localStorage.getItem("th_online_alias_v1") || ""; } catch (_) { return ""; }
+    }
+    function syncInputs(val) {
+      var clean = cleanText(val, 24);
+      if (startInp && startInp.value !== clean) startInp.value = clean;
+      if (onlineInp && onlineInp.value !== clean) onlineInp.value = clean;
+      return clean;
+    }
+
+    var initial = loadSavedAlias();
+    if (initial && initial !== "นักเดินทางนิรนาม") {
+      syncInputs(initial);
+      if (st) st.textContent = "ยินดีต้อนรับกลับคุณ " + initial + " — พร้อมเล่นทั้งออนไลน์และออฟไลน์ครับ";
+    }
+
+    function commitAlias(connectNow) {
+      var name = syncInputs(startInp.value);
+      if (!name) {
+        if (st) st.textContent = "กรุณาพิมพ์ชื่อเล่นก่อนกดบันทึกนะครับ (เช่น ปลื้ม หรือ นักเดินทางไทย)";
+        announceSR("กรุณาพิมพ์ชื่อเล่นก่อนกดบันทึกนะครับ");
+        return;
+      }
+      try { localStorage.setItem("th_online_alias_v1", name); } catch (_) {}
+      if (connectNow && !isOfflineModeActive()) {
+        try { localStorage.setItem(ONLINE_CONSENT_KEY, "1"); } catch (_) {}
+        if (typeof updateOnlinePolicyUI === "function") updateOnlinePolicyUI();
+        if (st) st.textContent = "บันทึกชื่อ " + name + " แล้ว กำลังเตรียมเชื่อมต่อออนไลน์อัตโนมัติ...";
+        ensureAnonAuth().then(function () {
+          if (st) st.textContent = "สวัสดีคุณ " + name + " — เชื่อมต่อออนไลน์พร้อมแล้ว! เลือกเริ่มเล่นหรือเข้าห้องเรียนได้เลยครับ";
+          announceSR("บันทึกชื่อ " + name + " และเชื่อมต่อออนไลน์พร้อมแล้วครับ");
+          if (typeof updateServerStatusAndPresence === "function") updateServerStatusAndPresence();
+        }).catch(function () {
+          if (st) st.textContent = "บันทึกชื่อ " + name + " แล้ว (เล่นแบบออฟไลน์ได้ทันที หากมีเน็ตจะเชื่อมให้อัตโนมัติ)";
+          announceSR("บันทึกชื่อ " + name + " เรียบร้อยแล้ว ขณะนี้พร้อมเล่นแบบออฟไลน์ครับ");
+        });
+      } else {
+        if (st) st.textContent = "บันทึกชื่อ " + name + " เรียบร้อยแล้ว พร้อมเล่นครับ";
+        announceSR("บันทึกชื่อ " + name + " เรียบร้อยแล้ว");
+      }
+    }
+
+    if (saveBtn) {
+      saveBtn.addEventListener("click", function () { commitAlias(true); });
+    }
+    startInp.addEventListener("change", function () { syncInputs(startInp.value); });
+    startInp.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter") { ev.preventDefault(); commitAlias(true); }
+    });
+    if (onlineInp) {
+      onlineInp.addEventListener("change", function () { syncInputs(onlineInp.value); });
+    }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initStartAliasBar); } else { initStartAliasBar(); }
+
 
   window.ThaiHistoryOnline = {
     securityHardened: "11.9",
