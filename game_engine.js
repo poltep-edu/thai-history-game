@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: "13.5",
+        devVersion: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.0",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -354,11 +354,49 @@
         });
       };
 
+      var __thSpeechHistory = [];
+      function recordSpeechHistory(msg, prio) {
+        if (!msg || msg.indexOf("ฟังซ้ำ:") === 0) return;
+        if (__thSpeechHistory.length && __thSpeechHistory[__thSpeechHistory.length - 1].text === msg) return;
+        __thSpeechHistory.push({ text: msg, priority: prio || "polite", ts: Date.now() });
+        if (__thSpeechHistory.length > 10) __thSpeechHistory.shift();
+      }
+      window.ThaiHistorySpeechHistory = {
+        getAll: function () { return __thSpeechHistory.slice(); },
+        getLast: function () { return __thSpeechHistory.length ? __thSpeechHistory[__thSpeechHistory.length - 1] : null; },
+        clear: function () { __thSpeechHistory = []; return true; },
+        replay: function (offsetFromEnd) {
+          var idx = __thSpeechHistory.length - 1 - Math.max(0, Number(offsetFromEnd) || 0);
+          var item = __thSpeechHistory[idx];
+          if (!item) {
+            announce("ยังไม่มีประวัติคำประกาศให้ฟังซ้ำครับ", "assertive");
+            return false;
+          }
+          announce("ฟังซ้ำ: " + item.text, "assertive");
+          return item.text;
+        }
+      };
+      document.addEventListener("keydown", function (ev) {
+        if (!ev || !ev.altKey || ev.ctrlKey || ev.metaKey) return;
+        var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        if (String(ev.key || "").toLowerCase() === "r") {
+          ev.preventDefault();
+          if (ev.shiftKey) {
+            var recent = __thSpeechHistory.slice(-3).map(function (x, i) { return (i + 1) + ". " + x.text; }).join(" | ");
+            announce(recent ? ("ฟังซ้ำ: ล่าสุด " + recent) : "ยังไม่มีประวัติคำประกาศให้ฟังซ้ำครับ", "assertive");
+          } else {
+            window.ThaiHistorySpeechHistory.replay(0);
+          }
+        }
+      });
+
       function announce(text, priority) {
         if (!text) return;
         var msg = (typeof window.thApplyPoliteParticle === "function") ? window.thApplyPoliteParticle(String(text)) : String(text);
         if (typeof window.__thPushMessageLog === "function") { try { window.__thPushMessageLog(msg); } catch (_) {} }
         window.__thLastAnnouncement = msg;
+        recordSpeechHistory(msg, priority);
 
         var now = Date.now();
         var prio = (priority === "result" || priority === "assertive") ? priority : "polite";
@@ -445,7 +483,10 @@
           { field: "voiceMode", key: "th_voice_mode_v12_2", maxLen: 8, type: "text" },
           { field: "chronicleStreak", key: "th_chronicle_streak_v12_3", maxLen: 4000, type: "json" },
           { field: "politeParticle", key: "th_polite_particle_v12_4", maxLen: 12, type: "text" },
-          { field: "placeStamps", key: "th_place_stamps_v12_4", maxLen: 6000, type: "json" }
+          { field: "placeStamps", key: "th_place_stamps_v12_4", maxLen: 6000, type: "json" },
+          { field: "rpgProgress", key: "th_historical_rpg_v13_3", maxLen: 10000, type: "json" },
+          { field: "historicalDex", key: "th_historical_dex_v13_2", maxLen: 20000, type: "json" },
+          { field: "ttsRate", key: "th_tts_rate_v13", maxLen: 10, type: "text" }
         ];
         function isValidJson(raw, maxLen) {
           if (typeof raw !== "string" || raw.length > maxLen) return false;
@@ -453,7 +494,7 @@
           try { JSON.parse(raw); return true; } catch (e) { return false; }
         }
         function exportBundle(alias) {
-          var bundle = { version: "13.0", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.0", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
           REGISTRY.forEach(function (spec) {
             var val = "";
             try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
@@ -475,7 +516,7 @@
               if (val === "0" || val === "1") {
                 try { localStorage.setItem(spec.key, val); restored.push(spec.field); } catch (e) {}
               }
-            } else if (spec.type === "string") {
+            } else if (spec.type === "string" || spec.type === "text") {
               if (val.length <= spec.maxLen) {
                 try { localStorage.setItem(spec.key, val); restored.push(spec.field); } catch (e) {}
               }
@@ -779,7 +820,7 @@
         }
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
         if (screenId !== "screen-play" && typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "13.4") + ")"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "14.0") + ")"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -6028,7 +6069,12 @@
           window.speechSynthesis.cancel();
           var utt = new SpeechSynthesisUtterance(fullText);
           utt.lang = "th-TH";
-          utt.rate = 1.0;
+          var syncedRate = (typeof window.thGetTtsRate === "function") ? Number(window.thGetTtsRate()) : 1.0;
+          if (!isFinite(syncedRate) || syncedRate < 0.5 || syncedRate > 2.0) syncedRate = 1.0;
+          utt.rate = syncedRate;
+          if (window.AudioEngine && typeof window.AudioEngine.duckMusic === "function") {
+            window.AudioEngine.duckMusic(2200, 0.25);
+          }
           utt.onend = function () { updateTtsButtonUI(false); };
           utt.onerror = function () { updateTtsButtonUI(false); };
           updateTtsButtonUI(true);
@@ -6321,8 +6367,8 @@
       // v9.0 ULTRA-STABILITY & PRIVACY-SAFE ANALYTICS ENGINE (GOATCOUNTER READY)
       // =========================================================================
 
-      // ใส่รหัสเว็บ GoatCounter ของคุณที่นี่ 1 บรรทัด (เช่น "thai-history-game") เพื่อนับยอดผู้เล่นทุกคนทั่วโลก
-      var GOATCOUNTER_SITE_CODE = "thai-history-game";
+      // v14.0 Privacy-First: ปิด GoatCounter เป็นค่าเริ่มต้น (ต้องตั้งรหัสโดยผู้ดูแล และผู้เล่นต้องยินยอมออนไลน์และไม่อยู่ในโหมดออฟไลน์เท่านั้น)
+      var GOATCOUNTER_SITE_CODE = "";
       var ANALYTICS_LOCAL_KEY = "th_history_analytics_local_v1";
       var GC_SITE_STORAGE_KEY = "th_history_gc_site_v1";
 
@@ -6333,6 +6379,16 @@
           if (saved && saved.trim()) return saved.trim();
         } catch (e) {}
         return "";
+      }
+
+      function isGoatCounterAllowed() {
+        var code = sanitizeSiteCode(getActiveGoatCounterCode());
+        if (!code) return false;
+        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
+        try {
+          if (localStorage.getItem("th_history_online_consent_v1") !== "1") return false;
+        } catch (e) { return false; }
+        return true;
       }
 
       function sanitizeSiteCode(raw) {
@@ -6370,9 +6426,10 @@
 
       var __gcScriptLoaded = false;
       function injectGoatCounterIfConfigured() {
+        if (!isGoatCounterAllowed() || __gcScriptLoaded) return false;
         var code = sanitizeSiteCode(getActiveGoatCounterCode());
-        if (!code || __gcScriptLoaded) return;
-        if (typeof document === "undefined" || !document.head) return;
+        if (!code) return false;
+        if (typeof document === "undefined" || !document.head) return false;
         try {
           __gcScriptLoaded = true;
           var s = document.createElement("script");
@@ -6380,7 +6437,8 @@
           s.async = true;
           s.src = "https://gc.zgo.at/count.js";
           document.head.appendChild(s);
-        } catch (e) {}
+          return true;
+        } catch (e) { return false; }
       }
 
       function trackEvent(eventName, eventTitle) {
@@ -6391,7 +6449,7 @@
         }
         renderAdminAnalyticsUI();
         try {
-          if (typeof window !== "undefined" && window.goatcounter && typeof window.goatcounter.count === "function") {
+          if (isGoatCounterAllowed() && typeof window !== "undefined" && window.goatcounter && typeof window.goatcounter.count === "function") {
             window.goatcounter.count({
               path: "event/" + eventName,
               title: eventTitle || eventName,
@@ -6404,12 +6462,16 @@
       function buildAdminStatsText() {
         var st = loadLocalStats();
         var code = sanitizeSiteCode(getActiveGoatCounterCode());
+        var allowed = isGoatCounterAllowed();
+        var gcStatus = !code
+          ? "ปิดอยู่โดยค่าเริ่มต้น (นับเฉพาะบนเครื่องนี้)"
+          : (allowed ? ("เชื่อมต่อแล้ว (" + code + ".goatcounter.com)") : ("ผูกโค้ด " + code + " แล้ว แต่พักการส่งข้อมูลเพราะอยู่โหมดออฟไลน์หรือยังไม่ยินยอมออนไลน์"));
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v12.0):",
+          "สถิติการใช้งานบนอุปกรณ์นี้ (v14.0):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
-          "GoatCounter: " + (code ? ("เชื่อมต่อแล้ว (" + code + ".goatcounter.com)") : "ยังไม่ได้ผูกโค้ด (นับเฉพาะบนเครื่องนี้)")
+          "GoatCounter: " + gcStatus
         ].join("\n");
       }
 
@@ -6418,11 +6480,14 @@
         var gcEl = document.getElementById("admin-gc-status");
         var inpEl = document.getElementById("input-admin-gc-code");
         var code = sanitizeSiteCode(getActiveGoatCounterCode());
+        var allowed = isGoatCounterAllowed();
         if (sumEl) sumEl.textContent = buildAdminStatsText().replace(/\n/g, " | ");
         if (gcEl) {
-          gcEl.textContent = code
-            ? ("สถานะ GoatCounter: เชื่อมต่อแล้วที่ https://" + code + ".goatcounter.com (นับยอดแบบไม่เก็บข้อมูลส่วนบุคคล)")
-            : "สถานะ GoatCounter (นับยอดรวมทุกคนทั่วโลก): ยังไม่ได้ใส่รหัสเว็บ (พร้อมเชื่อมทันทีเมื่อกรอกรหัส)";
+          gcEl.textContent = !code
+            ? "สถานะ GoatCounter: ปิดใช้งานโดยค่าเริ่มต้นเพื่อความเป็นส่วนตัว (นับสถิติเฉพาะบนเครื่องนี้)"
+            : (allowed
+              ? ("สถานะ GoatCounter: เชื่อมต่อแล้วที่ https://" + code + ".goatcounter.com (นับยอดแบบไม่เก็บข้อมูลส่วนบุคคล)")
+              : ("สถานะ GoatCounter: บันทึกรหัส " + code + " แล้ว แต่จะส่งข้อมูลเฉพาะเมื่อผู้เล่นยินยอมโหมดออนไลน์และไม่อยู่ในโหมดออฟไลน์"));
         }
         if (inpEl && !inpEl.value && code) inpEl.value = code;
       }
@@ -6430,7 +6495,9 @@
       window.ThaiHistoryAnalytics = {
         track: trackEvent,
         getLocalStats: loadLocalStats,
-        getSiteCode: getActiveGoatCounterCode
+        getSiteCode: getActiveGoatCounterCode,
+        isAllowed: isGoatCounterAllowed,
+        injectIfAllowed: injectGoatCounterIfConfigured
       };
 
       // Record initial visit & load GoatCounter if configured
@@ -8639,7 +8706,7 @@
             var payload = {
               alias: (function () { try { return localStorage.getItem("th_online_alias_v1") || "ผู้เล่น"; } catch (_) { return "ผู้เล่น"; } })(),
               text: txt.slice(0, 500),
-              version: "13.0",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.0",
               type: "quick_feedback",
               ts: Date.now()
             };
@@ -8807,7 +8874,7 @@
           var text = "คีย์ลัดหลักของเกม: กด Alt+W เพื่อถามว่าฉันอยู่ที่ไหน, กด Alt+R เพื่อฟังข้อความล่าสุดซ้ำ, กด Alt+S เพื่อหยุดเสียงอ่านทันที, กด Alt+H เพื่อเปิดดูคีย์ลัดทั้งหมด และกด Escape เพื่อปิดหน้าต่างโต้ตอบครับ";
           if (typeof window.thAccessibleConfirm === "function") {
             window.thAccessibleConfirm({
-              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v13.0)",
+              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v14.0)",
               description: text,
               okText: "รับทราบ",
               cancelText: "ปิด"
@@ -8872,16 +8939,57 @@
           }
         });
 
-        // 4. Auto-Checkpoint Crash Recovery (ThaiHistoryAutoRecovery)
+        // 4. Auto-Checkpoint Crash Recovery (ThaiHistoryAutoRecovery v14.0)
         function captureCheckpoint(reason) {
           try {
+            var why = reason || "auto";
+            // v14.0: ห้ามเขียนทับจุดเซฟฉุกเฉินเดิมตอนเปิดหน้าเกมใหม่ (boot)
+            if (why === "boot") {
+              var existingRaw = sessionStorage.getItem(CHECKPOINT_KEY);
+              if (existingRaw) {
+                try {
+                  var prev = JSON.parse(existingRaw);
+                  if (prev && prev.screenId && prev.reason !== "boot") return prev;
+                } catch (_) {}
+              }
+            }
             var active = document.querySelector(".screen:not(.hidden)");
             var screenId = active && active.id ? active.id : "screen-start";
+            var gameplaySnap = null;
+            try {
+              if (typeof state === "object" && state) {
+                gameplaySnap = {
+                  mode: state.mode,
+                  eraIndex: state.eraIndex,
+                  subEraIndex: state.subEraIndex,
+                  stageIndex: state.stageIndex,
+                  role: state.role,
+                  careerSkill: state.careerSkill,
+                  careerLevel: state.careerLevel,
+                  name: state.name,
+                  generation: state.generation,
+                  health: state.health,
+                  wealth: state.wealth,
+                  wisdom: state.wisdom,
+                  supplies: state.supplies,
+                  bond: state.bond,
+                  reputation: state.reputation
+                };
+              }
+            } catch (_) {}
+            var rpgSnap = null;
+            try {
+              if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.getState === "function") {
+                rpgSnap = window.ThaiHistoryRPG.getState();
+              }
+            } catch (_) {}
             var snap = {
               screenId: screenId,
-              reason: reason || "auto",
+              reason: why,
               ts: Date.now(),
-              version: "13.0"
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.0",
+              gameplay: gameplaySnap,
+              rpg: rpgSnap
             };
             sessionStorage.setItem(CHECKPOINT_KEY, JSON.stringify(snap));
             return snap;
@@ -8895,19 +9003,34 @@
             if (!snap || !snap.screenId) return false;
             var target = document.getElementById(snap.screenId);
             if (!target) return false;
-            var screens = document.querySelectorAll(".screen");
-            for (var i = 0; i < screens.length; i++) {
-              screens[i].classList.toggle("hidden", screens[i].id !== snap.screenId);
+            // กู้คืนสถานะการเล่นและค่าพลัง RPG ก่อนสลับหน้าจอ
+            if (snap.gameplay && typeof state === "object" && state) {
+              for (var k in snap.gameplay) {
+                if (Object.prototype.hasOwnProperty.call(snap.gameplay, k) && snap.gameplay[k] !== undefined) {
+                  state[k] = snap.gameplay[k];
+                }
+              }
             }
-            var h = target.querySelector("h1, h2, h3");
-            if (h) {
-              if (!h.hasAttribute("tabindex")) h.setAttribute("tabindex", "-1");
-              try { h.focus(); } catch (_) {}
+            if (snap.rpg && window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.restoreState === "function") {
+              try { window.ThaiHistoryRPG.restoreState(snap.rpg); } catch (_) {}
+            }
+            if (typeof showScreen === "function") {
+              showScreen(snap.screenId);
+            } else {
+              var screens = document.querySelectorAll(".screen");
+              for (var i = 0; i < screens.length; i++) {
+                var hide = screens[i].id !== snap.screenId;
+                screens[i].classList.toggle("hidden", hide);
+                screens[i].hidden = hide;
+              }
+            }
+            if (snap.screenId === "screen-play" && typeof renderScene === "function") {
+              try { renderScene(); } catch (_) {}
             }
             var banner = document.getElementById("runtime-guard-banner");
-            if (banner) banner.classList.add("hidden");
+            if (banner) { banner.classList.add("hidden"); banner.hidden = true; }
             window.ThaiHistoryHaptics.success();
-            announce("กู้คืนจุดเล่นล่าสุดกลับมาเรียบร้อยแล้วครับ", "assertive");
+            announce("กู้คืนจุดเล่นและสถานะล่าสุดกลับมาเรียบร้อยแล้วครับ", "assertive");
             return true;
           } catch (_) { return false; }
         }
@@ -9270,7 +9393,7 @@
         if (copyDexBtn) {
           copyDexBtn.addEventListener("click", function () {
             var unlocked = loadUnlockedDex();
-            var txt = "รายงานสมุดสะสมประวัติศาสตร์ไทย (THAI HISTORY – LIFE THROUGH TIME v13.4): สะสมแล้ว " + unlocked.length + "/" + DEX_CATALOG.length + " รายการ (" + Math.round((unlocked.length / DEX_CATALOG.length) * 100) + "%)";
+            var txt = "รายงานสมุดสะสมประวัติศาสตร์ไทย (THAI HISTORY – LIFE THROUGH TIME v14.0): สะสมแล้ว " + unlocked.length + "/" + DEX_CATALOG.length + " รายการ (" + Math.round((unlocked.length / DEX_CATALOG.length) * 100) + "%)";
             if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
               navigator.clipboard.writeText(txt).catch(function () {});
             }
@@ -9645,6 +9768,30 @@
           }
         }
 
+        // v14.0 Distinct Mechanical Bonuses for ALL 16 Historical Careers
+        var CAREER_MECHANICS = {
+          farmer:          { stateBuff: { supplies: 14, health: 6 },      crisisHp: 18, crisisDmg: 12, xpMult: 1.0,  favoredTags: ["drought", "flood"],       turnDmgBonus: 4, selfDmgReduce: 3, summary: "เสบียง +14 สุขภาพ +6 และลดความเสียหายวิกฤตภัยแล้งหรือน้ำหลาก" },
+          fisherman:       { stateBuff: { supplies: 10, wealth: 8 },      crisisHp: 12, crisisDmg: 18, xpMult: 1.0,  favoredTags: ["flood", "trade"],         turnDmgBonus: 5, selfDmgReduce: 2, summary: "เสบียง +10 ทรัพย์สิน +8 และลดวิกฤตทางน้ำหรือการค้าได้แรงขึ้น" },
+          orchard:         { stateBuff: { wealth: 14, bond: 8 },          crisisHp: 16, crisisDmg: 14, xpMult: 1.10, favoredTags: ["trade", "drought"],       turnDmgBonus: 4, selfDmgReduce: 2, summary: "ทรัพย์สิน +14 ความสัมพันธ์ +8 และโบนัส XP +10%" },
+          potter:          { stateBuff: { wealth: 12, reputation: 8 },    crisisHp: 10, crisisDmg: 20, xpMult: 1.05, favoredTags: ["trade"],                  turnDmgBonus: 5, selfDmgReduce: 1, summary: "ทรัพย์สิน +12 ชื่อเสียง +8 และลดวิกฤตเศรษฐกิจการค้า -20" },
+          artisan:         { stateBuff: { reputation: 14, bond: 8 },      crisisHp: 15, crisisDmg: 16, xpMult: 1.05, favoredTags: ["diplomacy", "reform"],    turnDmgBonus: 4, selfDmgReduce: 2, summary: "ชื่อเสียง +14 ความสัมพันธ์ +8 และเสริมขวัญกำลังใจบ้านเมือง" },
+          merchant:        { stateBuff: { wealth: 16, supplies: 8 },      crisisHp: 15, crisisDmg: 15, xpMult: 1.15, favoredTags: ["trade"],                  turnDmgBonus: 5, selfDmgReduce: 2, summary: "ทรัพย์สิน +16 เสบียง +8 และโบนัส XP +15% ทุกกิจกรรม" },
+          smith:           { stateBuff: { supplies: 12, reputation: 10 }, crisisHp: 14, crisisDmg: 22, xpMult: 1.0,  favoredTags: ["flood", "drought"],       turnDmgBonus: 6, selfDmgReduce: 2, summary: "เสบียง +12 ชื่อเสียง +10 และลดวิกฤตแนวป้องกัน -22" },
+          warrior:         { stateBuff: { reputation: 12, health: 6 },    crisisHp: 20, crisisDmg: 12, xpMult: 1.0,  favoredTags: ["flood", "diplomacy"],     turnDmgBonus: 6, selfDmgReduce: 2, summary: "ชื่อเสียง +12 ฟื้นความมั่นคง +20 และเพิ่มพลังคลี่คลายทุกเทิร์น +6" },
+          scholar:         { stateBuff: { wisdom: 14 },                   crisisHp: 8,  crisisDmg: 26, xpMult: 1.08, favoredTags: ["diplomacy", "reform"],    turnDmgBonus: 5, selfDmgReduce: 1, summary: "ปัญญา +14 และใช้หลักฐานประวัติศาสตร์ลดวิกฤตทันที -26" },
+          judge:           { stateBuff: { wisdom: 10, reputation: 12 },   crisisHp: 14, crisisDmg: 20, xpMult: 1.05, favoredTags: ["reform", "diplomacy"],    turnDmgBonus: 5, selfDmgReduce: 3, summary: "ปัญญา +10 ชื่อเสียง +12 และลดความเสียหายวิกฤตกฎหมายและการทูต" },
+          diplomat:        { stateBuff: { bond: 14, reputation: 10 },     crisisHp: 16, crisisDmg: 22, xpMult: 1.08, favoredTags: ["diplomacy", "trade"],     turnDmgBonus: 6, selfDmgReduce: 4, summary: "ความสัมพันธ์ +14 ชื่อเสียง +10 และเชี่ยวชาญวิกฤตการทูตและอธิปไตย" },
+          healer:          { stateBuff: { health: 16, bond: 6 },          crisisHp: 30, crisisDmg: 8,  xpMult: 1.0,  favoredTags: ["epidemic"],               turnDmgBonus: 4, selfDmgReduce: 0, halveSelfDmg: true, summary: "สุขภาพ +16 ฟื้นความมั่นคง +30 และลดความเสียหายทุกเทิร์นลงครึ่งหนึ่ง" },
+          teacher:         { stateBuff: { wisdom: 12, bond: 12 },         crisisHp: 18, crisisDmg: 18, xpMult: 1.12, favoredTags: ["reform", "epidemic"],     turnDmgBonus: 5, selfDmgReduce: 2, summary: "ปัญญา +12 ความสัมพันธ์ +12 โบนัส XP +12% และฟื้นความมั่นคง +18" },
+          journalist:      { stateBuff: { wisdom: 12, reputation: 10 },   crisisHp: 10, crisisDmg: 24, xpMult: 1.08, favoredTags: ["reform", "epidemic"],     turnDmgBonus: 6, selfDmgReduce: 2, summary: "ปัญญา +12 ชื่อเสียง +10 และสยบข่าวลือลดวิกฤตทันที -24" },
+          engineer:        { stateBuff: { supplies: 14, wisdom: 10 },     crisisHp: 22, crisisDmg: 18, xpMult: 1.05, favoredTags: ["drought", "flood"],       turnDmgBonus: 6, selfDmgReduce: 4, summary: "เสบียง +14 ปัญญา +10 และฟื้นโครงสร้างความมั่นคง +22" },
+          digital_citizen: { stateBuff: { wisdom: 12, bond: 10, reputation: 8 }, crisisHp: 16, crisisDmg: 24, xpMult: 1.10, favoredTags: ["reform", "epidemic", "trade"], turnDmgBonus: 5, selfDmgReduce: 2, summary: "ปัญญา +12 ความสัมพันธ์ +10 ชื่อเสียง +8 โบนัส XP +10% และลดวิกฤต -24" }
+        };
+
+        function getCareerMechanic(classId) {
+          return CAREER_MECHANICS[classId] || CAREER_MECHANICS.scholar;
+        }
+
         function awardXp(amount, reason, incrementCombo) {
           var prevLv = getLevel(rpg.xp);
           var gain = Math.max(5, Number(amount) || 15);
@@ -9652,7 +9799,8 @@
             rpg.combo += 1;
             if (rpg.combo >= 3) gain += 10;
           }
-          if (rpg.classId === "merchant") gain = Math.round(gain * 1.15);
+          var mech = getCareerMechanic(rpg.classId);
+          if (mech && mech.xpMult > 1) gain = Math.round(gain * mech.xpMult);
           rpg.xp += gain;
           saveRpg();
           renderRpgBar();
@@ -9671,25 +9819,24 @@
 
         function useClassSkill() {
           var cls = CLASSES[rpg.classId] || CLASSES.scholar;
+          var mech = getCareerMechanic(rpg.classId);
           if (rpg.skillUsedInEra) {
             if (typeof announce === "function") announce("คุณใช้สกิล " + cls.skillName + " ไปแล้วในรอบนี้ กรุณาเล่นต่อหรือเริ่มด่านวิกฤตใหม่เพื่อรีเซ็ตครับ", "assertive");
             return false;
           }
           rpg.skillUsedInEra = true;
           try {
-            if (typeof state !== "undefined" && state) {
-              if (rpg.classId === "scholar") state.wisdom = (state.wisdom || 0) + 10;
-              else if (rpg.classId === "warrior") state.reputation = (state.reputation || 0) + 10;
+            if (typeof state !== "undefined" && state && mech.stateBuff) {
+              for (var bk in mech.stateBuff) {
+                if (Object.prototype.hasOwnProperty.call(mech.stateBuff, bk)) {
+                  state[bk] = (state[bk] || 0) + mech.stateBuff[bk];
+                }
+              }
             }
           } catch (_) {}
           if (crisisState && crisisState.active) {
-            if (rpg.classId === "warrior") crisisState.hp = Math.min(100, crisisState.hp + 20);
-            else if (rpg.classId === "healer") crisisState.hp = Math.min(100, crisisState.hp + 30);
-            else if (rpg.classId === "scholar") crisisState.crisis = Math.max(0, crisisState.crisis - 25);
-            else if (rpg.classId === "merchant") {
-              crisisState.hp = Math.min(100, crisisState.hp + 15);
-              crisisState.crisis = Math.max(0, crisisState.crisis - 15);
-            }
+            if (mech.crisisHp) crisisState.hp = Math.min(100, crisisState.hp + mech.crisisHp);
+            if (mech.crisisDmg) crisisState.crisis = Math.max(0, crisisState.crisis - mech.crisisDmg);
             renderCrisisBattle();
           }
           awardXp(25, cls.skillName, false);
@@ -9698,28 +9845,65 @@
           }
           if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.success();
           if (typeof announce === "function") {
-            announce("เปิดใช้สกิลประจำสายอาชีพ: " + cls.skillName + "! " + cls.skillDesc, "result");
+            announce("เปิดใช้สกิลประจำสายอาชีพ: " + cls.skillName + "! " + mech.summary, "result");
           }
           return true;
         }
 
-        // 3. Era Crisis 3-Round Turn-Based RPG Battle
+        // 3. Era Crisis 3-Round Turn-Based RPG Battle (v14.0: 6 Authentic Scenarios + Source Citations + Clear Victory Distinction)
         var CRISIS_SCENARIOS = [
           {
-            title: "ศึกป้องกันกำแพงเมืองและเสบียงอาหาร",
+            id: "sukhothai_drought",
+            tag: "drought",
+            minEra: 1, maxEra: 3,
+            title: "วิกฤตการณ์ภัยแล้งและการจัดการน้ำเหมืองฝาย (สุโขทัย-ล้านนา)",
+            sourceNote: "ฐานอ้างอิงประวัติศาสตร์: ระบบทำนบพระร่วง (สรีดภงส์) และกฎหมายมังรายศาสตร์ว่าด้วยการแบ่งน้ำเหมืองฝาย (กรมศิลปากร) ส่วนตัวเลขพลังความมั่นคงเป็นการจำลองเพื่อการเรียนรู้",
+            rounds: [
+              {
+                text: "รอบที่ 1: ฝนทิ้งช่วงนานกว่าปกติ น้ำในคลองส่งน้ำลดระดับลงอย่างรวดเร็ว ชาวบ้านหลายหมู่บ้านเริ่มกังวลเรื่องต้นข้าว คุณจะตัดสินใจอย่างไร?",
+                options: [
+                  { label: "ระดมชุมชนซ่อมทำนบสรีดภงส์และจัดตารางแบ่งน้ำตามกฎเหมืองฝายอย่างเป็นธรรม", dmg: 38, selfDmg: 8, note: "ชุมชนร่วมใจกันซ่อมทำนบสำเร็จ น้ำไหลเข้าถึงแปลงนาหลักอย่างทั่วถึง" },
+                  { label: "ขุดสระกักเก็บน้ำสำรองประจำหมู่บ้านและส่งเสริมพืชใช้น้ำน้อยเสริม", dmg: 34, selfDmg: 7, note: "ช่วยยืดระยะเวลาเสบียงอาหารและลดแรงกดดันเรื่องน้ำได้มาก" },
+                  { label: "ปล่อยให้แต่ละครัวเรือนสูบน้ำเข้าแปลงของตนตามกำลัง", dmg: 22, selfDmg: 20, note: "เกิดความขัดแย้งระหว่างต้นน้ำกับปลายน้ำ ความสามัคคีลดลง" }
+                ]
+              },
+              {
+                text: "รอบที่ 2: มีข้อพิพาทระหว่างหมู่บ้านต้นน้ำกับปลายน้ำเรื่องปริมาณน้ำที่ได้รับ หากไม่รีบคลี่คลายอาจบานปลาย",
+                options: [
+                  { label: "ตั้งคณะกรรมการแก่เหมืองจากทุกหมู่บ้านร่วมตรวจวัดระดับน้ำอย่างโปร่งใส", dmg: 36, selfDmg: 6, note: "ความโปร่งใสทำให้ทุกฝ่ายยอมรับกติกาและกลับมาช่วยกันดูแลคลอง" },
+                  { label: "จัดสรรเสบียงข้าวจากคลังกลางช่วยเหลือหมู่บ้านปลายน้ำที่เสียหายบางส่วน", dmg: 32, selfDmg: 8, note: "บรรเทาความเดือดร้อนเฉพาะหน้าและรักษาขวัญกำลังใจชาวบ้านไว้ได้" },
+                  { label: "สั่งปรับเงินผู้ร้องเรียนเพื่อยุติเสียงวิจารณ์โดยเร็ว", dmg: 20, selfDmg: 18, note: "ความไม่พอใจยิ่งสะสมและชาวบ้านไม่ให้ความร่วมมือในการซ่อมฝาย" }
+                ]
+              },
+              {
+                text: "รอบที่ 3 (รอบตัดสิน): ปลายฤดูฝนมีน้ำป่าไหลหลากลงมาจากภูเขา หากรับมือดีจะเก็บน้ำไว้ใช้ได้ตลอดปี",
+                options: [
+                  { label: "เปิดประตูระบายน้ำเข้าสู่ตระพังและแก้มลิงธรรมชาติอย่างเป็นระบบ", dmg: 42, selfDmg: 5, note: "กักเก็บน้ำไว้ได้เต็มความจุ ป้องกันน้ำท่วมฉับพลันและผ่านวิกฤตภัยแล้งได้สมบูรณ์" },
+                  { label: "เสริมคันดินริมคลองหลักและแจ้งเตือนทุกครัวเรือนให้เฝ้าระวัง", dmg: 34, selfDmg: 7, note: "ลดความเสียหายจากน้ำป่าและรักษาพื้นที่เพาะปลูกส่วนใหญ่ไว้ได้" },
+                  { label: "ปิดทำนบทั้งหมดไว้แน่นหนาเพื่อกักน้ำทุกหยด", dmg: 24, selfDmg: 19, note: "แรงดันน้ำทำให้คันดินชำรุดบางส่วน ต้องเร่งซ่อมแซมภายหลัง" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "ayutthaya_flood_defense",
+            tag: "flood",
+            minEra: 4, maxEra: 6,
+            title: "ศึกป้องกันกำแพงเมืองและยุทธศาสตร์ฤดูน้ำหลาก (อยุธยา-ธนบุรี)",
+            sourceNote: "ฐานอ้างอิงประวัติศาสตร์: พระราชพงศาวดารกรุงศรีอยุธยา ฉบับพันจันทนุมาศ (เจิม) กรมศิลปากร เกี่ยวกับภูมิศาสตร์เกาะเมืองและฤดูน้ำหลาก ส่วนตัวเลขความมั่นคงเป็นการจำลองเพื่อการเรียนรู้",
             rounds: [
               {
                 text: "รอบที่ 1: ข้าศึกตั้งค่ายประชิดแนวแม่น้ำทางทิศตะวันออก เสบียงในคลังหลวงเหลือจำกัด คุณจะสั่งการอย่างไร?",
                 options: [
-                  { label: "จัดตั้งกองลำเลียงทางน้ำตอนกลางคืนและเสริมป้อมปืนใหญ่", dmg: 38, selfDmg: 10, note: "แผนลำเลียงสำเร็จ ขวัญทหารเพิ่มขึ้นมาก!" },
-                  { label: "ส่งทูตเจรจาถ่วงเวลาพร้อมระดมชาวบ้านขุดคูเมืองเพิ่ม", dmg: 34, selfDmg: 8, note: "การทูตช่วยซื้อเวลาและลดความสูญเสียได้ดีเยี่ยม!" },
+                  { label: "จัดตั้งกองลำเลียงทางน้ำตอนกลางคืนและเสริมป้อมปืนใหญ่", dmg: 38, selfDmg: 10, note: "แผนลำเลียงสำเร็จ ขวัญทหารเพิ่มขึ้นมาก" },
+                  { label: "ส่งทูตเจรจาถ่วงเวลาพร้อมระดมชาวบ้านขุดคูเมืองเพิ่ม", dmg: 34, selfDmg: 8, note: "การทูตช่วยซื้อเวลาและลดความสูญเสียได้ดีเยี่ยม" },
                   { label: "ส่งกองม้าเร็วตีโอบด้านข้างทันทีโดยไม่รอเสบียง", dmg: 42, selfDmg: 22, note: "โจมตีหนักหน่วงแต่ฝ่ายเราเสียกำลังพลไปไม่น้อย" }
                 ]
               },
               {
-                text: "รอบที่ 2: ฤดูน้ำหลากกำลังมาถึง ระดับน้ำเริ่มเอ่อท่วมทุ่งนาหน้าเมือง นี่คือจุดพลิกผันของสถานการณ์!",
+                text: "รอบที่ 2: ฤดูน้ำหลากกำลังมาถึง ระดับน้ำเริ่มเอ่อท่วมทุ่งนาหน้าเมือง นี่คือจุดพลิกผันของสถานการณ์",
                 options: [
-                  { label: "ใช้ภูมิศาสตร์น้ำหลากเป็นแนวป้องกันธรรมชาติและใช้เรือเร็วลาดตระเวน", dmg: 40, selfDmg: 6, note: "ใช้ภูมิปัญญาภูมิศาสตร์ไทยได้อย่างเฉียบขาด ฝ่ายตรงข้ามต้องถอยร่น!" },
+                  { label: "ใช้ภูมิศาสตร์น้ำหลากเป็นแนวป้องกันธรรมชาติและใช้เรือเร็วลาดตระเวน", dmg: 40, selfDmg: 6, note: "ใช้ภูมิปัญญาภูมิศาสตร์ไทยได้อย่างเฉียบขาด ฝ่ายตรงข้ามต้องถอยร่น" },
                   { label: "เร่งเก็บเกี่ยวข้าวที่เหลือเข้าคลังและแจกจ่ายราษฎรอย่างเป็นธรรม", dmg: 32, selfDmg: 5, note: "ราษฎรมีกำลังใจและร่วมแรงร่วมใจป้องกันเมืองเต็มที่" },
                   { label: "ปิดประตูเมืองทั้งหมดและตั้งรับอยู่ภายในอย่างเดียว", dmg: 24, selfDmg: 16, note: "ตั้งรับปลอดภัยระดับหนึ่งแต่เปิดช่องให้ฝ่ายตรงข้ามปิดล้อม" }
                 ]
@@ -9727,16 +9911,160 @@
               {
                 text: "รอบที่ 3 (รอบตัดสิน): ฝ่ายตรงข้ามเริ่มขาดเสบียงและขวัญเสีย คุณจะปิดเกมวิกฤตการณ์นี้อย่างไร?",
                 options: [
-                  { label: "เปิดแนวรบประสานเสียงกลองศึกพร้อมประกาศเงื่อนไขสันติภาพที่เป็นธรรม", dmg: 45, selfDmg: 5, note: "ยุติวิกฤตการณ์ได้อย่างสง่างาม ทั้งมั่นคงและรักษาเกียรติภูมิบ้านเมือง!" },
-                  { label: "ใช้เครือข่ายการค้าและพันธมิตรหัวเมืองกดดันจนต้องถอนทัพ", dmg: 38, selfDmg: 6, note: "พลังความร่วมมือทางเศรษฐกิจและการทูตนำมาซึ่งชัยชนะ!" },
+                  { label: "เปิดแนวรบประสานเสียงกลองศึกพร้อมประกาศเงื่อนไขสันติภาพที่เป็นธรรม", dmg: 45, selfDmg: 5, note: "ยุติวิกฤตการณ์ได้อย่างสง่างาม ทั้งมั่นคงและรักษาเกียรติภูมิบ้านเมือง" },
+                  { label: "ใช้เครือข่ายการค้าและพันธมิตรหัวเมืองกดดันจนต้องถอนทัพ", dmg: 38, selfDmg: 6, note: "พลังความร่วมมือทางเศรษฐกิจและการทูตนำมาซึ่งชัยชนะ" },
                   { label: "ระดมสรรพกำลังทั้งหมดตีโต้ครั้งสุดท้าย", dmg: 40, selfDmg: 18, note: "ขับไล่ภัยคุกคามสำเร็จแม้ฝ่ายเราจะเหน็ดเหนื่อยอย่างหนัก" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "rattanakosin_trade",
+            tag: "trade",
+            minEra: 7, maxEra: 7,
+            title: "วิกฤตการณ์การค้าสำเภาและท้องพระคลัง (รัตนโกสินทร์ตอนต้น ร.1-ร.3)",
+            sourceNote: "ฐานอ้างอิงประวัติศาสตร์: จดหมายเหตุกรุงรัตนโกสินทร์ตอนต้นและระบบการค้าสำเภาหลวง สำนักหอจดหมายเหตุแห่งชาติ ส่วนตัวเลขความมั่นคงเป็นการจำลองเพื่อการเรียนรู้",
+            rounds: [
+              {
+                text: "รอบที่ 1: เงินคงคลังลดลงหลังการสร้างบ้านเมือง ขณะที่สินค้าส่งออกอย่างน้ำตาลทรายและพริกไทยเผชิญการแข่งขันจากเมืองท่าใกล้เคียง",
+                options: [
+                  { label: "ปรับปรุงมาตรฐานสินค้าส่งออกและส่งเรือสำเภาหลวงเปิดตลาดโดยตรงกับกวางตุ้งและสิงคโปร์", dmg: 38, selfDmg: 8, note: "สินค้าไทยได้ราคาสูงขึ้นและมีเงินตราไหลเข้าท้องพระคลังอย่างมั่นคง" },
+                  { label: "จัดระบบเจ้าภาษีนายอากรให้โปร่งใสและลดการรั่วไหลของรายได้", dmg: 34, selfDmg: 7, note: "รายได้แผ่นดินเพิ่มขึ้นโดยไม่สร้างภาระเกินควรแก่ราษฎร" },
+                  { label: "ขึ้นภาษีสินค้าจำเป็นในชีวิตประจำวันทันทีทุกชนิด", dmg: 22, selfDmg: 20, note: "ค่าครองชีพพุ่งสูงและตลาดภายในซบเซาลง" }
+                ]
+              },
+              {
+                text: "รอบที่ 2: เกิดพายุมรสุมทำให้เรือสินค้าบางลำล่าช้าและราคาข้าวในตลาดพระนครผันผวน",
+                options: [
+                  { label: "เปิดฉางข้าวสำรองหลวงรักษาเสถียรภาพราคาและคุมไม่ให้กักตุนสินค้า", dmg: 38, selfDmg: 6, note: "ราคาข้าวสงบลงและประชาชนเชื่อมั่นในการบริหารเศรษฐกิจ" },
+                  { label: "เจรจาผ่อนผันกำหนดส่งมอบสินค้ากับพ่อค้าต่างชาติด้วยหลักฐานสภาพอากาศจริง", dmg: 32, selfDmg: 8, note: "รักษาความน่าเชื่อถือทางการค้าและไม่เสียค่าปรับสัญญา" },
+                  { label: "ปล่อยให้ราคาตลาดพุ่งขึ้นตามกลไกโดยไม่แทรกแซงใดๆ", dmg: 20, selfDmg: 18, note: "ราษฎรรายได้น้อยเดือดร้อนหนักจากราคาอาหารแพง" }
+                ]
+              },
+              {
+                text: "รอบที่ 3 (รอบตัดสิน): พ่อค้าต่างชาติเสนอทำข้อตกลงเปิดการค้าระยะยาว คุณจะวางเงื่อนไขอย่างไร?",
+                options: [
+                  { label: "กำหนดพิกัดอากรที่เป็นธรรม ชั่งตวงวัดมาตรฐานเดียวกัน และคุ้มครองผู้ผลิตท้องถิ่น", dmg: 42, selfDmg: 5, note: "เศรษฐกิจเมืองท่าเติบโตยั่งยืนและท้องพระคลังกลับมาแข็งแกร่ง" },
+                  { label: "เปิดเจรจาแลกเปลี่ยนเทคโนโลยีการต่อเรือและตำราการเดินเรือควบคู่การค้า", dmg: 36, selfDmg: 7, note: "ได้ทั้งรายได้และองค์ความรู้ใหม่มาพัฒนาประเทศ" },
+                  { label: "ยอมลดอัตราอากรลงเกือบทั้งหมดเพื่อแลกเงินสดก้อนเดียว", dmg: 26, selfDmg: 17, note: "ได้เงินระยะสั้นแต่เสียเปรียบดุลการค้าในระยะยาว" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "siam_epidemic",
+            tag: "epidemic",
+            minEra: 8, maxEra: 8,
+            title: "วิกฤตการณ์โรคระบาดและการสาธารณสุขในพระนคร (สมัย ร.3-ร.5)",
+            sourceNote: "ฐานอ้างอิงประวัติศาสตร์: บันทึกการแพทย์แผนไทย จารึกวัดโพธิ์ และการก่อตั้งโรงพยาบาลศิริราช พ.ศ. 2431 ส่วนตัวเลขความมั่นคงเป็นการจำลองเพื่อการเรียนรู้",
+            rounds: [
+              {
+                text: "รอบที่ 1: เกิดโรคระบาดทางเดินอาหารแพร่กระจายตามชุมชนริมคลอง ผู้คนตื่นตระหนกและเริ่มมีข่าวลือไม่ตรงความจริง",
+                options: [
+                  { label: "ตั้งโรงทานน้ำสะอาดต้มสุก จุดจ่ายยาสมุนไพรและโอสถแผนใหม่ พร้อมประกาศวิธีป้องกันที่เข้าใจง่าย", dmg: 40, selfDmg: 7, note: "ผู้ติดเชื้อรายใหม่เริ่มชะลอตัวและชุมชนคลายความตื่นตระหนก" },
+                  { label: "ส่งหมอหลวงและอาสาสมัครลงพื้นที่คัดกรองแยกผู้ป่วยอย่างเป็นระบบ", dmg: 35, selfDmg: 8, note: "ควบคุมจุดระบาดหลักได้ทันท่วงที" },
+                  { label: "ปิดข่าวไม่ให้ชาวบ้านรู้เพราะเกรงว่าจะเสียบรรยากาศการค้า", dmg: 18, selfDmg: 22, note: "โรคแพร่กระจายกว้างขึ้นเพราะชาวบ้านไม่รู้วิธีป้องกันตัว" }
+                ]
+              },
+              {
+                text: "รอบที่ 2: ยาและเวชภัณฑ์เริ่มไม่เพียงพอ ขณะที่ชุมชนห่างไกลต้องการคำแนะนำการดูแลผู้ป่วย",
+                options: [
+                  { label: "ประสานหมอแผนไทยและแพทย์สมัยใหม่ร่วมปรุงยาและอบรมอาสาสมัครประจำตำบล", dmg: 38, selfDmg: 6, note: "ผสานภูมิปัญญาสองแขนงช่วยรักษาชีวิตผู้คนได้ทั่วถึงยิ่งขึ้น" },
+                  { label: "จัดลำดับความเร่งด่วนส่งเวชภัณฑ์ไปยังพื้นที่ระบาดหนักก่อนอย่างโปร่งใส", dmg: 33, selfDmg: 8, note: "ลดอัตราการเสียชีวิตในพื้นที่วิกฤตได้อย่างชัดเจน" },
+                  { label: "เก็บเวชภัณฑ์ทั้งหมดไว้เฉพาะในเขตชั้นในเท่านั้น", dmg: 20, selfDmg: 19, note: "พื้นที่รอบนอกระบาดซ้ำและย้อนกลับมาสู่เขตเมือง" }
+                ]
+              },
+              {
+                text: "รอบที่ 3 (รอบตัดสิน): การระบาดเริ่มคลี่คลาย คุณจะวางรากฐานป้องกันไม่ให้เกิดซ้ำอย่างไร?",
+                options: [
+                  { label: "วางระบบสุขาภิบาลน้ำดื่มสะอาดและจัดตั้งสถานพยาบาลถาวรให้ประชาชนเข้าถึงได้ทุกคน", dmg: 42, selfDmg: 5, note: "ยกระดับสาธารณสุขของแผ่นดินและยุติวิกฤตโรคระบาดได้ยั่งยืน" },
+                  { label: "จัดพิมพ์คู่มือสุขอนามัยและรณรงค์ความสะอาดตามตลาดและชุมชน", dmg: 35, selfDmg: 7, note: "ประชาชนมีความรู้ดูแลสุขภาพตนเองได้ดีขึ้นมาก" },
+                  { label: "ยุบศูนย์ดูแลผู้ป่วยทันทีที่ยอดลดลงโดยไม่ติดตามผล", dmg: 24, selfDmg: 16, note: "ยังมีผู้ป่วยหลงเหลือประปราย ต้องกลับมารับมือซ้ำ" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "siam_diplomacy",
+            tag: "diplomacy",
+            minEra: 8, maxEra: 9,
+            title: "วิกฤตการณ์การทูตและอธิปไตยยุคล่าอาณานิคม (สมัย ร.4-ร.5)",
+            sourceNote: "ฐานอ้างอิงประวัติศาสตร์: เอกสารจดหมายเหตุการทูตและการปฏิรูปประเทศสู่สมัยใหม่ สำนักหอจดหมายเหตุแห่งชาติ และราชบัณฑิตยสภา ส่วนตัวเลขความมั่นคงเป็นการจำลองเพื่อการเรียนรู้",
+            rounds: [
+              {
+                text: "รอบที่ 1: มหาอำนาจต่างชาติยื่นข้อเรียกร้องด้านเขตแดนและสิทธิสภาพนอกอาณาเขตด้วยท่าทีแข็งกร้าว",
+                options: [
+                  { label: "ใช้กฎหมายระหว่างประเทศเจรจาอย่างสุขุม พร้อมส่งคณะทูตสร้างดุลอำนาจกับชาติยุโรปอื่น", dmg: 40, selfDmg: 8, note: "ลดแรงกดดันทางทหารและเปิดโต๊ะเจรจาอย่างมีศักดิ์ศรีได้สำเร็จ" },
+                  { label: "เร่งจัดทำแผนที่สมัยใหม่และรวบรวมหลักฐานการปกครองท้องถิ่นมายืนยัน", dmg: 36, selfDmg: 7, note: "หลักฐานชัดเจนทำให้ฝ่ายตรงข้ามไม่สามารถอ้างสิทธิ์ลอยๆ ได้" },
+                  { label: "ตัดความสัมพันธ์ทางการทูตทันทีโดยไม่มีพันธมิตรรองรับ", dmg: 22, selfDmg: 22, note: "สถานการณ์ตึงเครียดถึงขีดสุดและเสี่ยงต่อการถูกปิดล้อมทางทะเล" }
+                ]
+              },
+              {
+                text: "รอบที่ 2: ฝ่ายต่างชาติอ้างว่าระบบกฎหมายและศาลของสยามยังไม่สอดคล้องกับมาตรฐานสากล",
+                options: [
+                  { label: "ปฏิรูปศาลยุติธรรมและจัดทำประมวลกฎหมายสมัยใหม่ที่คุ้มครองสิทธิทุกคนอย่างเท่าเทียม", dmg: 40, selfDmg: 6, note: "นานาชาติยอมรับความก้าวหน้าของสยาม ปูทางสู่การยกเลิกสิทธิสภาพนอกอาณาเขต" },
+                  { label: "เชิญที่ปรึกษากฎหมายจากหลายประเทศที่เป็นกลางมาร่วมตรวจสอบและพัฒนาระบบ", dmg: 34, selfDmg: 8, note: "ช่วยถ่วงดุลอิทธิพลและยกระดับมาตรฐานราชการไทยได้เร็วขึ้น" },
+                  { label: "เลื่อนการปฏิรูปออกไปก่อนเพราะเกรงว่าจะกระทบระบบเดิม", dmg: 20, selfDmg: 18, note: "ข้ออ้างของมหาอำนาจยังคงอยู่และกดดันการเจรจาต่อไป" }
+                ]
+              },
+              {
+                text: "รอบที่ 3 (รอบตัดสิน): ถึงช่วงลงนามข้อตกลงทางการทูตครั้งสำคัญเพื่อรักษาเอกราชของชาติ",
+                options: [
+                  { label: "เจรจาข้อตกลงที่รักษาอธิปไตยหลักไว้ได้ พร้อมวางเงื่อนไขทบทวนสนธิสัญญาในอนาคต", dmg: 44, selfDmg: 5, note: "รักษาเอกราชและเกียรติภูมิของชาติไว้ได้ท่ามกลางพายุอาณานิคม" },
+                  { label: "สร้างความร่วมมือด้านการค้าและการศึกษากับนานาชาติเพื่อเป็นหลักประกันสันติภาพ", dmg: 36, selfDmg: 7, note: "ประเทศไทยได้รับการยอมรับในเวทีโลกมากขึ้น" },
+                  { label: "ยอมลงนามโดยไม่ตรวจสอบข้อผูกพันทางเศรษฐกิจและการศาล", dmg: 24, selfDmg: 19, note: "ประเทศเสียเปรียบในหลายเงื่อนไขและต้องใช้เวลาหลายสิบปีแก้ไข" }
+                ]
+              }
+            ]
+          },
+          {
+            id: "modern_civic_reform",
+            tag: "reform",
+            minEra: 10, maxEra: 12,
+            title: "วิกฤตการณ์ข่าวลือ สิทธิพลเมือง และการเข้าถึงอย่างเท่าเทียม (ยุคประชาธิปไตยถึงดิจิทัล)",
+            sourceNote: "ฐานอ้างอิงประวัติศาสตร์: พัฒนาการสิทธิพลเมือง รัฐธรรมนูญ สื่อมวลชน และกฎหมายส่งเสริมคุณภาพชีวิตคนพิการ (สถาบันพระปกเกล้า และศูนย์มานุษยวิทยาสิรินธร) ส่วนตัวเลขความมั่นคงเป็นการจำลองเพื่อการเรียนรู้",
+            rounds: [
+              {
+                text: "รอบที่ 1: เกิดข่าวลือและข้อมูลบิดเบือนเรื่องนโยบายสาธารณะแพร่สะพัดอย่างรวดเร็ว ทำให้ชุมชนแตกแยกและกังวลเรื่องสิทธิของตน",
+                options: [
+                  { label: "ตรวจสอบข้อเท็จจริงจากแหล่งข้อมูลปฐมภูมิแล้วสื่อสารด้วยภาษาเข้าใจง่ายและเข้าถึงได้ทุกคน", dmg: 40, selfDmg: 6, note: "ข้อเท็จจริงที่โปร่งใสช่วยลดความตื่นตระหนกและดึงสังคมกลับมาคุยกันด้วยเหตุผล" },
+                  { label: "เปิดเวทีรับฟังความคิดเห็นสาธารณะที่รวมตัวแทนทุกกลุ่มรวมถึงคนพิการและผู้สูงอายุ", dmg: 36, selfDmg: 7, note: "ทุกเสียงได้รับการรับฟัง ทำให้เห็นทางออกที่รอบด้านขึ้นมาก" },
+                  { label: "แชร์ข้อมูลต่อทันทีตามอารมณ์โดยไม่ตรวจสอบแหล่งที่มา", dmg: 18, selfDmg: 20, note: "ความเข้าใจผิดขยายวงกว้างและทำให้ความเชื่อมั่นในชุมชนลดลง" }
+                ]
+              },
+              {
+                text: "รอบที่ 2: บริการสาธารณะและระบบสื่อการเรียนรู้ใหม่ถูกออกแบบโดยลืมคำนึงถึงผู้พิการทางสายตาและกลุ่มเปราะบาง",
+                options: [
+                  { label: "ร่วมออกแบบใหม่ตามหลัก Universal Design และมาตรฐานการเข้าถึง WCAG พร้อมทดสอบกับผู้ใช้จริง", dmg: 40, selfDmg: 6, note: "บริการใหม่ใช้งานได้จริงทั้งคนตาบอดและคนตาดี กลายเป็นต้นแบบของสังคมเท่าเทียม" },
+                  { label: "จัดทำคู่มือเสียงและช่องทางช่วยเหลือฉุกเฉินควบคู่การปรับปรุงระบบหลัก", dmg: 34, selfDmg: 8, note: "บรรเทาอุปสรรคเฉพาะหน้าและเปิดทางให้ทุกคนเข้าถึงสิทธิได้ทันเวลา" },
+                  { label: "ปล่อยให้ใช้งานเฉพาะกลุ่มคนส่วนใหญ่ไปก่อนแล้วค่อยคิดทีหลัง", dmg: 20, selfDmg: 18, note: "เกิดความเหลื่อมล้ำและมีผู้ถูกทิ้งไว้ข้างหลังจำนวนมาก" }
+                ]
+              },
+              {
+                text: "รอบที่ 3 (รอบตัดสิน): ชุมชนกำลังจัดทำธรรมนูญความร่วมมือระยะยาวเพื่อป้องกันวิกฤตข้อมูลและการกีดกันในอนาคต",
+                options: [
+                  { label: "กำหนดหลักธรรมาภิบาล การคุ้มครองข้อมูลส่วนบุคคล (PDPA) และการมีส่วนร่วมอย่างเท่าเทียมเป็นกติการ่วม", dmg: 44, selfDmg: 5, note: "สร้างสังคมประชาธิปไตยและสังคมดิจิทัลที่เข้มแข็ง ยุติธรรม และไม่ทิ้งใครไว้ข้างหลัง" },
+                  { label: "จัดตั้งเครือข่ายพลเมืองรู้เท่าทันสื่อและอาสาสมัครตรวจสอบข้อมูลประจำท้องถิ่น", dmg: 36, selfDmg: 6, note: "ชุมชนมีภูมิคุ้มกันต่อข่าวลือและร่วมมือกันได้ดีขึ้นอย่างต่อเนื่อง" },
+                  { label: "เขียนกติกาไว้เพียงบนกระดาษโดยไม่มีกลไกติดตามและเปิดให้ตรวจสอบ", dmg: 24, selfDmg: 17, note: "ปัญหาเดิมกลับมาเกิดซ้ำเพราะขาดการบังคับใช้จริง" }
                 ]
               }
             ]
           }
         ];
 
-        var crisisState = { active: false, scenarioIdx: 0, round: 0, hp: 100, crisis: 100 };
+        var crisisState = { active: false, scenarioIdx: 0, round: 0, hp: 100, crisis: 100, lastOutcome: "" };
+
+        function pickCrisisScenarioIndex() {
+          var eraNum = getCurrentEraNumber();
+          var matches = [];
+          for (var i = 0; i < CRISIS_SCENARIOS.length; i++) {
+            var sc = CRISIS_SCENARIOS[i];
+            if (eraNum >= sc.minEra && eraNum <= sc.maxEra) matches.push(i);
+          }
+          if (matches.length === 1) return matches[0];
+          if (matches.length > 1) return matches[rpg.crisisWins % matches.length];
+          return rpg.crisisWins % CRISIS_SCENARIOS.length;
+        }
 
         function renderCrisisBattle() {
           var box = document.getElementById("th-crisis-battle-box");
@@ -9756,7 +10084,7 @@
           if (titleEl) titleEl.textContent = "บททดสอบวิกฤตการณ์: " + sc.title;
           statsEl.textContent = "ความมั่นคงบ้านเมือง: " + crisisState.hp + "/100 | ระดับวิกฤตที่เหลือ: " + crisisState.crisis + "/100 | รอบที่ " + (crisisState.round + 1) + " จาก " + sc.rounds.length;
           var rObj = sc.rounds[crisisState.round];
-          narEl.textContent = rObj ? rObj.text : "";
+          narEl.textContent = (rObj ? rObj.text : "") + (sc.sourceNote ? (" (" + sc.sourceNote + ")") : "");
           actEl.innerHTML = "";
           if (!rObj) return;
           rObj.options.forEach(function (opt, idx) {
@@ -9771,32 +10099,42 @@
           });
         }
 
-        function startCrisisBattle() {
-          crisisState = { active: true, scenarioIdx: 0, round: 0, hp: 100, crisis: 100 };
+        function startCrisisBattle(forcedIdx) {
+          var idx = (typeof forcedIdx === "number" && CRISIS_SCENARIOS[forcedIdx]) ? forcedIdx : pickCrisisScenarioIndex();
+          crisisState = { active: true, scenarioIdx: idx, round: 0, hp: 100, crisis: 100, lastOutcome: "" };
           rpg.skillUsedInEra = false;
           renderCrisisBattle();
+          var sc = CRISIS_SCENARIOS[idx] || CRISIS_SCENARIOS[0];
           if (window.AudioEngine && typeof window.AudioEngine.playStereoBeacon === "function") {
             window.AudioEngine.playStereoBeacon(0, 480, 0.25);
           }
           if (typeof announce === "function") {
-            announce("เริ่มด่านท้าทายวิกฤตการณ์ประจำยุค! ความมั่นคงบ้านเมือง 100 และระดับวิกฤต 100 เลือกกลยุทธ์รอบที่ 1 ได้เลยครับ", "result");
+            announce("เริ่มด่านท้าทายวิกฤตการณ์: " + sc.title + " ความมั่นคงบ้านเมือง 100 และระดับวิกฤต 100 เลือกกลยุทธ์รอบที่ 1 ได้เลยครับ", "result");
           }
         }
 
         function executeCrisisTurn(opt) {
           if (!crisisState.active) return;
-          var dmg = opt.dmg;
-          var selfDmg = rpg.classId === "healer" ? Math.ceil(opt.selfDmg / 2) : opt.selfDmg;
-          if (rpg.classId === "warrior") dmg += 6;
+          var sc = CRISIS_SCENARIOS[crisisState.scenarioIdx] || CRISIS_SCENARIOS[0];
+          var mech = getCareerMechanic(rpg.classId);
+          var isFavored = mech.favoredTags && mech.favoredTags.indexOf(sc.tag) !== -1;
+          var dmg = opt.dmg + (isFavored ? (mech.turnDmgBonus || 4) : (rpg.classId === "warrior" ? 6 : 0));
+          var selfDmg = opt.selfDmg;
+          if (mech.halveSelfDmg) {
+            selfDmg = Math.ceil(selfDmg / 2);
+          } else if (isFavored && mech.selfDmgReduce) {
+            selfDmg = Math.max(2, selfDmg - mech.selfDmgReduce);
+          }
           crisisState.crisis = Math.max(0, crisisState.crisis - dmg);
           crisisState.hp = Math.max(0, crisisState.hp - selfDmg);
 
-          var sc = CRISIS_SCENARIOS[crisisState.scenarioIdx] || CRISIS_SCENARIOS[0];
-          var isVictory = crisisState.crisis <= 0 || (crisisState.round + 1 >= sc.rounds.length && crisisState.hp > 0);
           var isDefeat = crisisState.hp <= 0;
+          var isFullVictory = !isDefeat && crisisState.crisis <= 0;
+          var isSurvivalClear = !isDefeat && !isFullVictory && (crisisState.round + 1 >= sc.rounds.length);
 
           if (isDefeat) {
             crisisState.active = false;
+            crisisState.lastOutcome = "defeat";
             rpg.combo = 0;
             saveRpg();
             renderRpgBar();
@@ -9806,17 +10144,34 @@
             return;
           }
 
-          if (isVictory) {
+          if (isFullVictory) {
             crisisState.active = false;
+            crisisState.lastOutcome = "full_victory";
             rpg.crisisWins += 1;
-            var xpRes = awardXp(60, "ชนะวิกฤตการณ์ประจำยุค", true);
+            var xpFull = awardXp(70, "คลี่คลายวิกฤตการณ์ได้สำเร็จสมบูรณ์", true);
             renderCrisisBattle();
             if (window.AudioEngine && typeof window.AudioEngine.playAlertQueued === "function") {
               window.AudioEngine.playAlertQueued("win", { duck: true });
             }
             if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.milestone();
             if (typeof announce === "function") {
-              announce("ชัยชนะ! " + opt.note + " ผ่านด่านวิกฤตการณ์ประจำยุค รับ " + xpRes.gain + " XP (คอมโบ " + xpRes.combo + ")", "result");
+              announce("คลี่คลายวิกฤตการณ์ได้สำเร็จสมบูรณ์! " + opt.note + " ระดับวิกฤตลดเหลือ 0 รับ " + xpFull.gain + " XP (คอมโบ " + xpFull.combo + ")", "result");
+            }
+            return;
+          }
+
+          if (isSurvivalClear) {
+            crisisState.active = false;
+            crisisState.lastOutcome = "survived";
+            rpg.crisisWins += 1;
+            var xpSurv = awardXp(45, "ประคองสถานการณ์ผ่านพ้นวิกฤตการณ์", true);
+            renderCrisisBattle();
+            if (window.AudioEngine && typeof window.AudioEngine.playAlertQueued === "function") {
+              window.AudioEngine.playAlertQueued("win", { duck: true });
+            }
+            if (window.ThaiHistoryHaptics) window.ThaiHistoryHaptics.success();
+            if (typeof announce === "function") {
+              announce("ประคองสถานการณ์จนผ่านพ้นวิกฤต! " + opt.note + " ความมั่นคงคงเหลือ " + crisisState.hp + " (ระดับวิกฤตคงค้าง " + crisisState.crisis + ") รับ " + xpSurv.gain + " XP", "result");
             }
             return;
           }
@@ -9996,7 +10351,19 @@
           getClasses: function () { return Object.keys(CLASSES); },
           getClassDetail: function (id) { return CLASSES[id] ? Object.assign({}, CLASSES[id]) : null; },
           startCareerSim: startCareerSimulation,
-          getCareerSimState: function () { return Object.assign({}, careerSimState); }
+          getCareerSimState: function () { return Object.assign({}, careerSimState); },
+          getCareerMechanics: function (id) { return id ? Object.assign({}, getCareerMechanic(id)) : Object.assign({}, CAREER_MECHANICS); },
+          getCrisisScenarios: function () { return CRISIS_SCENARIOS.map(function (s) { return { id: s.id, tag: s.tag, title: s.title, sourceNote: s.sourceNote, roundCount: s.rounds.length }; }); },
+          restoreState: function (saved) {
+            if (!saved || typeof saved !== "object") return false;
+            if (saved.classId && CLASSES[saved.classId]) rpg.classId = saved.classId;
+            if (typeof saved.xp === "number" && saved.xp >= 0) rpg.xp = saved.xp;
+            if (typeof saved.combo === "number" && saved.combo >= 0) rpg.combo = saved.combo;
+            if (typeof saved.crisisWins === "number" && saved.crisisWins >= 0) rpg.crisisWins = saved.crisisWins;
+            saveRpg();
+            renderRpgBar();
+            return true;
+          }
         };
 
         renderRpgBar();

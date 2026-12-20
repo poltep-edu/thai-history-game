@@ -1,8 +1,11 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v13.2 Modular Audio Engine) */
+/* THAI HISTORY – LIFE THROUGH TIME (v14.0 Modular Audio Engine) */
 (function () {
   "use strict";
       window.AudioEngine = (function () {
         var ctx = null;
+        var masterGain = null;
+        var musicGain = null;
+        var duckRestoreTimer = null;
         var muted = false;
         var sfxOnly = false;
         try {
@@ -107,6 +110,14 @@
               if (!AudioCtx) return null;
               ctx = new AudioCtx();
             }
+            if (ctx && !masterGain && typeof ctx.createGain === "function") {
+              masterGain = ctx.createGain();
+              masterGain.gain.setValueAtTime(1.0, ctx.currentTime);
+              masterGain.connect(ctx.destination);
+              musicGain = ctx.createGain();
+              musicGain.gain.setValueAtTime(1.0, ctx.currentTime);
+              musicGain.connect(masterGain);
+            }
             if (ctx.state === "suspended" && typeof ctx.resume === "function") {
               var res = ctx.resume();
               if (res && typeof res.catch === "function") res.catch(function () {});
@@ -136,18 +147,19 @@
           } catch (e) { return null; }
         }
 
-        function connectPan(node, panValue) {
+        function connectPan(node, panValue, isMusic) {
           try {
             if (!ctx || !node) return;
+            var dest = (isMusic && musicGain) ? musicGain : (masterGain || ctx.destination);
             if (typeof ctx.createStereoPanner === "function") {
               var panner = ctx.createStereoPanner();
               if (panner && panner.pan && typeof panner.pan.setValueAtTime === "function") {
                 panner.pan.setValueAtTime(Math.max(-1, Math.min(1, panValue || 0)), ctx.currentTime);
               }
               node.connect(panner);
-              panner.connect(ctx.destination);
+              panner.connect(dest);
             } else {
-              node.connect(ctx.destination);
+              node.connect(dest);
             }
           } catch (e) {}
         }
@@ -736,6 +748,7 @@
               }
             } catch (_) {}
           },
+          version: (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.0",
           playDirectionalCue: playDirectionalCue,
           startAmbientLoop: startAmbientLoop,
           previewEraAtmosphere: previewEraAtmosphere,
@@ -750,22 +763,40 @@
             if (sfxOnly) stopAll();
             return sfxOnly;
           },
-          // === v13.2 Games4All Audio Stability: Ducking, Alert Queue, Stereo Panning, Background Pause ===
+          // === v14.0 Games4All Audio Stability: Real masterGain/musicGain + HTML5 Ambient Ducking ===
           duckMusic: function (durationMs, ratio) {
             try {
-              var ctx = ensureContext();
-              if (!ctx || !masterGain) return false;
+              if (muted) return false;
               var dur = Math.max(250, Math.min(6000, Number(durationMs) || 1200));
               var targetRatio = Math.max(0.1, Math.min(0.8, Number(ratio) || 0.25));
-              var baseVol = (typeof masterGain.gain.value === "number" && masterGain.gain.value > 0) ? masterGain.gain.value : 0.25;
-              var duckVol = Math.max(0.02, baseVol * targetRatio);
-              var now = ctx.currentTime;
-              masterGain.gain.cancelScheduledValues(now);
-              masterGain.gain.setValueAtTime(baseVol, now);
-              masterGain.gain.linearRampToValueAtTime(duckVol, now + 0.08);
-              masterGain.gain.setValueAtTime(duckVol, now + (dur / 1000) - 0.12);
-              masterGain.gain.linearRampToValueAtTime(baseVol, now + (dur / 1000));
-              return true;
+              var didDuck = false;
+              var c = ensureContext();
+              var targetGain = musicGain || masterGain;
+              if (c && targetGain && targetGain.gain) {
+                var now = c.currentTime;
+                var baseVol = 1.0;
+                var duckVol = Math.max(0.08, baseVol * targetRatio);
+                targetGain.gain.cancelScheduledValues(now);
+                targetGain.gain.setValueAtTime(targetGain.gain.value || baseVol, now);
+                targetGain.gain.linearRampToValueAtTime(duckVol, now + 0.08);
+                targetGain.gain.setValueAtTime(duckVol, now + Math.max(0.12, (dur / 1000) - 0.12));
+                targetGain.gain.linearRampToValueAtTime(baseVol, now + (dur / 1000));
+                didDuck = true;
+              }
+              if (ambientEl) {
+                try {
+                  ambientEl.volume = Math.max(0.02, Math.min(1, ambientVol * targetRatio));
+                  if (duckRestoreTimer) clearTimeout(duckRestoreTimer);
+                  duckRestoreTimer = setTimeout(function () {
+                    duckRestoreTimer = null;
+                    if (ambientEl && !muted) {
+                      try { ambientEl.volume = ambientVol; } catch (_) {}
+                    }
+                  }, dur);
+                  didDuck = true;
+                } catch (_) {}
+              }
+              return didDuck;
             } catch (_) { return false; }
           },
           playAlertQueued: (function () {
