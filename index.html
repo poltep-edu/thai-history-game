@@ -46,7 +46,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v14.4) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v14.5) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -805,7 +805,7 @@
           <a id="btn-community-home" href="https://tabgroup.tab.or.th/games4all/" class="btn" aria-label="กลับสู่ชุมชน Games for All ของสมาคมคนตาบอดแห่งประเทศไทย">กลับสู่ชุมชน Games for All</a>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 14.4) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 14.5) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer hidden" hidden>
         <summary id="header-menu-summary">เมนูตั้งค่าและระบบเกม</summary>
@@ -1155,6 +1155,46 @@
 
         
       
+        <details id="details-v145-lab" class="category-accordion" style="margin-top:12px;">
+          <summary>6. โหมดใหม่ v14.5: นักสืบประวัติศาสตร์ เสียงบรรยากาศ และภารกิจ 50 นาที</summary>
+          <div class="accordion-body">
+            <div class="scene-box" style="margin-bottom:12px;" role="region" aria-label="โหมดนักสืบประวัติศาสตร์">
+              <h3 style="margin-top:0;">นักสืบประวัติศาสตร์ (จับผิดและชั่งน้ำหนักหลักฐานชั้นต้น)</h3>
+              <p class="muted" style="margin:0 0 8px 0;">เลิกท่องจำปี พ.ศ. มาเปรียบเทียบหลักฐาน 2 มุมมองแล้วฝึกวิเคราะห์เหมือนนักประวัติศาสตร์ตัวจริง เล่นได้ทั้งคนตาบอดและคนตาดีครับ</p>
+              <button id="btn-start-detective" type="button" class="btn btn-primary btn-block">เปิดคดีนักสืบประวัติศาสตร์ (5 คดี)</button>
+              <div id="detective-cases-container" class="hidden" hidden style="margin-top:10px;"></div>
+            </div>
+
+            <div class="scene-box" style="margin-bottom:12px;" role="region" aria-label="เสียงบรรยากาศรายยุค">
+              <h3 style="margin-top:0;">เสียงบรรยากาศรายยุค (Soundscapes)</h3>
+              <p class="muted" style="margin:0 0 8px 0;">เสียงสังเคราะห์เบาๆ แยกจากเสียงพูด เพื่อไม่ให้รบกวน VoiceOver, TalkBack หรือ NVDA</p>
+              <div class="form-row">
+                <label for="select-soundscape-era">เลือกบรรยากาศยุคสมัย:</label>
+                <select id="select-soundscape-era">
+                  <option value="sukhothai">สุโขทัย: สายลมและกระดิ่งวัดยามเช้า</option>
+                  <option value="ayutthaya">อยุธยา: คุ้งน้ำและเสียงพายเรือตลาดน้ำ</option>
+                  <option value="thonburi">ธนบุรี: คลื่นเจ้าพระยาและระฆังป้อมริมน้ำ</option>
+                  <option value="rattanakosin">รัตนโกสินทร์: ระฆังเมืองและจังหวะรถรางเก่า</option>
+                  <option value="modern">ไทยยุคใหม่ 2569: เสียงบรรยากาศเมืองสงบสำหรับคิดวิเคราะห์</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label for="range-soundscape-vol">ระดับเสียงบรรยากาศ (2% ถึง 35%):</label>
+                <input id="range-soundscape-vol" type="range" min="2" max="35" step="1" value="12" />
+              </div>
+              <button id="btn-soundscape-toggle" type="button" class="btn" aria-pressed="false">เปิดเสียงบรรยากาศรายยุค</button>
+              <p id="soundscape-status" role="status" aria-live="polite" class="muted" style="margin:6px 0 0 0;"></p>
+            </div>
+
+            <div class="scene-box" role="region" aria-label="ชุดภารกิจคาบเรียน 50 นาที">
+              <h3 style="margin-top:0;">ชุดภารกิจคาบเรียน 50 นาที (สำหรับครูและกิจกรรมกลุ่ม)</h3>
+              <p class="muted" style="margin:0 0 8px 0;">ดึงข้อมูลจากไฟล์แยก missions_50min.json ซึ่งครูแก้ไขโจทย์เพิ่มเองได้โดยไม่ต้องแตะโค้ดเกมหลัก</p>
+              <button id="btn-load-missions-50min" type="button" class="btn">โหลดชุดภารกิจ 50 นาที</button>
+              <div id="missions-50min-container" class="hidden" hidden style="margin-top:10px;"></div>
+            </div>
+          </div>
+        </details>
+
         <details id="details-teacher-corner" class="th-advanced-menu-item category-accordion" style="margin-top:12px;">
           <summary>มุมสำหรับครูผู้สอน (แผนสอน 50 นาทีและห้องเรียนสด)</summary>
           <div class="accordion-body">
@@ -2330,7 +2370,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading" hidden>
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v14.4)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v14.5)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -3256,15 +3296,18 @@
   <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="sr-live-result" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "14.4", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 14.4)" };</script>
-  <script defer src="game_audio.js?v=14.4"></script>
-  <script defer src="game_data.js?v=14.4"></script>
-  <script defer src="game_content_lore.js?v=14.4"></script>
-  <script defer src="game_content_world.js?v=14.4"></script>
-  <script defer src="game_engine.js?v=14.4"></script>
-  <script defer src="game_online.js?v=14.4"></script>
-  <script defer src="game_social5.js?v=14.4"></script>
-  <script defer src="game_thai_lang.js?v=14.4"></script>
-  <script defer src="game_story_npc.js?v=14.4"></script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "14.5", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 14.5)" };</script>
+  <script defer src="game_audio.js?v=14.5"></script>
+  <script defer src="game_data.js?v=14.5"></script>
+  <script defer src="game_content_lore.js?v=14.5"></script>
+  <script defer src="game_content_world.js?v=14.5"></script>
+  <script defer src="game_engine.js?v=14.5"></script>
+  <script defer src="game_online.js?v=14.5"></script>
+  <script defer src="game_social5.js?v=14.5"></script>
+  <script defer src="game_thai_lang.js?v=14.5"></script>
+  <script defer src="game_story_npc.js?v=14.5"></script>
+  <script defer src="game_ui_shell.js?v=14.5"></script>
+  <script defer src="game_soundscapes.js?v=14.5"></script>
+  <script defer src="game_detective_sources.js?v=14.5"></script>
 </body>
 </html>
