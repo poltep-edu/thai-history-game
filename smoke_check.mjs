@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* THAI HISTORY – LIFE THROUGH TIME (v14.10 Automated Smoke & Integrity Check)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.11 Automated Smoke & Integrity Check)
  * Run anytime before uploading to GitHub Pages:
  *   node smoke_check.mjs
  * Note: This is a Node VM unit-test and static-check harness
@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
-const EXPECTED_DEV_VERSION = "14.10";
+const EXPECTED_DEV_VERSION = "14.11";
 const EXPECTED_PUBLIC_VERSION = "1.0";
 const EXPECTED_CACHE_PREFIX = "thai-history-life-through-time-";
 const ORIGIN_BASE = "https://poltep-edu.github.io/thai-history-game/";
@@ -84,30 +84,31 @@ if (fs.existsSync(manifestPath)) {
   check("File exists: manifest.webmanifest", false);
 }
 
-const rulesPath = path.join(ROOT, "firebase_rules_v14_10.json");
+const rulesPath = path.join(ROOT, "firebase_rules_v14_11.json");
 if (fs.existsSync(rulesPath)) {
   try {
-    const rulesObj = JSON.parse(fs.readFileSync(rulesPath, "utf8"));
+    const rawRules = fs.readFileSync(rulesPath, "utf8");
+    const rulesObj = JSON.parse(rawRules);
     const r = rulesObj.rules || {};
     const requiredNodes = [
       "community_stats", "choice_stats", "live_poll", "live_quiz", "live_quiz_keys",
-      "live_quiz_scores", "leaderboard", "speedruns", "guilds", "duels", "public_rooms",
+      "live_quiz_scores", "leaderboard", "speedruns", "guilds", "guild_contributions", "duels", "duels_chat", "public_rooms",
       "free_table", "historical_wall", "glossary_submissions", "cloud_saves", "relic_trades",
       "bug_reports", "moderation_reports", "presence", "platform_meta", "admin_broadcast"
     ];
     const missingNodes = requiredNodes.filter((n) => !r[n]);
-    check("firebase_rules_v14_10.json defines all 21 required nodes", missingNodes.length === 0, missingNodes.join(", "));
-    check("firebase_rules_v14_10.json restricts live_poll/$other to admin only", !String(r.live_poll?.$other?.[".write"] || "").includes("newData.isNumber()"));
-    check("firebase_rules_v14_10.json allows private duel read for >=16-char invite key", String(r.duels?.$code?.[".read"] || "").includes("$code.length >= 16"));
-    check("firebase_rules_v14_10.json restricts duels/$code/coop to host & blocks spectator votes", String(r.duels?.$code?.coop?.[".write"] || "").includes("hostUid") && String(r.duels?.$code?.coop?.votes?.$uid?.[".write"] || "").includes("spectator") && String(r.duels?.$code?.coop?.votes?.$uid?.[".write"] || "").includes("spectators"));
-    check("firebase_rules_v14_10.json prevents spectator self-elevation & requires existing group_room", String(r.duels?.$code?.members?.$uid?.[".write"] || "").includes("type').val() === 'group_room'") && String(r.duels?.$code?.members?.$uid?.[".write"] || "").includes("data.child('spectator').val() !== true || newData.child('spectator').val() === true"));
-    check("firebase_rules_v14_10.json matches numeric guilds with +50 cap", String(r.guilds?.$gid?.[".write"] || "").includes("newData.isNumber()") && String(r.guilds?.$gid?.[".write"] || "").includes("data.val() + 50"));
-    check("firebase_rules_v14_10.json isolates live_poll votes per pollId round", Boolean(r.live_poll?.rounds?.$pollId?.votes?.$uid?.[".write"]));
+    check("firebase_rules_v14_11.json defines all 23 required nodes", missingNodes.length === 0, missingNodes.join(", "));
+    check("firebase_rules_v14_11.json removes hard-coded admin email from public file", !rawRules.includes("@gmail.com") && !rawRules.includes("token.email"));
+    check("firebase_rules_v14_11.json requires auth for live_poll read & restricts pollId to active/round_1", r.live_poll?.[".read"] === "auth != null" && String(r.live_poll?.rounds?.$pollId?.votes?.$uid?.[".write"] || "").includes("active_poll_id"));
+    check("firebase_rules_v14_11.json enforces 128-bit 39-char GRP_GRP hex key & path/code match", String(r.duels?.$code?.[".read"] || "").includes("$code.length === 39") && String(r.duels?.$code?.[".write"] || "").includes("$code === 'GRP_' + newData.child('code').val()"));
+    check("firebase_rules_v14_11.json blocks spectator & departed member votes in coop", String(r.duels?.$code?.coop?.votes?.$uid?.[".write"] || "").includes("spectators") && String(r.duels?.$code?.coop?.votes?.$uid?.[".write"] || "").includes("active"));
+    check("firebase_rules_v14_11.json enforces spectators/$uid & blocks isHost forgery in members/$uid", String(r.duels?.$code?.members?.$uid?.[".write"] || "").includes("spectators") && String(r.duels?.$code?.members?.$uid?.[".write"] || "").includes("isHost"));
+    check("firebase_rules_v14_11.json defines duels_chat with ts index & strict event whitelist", Array.isArray(r.duels_chat?.$code?.[".indexOn"]) && r.duels_chat.$code[".indexOn"].includes("ts") && String(r.duels?.$code?.events?.$evId?.[".validate"] || "").includes("sync_ping"));
   } catch (e) {
-    check("firebase_rules_v14_10.json valid JSON", false, e.message);
+    check("firebase_rules_v14_11.json valid JSON", false, e.message);
   }
 } else {
-  check("File exists: firebase_rules_v14_10.json", false);
+  check("File exists: firebase_rules_v14_11.json", false);
 }
 
 // 3. Check index.html version lock, duplicate IDs, script refs, single live-region, and clean welcome gate
@@ -155,7 +156,7 @@ if (fs.existsSync(htmlPath)) {
   check("File exists: index.html", false);
 }
 
-// 4. v14.10 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
+// 4. v14.11 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
 class FakeResponse {
   constructor(body, init = {}) {
     this.body = body;
@@ -248,7 +249,7 @@ function createSwHarness({ failAddAll = false, failPut = false, initialCaches = 
 const h0 = createSwHarness();
 check(`sw.js uses tightened prefix ${EXPECTED_CACHE_PREFIX}`, h0.swSandbox.CACHE_PREFIX === EXPECTED_CACHE_PREFIX);
 check("sw.js isOwnOldCache deletes old v14.9", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.9`) === true);
-check("sw.js isOwnOldCache keeps current v14.10", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.10`) === false);
+check("sw.js isOwnOldCache keeps current v14.11", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.11`) === false);
 check("sw.js isOwnOldCache NEVER deletes 'thai-history-other-app-v1'", h0.swSandbox.isOwnOldCache("thai-history-other-app-v1") === false);
 check("sw.js scopes fetch lookups via caches.open(CACHE_VERSION)", !h0.swCode.includes("caches.match("));
 check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.clients.claim("));
@@ -315,7 +316,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   const h = createSwHarness({
     initialCaches: {
       [`${EXPECTED_CACHE_PREFIX}v14.9`]: {},
-      [`${EXPECTED_CACHE_PREFIX}v14.10`]: {},
+      [`${EXPECTED_CACHE_PREFIX}v14.11`]: {},
       "thai-history-other-project-v1": {},
       "unrelated-site-v2": {}
     }
@@ -326,7 +327,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   check(
     "sw.js activate removes only own old cache and preserves others",
     !h.store.has(`${EXPECTED_CACHE_PREFIX}v14.9`) &&
-    h.store.has(`${EXPECTED_CACHE_PREFIX}v14.10`) &&
+    h.store.has(`${EXPECTED_CACHE_PREFIX}v14.11`) &&
     h.store.has("thai-history-other-project-v1") &&
     h.store.has("unrelated-site-v2")
   );
@@ -336,7 +337,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
 {
   const docUrl = ORIGIN_BASE + "missions_50min.json";
   const hOfflineMiss = createSwHarness({
-    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.10`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
+    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.11`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
     fetchImpl: async () => { throw new Error("Offline"); }
   });
   let missRespP = null;
@@ -415,12 +416,17 @@ const vRes = api.validateMissionsData({
   missions: [
     { era: "สุโขทัย", title: "ภารกิจ 50 นาทีสมบูรณ์", phases: [{ stage: "นำเข้า", minutes: 10, prompt: "คำถาม" }, { stage: "กิจกรรม", minutes: 40, prompt: "ลงมือทำ" }] },
     { era: "อยุธยา", title: "ภารกิจเวลาไม่ครบ 50", phases: [{ stage: "นำเข้า", minutes: 10, prompt: "คำถาม" }] },
-    { era: "ธนบุรี", title: "ภารกิจช่วงว่าง", phases: [{ stage: "ผิดพลาด", minutes: -1, prompt: "" }] }
+    { era: "ธนบุรี", title: "ภารกิจช่วงผิดชนิดข้อมูล", phases: [
+      { stage: "บูลีน", minutes: true, prompt: "ห้ามผ่าน" },
+      { stage: "สตริง", minutes: "10", prompt: "ห้ามผ่าน" },
+      { stage: "ทศนิยม", minutes: 10.5, prompt: "ห้ามผ่าน" },
+      { stage: "", minutes: 10, prompt: "ไม่มี stage" }
+    ] }
   ]
 });
-check("Detective rejects 0-phase missions & warns on minutes != 50", vRes.validMissions.length === 2 && vRes.warnings.some((w) => w.includes("50 นาที")));
+check("Detective strictly rejects boolean/string/float/missing-stage phases & warns on minutes != 50", vRes.validMissions.length === 2 && vRes.warnings.some((w) => w.includes("50 นาที")) && vRes.warnings.some((w) => w.includes("จำนวนเต็มบวก")));
 
-// 6. game_online.js Unit & Security Checks (v14.10)
+// 6. game_online.js Unit & Security Checks (v14.11)
 const onlineCode = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 check("game_online.js removes Math.max(1, count) presence inflation", !onlineCode.includes("Math.max(1, count)"));
 check("game_online.js removes live_poll/opt_ PUT overwrite race", !onlineCode.includes('fbPut("live_poll/opt_"'));
@@ -448,14 +454,44 @@ vm.runInNewContext(onlineCode, onlineSandbox);
 const onlineApi = onlineSandbox.window.ThaiHistoryOnline;
 const roomCode1 = onlineApi.genGroupRoomCode();
 const roomCode2 = onlineApi.genGroupRoomCode();
-check("game_online.js genGroupRoomCode generates 12-char GRP+9 random invite code", /^GRP[A-Z2-9]{9}$/.test(roomCode1) && roomCode1 !== roomCode2, roomCode1);
+check("game_online.js genGroupRoomCode generates 35-char 128-bit GRP+32 hex invite code", /^GRP[0-9A-F]{32}$/.test(roomCode1) && roomCode1.length === 35 && roomCode1 !== roomCode2, roomCode1);
 check("game_online.js safeCsvCell neutralizes spreadsheet formula injection", onlineApi.safeCsvCell("=CMD|' /C calc'!A0").startsWith(`"'=`));
 
-// 7. Header cleanliness & soundscape/ui-shell checks
-check("game_engine.js header comment updated to v14.10", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
-check("game_online.js header comment updated to v14.10", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
-check("game_soundscapes.js tracks chime osc/gain in activeNodes", fs.readFileSync(path.join(ROOT, "game_soundscapes.js"), "utf8").includes("activeNodes.push(osc, gain)"));
-check("game_ui_shell.js logs SW registration errors via console.warn", fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8").includes("console.warn"));
+// v14.11 Live Poll merge + deduplication unit test
+const mergedPollR1 = onlineApi.mergeLivePollVotes({
+  votes: { u1: { choice: 0, ts: 1 }, u2: { choice: 1, ts: 2 } },
+  rounds: { round_1: { votes: { u2: { choice: 2, ts: 3 }, u3: { choice: 1, ts: 4 } } }, round_2: { votes: { u4: { choice: 0, ts: 5 } } } }
+}, "round_1");
+const mergedPollR2 = onlineApi.mergeLivePollVotes({
+  votes: { u1: { choice: 0, ts: 1 } },
+  rounds: { round_2: { votes: { u4: { choice: 0, ts: 5 } } } }
+}, "round_2");
+check("Live Poll round_1 merges legacy+round votes without loss or double count", Object.keys(mergedPollR1).length === 3 && mergedPollR1.u1.choice === 0 && mergedPollR1.u2.choice === 2 && mergedPollR1.u3.choice === 1);
+check("Live Poll round_2 isolates from legacy votes", Object.keys(mergedPollR2).length === 1 && mergedPollR2.u4.choice === 0 && !mergedPollR2.u1);
 
-console.log(failed === 0 ? "\nALL v14.10 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
+// v14.11 Event whitelist & anti-spoofing unit test
+const evGood = onlineApi.buildValidatedRoomEvent({ type: "sync_ping", note: "ready", uid: "FAKE", sender: "FAKE_HOST", ts: 1 }, "REAL_UID", "RealName");
+const evBad = onlineApi.buildValidatedRoomEvent({ type: "evil_cmd", note: "hack" }, "REAL_UID", "RealName");
+check("Games4All Event enforces whitelist & overrides spoofed uid/sender/ts", evGood.ok === true && evGood.event.uid === "REAL_UID" && evGood.event.sender === "RealName" && evGood.event.ts > 1000 && evBad.ok === false);
+
+// v14.11 Spectator & Host-by-UID unit test
+const testRoom = { hostUid: "uid_host", spectators: { uid_spec: true }, members: { uid_fake: { uid: "uid_fake", isHost: true, spectator: false } } };
+check("Host badge trusts room.hostUid only & spectator checks spectators/$uid", onlineApi.isRoomHostByUid(testRoom, "uid_host") === true && onlineApi.isRoomHostByUid(testRoom, "uid_fake") === false && onlineApi.isMemberSpectator(testRoom, "uid_spec") === true);
+
+// v14.11 Central Announcement Dispatcher check (no duplicate th-ui-shell-live)
+const uiShellCode = fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8");
+check("game_ui_shell.js provides 4-channel ThaiHistoryAnnouncer without th-ui-shell-live", uiShellCode.includes("window.ThaiHistoryAnnouncer") && !uiShellCode.includes("th-ui-shell-live"));
+check("game_online.js uses ETag/If-Match & duels_chat limitToLast(50)", onlineCode.includes("X-Firebase-ETag") && onlineCode.includes("If-Match") && onlineCode.includes("duels_chat/") && onlineCode.includes("limitToLast=50"));
+
+// 7. Header cleanliness & soundscape/ui-shell checks
+check("game_engine.js header comment updated to v14.11", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
+check("game_online.js header comment updated to v14.11", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
+check("game_soundscapes.js tracks chime osc/gain in activeNodes", fs.readFileSync(path.join(ROOT, "game_soundscapes.js"), "utf8").includes("activeNodes.push(osc, gain)"));
+check("game_ui_shell.js logs SW registration errors via console.warn", uiShellCode.includes("console.warn"));
+
+console.log("\n=== TEST TIER STATUS ===");
+console.log("- Static Checks + Node VM Unit Tests: " + (failed === 0 ? "PASS" : "FAIL (" + failed + ")"));
+console.log("- Firebase Rules Emulator Tests: run `npm run test:rules` (separate tier)");
+console.log("- Browser Integration & Real-Device Accessibility Tests: NOT RUN in Node");
+console.log(failed === 0 ? "\nALL v14.11 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

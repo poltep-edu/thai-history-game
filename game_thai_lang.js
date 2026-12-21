@@ -29,11 +29,14 @@
 
   function getEl(id) { return document.getElementById(id); }
 
-  function announceSR(msg) {
-    var live = getEl("sr-live") || getEl("v8-boot-status");
-    if (live) {
-      live.textContent = "";
-      setTimeout(function () { live.textContent = msg; }, 40);
+  function announceSR(msg, priority) {
+    if (!msg) return;
+    if (typeof window !== "undefined" && window.ThaiHistoryAnnouncer && typeof window.ThaiHistoryAnnouncer.announce === "function") {
+      window.ThaiHistoryAnnouncer.announce(String(msg), priority || "polite");
+      return;
+    }
+    if (typeof window !== "undefined" && typeof window.announce === "function") {
+      try { window.announce(String(msg), priority || "polite"); return; } catch (_) {}
     }
   }
 

@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.10 Historical Detective & 50-Min Missions)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.11 Historical Detective & 50-Min Missions)
  * Fixes double-scoring by tracking solvedIds per case in localStorage.
  * Uses a single screen-reader announcement channel (ThaiHistoryUIShell.announceOnce)
  * so #detective-feedback does not duplicate live-region announcements.
@@ -283,14 +283,17 @@
       }
       var validPhases = [];
       (Array.isArray(m.phases) ? m.phases : []).forEach(function (ph, pIdx) {
-        var mins = Number(ph && ph.minutes);
-        if (!ph || typeof ph.prompt !== "string" || !ph.prompt.trim() || !isFinite(mins) || mins <= 0) {
-          warnings.push("ภารกิจ " + m.title + " ช่วงที่ " + (pIdx + 1) + " ข้อมูลไม่ครบหรือเวลาไม่ถูกต้อง");
+        var rawMins = ph ? ph.minutes : null;
+        var validMins = (typeof rawMins === "number" && Number.isInteger(rawMins) && rawMins > 0);
+        var validStage = (ph && typeof ph.stage === "string" && ph.stage.trim().length > 0);
+        var validPrompt = (ph && typeof ph.prompt === "string" && ph.prompt.trim().length > 0);
+        if (!ph || !validMins || !validStage || !validPrompt) {
+          warnings.push("ภารกิจ " + m.title + " ช่วงที่ " + (pIdx + 1) + " ข้อมูลไม่ครบหรือเวลาไม่ใช่จำนวนเต็มบวก");
           return;
         }
         validPhases.push({
-          stage: typeof ph.stage === "string" && ph.stage.trim() ? ph.stage.trim() : "ช่วงที่ " + (pIdx + 1),
-          minutes: mins,
+          stage: ph.stage.trim(),
+          minutes: rawMins,
           prompt: ph.prompt.trim()
         });
       });
@@ -413,7 +416,7 @@
   }
 
   window.ThaiHistoryDetective = {
-    version: "14.10",
+    version: "14.11",
     cases: CASES,
     getScore: loadScore,
     getSolvedIds: loadSolvedIds,

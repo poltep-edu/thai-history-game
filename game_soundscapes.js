@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.10 Era Soundscapes Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.11 Era Soundscapes Engine)
  * Lightweight procedural Web Audio ambient soundscapes per historical era.
  * Tracks all oscillator & gain nodes (including chimes) so Mute/Switch stops everything immediately.
  * Uses a single announcement channel via ThaiHistoryUIShell.announceOnce to prevent double reads.
@@ -246,7 +246,7 @@
   }
 
   window.ThaiHistorySoundscapes = {
-    version: "14.10",
+    version: "14.11",
     eras: ERAS,
     playEra: playEra,
     stopAll: stopAll,

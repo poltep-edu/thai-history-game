@@ -1,52 +1,75 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.10 UI & Accessibility Shell)
- * Centralizes focus management, single-channel polite screen-reader announcements,
- * and safe Service Worker registration with quiet diagnostic logging.
+/* THAI HISTORY – LIFE THROUGH TIME (v14.11 UI & Accessibility Shell)
+ * Provides the Central Announcement Dispatcher API (polite, assertive, result, modal),
+ * focus management, and safe Service Worker registration without creating duplicate live regions.
  * Note: No in-page UI currently posts SKIP_WAITING; SW updates activate naturally after older tabs close.
  */
 (function () {
   "use strict";
 
-  var lastMsg = "";
-  var lastMsgAt = 0;
+  var lastMsgByChannel = { polite: "", assertive: "", result: "", modal: "" };
+  var lastTimeByChannel = { polite: 0, assertive: 0, result: 0, modal: 0 };
+  var fallbackAssertiveToggle = false;
 
-  function ensureLiveRegion() {
-    var el = document.getElementById("th-ui-shell-live");
-    if (!el && document.body) {
-      el = document.createElement("div");
-      el.id = "th-ui-shell-live";
-      el.setAttribute("role", "status");
-      el.setAttribute("aria-live", "polite");
-      el.setAttribute("aria-atomic", "true");
-      el.style.position = "absolute";
-      el.style.width = "1px";
-      el.style.height = "1px";
-      el.style.margin = "-1px";
-      el.style.padding = "0";
-      el.style.overflow = "hidden";
-      el.style.clip = "rect(0 0 0 0)";
-      el.style.whiteSpace = "nowrap";
-      el.style.border = "0";
-      document.body.appendChild(el);
+  function resolveChannelElement(channel) {
+    var dlgEl = document.getElementById("th-accessible-dialog");
+    var modalOpen = !!(dlgEl && !dlgEl.classList.contains("hidden") && !dlgEl.hidden);
+    if (channel === "modal" || (modalOpen && document.getElementById("th-dialog-live"))) {
+      return document.getElementById("th-dialog-live") || document.getElementById("sr-live-assertive") || document.getElementById("sr-live");
     }
-    return el;
+    if (channel === "result") {
+      return document.getElementById("sr-live-result") || document.getElementById("sr-live-assertive") || document.getElementById("sr-live");
+    }
+    if (channel === "assertive") {
+      fallbackAssertiveToggle = !fallbackAssertiveToggle;
+      var a = document.getElementById("sr-live-assertive");
+      var b = document.getElementById("sr-live-assertive-b");
+      if (a && b) {
+        var active = fallbackAssertiveToggle ? a : b;
+        var other = fallbackAssertiveToggle ? b : a;
+        other.textContent = "";
+        return active;
+      }
+      return a || document.getElementById("sr-live");
+    }
+    return document.getElementById("sr-live");
   }
 
-  function announceOnce(message, minGapMs) {
+  function dispatchAnnouncement(message, priority, minGapMs) {
     var msg = String(message || "").trim();
     if (!msg) return false;
+    var channel = (priority === "assertive" || priority === "result" || priority === "modal") ? priority : "polite";
     var now = Date.now();
-    var gap = typeof minGapMs === "number" ? minGapMs : 900;
-    if (msg === lastMsg && (now - lastMsgAt) < gap) return false;
-    lastMsg = msg;
-    lastMsgAt = now;
+    var gap = typeof minGapMs === "number" ? minGapMs : (channel === "polite" ? 900 : 120);
+    if (msg === lastMsgByChannel[channel] && (now - lastTimeByChannel[channel]) < gap) {
+      return false;
+    }
+    lastMsgByChannel[channel] = msg;
+    lastTimeByChannel[channel] = now;
 
-    var el = ensureLiveRegion();
+    // Delegate to game_engine's full multi-channel dispatcher (includes speech history & audio ducking)
+    if (typeof window.announce === "function" && !window.__thAnnouncerDispatching) {
+      try {
+        window.__thAnnouncerDispatching = true;
+        window.announce(msg, channel);
+        return true;
+      } catch (_) {
+        // fall through to DOM live region fallback
+      } finally {
+        window.__thAnnouncerDispatching = false;
+      }
+    }
+
+    var el = resolveChannelElement(channel);
     if (!el) return false;
     el.textContent = "";
     setTimeout(function () {
       try { el.textContent = msg; } catch (_) {}
     }, 35);
     return true;
+  }
+
+  function announceOnce(message, minGapMs, priority) {
+    return dispatchAnnouncement(message, priority || "polite", minGapMs);
   }
 
   function focusElement(target, delayMs) {
@@ -85,7 +108,7 @@
       focusElement(focusHeadingId, 40);
     }
     if (announcementText) {
-      setTimeout(function () { announceOnce(announcementText, 1200); }, 180);
+      setTimeout(function () { announceOnce(announcementText, 1200, "polite"); }, 180);
     }
     return true;
   }
@@ -104,8 +127,33 @@
     }
   }
 
+  window.ThaiHistoryAnnouncer = {
+    version: "14.11",
+    channels: ["polite", "assertive", "result", "modal"],
+    announce: function (message, priority, minGapMs) {
+      return dispatchAnnouncement(message, priority || "polite", minGapMs);
+    },
+    announcePolite: function (message, minGapMs) {
+      return dispatchAnnouncement(message, "polite", minGapMs);
+    },
+    announceAssertive: function (message, minGapMs) {
+      return dispatchAnnouncement(message, "assertive", minGapMs);
+    },
+    announceResult: function (message, minGapMs) {
+      return dispatchAnnouncement(message, "result", minGapMs);
+    },
+    announceModal: function (message, minGapMs) {
+      return dispatchAnnouncement(message, "modal", minGapMs);
+    }
+  };
+
+  window.announceSR = function (message, priority) {
+    return dispatchAnnouncement(message, priority || "polite");
+  };
+
   window.ThaiHistoryUIShell = {
-    version: "14.10",
+    version: "14.11",
+    announce: dispatchAnnouncement,
     announceOnce: announceOnce,
     focusElement: focusElement,
     setVisible: setVisible,

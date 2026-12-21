@@ -9,13 +9,12 @@
 
   function announceSR(msg) {
     if (!msg) return;
+    if (typeof window !== "undefined" && window.ThaiHistoryAnnouncer && typeof window.ThaiHistoryAnnouncer.announce === "function") {
+      window.ThaiHistoryAnnouncer.announce(String(msg), "result");
+      return;
+    }
     if (typeof window !== "undefined" && typeof window.announce === "function") {
       try { window.announce(String(msg), "result"); return; } catch (_) {}
-    }
-    var live = getEl("sr-live-result") || getEl("sr-live") || getEl("sr-live-assertive");
-    if (live) {
-      live.textContent = "";
-      setTimeout(function () { live.textContent = String(msg); }, 30);
     }
   }
 
