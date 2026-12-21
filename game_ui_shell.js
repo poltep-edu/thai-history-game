@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.6 UI & Accessibility Shell)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.7 UI & Accessibility Shell)
  * Centralizes focus management, single-channel polite screen-reader announcements,
  * and safe Service Worker registration with quiet diagnostic logging.
  */
@@ -104,7 +104,7 @@
   }
 
   window.ThaiHistoryUIShell = {
-    version: "14.6",
+    version: "14.7",
     announceOnce: announceOnce,
     focusElement: focusElement,
     setVisible: setVisible,

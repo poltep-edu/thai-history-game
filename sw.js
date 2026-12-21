@@ -1,29 +1,33 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.6 Service Worker)
- * Scoped strictly to caches prefixed with "thai-history-" so other sites
- * hosted on the same GitHub Pages origin (poltep-edu.github.io) are never touched.
+/* THAI HISTORY – LIFE THROUGH TIME (v14.7 Service Worker)
+ * Scoped strictly to caches prefixed with "thai-history-life-through-time-"
+ * so other sites hosted on the same GitHub Pages origin (poltep-edu.github.io)
+ * are never touched, even if they also start with "thai-history-".
  * Never caches Firebase RTDB / Auth / external API calls.
+ * Background cache writes are wrapped synchronously in event.waitUntil().
+ * Uses explicit SKIP_WAITING message opt-in instead of abrupt skipWaiting()/clients.claim()
+ * so open tabs do not end up running mixed versions.
  */
 "use strict";
 
-var CACHE_PREFIX = "thai-history-";
-var CACHE_VERSION = CACHE_PREFIX + "v14.6";
+var CACHE_PREFIX = "thai-history-life-through-time-";
+var CACHE_VERSION = CACHE_PREFIX + "v14.7";
 
 var MANDATORY_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./game_audio.js?v=14.6",
-  "./game_data.js?v=14.6",
-  "./game_content_lore.js?v=14.6",
-  "./game_content_world.js?v=14.6",
-  "./game_engine.js?v=14.6",
-  "./game_online.js?v=14.6",
-  "./game_social5.js?v=14.6",
-  "./game_thai_lang.js?v=14.6",
-  "./game_story_npc.js?v=14.6",
-  "./game_ui_shell.js?v=14.6",
-  "./game_soundscapes.js?v=14.6",
-  "./game_detective_sources.js?v=14.6"
+  "./game_audio.js?v=14.7",
+  "./game_data.js?v=14.7",
+  "./game_content_lore.js?v=14.7",
+  "./game_content_world.js?v=14.7",
+  "./game_engine.js?v=14.7",
+  "./game_online.js?v=14.7",
+  "./game_social5.js?v=14.7",
+  "./game_thai_lang.js?v=14.7",
+  "./game_story_npc.js?v=14.7",
+  "./game_ui_shell.js?v=14.7",
+  "./game_soundscapes.js?v=14.7",
+  "./game_detective_sources.js?v=14.7"
 ];
 
 var OPTIONAL_ASSETS = [
@@ -64,8 +68,6 @@ self.addEventListener("install", function (event) {
           })
         );
       });
-    }).then(function () {
-      return self.skipWaiting();
     })
   );
 });
@@ -78,16 +80,28 @@ self.addEventListener("activate", function (event) {
           return caches.delete(k);
         })
       );
-    }).then(function () {
-      return self.clients.claim();
     })
   );
 });
 
+self.addEventListener("message", function (event) {
+  if (event && event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener("fetch", function (event) {
   var req = event.request;
-  if (req.method !== "GET") return;
+  if (!req || req.method !== "GET") return;
   if (shouldBypassCache(req.url)) return;
+
+  var resolveCacheWrite;
+  var cacheWriteDone = new Promise(function (resolve) {
+    resolveCacheWrite = resolve;
+  });
+  if (typeof event.waitUntil === "function") {
+    event.waitUntil(cacheWriteDone);
+  }
 
   var isDocOrJson = req.mode === "navigate" || /\.html(\?|$)/i.test(req.url) || /\.json(\?|$)/i.test(req.url);
   if (isDocOrJson) {
@@ -95,10 +109,15 @@ self.addEventListener("fetch", function (event) {
       fetch(req).then(function (resp) {
         if (resp && resp.status === 200) {
           var clone = resp.clone();
-          caches.open(CACHE_VERSION).then(function (c) { c.put(req, clone); }).catch(function () {});
+          caches.open(CACHE_VERSION).then(function (c) {
+            return c.put(req, clone);
+          }).catch(function () {}).then(resolveCacheWrite);
+        } else {
+          resolveCacheWrite();
         }
         return resp;
       }).catch(function () {
+        resolveCacheWrite();
         return caches.open(CACHE_VERSION).then(function (c) {
           return c.match(req).then(function (hit) {
             return hit || c.match("./index.html");
@@ -113,15 +132,29 @@ self.addEventListener("fetch", function (event) {
   event.respondWith(
     caches.open(CACHE_VERSION).then(function (c) {
       return c.match(req).then(function (cached) {
-        if (cached) return cached;
+        if (cached) {
+          resolveCacheWrite();
+          return cached;
+        }
         return fetch(req).then(function (resp) {
           if (resp && resp.status === 200) {
             var clone = resp.clone();
-            c.put(req, clone).catch(function () {});
+            c.put(req, clone).catch(function () {}).then(resolveCacheWrite);
+          } else {
+            resolveCacheWrite();
           }
           return resp;
+        }, function (err) {
+          resolveCacheWrite();
+          throw err;
         });
+      }, function (err) {
+        resolveCacheWrite();
+        throw err;
       });
+    }, function (err) {
+      resolveCacheWrite();
+      throw err;
     })
   );
 });

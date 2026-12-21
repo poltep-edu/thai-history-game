@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.6 Historical Detective & 50-Min Missions)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.7 Historical Detective & 50-Min Missions)
  * Fixes double-scoring by tracking solvedIds per case in localStorage.
  * Uses a single screen-reader announcement channel (ThaiHistoryUIShell.announceOnce)
  * so #detective-feedback does not duplicate live-region announcements.
@@ -84,7 +84,12 @@
     try { return Number(localStorage.getItem(SCORE_KEY)) || 0; } catch (_) { return 0; }
   }
   function saveScore(val) {
-    try { localStorage.setItem(SCORE_KEY, String(val)); } catch (_) {}
+    try {
+      localStorage.setItem(SCORE_KEY, String(val));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   function loadSolvedIds() {
@@ -97,19 +102,32 @@
     }
   }
   function saveSolvedIds(ids) {
-    try { localStorage.setItem(SOLVED_KEY, JSON.stringify(ids)); } catch (_) {}
+    try {
+      localStorage.setItem(SOLVED_KEY, JSON.stringify(ids));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   function awardCaseOnce(caseId) {
     var solved = loadSolvedIds();
+    var currentScore = loadScore();
     if (solved.indexOf(caseId) !== -1) {
-      return { awarded: false, score: loadScore(), solvedCount: solved.length };
+      return { awarded: false, persisted: true, score: currentScore, solvedCount: solved.length };
     }
-    solved.push(caseId);
-    saveSolvedIds(solved);
-    var nextScore = loadScore() + 20;
-    saveScore(nextScore);
-    return { awarded: true, score: nextScore, solvedCount: solved.length };
+    var updated = solved.slice();
+    updated.push(caseId);
+    if (!saveSolvedIds(updated)) {
+      return { awarded: false, persisted: false, score: currentScore, solvedCount: solved.length };
+    }
+    var nextScore = currentScore + 20;
+    if (!saveScore(nextScore)) {
+      // Roll back solved list so state stays consistent if score write fails
+      saveSolvedIds(solved);
+      return { awarded: false, persisted: false, score: currentScore, solvedCount: solved.length };
+    }
+    return { awarded: true, persisted: true, score: nextScore, solvedCount: updated.length };
   }
 
   function announce(msg) {
@@ -185,7 +203,10 @@
         if (ch.correct) {
           var res = awardCaseOnce(item.id);
           meta.textContent = buildMetaText(item);
-          if (res.awarded) {
+          if (res.persisted === false) {
+            feedback.textContent = "วิเคราะห์ถูกต้อง แต่เบราว์เซอร์บันทึกคะแนนลงเครื่องไม่สำเร็จในโหมดนี้: " + ch.explain;
+            announce("วิเคราะห์ถูกต้อง แต่บันทึกคะแนนลงเครื่องไม่สำเร็จในโหมดนี้ครับ");
+          } else if (res.awarded) {
             feedback.textContent = "วิเคราะห์ได้เฉียบคม (+20 แต้ม): " + ch.explain;
             announce("วิเคราะห์ถูกต้อง ได้รับ 20 แต้ม " + ch.explain);
           } else {
@@ -255,9 +276,18 @@
           prompt: ph.prompt.trim()
         });
       });
+      if (validPhases.length === 0) {
+        warnings.push("ข้ามภารกิจ " + m.title.trim() + " เพราะไม่มีช่วงกิจกรรมที่สมบูรณ์");
+        return;
+      }
+      var totalMinutes = validPhases.reduce(function (sum, p) { return sum + p.minutes; }, 0);
+      if (totalMinutes !== 50) {
+        warnings.push("ภารกิจ " + m.title.trim() + " มีเวลารวม " + totalMinutes + " นาที (ไม่เท่ากับ 50 นาที)");
+      }
       validMissions.push({
         era: typeof m.era === "string" && m.era.trim() ? m.era.trim() : "ทั่วไป",
         title: m.title.trim(),
+        totalMinutes: totalMinutes,
         phases: validPhases
       });
     });
@@ -359,7 +389,7 @@
   }
 
   window.ThaiHistoryDetective = {
-    version: "14.6",
+    version: "14.7",
     cases: CASES,
     getScore: loadScore,
     getSolvedIds: loadSolvedIds,
