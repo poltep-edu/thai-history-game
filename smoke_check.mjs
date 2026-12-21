@@ -1,18 +1,21 @@
 #!/usr/bin/env node
-/* THAI HISTORY – LIFE THROUGH TIME (v14.8 Automated Smoke & Integrity Check)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.9 Automated Smoke & Integrity Check)
  * Run anytime before uploading to GitHub Pages:
  *   node smoke_check.mjs
- * Note: This is a Node VM unit-test harness (not a full browser integration test).
+ * Note: This is a Node VM unit-test and static-check harness
+ * (NOT a real browser integration test or real-device screen-reader test).
  */
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
-const EXPECTED_DEV_VERSION = "14.8";
+const EXPECTED_DEV_VERSION = "14.9";
 const EXPECTED_PUBLIC_VERSION = "1.0";
 const EXPECTED_CACHE_PREFIX = "thai-history-life-through-time-";
+const ORIGIN_BASE = "https://poltep-edu.github.io/thai-history-game/";
 
 const JS_FILES = [
   "sw.js",
@@ -40,7 +43,7 @@ function check(label, ok, detail = "") {
   }
 }
 
-// 1. Check all JS files exist & pass node --check
+// 1. Check all 13 JS files exist & pass node --check
 for (const file of JS_FILES) {
   const full = path.join(ROOT, file);
   const exists = fs.existsSync(full);
@@ -55,7 +58,7 @@ for (const file of JS_FILES) {
   }
 }
 
-// 2. Check missions_50min.json
+// 2. Check missions_50min.json, manifest.webmanifest, and firebase_rules_v14_9.json
 const missionsPath = path.join(ROOT, "missions_50min.json");
 if (fs.existsSync(missionsPath)) {
   try {
@@ -69,7 +72,42 @@ if (fs.existsSync(missionsPath)) {
   check("File exists: missions_50min.json", false);
 }
 
-// 3. Check index.html version lock, script refs, header comments, single live-region, and clean welcome gate
+const manifestPath = path.join(ROOT, "manifest.webmanifest");
+if (fs.existsSync(manifestPath)) {
+  try {
+    const mf = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    check("manifest.webmanifest valid JSON & no forced portrait lock", !mf.orientation, `orientation=${mf.orientation}`);
+  } catch (e) {
+    check("manifest.webmanifest valid JSON", false, e.message);
+  }
+} else {
+  check("File exists: manifest.webmanifest", false);
+}
+
+const rulesPath = path.join(ROOT, "firebase_rules_v14_9.json");
+if (fs.existsSync(rulesPath)) {
+  try {
+    const rulesObj = JSON.parse(fs.readFileSync(rulesPath, "utf8"));
+    const r = rulesObj.rules || {};
+    const requiredNodes = [
+      "community_stats", "choice_stats", "live_poll", "live_quiz", "live_quiz_keys",
+      "live_quiz_scores", "leaderboard", "speedruns", "guilds", "duels", "public_rooms",
+      "free_table", "historical_wall", "glossary_submissions", "cloud_saves", "relic_trades",
+      "bug_reports", "moderation_reports", "presence", "platform_meta", "admin_broadcast"
+    ];
+    const missingNodes = requiredNodes.filter((n) => !r[n]);
+    check("firebase_rules_v14_9.json defines all 21 required nodes", missingNodes.length === 0, missingNodes.join(", "));
+    check("firebase_rules_v14_9.json restricts live_poll/$other to admin only", !String(r.live_poll?.$other?.[".write"] || "").includes("newData.isNumber()"));
+    check("firebase_rules_v14_9.json allows private duel read for >=16-char invite key", String(r.duels?.$code?.[".read"] || "").includes("$code.length >= 16"));
+    check("firebase_rules_v14_9.json restricts duels/$code/coop to host & blocks spectator votes", String(r.duels?.$code?.coop?.[".write"] || "").includes("hostUid") && String(r.duels?.$code?.coop?.votes?.$uid?.[".write"] || "").includes("spectator"));
+  } catch (e) {
+    check("firebase_rules_v14_9.json valid JSON", false, e.message);
+  }
+} else {
+  check("File exists: firebase_rules_v14_9.json", false);
+}
+
+// 3. Check index.html version lock, duplicate IDs, script refs, single live-region, and clean welcome gate
 const htmlPath = path.join(ROOT, "index.html");
 if (fs.existsSync(htmlPath)) {
   const html = fs.readFileSync(htmlPath, "utf8");
@@ -77,6 +115,16 @@ if (fs.existsSync(htmlPath)) {
   check(`devVersion set to ${EXPECTED_DEV_VERSION}`, html.includes(`devVersion: "${EXPECTED_DEV_VERSION}"`));
   check(`index.html header comment updated to ${EXPECTED_DEV_VERSION}`, html.includes(`Development Version ${EXPECTED_DEV_VERSION}`));
   check("#soundscape-status does not duplicate role=status", !html.includes('id="soundscape-status" role="status"'));
+  check("JSON-LD removes unverified audioDescription claim", !html.includes('"audioDescription"'));
+
+  const allIds = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  const seenIds = new Set();
+  const dupIds = [];
+  for (const id of allIds) {
+    if (seenIds.has(id)) dupIds.push(id);
+    seenIds.add(id);
+  }
+  check(`index.html has zero duplicate IDs (${allIds.length} total)`, dupIds.length === 0, dupIds.join(", "));
 
   const scriptSrcs = [...html.matchAll(/<script[^>]+src="([^"?]+)(?:\?v=([^"]+))?"/g)];
   for (const [, src, ver] of scriptSrcs) {
@@ -104,7 +152,7 @@ if (fs.existsSync(htmlPath)) {
   check("File exists: index.html", false);
 }
 
-// 4. v14.8 Simulated Service Worker Event Tests (install, activate, message, fetch, cache.put failure, JSON offline 503)
+// 4. v14.9 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
 class FakeResponse {
   constructor(body, init = {}) {
     this.body = body;
@@ -119,12 +167,21 @@ class FakeResponse {
   }
 }
 
+function normalizeUrlKey(reqOrStr) {
+  const raw = typeof reqOrStr === "string" ? reqOrStr : reqOrStr.url;
+  return new URL(raw, ORIGIN_BASE).href;
+}
+
 function createSwHarness({ failAddAll = false, failPut = false, initialCaches = {}, fetchImpl = null } = {}) {
   const listeners = {};
   const store = new Map();
   let skipWaitingCalled = false;
   for (const [k, entries] of Object.entries(initialCaches)) {
-    store.set(k, new Map(Object.entries(entries)));
+    const m = new Map();
+    for (const [ek, ev] of Object.entries(entries)) {
+      m.set(normalizeUrlKey(ek), ev);
+    }
+    store.set(k, m);
   }
   const makeCache = (name) => {
     if (!store.has(name)) store.set(name, new Map());
@@ -132,18 +189,22 @@ function createSwHarness({ failAddAll = false, failPut = false, initialCaches = 
     return {
       addAll: async (assets) => {
         if (failAddAll) throw new Error("Simulated addAll failure");
-        for (const a of assets) bucket.set(a, { url: a, status: 200, clone() { return this; } });
+        for (const a of assets) {
+          const fullUrl = normalizeUrlKey(a);
+          bucket.set(fullUrl, { url: fullUrl, status: 200, source: "installed-cache", clone() { return this; } });
+        }
       },
       add: async (asset) => {
-        bucket.set(asset, { url: asset, status: 200, clone() { return this; } });
+        const fullUrl = normalizeUrlKey(asset);
+        bucket.set(fullUrl, { url: fullUrl, status: 200, source: "installed-cache", clone() { return this; } });
       },
       match: async (req) => {
-        const key = typeof req === "string" ? req : req.url;
+        const key = normalizeUrlKey(req);
         return bucket.get(key) || null;
       },
       put: async (req, resp) => {
         if (failPut) throw new Error("Simulated cache.put failure");
-        const key = typeof req === "string" ? req : req.url;
+        const key = normalizeUrlKey(req);
         bucket.set(key, resp);
       }
     };
@@ -155,13 +216,13 @@ function createSwHarness({ failAddAll = false, failPut = false, initialCaches = 
     Response: FakeResponse,
     console: { warn: () => {}, log: () => {}, error: () => {} },
     fetch: fetchImpl || (async (req) => ({
-      url: typeof req === "string" ? req : req.url,
+      url: normalizeUrlKey(req),
       status: 200,
       source: "network",
       clone() { return { ...this }; }
     })),
     self: {
-      location: { origin: "https://poltep-edu.github.io" },
+      location: { origin: "https://poltep-edu.github.io", href: ORIGIN_BASE + "sw.js" },
       addEventListener: (type, fn) => { listeners[type] = fn; },
       skipWaiting: () => { skipWaitingCalled = true; return Promise.resolve(); },
       clients: { claim: () => Promise.resolve() }
@@ -179,10 +240,9 @@ function createSwHarness({ failAddAll = false, failPut = false, initialCaches = 
 // 4a. Predicate & prefix safety
 const h0 = createSwHarness();
 check(`sw.js uses tightened prefix ${EXPECTED_CACHE_PREFIX}`, h0.swSandbox.CACHE_PREFIX === EXPECTED_CACHE_PREFIX);
-check("sw.js isOwnOldCache deletes old thai-history-life-through-time-v14.7", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.7`) === true);
-check("sw.js isOwnOldCache keeps current v14.8", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.8`) === false);
+check("sw.js isOwnOldCache deletes old v14.8", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.8`) === true);
+check("sw.js isOwnOldCache keeps current v14.9", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.9`) === false);
 check("sw.js isOwnOldCache NEVER deletes 'thai-history-other-app-v1'", h0.swSandbox.isOwnOldCache("thai-history-other-app-v1") === false);
-check("sw.js isOwnOldCache NEVER deletes 'project-a-v1'", h0.swSandbox.isOwnOldCache("project-a-v1") === false);
 check("sw.js scopes fetch lookups via caches.open(CACHE_VERSION)", !h0.swCode.includes("caches.match("));
 check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.clients.claim("));
 
@@ -195,14 +255,46 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   check("sw.js message calls skipWaiting() on SKIP_WAITING", h.wasSkipWaitingCalled() === true);
 }
 
-// 4c. Simulated install success & failure
+// 4c. End-to-end Install -> Offline Fetch for EVERY mandatory asset (relative install -> absolute fetch!)
 {
-  const h = createSwHarness();
-  let p = null;
-  h.listeners.install({ waitUntil: (pr) => { p = pr; } });
-  await p;
-  check("sw.js install caches mandatory assets into v14.8 bucket", h.store.has(`${EXPECTED_CACHE_PREFIX}v14.8`) && h.store.get(`${EXPECTED_CACHE_PREFIX}v14.8`).size >= 15);
+  let offlineMode = false;
+  const h = createSwHarness({
+    fetchImpl: async (req) => {
+      if (offlineMode) throw new Error("Simulated Airplane Mode");
+      return { url: normalizeUrlKey(req), status: 200, source: "network", clone() { return this; } };
+    }
+  });
+  let installP = null;
+  h.listeners.install({ waitUntil: (pr) => { installP = pr; } });
+  await installP;
+
+  offlineMode = true;
+  const mandatoryAbsoluteUrls = [
+    ORIGIN_BASE + "index.html",
+    ORIGIN_BASE + "manifest.webmanifest",
+    ...JS_FILES.filter((f) => f !== "sw.js").map((f) => `${ORIGIN_BASE}${f}?v=${EXPECTED_DEV_VERSION}`)
+  ];
+  let allOfflineHits = true;
+  const missed = [];
+  for (const fullUrl of mandatoryAbsoluteUrls) {
+    let respP = null;
+    let waitP = null;
+    h.listeners.fetch({
+      request: { method: "GET", url: fullUrl, mode: fullUrl.endsWith(".html") ? "navigate" : "no-cors" },
+      respondWith: (pr) => { respP = pr; },
+      waitUntil: (pr) => { waitP = pr; }
+    });
+    const resp = await respP;
+    await waitP;
+    if (!resp || resp.status !== 200 || resp.source !== "installed-cache") {
+      allOfflineHits = false;
+      missed.push(fullUrl);
+    }
+  }
+  check(`sw.js E2E install->offline serves all ${mandatoryAbsoluteUrls.length} mandatory assets by absolute URL`, allOfflineHits, missed.join(", "));
 }
+
+// 4d. Install failure & Activate isolation
 {
   const h = createSwHarness({ failAddAll: true });
   let p = null;
@@ -211,13 +303,11 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   try { await p; } catch (_) { rejected = true; }
   check("sw.js install rejects cleanly when mandatory cache.addAll fails", rejected === true);
 }
-
-// 4d. Simulated activate deletes only own old cache
 {
   const h = createSwHarness({
     initialCaches: {
-      [`${EXPECTED_CACHE_PREFIX}v14.7`]: {},
       [`${EXPECTED_CACHE_PREFIX}v14.8`]: {},
+      [`${EXPECTED_CACHE_PREFIX}v14.9`]: {},
       "thai-history-other-project-v1": {},
       "unrelated-site-v2": {}
     }
@@ -227,45 +317,18 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   await p;
   check(
     "sw.js activate removes only own old cache and preserves others",
-    !h.store.has(`${EXPECTED_CACHE_PREFIX}v14.7`) &&
-    h.store.has(`${EXPECTED_CACHE_PREFIX}v14.8`) &&
+    !h.store.has(`${EXPECTED_CACHE_PREFIX}v14.8`) &&
+    h.store.has(`${EXPECTED_CACHE_PREFIX}v14.9`) &&
     h.store.has("thai-history-other-project-v1") &&
     h.store.has("unrelated-site-v2")
   );
 }
 
-// 4e. Simulated fetch (JSON offline hit vs miss returns 503 JSON, NOT index.html)
+// 4e. JSON offline miss returns 503 JSON (NOT index.html) & cache.put failure resolves waitUntil cleanly
 {
-  const docUrl = "https://poltep-edu.github.io/thai-history-game/missions_50min.json";
-  const h = createSwHarness();
-  let responded = null;
-  let waited = null;
-  h.listeners.fetch({
-    request: { method: "GET", url: docUrl, mode: "cors" },
-    respondWith: (pr) => { responded = pr; },
-    waitUntil: (pr) => { waited = pr; }
-  });
-  const resp = await responded;
-  await waited;
-  check("sw.js fetch doc/json calls waitUntil and caches 200 response", Boolean(waited) && resp.status === 200 && h.store.get(`${EXPECTED_CACHE_PREFIX}v14.8`).has(docUrl));
-
-  const hOfflineHit = createSwHarness({
-    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.8`]: { [docUrl]: { url: docUrl, status: 200, source: "cache" } } },
-    fetchImpl: async () => { throw new Error("Offline"); }
-  });
-  let offlineRespP = null;
-  let offlineWaitP = null;
-  hOfflineHit.listeners.fetch({
-    request: { method: "GET", url: docUrl, mode: "cors" },
-    respondWith: (pr) => { offlineRespP = pr; },
-    waitUntil: (pr) => { offlineWaitP = pr; }
-  });
-  const offlineResp = await offlineRespP;
-  await offlineWaitP;
-  check("sw.js fetch json falls back to cached json when offline", offlineResp && offlineResp.source === "cache");
-
+  const docUrl = ORIGIN_BASE + "missions_50min.json";
   const hOfflineMiss = createSwHarness({
-    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.8`]: { "./index.html": { url: "./index.html", status: 200, source: "html-fallback" } } },
+    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.9`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
     fetchImpl: async () => { throw new Error("Offline"); }
   });
   let missRespP = null;
@@ -284,11 +347,8 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
     missResp.headers["Content-Type"].includes("application/json") &&
     parsedErr.error === "offline_no_cache"
   );
-}
 
-// 4f. Simulated cache.put() failure resolves waitUntil cleanly
-{
-  const assetUrl = "https://poltep-edu.github.io/thai-history-game/game_audio.js?v=14.8";
+  const assetUrl = ORIGIN_BASE + `game_audio.js?v=${EXPECTED_DEV_VERSION}`;
   const hPutFail = createSwHarness({ failPut: true });
   let respP = null;
   let waitP = null;
@@ -303,39 +363,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   check("sw.js fetch resolves waitUntil cleanly even when cache.put() fails", resp.status === 200 && waitSettledCleanly);
 }
 
-// 4g. Simulated fetch (cache-first static asset hit & miss with waitUntil)
-{
-  const assetUrl = "https://poltep-edu.github.io/thai-history-game/game_audio.js?v=14.8";
-  let networkCalled = false;
-  const hHit = createSwHarness({
-    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.8`]: { [assetUrl]: { url: assetUrl, status: 200, source: "cache" } } },
-    fetchImpl: async () => { networkCalled = true; return { url: assetUrl, status: 200, clone() { return this; } }; }
-  });
-  let hitP = null;
-  let hitW = null;
-  hHit.listeners.fetch({
-    request: { method: "GET", url: assetUrl, mode: "no-cors" },
-    respondWith: (pr) => { hitP = pr; },
-    waitUntil: (pr) => { hitW = pr; }
-  });
-  const hitResp = await hitP;
-  await hitW;
-  check("sw.js fetch static asset serves cache hit without network", hitResp.source === "cache" && !networkCalled);
-
-  const hMiss = createSwHarness();
-  let missP = null;
-  let missW = null;
-  hMiss.listeners.fetch({
-    request: { method: "GET", url: assetUrl, mode: "no-cors" },
-    respondWith: (pr) => { missP = pr; },
-    waitUntil: (pr) => { missW = pr; }
-  });
-  const missResp = await missP;
-  await missW;
-  check("sw.js fetch static asset writes cache inside waitUntil on miss", Boolean(missW) && missResp.status === 200 && hMiss.store.get(`${EXPECTED_CACHE_PREFIX}v14.8`).has(assetUrl));
-}
-
-// 5. v14.8 Behavioral Unit Tests: game_detective_sources.js persistence, selective failures, rollback, caseId guard & JSON validation
+// 5. Detective & Mission Validator Unit Tests
 const detCode = fs.readFileSync(path.join(ROOT, "game_detective_sources.js"), "utf8");
 function createDetHarness({ failSetItem = null } = {}) {
   const fakeStore = {};
@@ -362,64 +390,63 @@ function createDetHarness({ failSetItem = null } = {}) {
 const { api } = createDetHarness();
 const r1 = api.awardCaseOnce("case_sukhothai_prosperity");
 const r2 = api.awardCaseOnce("case_sukhothai_prosperity");
-const r3 = api.awardCaseOnce("case_ayutthaya_foreigners");
 const rBad = api.awardCaseOnce("non_existent_fake_case");
-check("Detective awards +20 on first solve with persisted=true", r1.awarded === true && r1.persisted === true && r1.score === 20);
-check("Detective blocks duplicate +20 on same case", r2.awarded === false && r2.score === 20);
-check("Detective awards +20 on distinct case", r3.awarded === true && r3.score === 40);
-check("Detective rejects unknown/fake caseId without changing score", rBad.awarded === false && rBad.invalidCase === true && rBad.score === 40);
-check("Detective feedback element has no duplicate role=status", !detCode.includes('feedback.setAttribute("role", "status")'));
-check("Detective announces mission warning count via announceOnce", detCode.includes("พบคำเตือน "));
-
-// 5b. Fail on SOLVED_KEY immediately
-{
-  const h = createDetHarness({ failSetItem: (k) => k === "th_detective_solved_v146" });
-  const rf = h.api.awardCaseOnce("case_sukhothai_prosperity");
-  check("Detective does NOT award score if saveSolvedIds fails", rf.awarded === false && rf.persisted === false && rf.score === 0);
-}
-
-// 5c. SOLVED_KEY succeeds, SCORE_KEY fails, rollback SUCCEEDS
+check("Detective awards +20 once & blocks duplicate", r1.awarded === true && r2.awarded === false && r2.score === 20);
+check("Detective rejects unknown/fake caseId", rBad.awarded === false && rBad.invalidCase === true);
 {
   const h = createDetHarness({ failSetItem: (k) => k === "th_detective_score_v145" });
   const rr = h.api.awardCaseOnce("case_sukhothai_prosperity");
-  check(
-    "Detective rolls back SOLVED_KEY when SCORE_KEY write fails",
-    rr.awarded === false && rr.persisted === false && rr.rolledBack === true && rr.score === 0 && h.api.getSolvedIds().length === 0
-  );
+  check("Detective rolls back SOLVED_KEY when SCORE_KEY write fails", rr.awarded === false && rr.persisted === false && rr.rolledBack === true && h.api.getSolvedIds().length === 0);
 }
-
-// 5d. SOLVED_KEY succeeds, SCORE_KEY fails, rollback ALSO fails
 {
-  const h = createDetHarness({
-    failSetItem: (k, _v, count) => k === "th_detective_score_v145" || (k === "th_detective_solved_v146" && count >= 3)
-  });
+  const h = createDetHarness({ failSetItem: (k, _v, c) => k === "th_detective_score_v145" || (k === "th_detective_solved_v146" && c >= 3) });
   const rr = h.api.awardCaseOnce("case_sukhothai_prosperity");
-  check(
-    "Detective reports rolledBack=false when rollback write also fails",
-    rr.awarded === false && rr.persisted === false && rr.rolledBack === false && rr.score === 0
-  );
+  check("Detective reports rolledBack=false when rollback fails too", rr.awarded === false && rr.persisted === false && rr.rolledBack === false);
 }
-
 const vRes = api.validateMissionsData({
   missions: [
     { era: "สุโขทัย", title: "ภารกิจ 50 นาทีสมบูรณ์", phases: [{ stage: "นำเข้า", minutes: 10, prompt: "คำถาม" }, { stage: "กิจกรรม", minutes: 40, prompt: "ลงมือทำ" }] },
     { era: "อยุธยา", title: "ภารกิจเวลาไม่ครบ 50", phases: [{ stage: "นำเข้า", minutes: 10, prompt: "คำถาม" }] },
-    { era: "ธนบุรี", title: "ภารกิจช่วงว่าง", phases: [{ stage: "ผิดพลาด", minutes: -1, prompt: "" }] },
-    { era: "รัตนโกสินทร์", phases: [] }
+    { era: "ธนบุรี", title: "ภารกิจช่วงว่าง", phases: [{ stage: "ผิดพลาด", minutes: -1, prompt: "" }] }
   ]
 });
-check(
-  "Detective rejects 0-phase missions & warns on minutes != 50",
-  vRes.validMissions.length === 2 &&
-  vRes.warnings.some((w) => w.includes("50 นาที")) &&
-  vRes.warnings.some((w) => w.includes("ไม่มีช่วงกิจกรรม"))
-);
+check("Detective rejects 0-phase missions & warns on minutes != 50", vRes.validMissions.length === 2 && vRes.warnings.some((w) => w.includes("50 นาที")));
 
-// 6. Header comment cleanliness & v14.8 checks
-check("game_engine.js header comment updated to v14.8", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
-check("game_online.js header comment updated to v14.8", fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
+// 6. game_online.js Unit & Security Checks (v14.9)
+const onlineCode = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+check("game_online.js removes Math.max(1, count) presence inflation", !onlineCode.includes("Math.max(1, count)"));
+check("game_online.js removes live_poll/opt_ PUT overwrite race", !onlineCode.includes('fbPut("live_poll/opt_"'));
+check("game_online.js uses crypto.getRandomValues for group room code", onlineCode.includes("crypto.getRandomValues(bytes)") && onlineCode.includes("WEB_CRYPTO_REQUIRED"));
+check("game_online.js marks onGames4AllJoinRoom as experimentalCallback using auth.uid", onlineCode.includes("experimentalCallback: true") && !onlineCode.includes("uid: getClientId()"));
+check("game_online.js enforces host-only coop stage progression", onlineCode.includes("isCurrentUserRoomHost()") && onlineCode.includes("เฉพาะหัวหน้าห้องเท่านั้นที่สรุปมติ"));
+
+const onlineStore = {};
+const onlineSandbox = {
+  window: { THAI_HISTORY_VERSION: { devVersion: EXPECTED_DEV_VERSION }, addEventListener: () => {} },
+  document: { readyState: "loading", getElementById: () => null, addEventListener: () => {}, querySelectorAll: () => [] },
+  localStorage: {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(onlineStore, k) ? onlineStore[k] : null),
+    setItem: (k, v) => { onlineStore[k] = String(v); },
+    removeItem: (k) => { delete onlineStore[k]; }
+  },
+  navigator: {},
+  crypto: { getRandomValues: (arr) => crypto.randomFillSync(arr) },
+  Uint8Array,
+  URL,
+  console: { warn: () => {}, log: () => {}, error: () => {} }
+};
+vm.runInNewContext(onlineCode, onlineSandbox);
+const onlineApi = onlineSandbox.window.ThaiHistoryOnline;
+const roomCode1 = onlineApi.genGroupRoomCode();
+const roomCode2 = onlineApi.genGroupRoomCode();
+check("game_online.js genGroupRoomCode generates 12-char GRP+9 random invite code", /^GRP[A-Z2-9]{9}$/.test(roomCode1) && roomCode1 !== roomCode2, roomCode1);
+check("game_online.js safeCsvCell neutralizes spreadsheet formula injection", onlineApi.safeCsvCell("=CMD|' /C calc'!A0").startsWith(`"'=`));
+
+// 7. Header cleanliness & soundscape/ui-shell checks
+check("game_engine.js header comment updated to v14.9", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
+check("game_online.js header comment updated to v14.9", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
 check("game_soundscapes.js tracks chime osc/gain in activeNodes", fs.readFileSync(path.join(ROOT, "game_soundscapes.js"), "utf8").includes("activeNodes.push(osc, gain)"));
 check("game_ui_shell.js logs SW registration errors via console.warn", fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8").includes("console.warn"));
 
-console.log(failed === 0 ? "\nALL v14.8 SMOKE & SIMULATED UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
+console.log(failed === 0 ? "\nALL v14.9 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

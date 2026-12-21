@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.8 Historical Detective & 50-Min Missions)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.9 Historical Detective & 50-Min Missions)
  * Fixes double-scoring by tracking solvedIds per case in localStorage.
  * Uses a single screen-reader announcement channel (ThaiHistoryUIShell.announceOnce)
  * so #detective-feedback does not duplicate live-region announcements.
@@ -413,7 +413,7 @@
   }
 
   window.ThaiHistoryDetective = {
-    version: "14.8",
+    version: "14.9",
     cases: CASES,
     getScore: loadScore,
     getSolvedIds: loadSolvedIds,

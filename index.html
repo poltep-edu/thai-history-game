@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 14.8)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 14.9)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -46,7 +46,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v14.8) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v14.9) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -72,11 +72,10 @@
     "operatingSystem": "Web, iOS, Android, Windows, macOS",
     "isAccessibleForFree": true,
     "accessibilityFeature": [
-      "screenReaderFriendly",
-      "keyboardNavigation",
+      "structuralNavigation",
       "alternativeText",
-      "audioDescription",
-      "highContrastDisplay"
+      "highContrastDisplay",
+      "ARIA"
     ],
     "educationalUse": ["classroom", "self-study", "inclusive-education"],
     "author": {
@@ -805,7 +804,7 @@
           <a id="btn-community-home" href="https://tabgroup.tab.or.th/games4all/" class="btn" aria-label="กลับสู่ชุมชน Games for All ของสมาคมคนตาบอดแห่งประเทศไทย">กลับสู่ชุมชน Games for All</a>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 14.8) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 14.9) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
       <details id="header-menu-drawer" class="category-accordion header-drawer hidden" hidden>
         <summary id="header-menu-summary">เมนูตั้งค่าและระบบเกม</summary>
@@ -1155,8 +1154,8 @@
 
         
       
-        <details id="details-v148-lab" class="category-accordion" style="margin-top:12px;">
-          <summary>6. โหมดใหม่ v14.8: นักสืบประวัติศาสตร์ เสียงบรรยากาศ และภารกิจ 50 นาที</summary>
+        <details id="details-v149-lab" class="category-accordion" style="margin-top:12px;">
+          <summary>6. โหมดใหม่ v14.9: นักสืบประวัติศาสตร์ เสียงบรรยากาศ และภารกิจ 50 นาที</summary>
           <div class="accordion-body">
             <div class="scene-box" style="margin-bottom:12px;" role="region" aria-label="โหมดนักสืบประวัติศาสตร์">
               <h3 style="margin-top:0;">นักสืบประวัติศาสตร์ (จับผิดและชั่งน้ำหนักหลักฐานชั้นต้น)</h3>
@@ -1306,8 +1305,9 @@
             </select>
           </div>
           <div class="form-row">
-            <label for="input-group-room-pass">รหัสผ่านเข้าห้อง (ไม่บังคับ ใส่เฉพาะเมื่ออยากล็อกเพิ่ม):</label>
-            <input id="input-group-room-pass" type="text" maxlength="12" placeholder="เว้นว่างได้ หรือตั้งเช่น 1234" />
+            <label for="input-group-room-pass">หมายเหตุความปลอดภัยห้องส่วนตัว (รหัสเชิญ 12 ตัวอักษร):</label>
+            <input id="input-group-room-pass" type="text" maxlength="12" disabled aria-describedby="group-room-pass-note" placeholder="ปิดชั่วคราวบนแผนฟรี (ใช้รหัสเชิญสุ่ม 12 ตัวอักษรแทน)" />
+            <p id="group-room-pass-note" class="muted" style="margin:4px 0 0 0;">ห้องส่วนตัวใช้รหัสเชิญสุ่ม 12 ตัวอักษรจาก Web Crypto ใครก็ตามที่มีรหัสเชิญนี้สามารถเข้าห้องได้ (ไม่มีการตรวจสอบรหัสผ่านฝั่งเซิร์ฟเวอร์บนแผน Spark ฟรี)</p>
           </div>
           <div class="btn-group">
             <button id="btn-group-room-create" type="button" class="btn btn-primary">สร้างห้องกลุ่มใหม่ (รับรหัสห้อง)</button>
@@ -1315,12 +1315,12 @@
 
           <h3 style="margin-top:16px;">เข้าร่วมห้องเพื่อนด้วยรหัสห้อง</h3>
           <div class="form-row">
-            <label for="input-group-room-join-code">กรอกรหัสห้อง 6 ตัวอักษร:</label>
-            <input id="input-group-room-join-code" type="text" maxlength="12" placeholder="เช่น GRP482" />
+            <label for="input-group-room-join-code">กรอกรหัสเชิญห้อง (12 ตัวอักษร หรือรหัสเดิม 6 ตัวอักษร):</label>
+            <input id="input-group-room-join-code" type="text" maxlength="16" placeholder="เช่น GRP7K9M2X4P8" />
           </div>
           <div class="form-row">
-            <label for="input-group-room-join-pass">รหัสผ่านห้อง (กรอกเฉพาะกรณีห้องตั้งรหัสผ่านไว้):</label>
-            <input id="input-group-room-join-pass" type="text" maxlength="12" placeholder="เว้นว่างถ้าห้องไม่มีรหัสผ่าน" />
+            <label for="input-group-room-join-pass">รหัสผ่านห้องรุ่นเดิม (เว้นว่างได้สำหรับห้องรุ่น 14.9 ที่ใช้รหัสเชิญ 12 ตัวอักษร):</label>
+            <input id="input-group-room-join-pass" type="text" maxlength="12" placeholder="เว้นว่างสำหรับห้องรุ่นใหม่" />
           </div>
           <div class="btn-group">
             <button id="btn-group-room-join" type="button" class="btn btn-primary">เข้าร่วมห้องด้วยรหัส</button>
@@ -2370,7 +2370,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading" hidden>
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v14.8)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v14.9)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -3296,18 +3296,18 @@
   <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="sr-live-result" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "14.8", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 14.8)" };</script>
-  <script defer src="game_audio.js?v=14.8"></script>
-  <script defer src="game_data.js?v=14.8"></script>
-  <script defer src="game_content_lore.js?v=14.8"></script>
-  <script defer src="game_content_world.js?v=14.8"></script>
-  <script defer src="game_engine.js?v=14.8"></script>
-  <script defer src="game_online.js?v=14.8"></script>
-  <script defer src="game_social5.js?v=14.8"></script>
-  <script defer src="game_thai_lang.js?v=14.8"></script>
-  <script defer src="game_story_npc.js?v=14.8"></script>
-  <script defer src="game_ui_shell.js?v=14.8"></script>
-  <script defer src="game_soundscapes.js?v=14.8"></script>
-  <script defer src="game_detective_sources.js?v=14.8"></script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "14.9", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 14.9)" };</script>
+  <script defer src="game_audio.js?v=14.9"></script>
+  <script defer src="game_data.js?v=14.9"></script>
+  <script defer src="game_content_lore.js?v=14.9"></script>
+  <script defer src="game_content_world.js?v=14.9"></script>
+  <script defer src="game_engine.js?v=14.9"></script>
+  <script defer src="game_online.js?v=14.9"></script>
+  <script defer src="game_social5.js?v=14.9"></script>
+  <script defer src="game_thai_lang.js?v=14.9"></script>
+  <script defer src="game_story_npc.js?v=14.9"></script>
+  <script defer src="game_ui_shell.js?v=14.9"></script>
+  <script defer src="game_soundscapes.js?v=14.9"></script>
+  <script defer src="game_detective_sources.js?v=14.9"></script>
 </body>
 </html>

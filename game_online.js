@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.8 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.9 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.8";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.9";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -302,6 +302,11 @@
     }
   };
 
+  function getCurrentAuthUid() {
+    var s = loadAnonSession();
+    return (s && s.localId) ? String(s.localId) : "";
+  }
+
   function resolveAuthToken(explicitToken) {
     if (explicitToken) return Promise.resolve(explicitToken);
     if (adminAuthToken) return Promise.resolve(adminAuthToken);
@@ -464,9 +469,9 @@
           if (data[k] && now - (data[k].ts || 0) < 300000) count++;
         });
       }
-      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: " + Math.max(1, count) + " คน";
+      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: " + count + " คน (อัปเดตใน 5 นาทีล่าสุด)";
     }).catch(function () {
-      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: โหมดออฟไลน์";
+      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: ไม่สามารถตรวจสอบได้ (โหมดออฟไลน์)";
     });
 
     // Community Stats & Co-op Milestone
@@ -477,7 +482,7 @@
       var goal = 10000;
       var pct = Math.min(100, Math.round((coopPoints / goal) * 100));
       if (statsEl) {
-        statsEl.textContent = "สถิติรวมทั้งเซิร์ฟเวอร์: เล่นไปแล้ว " + totalPlays + " รอบ | ยุคยอดนิยม: " + (st.topEra || "สมัยอยุธยา") + " | ประเทศยอดฮิต: " + (st.topCountry || "ประเทศไทย");
+        statsEl.textContent = "สถิติการมีส่วนร่วมชุมชน (ส่งจากผู้เล่น ไม่ใช่คะแนนสอบรับรอง): เล่นไปแล้ว " + totalPlays + " รอบ | ยุคยอดนิยม: " + (st.topEra || "สมัยอยุธยา") + " | ประเทศยอดฮิต: " + (st.topCountry || "ประเทศไทย");
       }
       if (coopEl) {
         coopEl.textContent = "ภารกิจร่วมมือทั้งเซิร์ฟเวอร์ (Global Co-op): " + coopPoints + " / " + goal + " คะแนน (" + pct + "%) — ครบ 100% ปลดล็อกฉายามหาปราชญ์ร่วมกัน!";
@@ -765,13 +770,18 @@
         votes: [0, 0, 0]
       };
       var optsList = Array.isArray(poll.opts) ? poll.opts : ["การศึกษาและโรงเรียน", "การเลิกทาสและกฎหมาย", "รถไฟและโทรเลข"];
-      var counts = optsList.map(function (_, idx) {
-        if (typeof poll["opt_" + idx] === "number") return Number(poll["opt_" + idx]);
-        if (Array.isArray(poll.votes)) return Number(poll.votes[idx] || 0);
-        return 0;
+      var votesMap = (poll.votes && typeof poll.votes === "object" && !Array.isArray(poll.votes)) ? poll.votes : {};
+      var counts = optsList.map(function () { return 0; });
+      Object.keys(votesMap).forEach(function (vk) {
+        var entry = votesMap[vk];
+        if (entry && typeof entry.choice === "number" && entry.choice >= 0 && entry.choice < counts.length) {
+          counts[entry.choice] += 1;
+        }
       });
+      var myUid = getCurrentAuthUid();
+      var alreadyVoted = Boolean(myUid && votesMap[myUid]);
       var total = counts.reduce(function (a, b) { return a + b; }, 0);
-      var html = "<p><strong>ประเด็นโหวตสด:</strong> " + escapeHtml(poll.question || "ประเด็นประวัติศาสตร์ไทย") + " (โหวตรวม " + total + " เสียง)</p>";
+      var html = "<p><strong>ประเด็นโหวตสด:</strong> " + escapeHtml(poll.question || "ประเด็นประวัติศาสตร์ไทย") + " (โหวตรวม " + total + " เสียง | นับจากสิทธิ์ 1 บัญชีต่อ 1 รอบ — เป็นผลมีส่วนร่วมชุมชน ไม่ใช่คะแนนสอบรับรอง)</p>";
       html += '<div id="live-poll-btns" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>';
       box.innerHTML = html;
       var btns = getEl("live-poll-btns");
@@ -781,20 +791,19 @@
         var b = document.createElement("button");
         b.type = "button";
         b.className = "btn btn-block";
-        b.textContent = (idx + 1) + ". " + label + " (" + pct + "% / " + cnt + " เสียง)";
+        var isMyChoice = alreadyVoted && votesMap[myUid].choice === idx;
+        b.textContent = (idx + 1) + ". " + label + " (" + pct + "% / " + cnt + " เสียง)" + (isMyChoice ? " [คุณโหวตข้อนี้แล้ว]" : "");
+        if (alreadyVoted) b.disabled = true;
         b.addEventListener("click", function () {
           ensureAnonAuth().then(function (sess) {
-            var uid = (sess && sess.localId) ? sess.localId : getClientId();
-            var nextCnt = Math.min(10000000, cnt + 1);
-            return Promise.all([
-              fbPut("live_poll/votes/" + uid, { choice: idx, ts: Date.now() }),
-              fbPut("live_poll/opt_" + idx, nextCnt)
-            ]);
+            var uid = (sess && sess.localId) ? sess.localId : "";
+            if (!uid) throw new Error("AUTH_REQUIRED");
+            return fbPut("live_poll/votes/" + uid, { choice: idx, ts: Date.now() });
           }).then(function () {
-            announceSR("โหวต " + label + " เรียบร้อยแล้ว");
+            announceSR("บันทึกเสียงโหวต " + label + " เรียบร้อยแล้ว (1 สิทธิ์ต่อ 1 รอบ)");
             loadLivePoll();
           }).catch(function () {
-            announceSR("โหวตไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อออนไลน์ครับ");
+            announceSR("โหวตไม่สำเร็จ อาจเคยใช้สิทธิ์ในรอบนี้แล้วหรือยังไม่ได้เชื่อมต่อออนไลน์ครับ");
           });
         });
         btns.appendChild(b);
@@ -1305,7 +1314,7 @@
         outArea.value = csvText;
         outArea.classList.remove("hidden");
       }
-      if (st) st.textContent = "ดึงคะแนนเฉพาะห้อง " + targetRoom + " สำเร็จ (" + rows.length + " คน) กดคัดลอกหรือดาวน์โหลด CSV ได้เลยครับ";
+      if (st) st.textContent = "ดึงคะแนนฝึกปฏิบัติห้อง " + targetRoom + " สำเร็จ (" + rows.length + " คน) — หมายเหตุ: คะแนนออนไลน์บนแผน Spark ฟรีเป็นคะแนนที่ผู้เล่นส่งจากเครื่อง ไม่ใช่คะแนนสอบรับรองครับ";
       announceSR("ดึงรายงานคะแนนห้อง " + targetRoom + " จำนวน " + rows.length + " คน เรียบร้อยแล้ว");
     }
 
@@ -1559,9 +1568,14 @@
 
   function genGroupRoomCode() {
     var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    if (typeof crypto === "undefined" || typeof crypto.getRandomValues !== "function") {
+      throw new Error("WEB_CRYPTO_REQUIRED");
+    }
+    var bytes = new Uint8Array(9);
+    crypto.getRandomValues(bytes);
     var out = "GRP";
-    for (var i = 0; i < 3; i++) {
-      out += chars.charAt(Math.floor(Math.random() * chars.length));
+    for (var i = 0; i < bytes.length; i++) {
+      out += chars.charAt(bytes[i] % chars.length);
     }
     return out;
   }
@@ -1594,6 +1608,7 @@
     if (titleEl) titleEl.textContent = "ห้อง: " + r.name + " (รหัส " + r.code + ")";
     if (metaEl) metaEl.textContent = "ยุคสมัย: " + eraLabel + " | สถานะ: " + privLabel + " | หัวหน้าห้อง: " + r.host;
 
+    var myUid = getCurrentAuthUid();
     var myName = getPlayerAliasSafe();
     var myReady = false;
     if (memUl) {
@@ -1602,9 +1617,11 @@
       Object.keys(members).forEach(function (k) {
         var m = members[k];
         if (!m) return;
-        if (m.name === myName) myReady = !!m.ready;
+        if ((myUid && (k === myUid || m.uid === myUid)) || (!myUid && m.name === myName)) {
+          myReady = !!m.ready;
+        }
         var li = document.createElement("li");
-        li.textContent = m.name + (m.isHost ? " (หัวหน้าห้อง)" : "") + " - " + (m.ready ? "พร้อมเล่นแล้ว" : "รอเพื่อน");
+        li.textContent = m.name + (m.isHost ? " (หัวหน้าห้อง)" : "") + (m.spectator ? " [ผู้สังเกตการณ์]" : "") + " - " + (m.ready ? "พร้อมเล่นแล้ว" : "รอเพื่อน");
         memUl.appendChild(li);
       });
     }
@@ -1646,22 +1663,30 @@
     var nameInp = getEl("input-group-room-name");
     var eraSel = getEl("select-group-room-era");
     var privSel = getEl("select-group-room-privacy");
-    var passInp = getEl("input-group-room-pass");
     var statusEl = getEl("online-group-room-status");
 
-    var code = genGroupRoomCode();
-    var hostName = getPlayerAliasSafe();
-    var roomName = (nameInp && nameInp.value.trim()) || ("ห้องของ " + hostName);
+    var code;
+    try {
+      code = genGroupRoomCode();
+    } catch (_) {
+      var cryptoErr = "เบราว์เซอร์นี้ไม่รองรับ Web Crypto สำหรับสร้างรหัสเชิญห้องที่ปลอดภัยครับ";
+      if (statusEl) statusEl.textContent = cryptoErr;
+      announceSR(cryptoErr);
+      return Promise.resolve(null);
+    }
+    var hostName = cleanText(getPlayerAliasSafe(), 40) || "นักเดินทางไทย";
+    var roomName = cleanText((nameInp && nameInp.value.trim()) || ("ห้องของ " + hostName), 80);
     var era = (eraSel && eraSel.value) || "ayutthaya";
     var privacy = (privSel && privSel.value) || "private";
-    var pass = (passInp && passInp.value.trim()) || "";
     var fbRoomKey = getGroupRoomKey(code);
 
     if (statusEl) statusEl.textContent = "กำลังสร้างห้อง '" + roomName + "' และเชื่อมต่อเซิร์ฟเวอร์...";
 
-    ensureAnonAuth().then(function (sess) {
-      var uid = (sess && sess.localId) ? sess.localId : getClientId();
+    return ensureAnonAuth().then(function (sess) {
+      var uid = (sess && sess.localId) ? sess.localId : "";
       var now = Date.now();
+      var localUid = uid || ("local_" + getClientId());
+      isCurrentSpectator = false;
       var room = {
         type: "group_room",
         code: code,
@@ -1669,18 +1694,25 @@
         era: era,
         visibility: privacy,
         privacy: privacy,
-        passHash: hashRoomPasscode(code, pass),
+        passHash: "",
         host: hostName,
-        hostUid: uid,
+        hostUid: localUid,
         createdAt: now,
         lastActivity: now,
         members: {},
-        chat: [{ sender: "ระบบห้องกลุ่ม", uid: uid, text: hostName + " สร้างห้อง " + roomName + " (" + (GROUP_ERA_LABELS[era] || era) + ") เรียบร้อยแล้ว", ts: now }]
+        chat: [{ sender: "ระบบห้องกลุ่ม", uid: localUid, text: hostName + " สร้างห้อง " + roomName + " (" + (GROUP_ERA_LABELS[era] || era) + ") เรียบร้อยแล้ว", ts: now }]
       };
-      room.members[uid] = { uid: uid, name: hostName, isHost: true, ready: true, joinedAt: now };
+      room.members[localUid] = { uid: localUid, name: hostName, isHost: true, ready: true, spectator: false, joinedAt: now };
       activeGroupRoom = room;
       localGroupRoomsCache[code] = room;
       renderActiveGroupRoom();
+
+      if (!uid) {
+        var offMsg0 = "สร้างห้อง '" + roomName + "' (รหัสเชิญ " + code + ") บนเครื่องนี้แล้ว แต่ยังไม่ได้ยืนยันตัวตนออนไลน์ครับ";
+        if (statusEl) statusEl.textContent = offMsg0;
+        announceSR(offMsg0);
+        return room;
+      }
 
       return fbPut("duels/" + fbRoomKey, room).then(function () {
         if (privacy === "public") {
@@ -1698,58 +1730,93 @@
           return fbPut("public_rooms/" + fbRoomKey, pubSummary).catch(function () {});
         }
       }).then(function () {
-        var msg = "สร้างห้อง '" + roomName + "' และซิงก์ออนไลน์สำเร็จ! รหัสห้องคือ " + code + " ส่งรหัสนี้ให้เพื่อนเข้ามาร่วมยุคเดียวกันได้เลยครับ";
+        var msg = privacy === "private"
+          ? ("สร้างห้องส่วนตัว '" + roomName + "' สำเร็จ! รหัสเชิญ 12 ตัวอักษรคือ " + code + " (ใครก็ตามที่มีรหัสเชิญนี้สามารถเข้าห้องได้ กรุณาส่งเฉพาะเพื่อนที่ต้องการชวนครับ)")
+          : ("สร้างห้องสาธารณะ '" + roomName + "' สำเร็จ! รหัสห้องคือ " + code + " ส่งรหัสนี้ให้เพื่อนเข้ามาร่วมยุคเดียวกันได้เลยครับ");
         if (statusEl) statusEl.textContent = msg;
         announceSR(msg);
+        return room;
       }).catch(function () {
-        var offMsg = "สร้างห้อง '" + roomName + "' (รหัส " + code + ") บนเครื่องนี้แล้ว แต่ยังไม่ได้ซิงก์ออนไลน์ (ตรวจสอบอินเทอร์เน็ตหรือเปิดยินยอมออนไลน์หากต้องการเล่นกับเพื่อน)";
+        var offMsg = "สร้างห้อง '" + roomName + "' (รหัสเชิญ " + code + ") บนเครื่องนี้แล้ว แต่ยังไม่ได้ซิงก์ออนไลน์ (ตรวจสอบอินเทอร์เน็ตหรือเปิดยินยอมออนไลน์หากต้องการเล่นกับเพื่อน)";
         if (statusEl) statusEl.textContent = offMsg;
         announceSR(offMsg);
+        return room;
       });
     });
   }
 
-  function joinGroupRoomByCode(codeArg, passArg) {
+  var __joinInFlight = false;
+
+  function joinGroupRoomByCode(codeArg, passArg, options) {
+    var opts = options || {};
+    var asSpectator = Boolean(opts.spectator);
     var codeInp = getEl("input-group-room-join-code");
     var passInp = getEl("input-group-room-join-pass");
     var statusEl = getEl("online-group-room-status");
-    var rawCode = String(codeArg || (codeInp ? codeInp.value : "") || "").trim().toUpperCase();
+    var rawCode = String(codeArg || (codeInp ? codeInp.value : "") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     var typedPass = String(passArg !== undefined ? passArg : (passInp ? passInp.value : "") || "").trim();
 
     if (!rawCode) {
-      var err = "กรุณากรอกรหัสห้องก่อนกดเข้าร่วมครับ";
+      var err = "กรุณากรอกรหัสเชิญห้องก่อนกดเข้าร่วมครับ";
       if (statusEl) statusEl.textContent = err;
       announceSR(err);
-      return;
+      return Promise.resolve({ ok: false, reason: "empty_code" });
     }
+    if (__joinInFlight) {
+      return Promise.resolve({ ok: false, reason: "join_in_progress" });
+    }
+    __joinInFlight = true;
 
     function applyJoin(room) {
       if (!room || room.type !== "group_room") {
-        var nf = "ไม่พบห้องรหัส " + rawCode + " กรุณาตรวจสอบรหัสห้องกับเพื่อนอีกครั้งครับ";
+        var nf = "ไม่พบห้องรหัส " + rawCode + " กรุณาตรวจสอบรหัสเชิญ 12 ตัวอักษรกับเพื่อนอีกครั้งครับ";
         if (statusEl) statusEl.textContent = nf;
         announceSR(nf);
-        return;
+        return Promise.resolve({ ok: false, reason: "not_found" });
       }
       var expectedHash = room.passHash || (room.pass ? hashRoomPasscode(room.code, room.pass) : "");
       if (expectedHash && hashRoomPasscode(room.code, typedPass) !== expectedHash) {
-        var wp = "รหัสผ่านห้องไม่ถูกต้อง กรุณากรอกรหัสผ่านที่หัวหน้าห้องตั้งไว้ครับ";
+        var wp = "รหัสผ่านห้องรุ่นเดิมไม่ถูกต้อง กรุณากรอกรหัสผ่านที่หัวหน้าห้องตั้งไว้ครับ";
         if (statusEl) statusEl.textContent = wp;
         announceSR(wp);
-        return;
+        return Promise.resolve({ ok: false, reason: "bad_legacy_pass" });
       }
-      var myName = getPlayerAliasSafe();
+      var baseName = cleanText(getPlayerAliasSafe(), 24) || "นักเดินทางไทย";
+      var displayName = asSpectator ? (baseName + " (ผู้สังเกตการณ์)").slice(0, 40) : baseName;
       var fbRoomKey = getGroupRoomKey(room.code);
-      ensureAnonAuth().then(function (sess) {
-        var uid = (sess && sess.localId) ? sess.localId : getClientId();
-        var memberObj = { uid: uid, name: myName, isHost: room.hostUid === uid, ready: false, joinedAt: Date.now() };
+      return ensureAnonAuth().then(function (sess) {
+        var uid = (sess && sess.localId) ? sess.localId : "";
+        var effectiveUid = uid || ("local_" + getClientId());
+        isCurrentSpectator = asSpectator;
+        var memberObj = {
+          uid: effectiveUid,
+          name: displayName,
+          isHost: room.hostUid === effectiveUid,
+          ready: asSpectator ? true : false,
+          spectator: asSpectator,
+          joinedAt: Date.now()
+        };
         room.members = room.members || {};
-        room.members[uid] = memberObj;
+        room.members[effectiveUid] = memberObj;
         room.chat = Array.isArray(room.chat) ? room.chat : [];
-        var joinMsg = { sender: "ระบบห้องกลุ่ม", uid: uid, text: myName + " เข้าร่วมห้องแล้ว", ts: Date.now() };
+        var joinMsg = {
+          sender: "ระบบห้องกลุ่ม",
+          uid: effectiveUid,
+          text: displayName + (asSpectator ? " เข้าร่วมชมในฐานะผู้สังเกตการณ์แล้ว" : " เข้าร่วมห้องแล้ว"),
+          ts: Date.now()
+        };
         room.chat.push(joinMsg);
-        activeGroupRoom = room;
-        localGroupRoomsCache[room.code] = room;
+        activeGroupRoom = mergeGroupChatStream(room);
+        localGroupRoomsCache[room.code] = activeGroupRoom;
         renderActiveGroupRoom();
+
+        if (!uid) {
+          var noAuthMsg = "เปิดห้อง '" + room.name + "' บนเครื่องนี้แล้ว แต่ยังไม่ได้ยืนยันตัวตนออนไลน์ครับ";
+          if (statusEl) statusEl.textContent = noAuthMsg;
+          announceSR(noAuthMsg);
+          return { ok: true, synced: false, room: activeGroupRoom, uid: effectiveUid };
+        }
+
         return fbPut("duels/" + fbRoomKey + "/members/" + uid, memberObj)
           .then(function () {
             return fbPost("duels/" + fbRoomKey + "/chat_stream", joinMsg).catch(function () {});
@@ -1758,27 +1825,28 @@
             return fbPut("duels/" + fbRoomKey + "/lastActivity", Date.now()).catch(function () {});
           })
           .then(function () {
-            var okMsg = "เข้าร่วมห้อง '" + room.name + "' (รหัส " + room.code + ") และซิงก์ออนไลน์เรียบร้อยแล้วครับ";
+            var okMsg = asSpectator
+              ? ("เข้าร่วมห้อง '" + room.name + "' ในโหมดผู้สังเกตการณ์เรียบร้อยแล้ว คุณสามารถติดตามสถานการณ์ หลักฐาน และแชทได้แบบเรียลไทม์ครับ")
+              : ("เข้าร่วมห้อง '" + room.name + "' (รหัส " + room.code + ") และซิงก์ออนไลน์เรียบร้อยแล้วครับ");
             if (statusEl) statusEl.textContent = okMsg;
             announceSR(okMsg);
+            return { ok: true, synced: true, room: activeGroupRoom, uid: uid };
           })
           .catch(function () {
             var locMsg = "เปิดห้อง '" + room.name + "' (รหัส " + room.code + ") บนเครื่องนี้แล้ว แต่ยังไม่สามารถซิงก์สมาชิกออนไลน์ได้";
             if (statusEl) statusEl.textContent = locMsg;
             announceSR(locMsg);
+            return { ok: true, synced: false, room: activeGroupRoom, uid: uid };
           });
       });
     }
 
-    if (localGroupRoomsCache[rawCode]) {
-      applyJoin(localGroupRoomsCache[rawCode]);
-      return;
-    }
-    fbGet("duels/" + getGroupRoomKey(rawCode)).then(function (data) {
-      applyJoin(data);
-    }).catch(function () {
-      applyJoin(localGroupRoomsCache[rawCode] || null);
-    });
+    var p = localGroupRoomsCache[rawCode]
+      ? applyJoin(localGroupRoomsCache[rawCode])
+      : fbGet("duels/" + getGroupRoomKey(rawCode)).then(applyJoin).catch(function () {
+          return applyJoin(localGroupRoomsCache[rawCode] || null);
+        });
+    return p.finally(function () { __joinInFlight = false; });
   }
 
   function refreshPublicGroupLobby() {
@@ -1872,12 +1940,20 @@
     });
   }
 
+  var __lastGroupChatSent = { text: "", ts: 0 };
+
   function sendGroupChat(customText) {
     if (!activeGroupRoom) return;
     var inp = getEl("input-group-chat-msg");
     var txt = customText !== undefined ? customText : (inp ? inp.value.trim() : "");
     if (!txt) return;
     txt = cleanText(txt, 160);
+    var nowSend = Date.now();
+    if (txt === __lastGroupChatSent.text && (nowSend - __lastGroupChatSent.ts) < 1500) {
+      announceSR("ข้อความซ้ำกับที่เพิ่งส่ง กรุณารอสักครู่ครับ");
+      return;
+    }
+    __lastGroupChatSent = { text: txt, ts: nowSend };
     if (inp && customText === undefined) inp.value = "";
     var fbRoomKey = getGroupRoomKey(activeGroupRoom.code);
     var connSt = getEl("group-chat-conn-status");
@@ -2126,7 +2202,7 @@
     }
     if (chEl) {
       chEl.innerHTML = "";
-      var myKey = safeFbKey(getPlayerAliasSafe());
+      var myKey = getCurrentAuthUid() || safeFbKey(getPlayerAliasSafe());
       var votes = coop.votes || {};
       var myVote = votes[myKey] ? votes[myKey].choiceId : "";
       stage.choices.forEach(function (c, idx) {
@@ -2156,22 +2232,12 @@
 
   var isCurrentSpectator = false;
 
-  function joinGroupRoomAsSpectator() {
+  function joinGroupRoomAsSpectator(codeArg, passArg) {
     var codeInp = getEl("input-group-room-join-code");
     var passInp = getEl("input-group-room-join-pass");
-    var rawCode = String((codeInp ? codeInp.value : "") || "").trim().toUpperCase();
-    var typedPass = String((passInp ? passInp.value : "") || "").trim();
-    isCurrentSpectator = true;
-    joinGroupRoomByCode(rawCode, typedPass);
-    if (activeGroupRoom) {
-      var myName = getPlayerAliasSafe();
-      var mKey = safeFbKey(myName);
-      activeGroupRoom.members = activeGroupRoom.members || {};
-      activeGroupRoom.members[mKey] = { name: myName + " (ผู้สังเกตการณ์)", isHost: false, ready: true, spectator: true, joinedAt: Date.now() };
-      fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code) + "/members/" + mKey, activeGroupRoom.members[mKey]).catch(function () {});
-      renderActiveGroupRoom();
-      announceSR("เข้าร่วมห้องในโหมดผู้สังเกตการณ์เรียบร้อยแล้ว คุณสามารถติดตามสถานการณ์ หลักฐาน และแชทได้แบบเรียลไทม์");
-    }
+    var rawCode = String(codeArg !== undefined ? codeArg : ((codeInp ? codeInp.value : "") || "")).trim().toUpperCase();
+    var typedPass = String(passArg !== undefined ? passArg : ((passInp ? passInp.value : "") || "")).trim();
+    return joinGroupRoomByCode(rawCode, typedPass, { spectator: true });
   }
 
   function startOfflineAiCoopMission() {
@@ -2223,8 +2289,23 @@
     announceSR(msg, "assertive");
   }
 
+  function isCurrentUserRoomHost() {
+    if (!activeGroupRoom) return false;
+    if (activeGroupRoom.code === "SOLOAI") return true;
+    var uid = getCurrentAuthUid();
+    if (uid && activeGroupRoom.hostUid) return activeGroupRoom.hostUid === uid;
+    return activeGroupRoom.host === getPlayerAliasSafe();
+  }
+
   function startCoopMission() {
     if (!activeGroupRoom) return;
+    if (isCurrentSpectator || !isCurrentUserRoomHost()) {
+      var denyMsg = "เฉพาะหัวหน้าห้องเท่านั้นที่เริ่มภารกิจร่วมมือของห้องได้ครับ";
+      var stDeny = getEl("coop-status-msg");
+      if (stDeny) stDeny.textContent = denyMsg;
+      announceSR(denyMsg, "assertive");
+      return;
+    }
     var scSel = getEl("select-coop-scenario");
     var scId = scSel ? scSel.value : "ayutthaya_flood";
     var sc = COOP_SCENARIOS[scId] || COOP_SCENARIOS.ayutthaya_flood;
@@ -2248,25 +2329,50 @@
   }
 
   function castCoopVote(choiceId, choiceLabel) {
-    if (!activeGroupRoom || !activeGroupRoom.coop) return;
-    if (isCurrentSpectator) {
+    if (!activeGroupRoom || !activeGroupRoom.coop) return Promise.resolve({ ok: false, reason: "no_coop" });
+    var curUid = getCurrentAuthUid();
+    var memberRec = (curUid && activeGroupRoom.members) ? activeGroupRoom.members[curUid] : null;
+    if (isCurrentSpectator || (memberRec && memberRec.spectator === true)) {
       announceSR("คุณอยู่ในโหมดผู้สังเกตการณ์ สามารถติดตามผลโหวตและหลักฐานได้โดยไม่เปลี่ยนคะแนนโหวตของทีมครับ");
-      return;
+      return Promise.resolve({ ok: false, reason: "spectator_blocked" });
     }
-    var myName = getPlayerAliasSafe();
-    var myKey = safeFbKey(myName);
+    var myName = cleanText(getPlayerAliasSafe(), 40) || "นักเดินทางไทย";
     var roleSel = getEl("select-coop-role");
     var myRole = roleSel ? roleSel.value : "analyst";
-    activeGroupRoom.coop.votes = activeGroupRoom.coop.votes || {};
-    var voteObj = { name: myName, role: myRole, choiceId: choiceId, ts: Date.now() };
-    activeGroupRoom.coop.votes[myKey] = voteObj;
-    fbPatch("duels/" + getGroupRoomKey(activeGroupRoom.code) + "/coop/votes/" + myKey, voteObj).catch(function () {});
-    renderCoopState();
-    announceSR("บันทึกเสียงโหวตของคุณในบทบาท" + (COOP_ROLE_LABELS[myRole] || "สมาชิก") + " สำหรับทางเลือก " + choiceLabel + " เรียบร้อยแล้ว");
+    if (activeGroupRoom.code === "SOLOAI") {
+      var localKey = curUid || safeFbKey(myName);
+      activeGroupRoom.coop.votes = activeGroupRoom.coop.votes || {};
+      activeGroupRoom.coop.votes[localKey] = { uid: localKey, name: myName, role: myRole, choiceId: choiceId, ts: Date.now() };
+      renderCoopState();
+      announceSR("บันทึกเสียงโหวตของคุณในบทบาท" + (COOP_ROLE_LABELS[myRole] || "สมาชิก") + " สำหรับทางเลือก " + choiceLabel + " เรียบร้อยแล้ว");
+      return Promise.resolve({ ok: true, uid: localKey });
+    }
+    return ensureAnonAuth().then(function (sess) {
+      var uid = (sess && sess.localId) ? sess.localId : "";
+      if (!uid) throw new Error("AUTH_REQUIRED");
+      activeGroupRoom.coop.votes = activeGroupRoom.coop.votes || {};
+      var voteObj = { uid: uid, name: myName, role: myRole, choiceId: String(choiceId || "").slice(0, 16), ts: Date.now() };
+      activeGroupRoom.coop.votes[uid] = voteObj;
+      renderCoopState();
+      return fbPut("duels/" + getGroupRoomKey(activeGroupRoom.code) + "/coop/votes/" + uid, voteObj).then(function () {
+        announceSR("บันทึกเสียงโหวตของคุณในบทบาท" + (COOP_ROLE_LABELS[myRole] || "สมาชิก") + " สำหรับทางเลือก " + choiceLabel + " เรียบร้อยแล้ว");
+        return { ok: true, uid: uid };
+      });
+    }).catch(function () {
+      announceSR("บันทึกเสียงโหวตออนไลน์ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อครับ");
+      return { ok: false, reason: "sync_failed" };
+    });
   }
 
   function resolveCoopStage() {
-    if (!activeGroupRoom || !activeGroupRoom.coop || activeGroupRoom.coop.completed) return;
+    if (!activeGroupRoom || !activeGroupRoom.coop || activeGroupRoom.coop.completed) return false;
+    if (isCurrentSpectator || !isCurrentUserRoomHost()) {
+      var denyMsg = "เฉพาะหัวหน้าห้องเท่านั้นที่สรุปมติและเดินหน้าด่านถัดไปได้ครับ";
+      var stDeny = getEl("coop-status-msg");
+      if (stDeny) stDeny.textContent = denyMsg;
+      announceSR(denyMsg, "assertive");
+      return false;
+    }
     var coop = activeGroupRoom.coop;
     var sc = COOP_SCENARIOS[coop.scenarioId] || COOP_SCENARIOS.ayutthaya_flood;
     var stage = sc.stages[coop.stageIdx];
@@ -2427,22 +2533,28 @@
 
   // === Wire GamesForAllAdapter Callbacks to real Firebase Room Sync ===
   window.onGames4AllJoinRoom = function (roomCode, playerInfo) {
-    if (!roomCode) return { roomSeed: "local-room-seed", synced: false, pending: false };
-    var cleanCode = String(roomCode).trim().toUpperCase();
-    var mKey = safeFbKey(getClientId() || (playerInfo && playerInfo.name) || getPlayerAliasSafe());
-    var req = fbPatch("duels/GRP_" + cleanCode + "/members/" + mKey, {
-      name: (playerInfo && playerInfo.name) || getPlayerAliasSafe(),
-      uid: getClientId(),
-      role: (playerInfo && playerInfo.role) || "ผู้สำรวจ",
-      joinedAt: Date.now(),
-      ready: true
-    }).then(function () {
-      startGroupRoomRealtimeSync(cleanCode);
-      return { roomSeed: "FB_" + cleanCode, synced: true };
+    if (!roomCode) return { roomSeed: "local-room-seed", synced: false, pending: false, experimentalCallback: true };
+    var cleanCode = String(roomCode).trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    var req = ensureAnonAuth().then(function (sess) {
+      var uid = (sess && sess.localId) ? sess.localId : "";
+      if (!uid) throw new Error("AUTH_REQUIRED");
+      var safeName = cleanText((playerInfo && playerInfo.name) || getPlayerAliasSafe(), 40) || "นักเดินทางไทย";
+      return fbPut("duels/GRP_" + cleanCode + "/members/" + uid, {
+        uid: uid,
+        name: safeName,
+        isHost: false,
+        spectator: false,
+        role: cleanText((playerInfo && playerInfo.role) || "ผู้สำรวจ", 32),
+        joinedAt: Date.now(),
+        ready: true
+      }).then(function () {
+        startGroupRoomRealtimeSync(cleanCode);
+        return { roomSeed: "FB_" + cleanCode, synced: true, uid: uid, experimentalCallback: true };
+      });
     }).catch(function (err) {
-      return { roomSeed: "FB_" + cleanCode, synced: false, error: err && err.message ? err.message : "SYNC_FAILED" };
+      return { roomSeed: "FB_" + cleanCode, synced: false, experimentalCallback: true, error: err && err.message ? err.message : "SYNC_FAILED" };
     });
-    return { roomSeed: "FB_" + cleanCode, synced: false, pending: true, promise: req };
+    return { roomSeed: "FB_" + cleanCode, synced: false, pending: true, experimentalCallback: true, promise: req };
   };
   window.onGames4AllRoomEvent = function (roomCode, eventPayload) {
     if (!roomCode || !eventPayload) return;
@@ -2496,6 +2608,7 @@
     stopGroupRoomRealtimeSync();
     if (!activeGroupRoom) return;
     var oldName = activeGroupRoom.name;
+    isCurrentSpectator = false;
     activeGroupRoom = null;
     renderActiveGroupRoom();
     var statusEl = getEl("online-group-room-status");
@@ -3373,8 +3486,13 @@
 
 
   window.ThaiHistoryOnline = {
-    securityHardened: "11.9",
+    securityHardened: "14.9",
     safeCsvCell: safeCsvCell,
+    genGroupRoomCode: genGroupRoomCode,
+    mergeGroupChatStream: mergeGroupChatStream,
+    joinGroupRoomAsSpectator: joinGroupRoomAsSpectator,
+    castCoopVote: castCoopVote,
+    resolveCoopStage: resolveCoopStage,
     version: CURRENT_APP_VERSION,
     refreshStatus: updateServerStatusAndPresence,
     incrementStat: incrementCommunityStat,
