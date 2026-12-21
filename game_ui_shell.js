@@ -1,6 +1,6 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.5 UI & Accessibility Shell)
- * Centralizes focus management, deduplicated polite screen-reader announcements,
- * and safe panel toggling for VoiceOver, TalkBack, and NVDA.
+/* THAI HISTORY – LIFE THROUGH TIME (v14.6 UI & Accessibility Shell)
+ * Centralizes focus management, single-channel polite screen-reader announcements,
+ * and safe Service Worker registration with quiet diagnostic logging.
  */
 (function () {
   "use strict";
@@ -94,13 +94,17 @@
       if (!("serviceWorker" in navigator)) return;
       if (window.location.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") return;
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("./sw.js").catch(function () {});
+        navigator.serviceWorker.register("./sw.js").catch(function (err) {
+          console.warn("[ThaiHistoryUIShell] Service worker registration failed:", err);
+        });
       });
-    } catch (_) {}
+    } catch (err) {
+      console.warn("[ThaiHistoryUIShell] Service worker setup error:", err);
+    }
   }
 
   window.ThaiHistoryUIShell = {
-    version: "14.5",
+    version: "14.6",
     announceOnce: announceOnce,
     focusElement: focusElement,
     setVisible: setVisible,

@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.5",
+        devVersion: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.6",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -495,7 +495,7 @@
           try { JSON.parse(raw); return true; } catch (e) { return false; }
         }
         function exportBundle(alias) {
-          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.5", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.6", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
           REGISTRY.forEach(function (spec) {
             var val = "";
             try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
@@ -821,7 +821,7 @@
         }
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
         if (screenId !== "screen-play" && typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "14.5") + ")"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "14.6") + ")"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -6468,7 +6468,7 @@
           ? "ปิดอยู่โดยค่าเริ่มต้น (นับเฉพาะบนเครื่องนี้)"
           : (allowed ? ("เชื่อมต่อแล้ว (" + code + ".goatcounter.com)") : ("ผูกโค้ด " + code + " แล้ว แต่พักการส่งข้อมูลเพราะอยู่โหมดออฟไลน์หรือยังไม่ยินยอมออนไลน์"));
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v14.5):",
+          "สถิติการใช้งานบนอุปกรณ์นี้ (v14.6):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
@@ -8706,7 +8706,7 @@
             var payload = {
               alias: (function () { try { return localStorage.getItem("th_online_alias_v1") || "ผู้เล่น"; } catch (_) { return "ผู้เล่น"; } })(),
               text: txt.slice(0, 500),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.5",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.6",
               type: "quick_feedback",
               ts: Date.now()
             };
@@ -8874,7 +8874,7 @@
           var text = "คีย์ลัดหลักของเกม: กด Alt+W เพื่อถามว่าฉันอยู่ที่ไหน, กด Alt+R เพื่อฟังข้อความล่าสุดซ้ำ, กด Alt+S เพื่อหยุดเสียงอ่านทันที, กด Alt+H เพื่อเปิดดูคีย์ลัดทั้งหมด และกด Escape เพื่อปิดหน้าต่างโต้ตอบครับ";
           if (typeof window.thAccessibleConfirm === "function") {
             window.thAccessibleConfirm({
-              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v14.5)",
+              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v14.6)",
               description: text,
               okText: "รับทราบ",
               cancelText: "ปิด"
@@ -8998,7 +8998,7 @@
               screenId: screenId,
               reason: why,
               ts: Date.now(),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.5",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.6",
               gameplay: gameplaySnap,
               rpg: rpgSnap
             };

@@ -1,6 +1,7 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.5 Era Soundscapes Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.6 Era Soundscapes Engine)
  * Lightweight procedural Web Audio ambient soundscapes per historical era.
- * Separate low-volume gain control so it never interferes with VoiceOver/TalkBack/NVDA.
+ * Tracks all oscillator & gain nodes (including chimes) so Mute/Switch stops everything immediately.
+ * Uses a single announcement channel via ThaiHistoryUIShell.announceOnce to prevent double reads.
  */
 (function () {
   "use strict";
@@ -9,6 +10,7 @@
   var ctx = null;
   var masterGain = null;
   var activeTimer = null;
+  var activeSubTimer = null;
   var activeNodes = [];
   var currentEra = "off";
 
@@ -57,10 +59,19 @@
     return ctx;
   }
 
+  function untrackNode(node) {
+    var idx = activeNodes.indexOf(node);
+    if (idx !== -1) activeNodes.splice(idx, 1);
+  }
+
   function stopAll() {
     if (activeTimer) {
       clearInterval(activeTimer);
       activeTimer = null;
+    }
+    if (activeSubTimer) {
+      clearTimeout(activeSubTimer);
+      activeSubTimer = null;
     }
     while (activeNodes.length) {
       var n = activeNodes.pop();
@@ -80,6 +91,16 @@
     gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + durationSec);
     osc.connect(gain);
     gain.connect(masterGain);
+
+    // Track chime oscillator & gain so stopAll() stops ringing immediately on Mute/Switch
+    activeNodes.push(osc, gain);
+    osc.onended = function () {
+      try { osc.disconnect(); } catch (_) {}
+      try { gain.disconnect(); } catch (_) {}
+      untrackNode(osc);
+      untrackNode(gain);
+    };
+
     osc.start();
     osc.stop(audioCtx.currentTime + durationSec + 0.05);
   }
@@ -128,7 +149,6 @@
     currentEra = cfg.id;
     savePrefs({ era: cfg.id, volume: vol });
 
-    // Gentle wind/water bed tailored to era
     var filterFreq = cfg.id === "ayutthaya" || cfg.id === "thonburi" ? 360 : (cfg.id === "modern" ? 260 : 480);
     startSoftBreeze(audioCtx, filterFreq);
 
@@ -139,7 +159,9 @@
       step += 1;
       playSoftChime(audioCtx, note, 2.2, 0.28);
       if (cfg.id === "rattanakosin" && step % 2 === 0) {
-        setTimeout(function () {
+        if (activeSubTimer) clearTimeout(activeSubTimer);
+        activeSubTimer = setTimeout(function () {
+          activeSubTimer = null;
           if (ctx && currentEra === "rattanakosin") playSoftChime(ctx, cfg.baseFreq * 1.5, 1.1, 0.14);
         }, 480);
       }
@@ -183,7 +205,7 @@
       volEl.addEventListener("input", function () {
         var pct = Number(volEl.value) || 12;
         setVolume(pct / 100);
-        if (statusEl) statusEl.textContent = "ระดับเสียงบรรยากาศ: " + pct + " เปอร์เซ็นต์ (แยกจากเสียงโปรแกรมอ่านหน้าจอ)";
+        if (statusEl) statusEl.textContent = "ระดับเสียงบรรยากาศ: " + pct + " เปอร์เซ็นต์ (ปรับแยกจากเสียงโปรแกรมอ่านหน้าจอ)";
       });
     }
 
@@ -224,11 +246,12 @@
   }
 
   window.ThaiHistorySoundscapes = {
-    version: "14.5",
+    version: "14.6",
     eras: ERAS,
     playEra: playEra,
     stopAll: stopAll,
     setVolume: setVolume,
-    getCurrentEra: function () { return currentEra; }
+    getCurrentEra: function () { return currentEra; },
+    _getActiveNodeCount: function () { return activeNodes.length; }
   };
 })();

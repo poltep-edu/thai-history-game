@@ -1,12 +1,14 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.5 Historical Detective & 50-Min Missions)
- * Breaks the boring rote-memorization stereotype with short primary-source reasoning cases
- * and a standalone classroom mission viewer reading missions_50min.json.
- * Fully linear and accessible for VoiceOver, TalkBack, and NVDA.
+/* THAI HISTORY – LIFE THROUGH TIME (v14.6 Historical Detective & 50-Min Missions)
+ * Fixes double-scoring by tracking solvedIds per case in localStorage.
+ * Uses a single screen-reader announcement channel (ThaiHistoryUIShell.announceOnce)
+ * so #detective-feedback does not duplicate live-region announcements.
+ * Validates teacher-edited missions_50min.json fields gracefully in Thai.
  */
 (function () {
   "use strict";
 
   var SCORE_KEY = "th_detective_score_v145";
+  var SOLVED_KEY = "th_detective_solved_v146";
 
   var CASES = [
     {
@@ -85,23 +87,54 @@
     try { localStorage.setItem(SCORE_KEY, String(val)); } catch (_) {}
   }
 
+  function loadSolvedIds() {
+    try {
+      var raw = localStorage.getItem(SOLVED_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+  function saveSolvedIds(ids) {
+    try { localStorage.setItem(SOLVED_KEY, JSON.stringify(ids)); } catch (_) {}
+  }
+
+  function awardCaseOnce(caseId) {
+    var solved = loadSolvedIds();
+    if (solved.indexOf(caseId) !== -1) {
+      return { awarded: false, score: loadScore(), solvedCount: solved.length };
+    }
+    solved.push(caseId);
+    saveSolvedIds(solved);
+    var nextScore = loadScore() + 20;
+    saveScore(nextScore);
+    return { awarded: true, score: nextScore, solvedCount: solved.length };
+  }
+
   function announce(msg) {
     if (window.ThaiHistoryUIShell && typeof window.ThaiHistoryUIShell.announceOnce === "function") {
       window.ThaiHistoryUIShell.announceOnce(msg, 600);
     }
   }
 
+  function buildMetaText(item) {
+    var solved = loadSolvedIds();
+    var isSolved = solved.indexOf(item.id) !== -1;
+    var stateLabel = isSolved ? "ผ่านและรับคะแนนแล้ว" : "ยังไม่ผ่าน";
+    return "ยุค " + item.era + " | คดีที่ " + (currentIndex + 1) + " จาก " + CASES.length + " | สถานะ: " + stateLabel + " | คะแนนนักสืบสะสม: " + loadScore() + " แต้ม";
+  }
+
   function renderCase(container) {
     var item = CASES[currentIndex];
     if (!item || !container) return;
 
-    var score = loadScore();
     container.innerHTML = "";
 
     var meta = document.createElement("p");
     meta.style.fontWeight = "700";
     meta.style.margin = "0 0 6px 0";
-    meta.textContent = "ยุค " + item.era + " | คดีที่ " + (currentIndex + 1) + " จาก " + CASES.length + " | คะแนนนักสืบสะสม: " + score + " แต้ม";
+    meta.textContent = buildMetaText(item);
     container.appendChild(meta);
 
     var title = document.createElement("h4");
@@ -132,10 +165,9 @@
     qEl.textContent = item.question;
     container.appendChild(qEl);
 
+    // Passive visible text only — screen-reader announcements go solely via ThaiHistoryUIShell.announceOnce()
     var feedback = document.createElement("p");
     feedback.id = "detective-feedback";
-    feedback.setAttribute("role", "status");
-    feedback.setAttribute("aria-live", "polite");
     feedback.style.fontWeight = "700";
     feedback.style.margin = "10px 0 0 0";
 
@@ -151,11 +183,15 @@
       btn.textContent = ch.key + ". " + ch.text;
       btn.addEventListener("click", function () {
         if (ch.correct) {
-          var nextScore = loadScore() + 20;
-          saveScore(nextScore);
-          meta.textContent = "ยุค " + item.era + " | คดีที่ " + (currentIndex + 1) + " จาก " + CASES.length + " | คะแนนนักสืบสะสม: " + nextScore + " แต้ม";
-          feedback.textContent = "วิเคราะห์ได้เฉียบคม (+20 แต้ม): " + ch.explain;
-          announce("วิเคราะห์ถูกต้อง ได้รับ 20 แต้ม " + ch.explain);
+          var res = awardCaseOnce(item.id);
+          meta.textContent = buildMetaText(item);
+          if (res.awarded) {
+            feedback.textContent = "วิเคราะห์ได้เฉียบคม (+20 แต้ม): " + ch.explain;
+            announce("วิเคราะห์ถูกต้อง ได้รับ 20 แต้ม " + ch.explain);
+          } else {
+            feedback.textContent = "คดีนี้คุณผ่านและรับคะแนนไปแล้ว (+20 แต้มไม่บวกซ้ำ): " + ch.explain;
+            announce("คดีนี้ผ่านและรับคะแนนไปแล้ว ไม่บวกซ้ำครับ");
+          }
         } else {
           feedback.textContent = "ลองพิจารณาเพิ่มอีกนิดครับ: " + ch.explain;
           announce("ลองพิจารณาเพิ่มอีกนิด " + ch.explain);
@@ -195,17 +231,67 @@
     container.appendChild(nav);
   }
 
+  function validateMissionsData(data) {
+    var warnings = [];
+    if (!data || !Array.isArray(data.missions)) {
+      return { validMissions: [], warnings: ["ไม่พบรายการ missions ในไฟล์ missions_50min.json"] };
+    }
+    var validMissions = [];
+    data.missions.forEach(function (m, idx) {
+      if (!m || typeof m.title !== "string" || !m.title.trim()) {
+        warnings.push("ข้ามภารกิจลำดับที่ " + (idx + 1) + " เพราะไม่มีชื่อภารกิจ (title)");
+        return;
+      }
+      var validPhases = [];
+      (Array.isArray(m.phases) ? m.phases : []).forEach(function (ph, pIdx) {
+        var mins = Number(ph && ph.minutes);
+        if (!ph || typeof ph.prompt !== "string" || !ph.prompt.trim() || !isFinite(mins) || mins <= 0) {
+          warnings.push("ภารกิจ " + m.title + " ช่วงที่ " + (pIdx + 1) + " ข้อมูลไม่ครบหรือเวลาไม่ถูกต้อง");
+          return;
+        }
+        validPhases.push({
+          stage: typeof ph.stage === "string" && ph.stage.trim() ? ph.stage.trim() : "ช่วงที่ " + (pIdx + 1),
+          minutes: mins,
+          prompt: ph.prompt.trim()
+        });
+      });
+      validMissions.push({
+        era: typeof m.era === "string" && m.era.trim() ? m.era.trim() : "ทั่วไป",
+        title: m.title.trim(),
+        phases: validPhases
+      });
+    });
+    return { validMissions: validMissions, warnings: warnings };
+  }
+
   function renderMissions(container, data) {
-    if (!container || !data || !Array.isArray(data.missions)) return;
+    if (!container) return;
+    var checked = validateMissionsData(data);
     container.innerHTML = "";
 
-    var note = document.createElement("p");
-    note.className = "muted";
-    note.style.margin = "0 0 8px 0";
-    note.textContent = data.note || "";
-    container.appendChild(note);
+    if (data && data.note) {
+      var note = document.createElement("p");
+      note.className = "muted";
+      note.style.margin = "0 0 8px 0";
+      note.textContent = data.note;
+      container.appendChild(note);
+    }
 
-    data.missions.forEach(function (m, idx) {
+    if (checked.warnings.length > 0) {
+      var warn = document.createElement("p");
+      warn.style.fontWeight = "700";
+      warn.textContent = "พบจุดข้อมูลไม่สมบูรณ์: " + checked.warnings.join(" | ");
+      container.appendChild(warn);
+    }
+
+    if (checked.validMissions.length === 0) {
+      var empty = document.createElement("p");
+      empty.textContent = "ไม่พบภารกิจที่ข้อมูลครบถ้วน กรุณาตรวจสอบรูปแบบ JSON ใน missions_50min.json ครับ";
+      container.appendChild(empty);
+      return;
+    }
+
+    checked.validMissions.forEach(function (m, idx) {
       var box = document.createElement("div");
       box.className = "scene-box";
       box.style.marginBottom = "10px";
@@ -218,7 +304,7 @@
       var ul = document.createElement("ul");
       ul.style.margin = "0";
       ul.style.paddingLeft = "20px";
-      (m.phases || []).forEach(function (ph) {
+      m.phases.forEach(function (ph) {
         var li = document.createElement("li");
         li.textContent = ph.stage + " (" + ph.minutes + " นาที): " + ph.prompt;
         ul.appendChild(li);
@@ -255,7 +341,8 @@
           })
           .then(function (data) {
             renderMissions(missionsBox, data);
-            announce("โหลดชุดภารกิจคาบเรียน 50 นาทีเรียบร้อยแล้ว " + data.missions.length + " ภารกิจครับ");
+            var checked = validateMissionsData(data);
+            announce("โหลดชุดภารกิจคาบเรียน 50 นาทีเรียบร้อยแล้ว " + checked.validMissions.length + " ภารกิจครับ");
           })
           .catch(function () {
             missionsBox.innerHTML = "<p class=\"muted\">ไม่สามารถโหลดไฟล์ missions_50min.json ได้ในโหมดนี้ (เปิดผ่านเว็บ GitHub Pages หรือเซิร์ฟเวอร์ท้องถิ่นเพื่อใช้งานเต็มรูปแบบครับ)</p>";
@@ -272,9 +359,12 @@
   }
 
   window.ThaiHistoryDetective = {
-    version: "14.5",
+    version: "14.6",
     cases: CASES,
     getScore: loadScore,
+    getSolvedIds: loadSolvedIds,
+    awardCaseOnce: awardCaseOnce,
+    validateMissionsData: validateMissionsData,
     renderCase: renderCase
   };
 })();
