@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.7 Historical Detective & 50-Min Missions)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.8 Historical Detective & 50-Min Missions)
  * Fixes double-scoring by tracking solvedIds per case in localStorage.
  * Uses a single screen-reader announcement channel (ThaiHistoryUIShell.announceOnce)
  * so #detective-feedback does not duplicate live-region announcements.
@@ -110,24 +110,37 @@
     }
   }
 
+  function isValidCaseId(caseId) {
+    return typeof caseId === "string" && CASES.some(function (c) { return c.id === caseId; });
+  }
+
   function awardCaseOnce(caseId) {
     var solved = loadSolvedIds();
     var currentScore = loadScore();
+    if (!isValidCaseId(caseId)) {
+      return { awarded: false, persisted: false, invalidCase: true, score: currentScore, solvedCount: solved.length };
+    }
     if (solved.indexOf(caseId) !== -1) {
       return { awarded: false, persisted: true, score: currentScore, solvedCount: solved.length };
     }
     var updated = solved.slice();
     updated.push(caseId);
     if (!saveSolvedIds(updated)) {
-      return { awarded: false, persisted: false, score: currentScore, solvedCount: solved.length };
+      return { awarded: false, persisted: false, rolledBack: true, score: currentScore, solvedCount: solved.length };
     }
     var nextScore = currentScore + 20;
     if (!saveScore(nextScore)) {
-      // Roll back solved list so state stays consistent if score write fails
-      saveSolvedIds(solved);
-      return { awarded: false, persisted: false, score: currentScore, solvedCount: solved.length };
+      // Roll back solved list and report whether rollback actually succeeded
+      var rolledBack = saveSolvedIds(solved);
+      return {
+        awarded: false,
+        persisted: false,
+        rolledBack: rolledBack,
+        score: currentScore,
+        solvedCount: rolledBack ? solved.length : updated.length
+      };
     }
-    return { awarded: true, persisted: true, score: nextScore, solvedCount: updated.length };
+    return { awarded: true, persisted: true, rolledBack: true, score: nextScore, solvedCount: updated.length };
   }
 
   function announce(msg) {
@@ -204,8 +217,13 @@
           var res = awardCaseOnce(item.id);
           meta.textContent = buildMetaText(item);
           if (res.persisted === false) {
-            feedback.textContent = "วิเคราะห์ถูกต้อง แต่เบราว์เซอร์บันทึกคะแนนลงเครื่องไม่สำเร็จในโหมดนี้: " + ch.explain;
-            announce("วิเคราะห์ถูกต้อง แต่บันทึกคะแนนลงเครื่องไม่สำเร็จในโหมดนี้ครับ");
+            if (res.rolledBack === false) {
+              feedback.textContent = "วิเคราะห์ถูกต้อง แต่บันทึกคะแนนและย้อนสถานะคดีไม่สำเร็จ กรุณาตรวจสอบพื้นที่เก็บข้อมูลของเบราว์เซอร์: " + ch.explain;
+              announce("บันทึกคะแนนและย้อนสถานะคดีไม่สำเร็จ กรุณาตรวจสอบพื้นที่เก็บข้อมูลของเบราว์เซอร์ครับ");
+            } else {
+              feedback.textContent = "วิเคราะห์ถูกต้อง แต่เบราว์เซอร์บันทึกคะแนนลงเครื่องไม่สำเร็จในโหมดนี้: " + ch.explain;
+              announce("วิเคราะห์ถูกต้อง แต่บันทึกคะแนนลงเครื่องไม่สำเร็จในโหมดนี้ครับ");
+            }
           } else if (res.awarded) {
             feedback.textContent = "วิเคราะห์ได้เฉียบคม (+20 แต้ม): " + ch.explain;
             announce("วิเคราะห์ถูกต้อง ได้รับ 20 แต้ม " + ch.explain);
@@ -309,8 +327,10 @@
 
     if (checked.warnings.length > 0) {
       var warn = document.createElement("p");
+      warn.id = "missions-warning-summary";
+      warn.setAttribute("tabindex", "-1");
       warn.style.fontWeight = "700";
-      warn.textContent = "พบจุดข้อมูลไม่สมบูรณ์: " + checked.warnings.join(" | ");
+      warn.textContent = "พบคำเตือน " + checked.warnings.length + " รายการ: " + checked.warnings.join(" | ");
       container.appendChild(warn);
     }
 
@@ -372,7 +392,11 @@
           .then(function (data) {
             renderMissions(missionsBox, data);
             var checked = validateMissionsData(data);
-            announce("โหลดชุดภารกิจคาบเรียน 50 นาทีเรียบร้อยแล้ว " + checked.validMissions.length + " ภารกิจครับ");
+            if (checked.warnings.length > 0) {
+              announce("โหลดชุดภารกิจคาบเรียน 50 นาทีแล้ว " + checked.validMissions.length + " ภารกิจ พบคำเตือน " + checked.warnings.length + " รายการ กรุณาเลื่อนอ่านรายละเอียดคำเตือนด้านบนครับ");
+            } else {
+              announce("โหลดชุดภารกิจคาบเรียน 50 นาทีเรียบร้อยแล้ว " + checked.validMissions.length + " ภารกิจครับ");
+            }
           })
           .catch(function () {
             missionsBox.innerHTML = "<p class=\"muted\">ไม่สามารถโหลดไฟล์ missions_50min.json ได้ในโหมดนี้ (เปิดผ่านเว็บ GitHub Pages หรือเซิร์ฟเวอร์ท้องถิ่นเพื่อใช้งานเต็มรูปแบบครับ)</p>";
@@ -389,7 +413,7 @@
   }
 
   window.ThaiHistoryDetective = {
-    version: "14.7",
+    version: "14.8",
     cases: CASES,
     getScore: loadScore,
     getSolvedIds: loadSolvedIds,

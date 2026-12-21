@@ -1,33 +1,36 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.7 Service Worker)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.8 Service Worker)
  * Scoped strictly to caches prefixed with "thai-history-life-through-time-"
  * so other sites hosted on the same GitHub Pages origin (poltep-edu.github.io)
  * are never touched, even if they also start with "thai-history-".
  * Never caches Firebase RTDB / Auth / external API calls.
  * Background cache writes are wrapped synchronously in event.waitUntil().
- * Uses explicit SKIP_WAITING message opt-in instead of abrupt skipWaiting()/clients.claim()
- * so open tabs do not end up running mixed versions.
+ * Offline fallback separates HTML navigation (index.html) from JSON requests
+ * (503 application/json error instead of returning HTML).
+ * Update policy: waits for older tabs to close naturally (no automatic
+ * skipWaiting()/clients.claim()). A SKIP_WAITING message listener is kept
+ * ready for future opt-in update UI; no page UI currently posts this message.
  */
 "use strict";
 
 var CACHE_PREFIX = "thai-history-life-through-time-";
-var CACHE_VERSION = CACHE_PREFIX + "v14.7";
+var CACHE_VERSION = CACHE_PREFIX + "v14.8";
 
 var MANDATORY_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./game_audio.js?v=14.7",
-  "./game_data.js?v=14.7",
-  "./game_content_lore.js?v=14.7",
-  "./game_content_world.js?v=14.7",
-  "./game_engine.js?v=14.7",
-  "./game_online.js?v=14.7",
-  "./game_social5.js?v=14.7",
-  "./game_thai_lang.js?v=14.7",
-  "./game_story_npc.js?v=14.7",
-  "./game_ui_shell.js?v=14.7",
-  "./game_soundscapes.js?v=14.7",
-  "./game_detective_sources.js?v=14.7"
+  "./game_audio.js?v=14.8",
+  "./game_data.js?v=14.8",
+  "./game_content_lore.js?v=14.8",
+  "./game_content_world.js?v=14.8",
+  "./game_engine.js?v=14.8",
+  "./game_online.js?v=14.8",
+  "./game_social5.js?v=14.8",
+  "./game_thai_lang.js?v=14.8",
+  "./game_story_npc.js?v=14.8",
+  "./game_ui_shell.js?v=14.8",
+  "./game_soundscapes.js?v=14.8",
+  "./game_detective_sources.js?v=14.8"
 ];
 
 var OPTIONAL_ASSETS = [
@@ -51,6 +54,17 @@ function isOwnOldCache(cacheKey) {
   return typeof cacheKey === "string" &&
     cacheKey.indexOf(CACHE_PREFIX) === 0 &&
     cacheKey !== CACHE_VERSION;
+}
+
+function makeOfflineJsonResponse() {
+  var payload = JSON.stringify({
+    error: "offline_no_cache",
+    message: "ไม่มีข้อมูล JSON ที่แคชไว้ขณะออฟไลน์"
+  });
+  return new Response(payload, {
+    status: 503,
+    headers: { "Content-Type": "application/json; charset=utf-8" }
+  });
 }
 
 self.addEventListener("install", function (event) {
@@ -103,8 +117,10 @@ self.addEventListener("fetch", function (event) {
     event.waitUntil(cacheWriteDone);
   }
 
-  var isDocOrJson = req.mode === "navigate" || /\.html(\?|$)/i.test(req.url) || /\.json(\?|$)/i.test(req.url);
-  if (isDocOrJson) {
+  var isJson = /\.json(\?|$)/i.test(req.url);
+  var isHtmlNav = req.mode === "navigate" || /\.html(\?|$)/i.test(req.url);
+
+  if (isJson || isHtmlNav) {
     event.respondWith(
       fetch(req).then(function (resp) {
         if (resp && resp.status === 200) {
@@ -120,7 +136,9 @@ self.addEventListener("fetch", function (event) {
         resolveCacheWrite();
         return caches.open(CACHE_VERSION).then(function (c) {
           return c.match(req).then(function (hit) {
-            return hit || c.match("./index.html");
+            if (hit) return hit;
+            if (isJson) return makeOfflineJsonResponse();
+            return c.match("./index.html");
           });
         });
       })
