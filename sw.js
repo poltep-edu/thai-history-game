@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.9 Service Worker)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.10 Service Worker)
  * Scoped strictly to caches prefixed with "thai-history-life-through-time-"
  * so other sites hosted on the same GitHub Pages origin (poltep-edu.github.io)
  * are never touched, even if they also start with "thai-history-".
@@ -13,24 +13,24 @@
 "use strict";
 
 var CACHE_PREFIX = "thai-history-life-through-time-";
-var CACHE_VERSION = CACHE_PREFIX + "v14.9";
+var CACHE_VERSION = CACHE_PREFIX + "v14.10";
 
 var MANDATORY_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./game_audio.js?v=14.9",
-  "./game_data.js?v=14.9",
-  "./game_content_lore.js?v=14.9",
-  "./game_content_world.js?v=14.9",
-  "./game_engine.js?v=14.9",
-  "./game_online.js?v=14.9",
-  "./game_social5.js?v=14.9",
-  "./game_thai_lang.js?v=14.9",
-  "./game_story_npc.js?v=14.9",
-  "./game_ui_shell.js?v=14.9",
-  "./game_soundscapes.js?v=14.9",
-  "./game_detective_sources.js?v=14.9"
+  "./game_audio.js?v=14.10",
+  "./game_data.js?v=14.10",
+  "./game_content_lore.js?v=14.10",
+  "./game_content_world.js?v=14.10",
+  "./game_engine.js?v=14.10",
+  "./game_online.js?v=14.10",
+  "./game_social5.js?v=14.10",
+  "./game_thai_lang.js?v=14.10",
+  "./game_story_npc.js?v=14.10",
+  "./game_ui_shell.js?v=14.10",
+  "./game_soundscapes.js?v=14.10",
+  "./game_detective_sources.js?v=14.10"
 ];
 
 var OPTIONAL_ASSETS = [

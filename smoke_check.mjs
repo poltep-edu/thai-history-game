@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* THAI HISTORY – LIFE THROUGH TIME (v14.9 Automated Smoke & Integrity Check)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.10 Automated Smoke & Integrity Check)
  * Run anytime before uploading to GitHub Pages:
  *   node smoke_check.mjs
  * Note: This is a Node VM unit-test and static-check harness
@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
-const EXPECTED_DEV_VERSION = "14.9";
+const EXPECTED_DEV_VERSION = "14.10";
 const EXPECTED_PUBLIC_VERSION = "1.0";
 const EXPECTED_CACHE_PREFIX = "thai-history-life-through-time-";
 const ORIGIN_BASE = "https://poltep-edu.github.io/thai-history-game/";
@@ -58,7 +58,7 @@ for (const file of JS_FILES) {
   }
 }
 
-// 2. Check missions_50min.json, manifest.webmanifest, and firebase_rules_v14_9.json
+// 2. Check missions_50min.json, manifest.webmanifest, and firebase_rules_v14_10.json
 const missionsPath = path.join(ROOT, "missions_50min.json");
 if (fs.existsSync(missionsPath)) {
   try {
@@ -84,7 +84,7 @@ if (fs.existsSync(manifestPath)) {
   check("File exists: manifest.webmanifest", false);
 }
 
-const rulesPath = path.join(ROOT, "firebase_rules_v14_9.json");
+const rulesPath = path.join(ROOT, "firebase_rules_v14_10.json");
 if (fs.existsSync(rulesPath)) {
   try {
     const rulesObj = JSON.parse(fs.readFileSync(rulesPath, "utf8"));
@@ -96,15 +96,18 @@ if (fs.existsSync(rulesPath)) {
       "bug_reports", "moderation_reports", "presence", "platform_meta", "admin_broadcast"
     ];
     const missingNodes = requiredNodes.filter((n) => !r[n]);
-    check("firebase_rules_v14_9.json defines all 21 required nodes", missingNodes.length === 0, missingNodes.join(", "));
-    check("firebase_rules_v14_9.json restricts live_poll/$other to admin only", !String(r.live_poll?.$other?.[".write"] || "").includes("newData.isNumber()"));
-    check("firebase_rules_v14_9.json allows private duel read for >=16-char invite key", String(r.duels?.$code?.[".read"] || "").includes("$code.length >= 16"));
-    check("firebase_rules_v14_9.json restricts duels/$code/coop to host & blocks spectator votes", String(r.duels?.$code?.coop?.[".write"] || "").includes("hostUid") && String(r.duels?.$code?.coop?.votes?.$uid?.[".write"] || "").includes("spectator"));
+    check("firebase_rules_v14_10.json defines all 21 required nodes", missingNodes.length === 0, missingNodes.join(", "));
+    check("firebase_rules_v14_10.json restricts live_poll/$other to admin only", !String(r.live_poll?.$other?.[".write"] || "").includes("newData.isNumber()"));
+    check("firebase_rules_v14_10.json allows private duel read for >=16-char invite key", String(r.duels?.$code?.[".read"] || "").includes("$code.length >= 16"));
+    check("firebase_rules_v14_10.json restricts duels/$code/coop to host & blocks spectator votes", String(r.duels?.$code?.coop?.[".write"] || "").includes("hostUid") && String(r.duels?.$code?.coop?.votes?.$uid?.[".write"] || "").includes("spectator") && String(r.duels?.$code?.coop?.votes?.$uid?.[".write"] || "").includes("spectators"));
+    check("firebase_rules_v14_10.json prevents spectator self-elevation & requires existing group_room", String(r.duels?.$code?.members?.$uid?.[".write"] || "").includes("type').val() === 'group_room'") && String(r.duels?.$code?.members?.$uid?.[".write"] || "").includes("data.child('spectator').val() !== true || newData.child('spectator').val() === true"));
+    check("firebase_rules_v14_10.json matches numeric guilds with +50 cap", String(r.guilds?.$gid?.[".write"] || "").includes("newData.isNumber()") && String(r.guilds?.$gid?.[".write"] || "").includes("data.val() + 50"));
+    check("firebase_rules_v14_10.json isolates live_poll votes per pollId round", Boolean(r.live_poll?.rounds?.$pollId?.votes?.$uid?.[".write"]));
   } catch (e) {
-    check("firebase_rules_v14_9.json valid JSON", false, e.message);
+    check("firebase_rules_v14_10.json valid JSON", false, e.message);
   }
 } else {
-  check("File exists: firebase_rules_v14_9.json", false);
+  check("File exists: firebase_rules_v14_10.json", false);
 }
 
 // 3. Check index.html version lock, duplicate IDs, script refs, single live-region, and clean welcome gate
@@ -152,7 +155,7 @@ if (fs.existsSync(htmlPath)) {
   check("File exists: index.html", false);
 }
 
-// 4. v14.9 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
+// 4. v14.10 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
 class FakeResponse {
   constructor(body, init = {}) {
     this.body = body;
@@ -191,11 +194,15 @@ function createSwHarness({ failAddAll = false, failPut = false, initialCaches = 
         if (failAddAll) throw new Error("Simulated addAll failure");
         for (const a of assets) {
           const fullUrl = normalizeUrlKey(a);
+          const fetched = await swSandbox.fetch(fullUrl);
+          if (!fetched || fetched.status !== 200) throw new Error("Fetch failed for " + fullUrl);
           bucket.set(fullUrl, { url: fullUrl, status: 200, source: "installed-cache", clone() { return this; } });
         }
       },
       add: async (asset) => {
         const fullUrl = normalizeUrlKey(asset);
+        const fetched = await swSandbox.fetch(fullUrl);
+        if (!fetched || fetched.status !== 200) throw new Error("Fetch failed for " + fullUrl);
         bucket.set(fullUrl, { url: fullUrl, status: 200, source: "installed-cache", clone() { return this; } });
       },
       match: async (req) => {
@@ -240,8 +247,8 @@ function createSwHarness({ failAddAll = false, failPut = false, initialCaches = 
 // 4a. Predicate & prefix safety
 const h0 = createSwHarness();
 check(`sw.js uses tightened prefix ${EXPECTED_CACHE_PREFIX}`, h0.swSandbox.CACHE_PREFIX === EXPECTED_CACHE_PREFIX);
-check("sw.js isOwnOldCache deletes old v14.8", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.8`) === true);
-check("sw.js isOwnOldCache keeps current v14.9", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.9`) === false);
+check("sw.js isOwnOldCache deletes old v14.9", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.9`) === true);
+check("sw.js isOwnOldCache keeps current v14.10", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.10`) === false);
 check("sw.js isOwnOldCache NEVER deletes 'thai-history-other-app-v1'", h0.swSandbox.isOwnOldCache("thai-history-other-app-v1") === false);
 check("sw.js scopes fetch lookups via caches.open(CACHE_VERSION)", !h0.swCode.includes("caches.match("));
 check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.clients.claim("));
@@ -270,6 +277,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
 
   offlineMode = true;
   const mandatoryAbsoluteUrls = [
+    ORIGIN_BASE,
     ORIGIN_BASE + "index.html",
     ORIGIN_BASE + "manifest.webmanifest",
     ...JS_FILES.filter((f) => f !== "sw.js").map((f) => `${ORIGIN_BASE}${f}?v=${EXPECTED_DEV_VERSION}`)
@@ -306,8 +314,8 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
 {
   const h = createSwHarness({
     initialCaches: {
-      [`${EXPECTED_CACHE_PREFIX}v14.8`]: {},
       [`${EXPECTED_CACHE_PREFIX}v14.9`]: {},
+      [`${EXPECTED_CACHE_PREFIX}v14.10`]: {},
       "thai-history-other-project-v1": {},
       "unrelated-site-v2": {}
     }
@@ -317,8 +325,8 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   await p;
   check(
     "sw.js activate removes only own old cache and preserves others",
-    !h.store.has(`${EXPECTED_CACHE_PREFIX}v14.8`) &&
-    h.store.has(`${EXPECTED_CACHE_PREFIX}v14.9`) &&
+    !h.store.has(`${EXPECTED_CACHE_PREFIX}v14.9`) &&
+    h.store.has(`${EXPECTED_CACHE_PREFIX}v14.10`) &&
     h.store.has("thai-history-other-project-v1") &&
     h.store.has("unrelated-site-v2")
   );
@@ -328,7 +336,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
 {
   const docUrl = ORIGIN_BASE + "missions_50min.json";
   const hOfflineMiss = createSwHarness({
-    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.9`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
+    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.10`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
     fetchImpl: async () => { throw new Error("Offline"); }
   });
   let missRespP = null;
@@ -412,12 +420,13 @@ const vRes = api.validateMissionsData({
 });
 check("Detective rejects 0-phase missions & warns on minutes != 50", vRes.validMissions.length === 2 && vRes.warnings.some((w) => w.includes("50 นาที")));
 
-// 6. game_online.js Unit & Security Checks (v14.9)
+// 6. game_online.js Unit & Security Checks (v14.10)
 const onlineCode = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 check("game_online.js removes Math.max(1, count) presence inflation", !onlineCode.includes("Math.max(1, count)"));
 check("game_online.js removes live_poll/opt_ PUT overwrite race", !onlineCode.includes('fbPut("live_poll/opt_"'));
 check("game_online.js uses crypto.getRandomValues for group room code", onlineCode.includes("crypto.getRandomValues(bytes)") && onlineCode.includes("WEB_CRYPTO_REQUIRED"));
-check("game_online.js marks onGames4AllJoinRoom as experimentalCallback using auth.uid", onlineCode.includes("experimentalCallback: true") && !onlineCode.includes("uid: getClientId()"));
+check("game_online.js verifies room existence in onGames4AllJoinRoom & uses auth.uid", onlineCode.includes("experimentalCallback: true") && onlineCode.includes("ROOM_NOT_FOUND") && !onlineCode.includes("uid: getClientId()"));
+check("game_online.js isolates live_poll votes by pollId round", onlineCode.includes("live_poll/rounds/"));
 check("game_online.js enforces host-only coop stage progression", onlineCode.includes("isCurrentUserRoomHost()") && onlineCode.includes("เฉพาะหัวหน้าห้องเท่านั้นที่สรุปมติ"));
 
 const onlineStore = {};
@@ -443,10 +452,10 @@ check("game_online.js genGroupRoomCode generates 12-char GRP+9 random invite cod
 check("game_online.js safeCsvCell neutralizes spreadsheet formula injection", onlineApi.safeCsvCell("=CMD|' /C calc'!A0").startsWith(`"'=`));
 
 // 7. Header cleanliness & soundscape/ui-shell checks
-check("game_engine.js header comment updated to v14.9", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
-check("game_online.js header comment updated to v14.9", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
+check("game_engine.js header comment updated to v14.10", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
+check("game_online.js header comment updated to v14.10", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
 check("game_soundscapes.js tracks chime osc/gain in activeNodes", fs.readFileSync(path.join(ROOT, "game_soundscapes.js"), "utf8").includes("activeNodes.push(osc, gain)"));
 check("game_ui_shell.js logs SW registration errors via console.warn", fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8").includes("console.warn"));
 
-console.log(failed === 0 ? "\nALL v14.9 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
+console.log(failed === 0 ? "\nALL v14.10 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

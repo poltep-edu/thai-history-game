@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.9 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.10 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.9";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.10";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -770,18 +770,21 @@
         votes: [0, 0, 0]
       };
       var optsList = Array.isArray(poll.opts) ? poll.opts : ["การศึกษาและโรงเรียน", "การเลิกทาสและกฎหมาย", "รถไฟและโทรเลข"];
-      var votesMap = (poll.votes && typeof poll.votes === "object" && !Array.isArray(poll.votes)) ? poll.votes : {};
+      var pollId = String(poll.pollId || "round_1").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || "round_1";
+      var roundVotes = (poll.rounds && poll.rounds[pollId] && poll.rounds[pollId].votes && typeof poll.rounds[pollId].votes === "object")
+        ? poll.rounds[pollId].votes
+        : ((pollId === "round_1" && poll.votes && typeof poll.votes === "object" && !Array.isArray(poll.votes)) ? poll.votes : {});
       var counts = optsList.map(function () { return 0; });
-      Object.keys(votesMap).forEach(function (vk) {
-        var entry = votesMap[vk];
+      Object.keys(roundVotes).forEach(function (vk) {
+        var entry = roundVotes[vk];
         if (entry && typeof entry.choice === "number" && entry.choice >= 0 && entry.choice < counts.length) {
           counts[entry.choice] += 1;
         }
       });
       var myUid = getCurrentAuthUid();
-      var alreadyVoted = Boolean(myUid && votesMap[myUid]);
+      var alreadyVoted = Boolean(myUid && roundVotes[myUid]);
       var total = counts.reduce(function (a, b) { return a + b; }, 0);
-      var html = "<p><strong>ประเด็นโหวตสด:</strong> " + escapeHtml(poll.question || "ประเด็นประวัติศาสตร์ไทย") + " (โหวตรวม " + total + " เสียง | นับจากสิทธิ์ 1 บัญชีต่อ 1 รอบ — เป็นผลมีส่วนร่วมชุมชน ไม่ใช่คะแนนสอบรับรอง)</p>";
+      var html = "<p><strong>ประเด็นโหวตสด (รอบ " + escapeHtml(pollId) + "):</strong> " + escapeHtml(poll.question || "ประเด็นประวัติศาสตร์ไทย") + " (โหวตรวม " + total + " เสียง | นับจากสิทธิ์ 1 บัญชีนิรนามต่อ 1 รอบ — ไม่ใช่คะแนนสอบรับรอง)</p>";
       html += '<div id="live-poll-btns" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>';
       box.innerHTML = html;
       var btns = getEl("live-poll-btns");
@@ -791,16 +794,16 @@
         var b = document.createElement("button");
         b.type = "button";
         b.className = "btn btn-block";
-        var isMyChoice = alreadyVoted && votesMap[myUid].choice === idx;
+        var isMyChoice = alreadyVoted && roundVotes[myUid].choice === idx;
         b.textContent = (idx + 1) + ". " + label + " (" + pct + "% / " + cnt + " เสียง)" + (isMyChoice ? " [คุณโหวตข้อนี้แล้ว]" : "");
         if (alreadyVoted) b.disabled = true;
         b.addEventListener("click", function () {
           ensureAnonAuth().then(function (sess) {
             var uid = (sess && sess.localId) ? sess.localId : "";
             if (!uid) throw new Error("AUTH_REQUIRED");
-            return fbPut("live_poll/votes/" + uid, { choice: idx, ts: Date.now() });
+            return fbPut("live_poll/rounds/" + pollId + "/votes/" + uid, { choice: idx, ts: Date.now() });
           }).then(function () {
-            announceSR("บันทึกเสียงโหวต " + label + " เรียบร้อยแล้ว (1 สิทธิ์ต่อ 1 รอบ)");
+            announceSR("บันทึกเสียงโหวต " + label + " สำหรับรอบ " + pollId + " เรียบร้อยแล้ว");
             loadLivePoll();
           }).catch(function () {
             announceSR("โหวตไม่สำเร็จ อาจเคยใช้สิทธิ์ในรอบนี้แล้วหรือยังไม่ได้เชื่อมต่อออนไลน์ครับ");
@@ -2538,18 +2541,23 @@
     var req = ensureAnonAuth().then(function (sess) {
       var uid = (sess && sess.localId) ? sess.localId : "";
       if (!uid) throw new Error("AUTH_REQUIRED");
-      var safeName = cleanText((playerInfo && playerInfo.name) || getPlayerAliasSafe(), 40) || "นักเดินทางไทย";
-      return fbPut("duels/GRP_" + cleanCode + "/members/" + uid, {
-        uid: uid,
-        name: safeName,
-        isHost: false,
-        spectator: false,
-        role: cleanText((playerInfo && playerInfo.role) || "ผู้สำรวจ", 32),
-        joinedAt: Date.now(),
-        ready: true
-      }).then(function () {
-        startGroupRoomRealtimeSync(cleanCode);
-        return { roomSeed: "FB_" + cleanCode, synced: true, uid: uid, experimentalCallback: true };
+      return fbGet("duels/GRP_" + cleanCode).then(function (room) {
+        if (!room || room.type !== "group_room") {
+          return { roomSeed: "FB_" + cleanCode, synced: false, experimentalCallback: true, error: "ROOM_NOT_FOUND" };
+        }
+        var safeName = cleanText((playerInfo && playerInfo.name) || getPlayerAliasSafe(), 40) || "นักเดินทางไทย";
+        return fbPut("duels/GRP_" + cleanCode + "/members/" + uid, {
+          uid: uid,
+          name: safeName,
+          isHost: room.hostUid === uid,
+          spectator: false,
+          role: cleanText((playerInfo && playerInfo.role) || "ผู้สำรวจ", 32),
+          joinedAt: Date.now(),
+          ready: true
+        }).then(function () {
+          startGroupRoomRealtimeSync(cleanCode);
+          return { roomSeed: "FB_" + cleanCode, synced: true, uid: uid, experimentalCallback: true };
+        });
       });
     }).catch(function (err) {
       return { roomSeed: "FB_" + cleanCode, synced: false, experimentalCallback: true, error: err && err.message ? err.message : "SYNC_FAILED" };
@@ -3486,7 +3494,7 @@
 
 
   window.ThaiHistoryOnline = {
-    securityHardened: "14.9",
+    securityHardened: "14.10",
     safeCsvCell: safeCsvCell,
     genGroupRoomCode: genGroupRoomCode,
     mergeGroupChatStream: mergeGroupChatStream,
