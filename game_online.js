@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.3";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.4";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -3258,12 +3258,18 @@
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initV117AccessibilityTools); } else { initV117AccessibilityTools(); }
 
-  // === v14.3 Clean Welcome Alias Sync + Invisible Anonymous Online Ready ===
+  // === v14.4 Ultra-Clean Welcome Gate -> Post-Login Full Menu Hub ===
   function initStartAliasBar() {
     var startInp = getEl("start-player-alias");
     var onlineInp = getEl("online-player-alias");
     var saveBtn = getEl("btn-start-save-alias");
     var st = getEl("start-alias-status");
+    var welcomeBox = getEl("quick-player-name-box");
+    var postHub = getEl("post-login-hub");
+    var postHeading = getEl("post-login-heading");
+    var postUserLine = getEl("post-login-user-line");
+    var headerDrawer = getEl("header-menu-drawer");
+    var logoutBtn = getEl("btn-logout-to-welcome");
     if (!startInp) return;
 
     function loadSavedAlias() {
@@ -3275,48 +3281,92 @@
       if (onlineInp && onlineInp.value !== clean) onlineInp.value = clean;
       return clean;
     }
+    function setHiddenState(el, hide) {
+      if (!el) return;
+      if (hide) {
+        el.classList.add("hidden");
+        el.setAttribute("hidden", "");
+      } else {
+        el.classList.remove("hidden");
+        el.removeAttribute("hidden");
+      }
+    }
+    function enterPostLoginHub(name, moveFocus) {
+      setHiddenState(welcomeBox, true);
+      setHiddenState(postHub, false);
+      setHiddenState(headerDrawer, false);
+      if (postUserLine) {
+        postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (พร้อมเล่นทั้งออนไลน์และออฟไลน์)";
+      }
+      if (moveFocus && postHeading) {
+        try { postHeading.focus(); } catch (_) {}
+      }
+    }
+    function returnToWelcomeGate() {
+      setHiddenState(postHub, true);
+      if (headerDrawer) {
+        if (typeof headerDrawer.removeAttribute === "function") headerDrawer.removeAttribute("open");
+        setHiddenState(headerDrawer, true);
+      }
+      setHiddenState(welcomeBox, false);
+      if (st) st.textContent = "";
+      try { startInp.focus(); } catch (_) {}
+      announceSR("กลับมาหน้าทักทายแล้ว พิมพ์ชื่อเล่นและกดบันทึกเพื่อเข้าสู่เมนูหลักครับ");
+    }
 
     var initial = loadSavedAlias();
     if (initial && initial !== "นักเดินทางนิรนาม") {
       syncInputs(initial);
-      if (st) st.textContent = "ยินดีต้อนรับกลับคุณ " + initial + " — พร้อมเล่นทั้งออนไลน์และออฟไลน์ครับ";
     }
+    // Always start on the clean welcome gate: Greeting -> Name -> Save
+    setHiddenState(welcomeBox, false);
+    setHiddenState(postHub, true);
+    setHiddenState(headerDrawer, true);
 
     function commitAlias(connectNow) {
       var name = syncInputs(startInp.value);
       if (!name) {
-        if (st) st.textContent = "กรุณาพิมพ์ชื่อเล่นก่อนกดบันทึกนะครับ (เช่น ปลื้ม หรือ นักเดินทางไทย)";
+        if (st) st.textContent = "กรุณาพิมพ์ชื่อเล่นก่อนกดบันทึกนะครับ";
         announceSR("กรุณาพิมพ์ชื่อเล่นก่อนกดบันทึกนะครับ");
+        try { startInp.focus(); } catch (_) {}
         return;
       }
       try { localStorage.setItem("th_online_alias_v1", name); } catch (_) {}
+      // Enter the full menu hub immediately so the player is never blocked by network
+      enterPostLoginHub(name, true);
+      announceSR("บันทึกชื่อ " + name + " และเข้าสู่หน้าเมนูหลักเรียบร้อยแล้วครับ");
+
       if (connectNow && !isOfflineModeActive()) {
         try { localStorage.setItem(ONLINE_CONSENT_KEY, "1"); } catch (_) {}
         if (typeof updateOnlinePolicyUI === "function") updateOnlinePolicyUI();
-        if (st) st.textContent = "บันทึกชื่อ " + name + " แล้ว กำลังเตรียมเชื่อมต่อออนไลน์อัตโนมัติ...";
         ensureAnonAuth().then(function () {
-          if (st) st.textContent = "สวัสดีคุณ " + name + " — เชื่อมต่อออนไลน์พร้อมแล้ว! เลือกเริ่มเล่นหรือเข้าห้องเรียนได้เลยครับ";
-          announceSR("บันทึกชื่อ " + name + " และเชื่อมต่อออนไลน์พร้อมแล้วครับ");
+          if (postUserLine) {
+            postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (เชื่อมต่อออนไลน์พร้อมแล้ว)";
+          }
           if (typeof updateServerStatusAndPresence === "function") updateServerStatusAndPresence();
         }).catch(function () {
-          if (st) st.textContent = "บันทึกชื่อ " + name + " แล้ว (เล่นแบบออฟไลน์ได้ทันที หากมีเน็ตจะเชื่อมให้อัตโนมัติ)";
-          announceSR("บันทึกชื่อ " + name + " เรียบร้อยแล้ว ขณะนี้พร้อมเล่นแบบออฟไลน์ครับ");
+          if (postUserLine) {
+            postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (พร้อมเล่นแบบออฟไลน์)";
+          }
         });
-      } else {
-        if (st) st.textContent = "บันทึกชื่อ " + name + " เรียบร้อยแล้ว พร้อมเล่นครับ";
-        announceSR("บันทึกชื่อ " + name + " เรียบร้อยแล้ว");
       }
     }
 
     if (saveBtn) {
       saveBtn.addEventListener("click", function () { commitAlias(true); });
     }
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", returnToWelcomeGate);
+    }
     startInp.addEventListener("change", function () { syncInputs(startInp.value); });
     startInp.addEventListener("keydown", function (ev) {
       if (ev.key === "Enter") { ev.preventDefault(); commitAlias(true); }
     });
     if (onlineInp) {
-      onlineInp.addEventListener("change", function () { syncInputs(onlineInp.value); });
+      onlineInp.addEventListener("change", function () {
+        var c = syncInputs(onlineInp.value);
+        if (c && postUserLine) postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + c;
+      });
     }
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initStartAliasBar); } else { initStartAliasBar(); }
