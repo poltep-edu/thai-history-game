@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.11 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v14.13 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -7,7 +7,7 @@
          ========================================================= */
       window.GamesForAllAdapter = {
         gameId: "thai-history-life-through-time",
-        devVersion: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.11",
+        devVersion: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.13",
         publicVersion: "1.0",
         isPublicReleaseView: false,
         feedbackEmail: "",
@@ -495,7 +495,7 @@
           try { JSON.parse(raw); return true; } catch (e) { return false; }
         }
         function exportBundle(alias) {
-          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.11", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.13", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
           REGISTRY.forEach(function (spec) {
             var val = "";
             try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
@@ -600,12 +600,12 @@
           if (isTabHost) {
             portalLink.setAttribute("href", "../index.html");
             portalLink.removeAttribute("target");
-            portalLink.textContent = "กลับหน้าหลัก Games for All";
+            portalLink.textContent = "กลับสู่ชุมชน";
           } else {
             portalLink.setAttribute("href", "https://tabgroup.tab.or.th/games4all/");
             portalLink.setAttribute("target", "_blank");
             portalLink.setAttribute("rel", "noopener noreferrer");
-            portalLink.textContent = "ไปหน้าพอร์ทัล Games for All (สมาคมคนตาบอดฯ)";
+            portalLink.textContent = "กลับสู่ชุมชน";
           }
         }
         var compactBtn = document.getElementById("btn-toggle-compact-portal");
@@ -663,30 +663,74 @@
             mapX: state.mapX, mapY: state.mapY, mapDir: state.mapDir, mapVisited: state.mapVisited,
             landDeeds: state.landDeeds, bankBalance: state.bankBalance, houseLevel: state.houseLevel, chestReserve: state.chestReserve, married: state.married, childrenCount: state.childrenCount
           };
-          safeStorageSet(AUTOSAVE_KEY, JSON.stringify(payload));
-        } catch (e) {}
+          if (isStartingNewGame) return false;
+          return safeStorageSet(AUTOSAVE_KEY, JSON.stringify(payload));
+        } catch (e) { return false; }
       }
+
+      var isStartingNewGame = false;
 
       function clearAutoSave() {
         safeStorageRemove(AUTOSAVE_KEY);
       }
 
+      function setElVisibilityA11y(el, visible) {
+        if (!el) return;
+        if (visible) {
+          el.classList.remove("hidden");
+          el.hidden = false;
+          el.setAttribute("aria-hidden", "false");
+        } else {
+          el.classList.add("hidden");
+          el.hidden = true;
+          el.setAttribute("aria-hidden", "true");
+        }
+      }
+
+      function inspectAutoSaveState() {
+        var raw = safeStorageGet(AUTOSAVE_KEY, "");
+        if (!raw) {
+          return { status: "none", raw: "", saved: null, summary: "" };
+        }
+        var saved = safeJsonParse(raw, null);
+        if (saved && typeof saved === "object" && saved.name && typeof saved.stageIndex === "number" && isFinite(saved.stageIndex)) {
+          var eraLabel = "";
+          try {
+            var eObj = (typeof saved.eraIndex === "number" && ERAS[saved.eraIndex]) ? ERAS[saved.eraIndex] : null;
+            if (eObj && eObj.name) eraLabel = "ยุค: " + eObj.name + " | ";
+          } catch (_) {}
+          var summary = eraLabel + "ตัวละคร: " + saved.name + " | บทบาท: " + (saved.role || "ชาวบ้าน") + " | ความก้าวหน้าช่วงที่ " + (clampNum(saved.stageIndex, 0, 5, 0) + 1);
+          return { status: "valid", raw: raw, saved: saved, summary: summary };
+        }
+        return {
+          status: "corrupt",
+          raw: raw,
+          saved: null,
+          summary: "พบข้อมูลบันทึกเดิมที่ไม่สมบูรณ์และอาจกู้คืนไม่ได้"
+        };
+      }
+
       function checkAutoSaveBanner() {
         try {
-          var raw = safeStorageGet(AUTOSAVE_KEY, "");
-          if (!raw) return;
-          var saved = safeJsonParse(raw, null);
-          if (saved && typeof saved === "object" && saved.name && typeof saved.stageIndex === "number" && isFinite(saved.stageIndex)) {
-            var descEl = document.getElementById("autosave-desc");
-            var boxEl = document.getElementById("autosave-box");
-            if (descEl) {
-              descEl.textContent = "ตัวละคร: " + saved.name + " | บทบาท: " + (saved.role || "ชาวบ้าน") + " | ความก้าวหน้าช่วงที่ " + (clampNum(saved.stageIndex, 0, 5, 0) + 1);
-            }
-            if (boxEl) boxEl.classList.remove("hidden");
+          var info = inspectAutoSaveState();
+          var descEl = document.getElementById("autosave-desc");
+          var boxEl = document.getElementById("autosave-box");
+          var corruptBoxEl = document.getElementById("autosave-corrupt-box");
+          if (info.status === "valid") {
+            if (descEl) descEl.textContent = info.summary;
+            setElVisibilityA11y(boxEl, true);
+            setElVisibilityA11y(corruptBoxEl, false);
+          } else if (info.status === "corrupt") {
+            setElVisibilityA11y(boxEl, false);
+            setElVisibilityA11y(corruptBoxEl, true);
           } else {
-            clearAutoSave();
+            setElVisibilityA11y(boxEl, false);
+            setElVisibilityA11y(corruptBoxEl, false);
           }
-        } catch (e) { clearAutoSave(); }
+          return info;
+        } catch (e) {
+          return { status: "none", raw: "", saved: null, summary: "" };
+        }
       }
 
       function populateSetupSelectors() {
@@ -821,7 +865,7 @@
         }
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
         if (screenId !== "screen-play" && typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "14.11") + ")"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "14.13") + ")"; } catch (e) {}
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -4238,12 +4282,40 @@
         return safeJsonParse(decodeURIComponent(pct), null);
       }
 
+      function verifiedSaveAndReturnHome() {
+        var savedOk = saveAutoState();
+        if (savedOk) {
+          AudioEngine.stopAll();
+          checkAutoSaveBanner();
+          showScreen("screen-start", "post-login-heading");
+          announce("บันทึกเกมเรียบร้อยแล้ว กลับสู่หน้าเมนูหลัก", "assertive");
+          return Promise.resolve({ returned: true, saved: true });
+        }
+        var confirmFn = typeof window.thAccessibleConfirm === "function" ? window.thAccessibleConfirm : null;
+        if (confirmFn) {
+          return confirmFn({
+            title: "ไม่สามารถบันทึกเกมลงเครื่องได้",
+            description: "เบราว์เซอร์นี้อาจมีพื้นที่เต็มหรือปิดการบันทึกข้อมูล ต้องการกลับหน้าเมนูหลักโดยไม่บันทึกหรือไม่",
+            okText: "ยืนยันออกโดยไม่บันทึก",
+            cancelText: "อยู่ต่อ"
+          }).then(function (ok) {
+            if (!ok) {
+              announce("ยกเลิกการออก ยังอยู่ในหน้าเล่นเกม", "assertive");
+              return { returned: false, saved: false };
+            }
+            AudioEngine.stopAll();
+            checkAutoSaveBanner();
+            showScreen("screen-start", "post-login-heading");
+            announce("กลับสู่หน้าเมนูหลักโดยไม่ได้บันทึกเกม", "assertive");
+            return { returned: true, saved: false };
+          });
+        }
+        announce("ไม่สามารถบันทึกเกมลงเครื่องได้ กรุณาคัดลอกรหัสเซฟพกพาก่อนออก", "assertive");
+        return Promise.resolve({ returned: false, saved: false });
+      }
+
       safeBind("btn-save-home", "click", function () {
-        saveAutoState();
-        AudioEngine.stopAll();
-        checkAutoSaveBanner();
-        showScreen("screen-start", "start-heading");
-        announce("บันทึกความคืบหน้าและกลับสู่หน้าหลักเรียบร้อยแล้ว กดเล่นต่อได้ทุกเมื่อครับ");
+        verifiedSaveAndReturnHome();
       });
 
       safeBind("btn-export-save", "click", function () {
@@ -4312,11 +4384,13 @@
 
       function autoSaveIfPlaying() {
         try {
+          if (isStartingNewGame) return false;
           var playEl = document.getElementById("screen-play");
           if (playEl && !playEl.classList.contains("hidden") && state.name) {
-            saveAutoState();
+            return saveAutoState();
           }
         } catch (e) {}
+        return false;
       }
       window.addEventListener("pagehide", autoSaveIfPlaying);
       window.addEventListener("beforeunload", autoSaveIfPlaying);
@@ -4481,12 +4555,93 @@
       });
 
       // === Quick Play, Buddhism/Tripitaka & Family/Marriage/Children System (v9.0) ===
+      function safeStartNewGame(customStarter) {
+        var info = inspectAutoSaveState();
+        var starter = typeof customStarter === "function" ? customStarter : function () {
+          elMode.value = "historical";
+          updateModeAndSubEraUI();
+          if (typeof window.__setFocusMode === "function") window.__setFocusMode(true, true);
+          startLife(false);
+        };
+
+        function executeWithRollback() {
+          var prevRaw = info.raw || "";
+          isStartingNewGame = true;
+          try {
+            starter();
+            if (!state || !state.name || typeof state.stageIndex !== "number" || !isFinite(state.stageIndex)) {
+              throw new Error("invalid_new_game_state");
+            }
+            isStartingNewGame = false;
+            var wroteOk = saveAutoState();
+            checkAutoSaveBanner();
+            if (!wroteOk) {
+              announce("เริ่มการเดินทางใหม่แล้ว แต่เบราว์เซอร์นี้ไม่สามารถบันทึกข้อมูลลงเครื่องได้", "assertive");
+            }
+            return { started: true, saved: wroteOk, restored: false };
+          } catch (err) {
+            isStartingNewGame = false;
+            var restoredOk = false;
+            if (prevRaw) {
+              restoredOk = safeStorageSet(AUTOSAVE_KEY, prevRaw);
+            }
+            checkAutoSaveBanner();
+            announce("ไม่สามารถเริ่มการเดินทางใหม่ได้ ระบบรักษาข้อมูลบันทึกเดิมไว้ให้แล้ว", "assertive");
+            return { started: false, saved: false, restored: restoredOk, error: String(err && err.message || err) };
+          }
+        }
+
+        if (info.status === "none") {
+          return Promise.resolve(executeWithRollback());
+        }
+
+        var confirmFn = typeof window.thAccessibleConfirm === "function" ? window.thAccessibleConfirm : null;
+        var dialogOpts = info.status === "corrupt"
+          ? {
+              title: "พบข้อมูลบันทึกเดิมที่ไม่สมบูรณ์",
+              description: "ข้อมูลบันทึกเดิมไม่สมบูรณ์และอาจกู้คืนไม่ได้ หากเริ่มการเดินทางใหม่จะเขียนทับข้อมูลเดิม ต้องการเริ่มใหม่หรือไม่",
+              okText: "ยืนยันเริ่มใหม่",
+              cancelText: "ยกเลิก"
+            }
+          : {
+              title: "ยืนยันการเริ่มการเดินทางใหม่",
+              description: "คุณมีเกมที่เล่นค้างไว้อยู่ (" + info.summary + ") หากเริ่มใหม่จะเขียนทับบันทึกเดิม ต้องการเริ่มการเดินทางใหม่หรือไม่",
+              okText: "ยืนยันเริ่มใหม่",
+              cancelText: "ยกเลิก"
+            };
+
+        if (!confirmFn) {
+          announce("ไม่พบหน้าต่างยืนยัน ยกเลิกการเริ่มเกมใหม่เพื่อรักษาบันทึกเดิม", "assertive");
+          return Promise.resolve({ started: false, cancelled: true, restored: false });
+        }
+
+        return confirmFn(dialogOpts).then(function (confirmed) {
+          if (!confirmed) {
+            announce("ยกเลิกการเริ่มการเดินทางใหม่ ข้อมูลบันทึกเดิมยังคงอยู่ครบถ้วน", "assertive");
+            return { started: false, cancelled: true, restored: false };
+          }
+          return executeWithRollback();
+        });
+      }
+
       safeBind("btn-quick-play", "click", function () {
-        elMode.value = "historical";
-        updateModeAndSubEraUI();
-        if (typeof window.__setFocusMode === "function") window.__setFocusMode(true, true);
-        startLife(false);
+        safeStartNewGame();
       });
+
+      window.ThaiHistoryRouter = {
+        version: "14.13",
+        inspectAutoSaveState: inspectAutoSaveState,
+        checkAutoSaveBanner: checkAutoSaveBanner,
+        safeStartNewGame: safeStartNewGame,
+        verifiedSaveAndReturnHome: verifiedSaveAndReturnHome,
+        showScreen: showScreen,
+        isStartingNewGame: function () { return !!isStartingNewGame; },
+        confirmDialog: function (opts) {
+          return typeof window.thAccessibleConfirm === "function"
+            ? window.thAccessibleConfirm(opts)
+            : Promise.resolve(false);
+        }
+      };
 
       safeBind("btn-view-buddhism", "click", function () {
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
@@ -6468,7 +6623,7 @@
           ? "ปิดอยู่โดยค่าเริ่มต้น (นับเฉพาะบนเครื่องนี้)"
           : (allowed ? ("เชื่อมต่อแล้ว (" + code + ".goatcounter.com)") : ("ผูกโค้ด " + code + " แล้ว แต่พักการส่งข้อมูลเพราะอยู่โหมดออฟไลน์หรือยังไม่ยินยอมออนไลน์"));
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v14.11):",
+          "สถิติการใช้งานบนอุปกรณ์นี้ (v14.13):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
@@ -8706,7 +8861,7 @@
             var payload = {
               alias: (function () { try { return localStorage.getItem("th_online_alias_v1") || "ผู้เล่น"; } catch (_) { return "ผู้เล่น"; } })(),
               text: txt.slice(0, 500),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.11",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.13",
               type: "quick_feedback",
               ts: Date.now()
             };
@@ -8877,7 +9032,7 @@
           var text = "คีย์ลัดหลักของเกม: กด Alt+W เพื่อถามว่าฉันอยู่ที่ไหน, กด Alt+R เพื่อฟังข้อความล่าสุดซ้ำ, กด Alt+S เพื่อหยุดเสียงอ่านทันที, กด Alt+H เพื่อเปิดดูคีย์ลัดทั้งหมด และกด Escape เพื่อปิดหน้าต่างโต้ตอบครับ";
           if (typeof window.thAccessibleConfirm === "function") {
             window.thAccessibleConfirm({
-              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v14.11)",
+              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v14.13)",
               description: text,
               okText: "รับทราบ",
               cancelText: "ปิด"
@@ -9001,7 +9156,7 @@
               screenId: screenId,
               reason: why,
               ts: Date.now(),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.11",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.13",
               gameplay: gameplaySnap,
               rpg: rpgSnap
             };

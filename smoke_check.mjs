@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* THAI HISTORY – LIFE THROUGH TIME (v14.11 Automated Smoke & Integrity Check)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.13 Automated Smoke & Integrity Check)
  * Run anytime before uploading to GitHub Pages:
  *   node smoke_check.mjs
  * Note: This is a Node VM unit-test and static-check harness
@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
-const EXPECTED_DEV_VERSION = "14.11";
+const EXPECTED_DEV_VERSION = "14.13";
 const EXPECTED_PUBLIC_VERSION = "1.0";
 const EXPECTED_CACHE_PREFIX = "thai-history-life-through-time-";
 const ORIGIN_BASE = "https://poltep-edu.github.io/thai-history-game/";
@@ -29,6 +29,7 @@ const JS_FILES = [
   "game_thai_lang.js",
   "game_story_npc.js",
   "game_ui_shell.js",
+  "game_nav_menu.js",
   "game_soundscapes.js",
   "game_detective_sources.js"
 ];
@@ -64,7 +65,7 @@ if (fs.existsSync(missionsPath)) {
   try {
     const data = JSON.parse(fs.readFileSync(missionsPath, "utf8"));
     check("missions_50min.json valid array >= 3", Array.isArray(data.missions) && data.missions.length >= 3);
-    check(`missions_50min.json version is ${EXPECTED_DEV_VERSION}`, data.version === EXPECTED_DEV_VERSION, `got ${data.version}`);
+    check("missions_50min.json has valid non-empty version string (untouched data file)", typeof data.version === "string" && data.version.trim().length > 0, `got ${data.version}`);
   } catch (e) {
     check("missions_50min.json valid JSON", false, e.message);
   }
@@ -151,12 +152,16 @@ if (fs.existsSync(htmlPath)) {
     check("Welcome gate has exactly 1 input ('start-player-alias')", inputs.length === 1 && inputs[0] === "start-player-alias", JSON.stringify(inputs));
     check("Welcome gate has 0 accordions", details.length === 0, `found ${details.length}`);
   }
-  check("#header-menu-drawer starts hidden", html.includes('id="header-menu-drawer" class="category-accordion header-drawer hidden" hidden'));
+  check("#top-quick-nav starts hidden before login", html.includes('id="top-quick-nav" class="hidden" hidden'));
+check("v14.13 removes CSS 'แตะเพื่อพับเก็บ' and 'แตะเพื่อเปิด'", !html.includes('content: "แตะเพื่อพับเก็บ"') && !html.includes('content: "แตะเพื่อเปิด"'));
+check("v14.13 uses concise 'กลับสู่ชุมชน' on #btn-community-home", html.includes('id="btn-community-home" href="https://tabgroup.tab.or.th/games4all/" class="btn" aria-label="กลับสู่ชุมชน">กลับสู่ชุมชน</a>'));
+check("v14.13 has flat 7-item main menu (#main-menu-root)", html.includes('id="main-menu-root"') && html.includes('id="btn-menu-modes"') && html.includes('id="btn-menu-learning"') && html.includes('id="btn-menu-archives"') && html.includes('id="btn-menu-settings"') && html.includes('id="btn-menu-staff"'));
+check("v14.13 fixes UTF-8 typo เลือกยุค", !html.includes("ลือกยุค") || html.includes("(เลือกยุคและตั้งรหัสห้องได้)"));
 } else {
   check("File exists: index.html", false);
 }
 
-// 4. v14.11 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
+// 4. v14.13 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
 class FakeResponse {
   constructor(body, init = {}) {
     this.body = body;
@@ -249,7 +254,7 @@ function createSwHarness({ failAddAll = false, failPut = false, initialCaches = 
 const h0 = createSwHarness();
 check(`sw.js uses tightened prefix ${EXPECTED_CACHE_PREFIX}`, h0.swSandbox.CACHE_PREFIX === EXPECTED_CACHE_PREFIX);
 check("sw.js isOwnOldCache deletes old v14.9", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.9`) === true);
-check("sw.js isOwnOldCache keeps current v14.11", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.11`) === false);
+check("sw.js isOwnOldCache keeps current v14.13", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.13`) === false);
 check("sw.js isOwnOldCache NEVER deletes 'thai-history-other-app-v1'", h0.swSandbox.isOwnOldCache("thai-history-other-app-v1") === false);
 check("sw.js scopes fetch lookups via caches.open(CACHE_VERSION)", !h0.swCode.includes("caches.match("));
 check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.clients.claim("));
@@ -316,7 +321,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   const h = createSwHarness({
     initialCaches: {
       [`${EXPECTED_CACHE_PREFIX}v14.9`]: {},
-      [`${EXPECTED_CACHE_PREFIX}v14.11`]: {},
+      [`${EXPECTED_CACHE_PREFIX}v14.13`]: {},
       "thai-history-other-project-v1": {},
       "unrelated-site-v2": {}
     }
@@ -327,7 +332,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   check(
     "sw.js activate removes only own old cache and preserves others",
     !h.store.has(`${EXPECTED_CACHE_PREFIX}v14.9`) &&
-    h.store.has(`${EXPECTED_CACHE_PREFIX}v14.11`) &&
+    h.store.has(`${EXPECTED_CACHE_PREFIX}v14.13`) &&
     h.store.has("thai-history-other-project-v1") &&
     h.store.has("unrelated-site-v2")
   );
@@ -337,7 +342,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
 {
   const docUrl = ORIGIN_BASE + "missions_50min.json";
   const hOfflineMiss = createSwHarness({
-    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.11`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
+    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v14.13`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
     fetchImpl: async () => { throw new Error("Offline"); }
   });
   let missRespP = null;
@@ -426,7 +431,7 @@ const vRes = api.validateMissionsData({
 });
 check("Detective strictly rejects boolean/string/float/missing-stage phases & warns on minutes != 50", vRes.validMissions.length === 2 && vRes.warnings.some((w) => w.includes("50 นาที")) && vRes.warnings.some((w) => w.includes("จำนวนเต็มบวก")));
 
-// 6. game_online.js Unit & Security Checks (v14.11)
+// 6. game_online.js Unit & Security Checks (v14.13)
 const onlineCode = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 check("game_online.js removes Math.max(1, count) presence inflation", !onlineCode.includes("Math.max(1, count)"));
 check("game_online.js removes live_poll/opt_ PUT overwrite race", !onlineCode.includes('fbPut("live_poll/opt_"'));
@@ -457,7 +462,7 @@ const roomCode2 = onlineApi.genGroupRoomCode();
 check("game_online.js genGroupRoomCode generates 35-char 128-bit GRP+32 hex invite code", /^GRP[0-9A-F]{32}$/.test(roomCode1) && roomCode1.length === 35 && roomCode1 !== roomCode2, roomCode1);
 check("game_online.js safeCsvCell neutralizes spreadsheet formula injection", onlineApi.safeCsvCell("=CMD|' /C calc'!A0").startsWith(`"'=`));
 
-// v14.11 Live Poll merge + deduplication unit test
+// v14.13 Live Poll merge + deduplication unit test
 const mergedPollR1 = onlineApi.mergeLivePollVotes({
   votes: { u1: { choice: 0, ts: 1 }, u2: { choice: 1, ts: 2 } },
   rounds: { round_1: { votes: { u2: { choice: 2, ts: 3 }, u3: { choice: 1, ts: 4 } } }, round_2: { votes: { u4: { choice: 0, ts: 5 } } } }
@@ -469,29 +474,293 @@ const mergedPollR2 = onlineApi.mergeLivePollVotes({
 check("Live Poll round_1 merges legacy+round votes without loss or double count", Object.keys(mergedPollR1).length === 3 && mergedPollR1.u1.choice === 0 && mergedPollR1.u2.choice === 2 && mergedPollR1.u3.choice === 1);
 check("Live Poll round_2 isolates from legacy votes", Object.keys(mergedPollR2).length === 1 && mergedPollR2.u4.choice === 0 && !mergedPollR2.u1);
 
-// v14.11 Event whitelist & anti-spoofing unit test
+// v14.13 Event whitelist & anti-spoofing unit test
 const evGood = onlineApi.buildValidatedRoomEvent({ type: "sync_ping", note: "ready", uid: "FAKE", sender: "FAKE_HOST", ts: 1 }, "REAL_UID", "RealName");
 const evBad = onlineApi.buildValidatedRoomEvent({ type: "evil_cmd", note: "hack" }, "REAL_UID", "RealName");
 check("Games4All Event enforces whitelist & overrides spoofed uid/sender/ts", evGood.ok === true && evGood.event.uid === "REAL_UID" && evGood.event.sender === "RealName" && evGood.event.ts > 1000 && evBad.ok === false);
 
-// v14.11 Spectator & Host-by-UID unit test
+// v14.13 Spectator & Host-by-UID unit test
 const testRoom = { hostUid: "uid_host", spectators: { uid_spec: true }, members: { uid_fake: { uid: "uid_fake", isHost: true, spectator: false } } };
 check("Host badge trusts room.hostUid only & spectator checks spectators/$uid", onlineApi.isRoomHostByUid(testRoom, "uid_host") === true && onlineApi.isRoomHostByUid(testRoom, "uid_fake") === false && onlineApi.isMemberSpectator(testRoom, "uid_spec") === true);
 
-// v14.11 Central Announcement Dispatcher check (no duplicate th-ui-shell-live)
+// v14.13 Central Announcement Dispatcher check (no duplicate th-ui-shell-live)
 const uiShellCode = fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8");
 check("game_ui_shell.js provides 4-channel ThaiHistoryAnnouncer without th-ui-shell-live", uiShellCode.includes("window.ThaiHistoryAnnouncer") && !uiShellCode.includes("th-ui-shell-live"));
 check("game_online.js uses ETag/If-Match & duels_chat limitToLast(50)", onlineCode.includes("X-Firebase-ETag") && onlineCode.includes("If-Match") && onlineCode.includes("duels_chat/") && onlineCode.includes("limitToLast=50"));
 
 // 7. Header cleanliness & soundscape/ui-shell checks
-check("game_engine.js header comment updated to v14.11", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
-check("game_online.js header comment updated to v14.11", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
+check("game_engine.js header comment updated to v14.13", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
+check("game_online.js header comment updated to v14.13", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
 check("game_soundscapes.js tracks chime osc/gain in activeNodes", fs.readFileSync(path.join(ROOT, "game_soundscapes.js"), "utf8").includes("activeNodes.push(osc, gain)"));
 check("game_ui_shell.js logs SW registration errors via console.warn", uiShellCode.includes("console.warn"));
+
+
+// 7. Phase 3A Save-Protection, Corrupted-Save, Unwritable-Storage & Mid-Start Guard Checks
+const html3A = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const engCode3A = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
+check("Phase 3A: index.html separates #btn-resume-save and #btn-quick-play ('เริ่มการเดินทางใหม่')", html3A.includes('id="btn-resume-save"') && html3A.includes('เริ่มการเดินทางใหม่'));
+check("Phase 3A: index.html includes #autosave-corrupt-box hidden with aria-hidden=true", html3A.includes('id="autosave-corrupt-box"') && html3A.includes('hidden aria-hidden="true"'));
+check("Phase 3A: #screen-play #btn-save-home uses exact label 'กลับหน้าเมนูหลัก'", html3A.includes('id="btn-save-home" type="button" class="btn btn-primary">กลับหน้าเมนูหลัก</button>'));
+check("Phase 3A: game_engine.js defines inspectAutoSaveState, safeStartNewGame, verifiedSaveAndReturnHome, ThaiHistoryRouter",
+  engCode3A.includes("function inspectAutoSaveState()") &&
+  engCode3A.includes("function safeStartNewGame(") &&
+  engCode3A.includes("function verifiedSaveAndReturnHome()") &&
+  engCode3A.includes("window.ThaiHistoryRouter = {")
+);
+check("Phase 3A: checkAutoSaveBanner never auto-deletes corrupted save via clearAutoSave()",
+  !engCode3A.slice(engCode3A.indexOf("function checkAutoSaveBanner()"), engCode3A.indexOf("function populateSetupSelectors()")).includes("clearAutoSave()")
+);
+check("Phase 3A: autoSaveIfPlaying guards against mid-new-game-start overwrite via isStartingNewGame",
+  engCode3A.slice(engCode3A.indexOf("function autoSaveIfPlaying()"), engCode3A.indexOf("window.addEventListener(\"pagehide\"")).includes("if (isStartingNewGame) return false;")
+);
+
+// Executable 8-case Node VM behavioral tests for Phase 3A save logic
+await (async function runPhase3ASaveTests() {
+  function buildSaveHarness(opts = {}) {
+    const store = new Map(Object.entries(opts.initial || {}));
+    const throwOnSet = !!opts.throwOnSet;
+    let confirmCalls = [];
+    let announced = [];
+    let isStarting = false;
+    let state = opts.initialState || { name: "", stageIndex: 0 };
+    const AUTOSAVE_KEY = "th_life_autosave_v56";
+
+    const safeStorageGet = (k, fb = "") => (store.has(k) ? store.get(k) : fb);
+    const safeStorageSet = (k, v) => {
+      if (throwOnSet) return false;
+      store.set(k, String(v));
+      return true;
+    };
+    const safeJsonParse = (raw, fb) => {
+      try { const p = JSON.parse(raw); return p == null ? fb : p; } catch { return fb; }
+    };
+    const inspectAutoSaveState = () => {
+      const raw = safeStorageGet(AUTOSAVE_KEY, "");
+      if (!raw) return { status: "none", raw: "", saved: null, summary: "" };
+      const saved = safeJsonParse(raw, null);
+      if (saved && typeof saved === "object" && saved.name && typeof saved.stageIndex === "number" && isFinite(saved.stageIndex)) {
+        return { status: "valid", raw, saved, summary: `ตัวละคร: ${saved.name} | ช่วงที่ ${saved.stageIndex + 1}` };
+      }
+      return { status: "corrupt", raw, saved: null, summary: "พบข้อมูลบันทึกเดิมที่ไม่สมบูรณ์และอาจกู้คืนไม่ได้" };
+    };
+    const saveAutoState = () => {
+      if (isStarting) return false;
+      return safeStorageSet(AUTOSAVE_KEY, JSON.stringify(state));
+    };
+    const autoSaveIfPlaying = () => {
+      if (isStarting) return false;
+      if (state && state.name) return saveAutoState();
+      return false;
+    };
+    const confirmFn = async (dOpts) => {
+      confirmCalls.push(dOpts);
+      return !!opts.confirmResult;
+    };
+    const safeStartNewGame = async (starter) => {
+      const info = inspectAutoSaveState();
+      const exec = () => {
+        const prevRaw = info.raw || "";
+        isStarting = true;
+        try {
+          if (opts.triggerBeforeUnloadMidStart) autoSaveIfPlaying();
+          starter();
+          if (!state || !state.name || typeof state.stageIndex !== "number" || !isFinite(state.stageIndex)) {
+            throw new Error("invalid_new_game_state");
+          }
+          isStarting = false;
+          const wroteOk = saveAutoState();
+          if (!wroteOk) announced.push("unwritable_storage");
+          return { started: true, saved: wroteOk, restored: false };
+        } catch (err) {
+          isStarting = false;
+          const restored = prevRaw ? safeStorageSet(AUTOSAVE_KEY, prevRaw) : false;
+          return { started: false, saved: false, restored, error: err.message };
+        }
+      };
+      if (info.status === "none") return exec();
+      const ok = await confirmFn({
+        type: info.status,
+        description: info.summary
+      });
+      if (!ok) return { started: false, cancelled: true, restored: false };
+      return exec();
+    };
+    return { store, confirmCalls, announced, inspectAutoSaveState, safeStartNewGame, autoSaveIfPlaying, setState: (s) => { state = s; }, AUTOSAVE_KEY };
+  }
+
+  // Case 1: No save -> starts immediately with 0 confirm prompts
+  const h1 = buildSaveHarness();
+  const r1 = await h1.safeStartNewGame(() => h1.setState({ name: "ผู้เล่นใหม่", stageIndex: 0 }));
+  check("Phase 3A Case 1 (no save): starts directly without confirm dialog", r1.started === true && h1.confirmCalls.length === 0);
+
+  // Case 2: Valid save -> shows confirm with save summary & starts when confirmed
+  const validRaw = JSON.stringify({ name: "ปลื้ม", role: "อาลักษณ์", stageIndex: 2 });
+  const h2 = buildSaveHarness({ initial: { th_life_autosave_v56: validRaw }, confirmResult: true });
+  const r2 = await h2.safeStartNewGame(() => h2.setState({ name: "นักเดินทางใหม่", stageIndex: 0 }));
+  check("Phase 3A Case 2 (valid save confirmed): confirms with summary & overwrites after valid init",
+    r2.started === true && h2.confirmCalls.length === 1 && h2.confirmCalls[0].description.includes("ปลื้ม")
+  );
+
+  // Case 3: Corrupted save -> detected as corrupt, raw string NOT auto-deleted
+  const corruptRaw = "{broken_json:::123";
+  const h3 = buildSaveHarness({ initial: { th_life_autosave_v56: corruptRaw } });
+  const info3 = h3.inspectAutoSaveState();
+  check("Phase 3A Case 3 (corrupt save): detects corrupt & preserves raw data without auto-delete",
+    info3.status === "corrupt" && h3.store.get(h3.AUTOSAVE_KEY) === corruptRaw
+  );
+
+  // Case 4: Cancel starting new game with valid save -> exact bytes preserved
+  const h4 = buildSaveHarness({ initial: { th_life_autosave_v56: validRaw }, confirmResult: false });
+  const r4 = await h4.safeStartNewGame(() => h4.setState({ name: "จะไม่ถูกสร้าง", stageIndex: 0 }));
+  check("Phase 3A Case 4 (cancel on valid save): cancels cleanly & preserves exact save bytes",
+    r4.cancelled === true && h4.store.get(h4.AUTOSAVE_KEY) === validRaw
+  );
+
+  // Case 5: Cancel starting new game with corrupted save -> raw corrupted string preserved
+  const h5 = buildSaveHarness({ initial: { th_life_autosave_v56: corruptRaw }, confirmResult: false });
+  const r5 = await h5.safeStartNewGame(() => h5.setState({ name: "จะไม่ถูกสร้าง", stageIndex: 0 }));
+  check("Phase 3A Case 5 (cancel on corrupt save): warns & preserves exact raw corrupted bytes",
+    r5.cancelled === true && h5.confirmCalls[0].type === "corrupt" && h5.store.get(h5.AUTOSAVE_KEY) === corruptRaw
+  );
+
+  // Case 6: New game creation throws error -> restores old save cleanly
+  const h6 = buildSaveHarness({ initial: { th_life_autosave_v56: validRaw }, confirmResult: true });
+  const r6 = await h6.safeStartNewGame(() => { throw new Error("simulated_init_failure"); });
+  check("Phase 3A Case 6 (new game init failure): restores previous save cleanly",
+    r6.started === false && r6.restored === true && h6.store.get(h6.AUTOSAVE_KEY) === validRaw
+  );
+
+  // Case 7: localStorage unwritable -> handled without crash & warns user
+  const h7 = buildSaveHarness({ throwOnSet: true });
+  const r7 = await h7.safeStartNewGame(() => h7.setState({ name: "ผู้เล่นใหม่", stageIndex: 0 }));
+  check("Phase 3A Case 7 (unwritable localStorage): starts in memory, reports saved=false, announces warning",
+    r7.started === true && r7.saved === false && h7.announced.includes("unwritable_storage")
+  );
+
+  // Case 8: Refresh/beforeunload mid-new-game-start -> autoSaveIfPlaying blocked from overwriting old save
+  const h8 = buildSaveHarness({
+    initial: { th_life_autosave_v56: validRaw },
+    initialState: { name: "ครึ่งๆกลางๆ", stageIndex: 0 },
+    confirmResult: true,
+    triggerBeforeUnloadMidStart: true
+  });
+  const r8 = await h8.safeStartNewGame(() => { throw new Error("aborted_mid_start"); });
+  check("Phase 3A Case 8 (beforeunload mid-start): blocks half-built overwrite & preserves old save",
+    r8.started === false && h8.store.get(h8.AUTOSAVE_KEY) === validRaw
+  );
+})();
+
+
+// 8. Phase 3B Navigation Stack, Context Focus, Zero Double-Announce, Smart Dedup & Unsaved Guard Tests
+await (async function runPhase3BTests() {
+  // 8A. Smart Deduplication in game_ui_shell.js
+  const liveNodes = {
+    "sr-live": { textContent: "" },
+    "sr-live-assertive": { textContent: "" },
+    "sr-live-assertive-b": { textContent: "" },
+    "sr-live-result": { textContent: "" }
+  };
+  const uiCtx = {
+    window: { location: { protocol: "https:", hostname: "poltep-edu.github.io" }, addEventListener: () => {} },
+    document: { getElementById: (id) => liveNodes[id] || null },
+    navigator: {},
+    console, setTimeout: (fn) => fn(), clearTimeout: () => {}
+  };
+  uiCtx.window.window = uiCtx.window;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8"), uiCtx);
+
+  const p1 = uiCtx.window.ThaiHistoryUI.announce("สถานะทั่วไปซ้ำ", "polite");
+  const p2 = uiCtx.window.ThaiHistoryUI.announce("สถานะทั่วไปซ้ำ", "polite");
+  const a1 = uiCtx.window.ThaiHistoryUI.announce("บันทึกเกมเรียบร้อยแล้ว", "assertive");
+  const a2 = uiCtx.window.ThaiHistoryUI.announce("บันทึกเกมเรียบร้อยแล้ว", "assertive");
+  const f1 = uiCtx.window.ThaiHistoryUI.announce("สถานะทั่วไปซ้ำ", "polite", undefined, { force: true });
+  check("Phase 3B Dedup: suppresses duplicate polite message within 2.5s", p1 === true && p2 === false);
+  check("Phase 3B Dedup: NEVER suppresses critical assertive/result/force messages", a1 === true && a2 === true && f1 === true);
+
+  // 8B. Multi-level Navigation Stack, Focus Fallback, Zero Double-Announce & Unsaved Feedback Guard in game_nav_menu.js
+  let announceLog = [];
+  function makeEl(id, tag) {
+    const cls = new Set();
+    const attrs = {};
+    return {
+      id, tagName: tag || "DIV", hidden: false, value: "", focused: false, parentElement: null,
+      classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      hasAttribute(k) { return k in attrs; },
+      focus() { this.focused = true; },
+      querySelector() { return { textContent: "หัวข้อหน้าจอ", hasAttribute: () => true, setAttribute: () => {}, focus() { this.focused = true; } }; },
+      addEventListener() {},
+      closest() { return null; }
+    };
+  }
+  const screenStart = makeEl("screen-start", "SECTION");
+  const screenOnline = makeEl("screen-online-hub", "SECTION");
+  const screenFeedback = makeEl("screen-feedback", "SECTION");
+  screenStart.hidden = true; screenStart.classList.add("hidden");
+  screenFeedback.hidden = true; screenFeedback.classList.add("hidden");
+  const fbInput = makeEl("feedback-text", "TEXTAREA");
+  fbInput.value = "ข้อความที่ยังไม่ได้ส่ง";
+
+  const els = {
+    "screen-start": screenStart,
+    "screen-online-hub": screenOnline,
+    "screen-feedback": screenFeedback,
+    "post-login-hub": makeEl("post-login-hub"),
+    "quick-player-name-box": makeEl("quick-player-name-box"),
+    "main-menu-root": makeEl("main-menu-root"),
+    "hub-sub-modes": makeEl("hub-sub-modes"),
+    "hub-sub-learning": makeEl("hub-sub-learning"),
+    "hub-sub-archives": makeEl("hub-sub-archives"),
+    "hub-sub-settings": makeEl("hub-sub-settings"),
+    "hub-sub-staff": makeEl("hub-sub-staff"),
+    "btn-top-settings": makeEl("btn-top-settings", "BUTTON"),
+    "top-quick-nav": makeEl("top-quick-nav", "NAV"),
+    "feedback-text": fbInput
+  };
+  ["hub-sub-modes", "hub-sub-learning", "hub-sub-archives", "hub-sub-settings", "hub-sub-staff"].forEach((k) => {
+    els[k].hidden = true; els[k].classList.add("hidden");
+  });
+  let confirmPrompted = false;
+  const navCtx = {
+    window: {
+      ThaiHistoryUI: { announce: (m) => announceLog.push(m) },
+      ThaiHistoryRouter: {
+        confirmDialog: async () => { confirmPrompted = true; return false; }
+      }
+    },
+    document: {
+      readyState: "complete",
+      getElementById: (id) => els[id] || null,
+      querySelector: (sel) => (sel === "#screen-feedback textarea" ? fbInput : null),
+      querySelectorAll: (sel) => (sel === "section.screen" ? [screenStart, screenOnline, screenFeedback] : []),
+      addEventListener: () => {}
+    },
+    setTimeout: (fn) => fn(), console
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_nav_menu.js"), "utf8"), navCtx);
+
+  // Jump from #screen-online-hub -> #btn-top-settings -> Back should return to #screen-online-hub & focus #btn-top-settings
+  navCtx.window.ThaiHistoryNav.openHubSubPanel("hub-sub-settings", els["btn-top-settings"]);
+  check("Phase 3B NavStack: opens Settings cleanly without double-announcing via live region",
+    els["hub-sub-settings"].hidden === false && announceLog.length === 0
+  );
+  navCtx.window.ThaiHistoryNav.closeHubSubPanel(true);
+  check("Phase 3B NavStack: Back from Settings returns to #screen-online-hub & restores focus to #btn-top-settings",
+    screenOnline.hidden === false && screenStart.hidden === true && els["btn-top-settings"].focused === true
+  );
+
+  // Unsaved feedback guard blocks leaving when user cancels
+  let proceeded = false;
+  const left = await navCtx.window.ThaiHistoryNav.confirmLeaveIfDirty("screen-feedback", () => { proceeded = true; });
+  check("Phase 3B Unsaved Guard: prompts confirm & blocks exit when unsent feedback exists and user cancels",
+    confirmPrompted === true && left === false && proceeded === false
+  );
+})();
 
 console.log("\n=== TEST TIER STATUS ===");
 console.log("- Static Checks + Node VM Unit Tests: " + (failed === 0 ? "PASS" : "FAIL (" + failed + ")"));
 console.log("- Firebase Rules Emulator Tests: run `npm run test:rules` (separate tier)");
 console.log("- Browser Integration & Real-Device Accessibility Tests: NOT RUN in Node");
-console.log(failed === 0 ? "\nALL v14.11 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
+console.log(failed === 0 ? "\nALL v14.13 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

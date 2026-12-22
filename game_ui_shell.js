@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.11 UI & Accessibility Shell)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.13 UI & Accessibility Shell)
  * Provides the Central Announcement Dispatcher API (polite, assertive, result, modal),
  * focus management, and safe Service Worker registration without creating duplicate live regions.
  * Note: No in-page UI currently posts SKIP_WAITING; SW updates activate naturally after older tabs close.
@@ -9,6 +9,7 @@
   var lastMsgByChannel = { polite: "", assertive: "", result: "", modal: "" };
   var lastTimeByChannel = { polite: 0, assertive: 0, result: 0, modal: 0 };
   var fallbackAssertiveToggle = false;
+  var lastSpokenMessage = "";
 
   function resolveChannelElement(channel) {
     var dlgEl = document.getElementById("th-accessible-dialog");
@@ -34,16 +35,23 @@
     return document.getElementById("sr-live");
   }
 
-  function dispatchAnnouncement(message, priority, minGapMs) {
+  function dispatchAnnouncement(message, priority, minGapMs, opts) {
     var msg = String(message || "").trim();
     if (!msg) return false;
     var channel = (priority === "assertive" || priority === "result" || priority === "modal") ? priority : "polite";
+    var force = !!(opts && opts.force);
+    var isCriticalChannel = (channel === "assertive" || channel === "result" || channel === "modal");
     var now = Date.now();
-    var gap = typeof minGapMs === "number" ? minGapMs : (channel === "polite" ? 900 : 120);
-    if (msg === lastMsgByChannel[channel] && (now - lastTimeByChannel[channel]) < gap) {
-      return false;
+    // v14.13: 2.5s dedup applies ONLY to identical text on non-critical polite channel;
+    // critical save/warning/error/result/modal or force:true announcements are NEVER dropped.
+    if (!force && !isCriticalChannel) {
+      var gap = typeof minGapMs === "number" ? minGapMs : 2500;
+      if (msg === lastMsgByChannel.polite && (now - lastTimeByChannel.polite) < gap) {
+        return false;
+      }
     }
     lastMsgByChannel[channel] = msg;
+    lastSpokenMessage = msg;
     lastTimeByChannel[channel] = now;
 
     // Delegate to game_engine's full multi-channel dispatcher (includes speech history & audio ducking)
@@ -128,7 +136,7 @@
   }
 
   window.ThaiHistoryAnnouncer = {
-    version: "14.11",
+    version: "14.13",
     channels: ["polite", "assertive", "result", "modal"],
     announce: function (message, priority, minGapMs) {
       return dispatchAnnouncement(message, priority || "polite", minGapMs);
@@ -151,8 +159,26 @@
     return dispatchAnnouncement(message, priority || "polite");
   };
 
+  function repeatLastAnnouncement() {
+    if (!lastSpokenMessage) {
+      dispatchAnnouncement("ยังไม่มีข้อความล่าสุดให้อ่านซ้ำ", "assertive", 0);
+      return false;
+    }
+    var msg = lastSpokenMessage;
+    lastTimeByChannel.assertive = 0;
+    lastMsgByChannel.assertive = "";
+    return dispatchAnnouncement(msg, "assertive", 0);
+  }
+
+  window.ThaiHistoryUI = {
+    version: "14.13",
+    announce: dispatchAnnouncement,
+    repeatLastAnnouncement: repeatLastAnnouncement,
+    getLastAnnouncement: function () { return lastSpokenMessage; }
+  };
+
   window.ThaiHistoryUIShell = {
-    version: "14.11",
+    version: "14.13",
     announce: dispatchAnnouncement,
     announceOnce: announceOnce,
     focusElement: focusElement,
