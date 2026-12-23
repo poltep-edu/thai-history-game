@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.13 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -3819,6 +3819,7 @@
             postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (เชื่อมต่อออนไลน์พร้อมแล้ว)";
           }
           if (typeof updateServerStatusAndPresence === "function") updateServerStatusAndPresence();
+          if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") window.ThaiHistoryOnlineVillage.onPlayerLogin();
         }).catch(function () {
           if (postUserLine) {
             postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (พร้อมเล่นแบบออฟไลน์)";
@@ -3873,6 +3874,15 @@
     incrementStat: incrementCommunityStat,
     isOffline: isOfflineModeActive,
     hasConsent: hasOnlineConsent,
-    fbGet: fbGet
+    fbGet: fbGet,
+    fbPut: fbPut,
+    fbPost: fbPost,
+    ensureAnonAuth: ensureAnonAuth,
+    getPlayerAlias: getPlayerAlias,
+    getClientId: getClientId,
+    getFbBase: function () { return FB_BASE; },
+    cleanText: cleanText,
+    checkRateLimit: checkRateLimit,
+    syncOnlinePrivacyUI: syncOnlinePrivacyUI
   };
 })();

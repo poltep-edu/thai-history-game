@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.13 UI & Accessibility Shell)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.18 UI & Accessibility Shell)
  * Provides the Central Announcement Dispatcher API (polite, assertive, result, modal),
  * focus management, and safe Service Worker registration without creating duplicate live regions.
  * Note: No in-page UI currently posts SKIP_WAITING; SW updates activate naturally after older tabs close.
@@ -42,7 +42,7 @@
     var force = !!(opts && opts.force);
     var isCriticalChannel = (channel === "assertive" || channel === "result" || channel === "modal");
     var now = Date.now();
-    // v14.13: 2.5s dedup applies ONLY to identical text on non-critical polite channel;
+    // v14.18: 2.5s dedup applies ONLY to identical text on non-critical polite channel;
     // critical save/warning/error/result/modal or force:true announcements are NEVER dropped.
     if (!force && !isCriticalChannel) {
       var gap = typeof minGapMs === "number" ? minGapMs : 2500;
@@ -136,7 +136,7 @@
   }
 
   window.ThaiHistoryAnnouncer = {
-    version: "14.13",
+    version: "14.18",
     channels: ["polite", "assertive", "result", "modal"],
     announce: function (message, priority, minGapMs) {
       return dispatchAnnouncement(message, priority || "polite", minGapMs);
@@ -171,14 +171,14 @@
   }
 
   window.ThaiHistoryUI = {
-    version: "14.13",
+    version: "14.18",
     announce: dispatchAnnouncement,
     repeatLastAnnouncement: repeatLastAnnouncement,
     getLastAnnouncement: function () { return lastSpokenMessage; }
   };
 
   window.ThaiHistoryUIShell = {
-    version: "14.13",
+    version: "14.18",
     announce: dispatchAnnouncement,
     announceOnce: announceOnce,
     focusElement: focusElement,

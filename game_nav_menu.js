@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.13 Blind-First Navigation & Menu Controller)
+/* THAI HISTORY – LIFE THROUGH TIME (v14.18 Blind-First Navigation & Menu Controller)
  * Provides:
  * 1. Flat Main Menu with 5 clean sub-panels (zero accordion maze on home screen)
  * 2. True multi-level Navigation Stack (supports jumping to Settings from any screen & returning cleanly)
@@ -114,6 +114,24 @@
           cancelText: "อยู่ต่อ"
         };
       }
+    }
+    if (screenId === "screen-bot-arena" && window.ThaiHistoryBotAI && typeof window.ThaiHistoryBotAI.isMatchActive === "function" && window.ThaiHistoryBotAI.isMatchActive()) {
+      return {
+        dirty: true,
+        title: "กำลังแข่งกับบอทค้างอยู่",
+        description: "คุณกำลังอยู่ระหว่างรอบแข่งกับบอท ต้องการออกจากการแข่งขันรอบนี้หรือไม่",
+        okText: "ยืนยันออก",
+        cancelText: "เล่นต่อ"
+      };
+    }
+    if (screenId === "screen-war-strategy" && window.ThaiHistoryWarStrategy && typeof window.ThaiHistoryWarStrategy.isCampaignActive === "function" && window.ThaiHistoryWarStrategy.isCampaignActive()) {
+      return {
+        dirty: true,
+        title: "กำลังบัญชาการรบค้างอยู่",
+        description: "คุณกำลังอยู่ระหว่างยุทธการสงครามประวัติศาสตร์ ต้องการออกจากสมรภูมินี้หรือไม่",
+        okText: "ยืนยันออก",
+        cancelText: "บัญชาการต่อ"
+      };
     }
     return { dirty: false };
   }
@@ -428,8 +446,19 @@
     init();
   }
 
+  function openScreen(screenId, triggerEl) {
+    navStack.push({
+      screenId: getActiveScreenId(),
+      subPanelId: activeSubPanelId,
+      triggerEl: triggerEl || document.activeElement || null
+    });
+    switchScreenOnly(screenId);
+    focusHeading(document.getElementById(screenId));
+  }
+
   window.ThaiHistoryNav = {
-    version: "14.13",
+    version: "14.18",
+    openScreen: openScreen,
     openHubSubPanel: openHubSubPanel,
     closeHubSubPanel: closeHubSubPanel,
     goToMainMenuDirect: goToMainMenuDirect,
