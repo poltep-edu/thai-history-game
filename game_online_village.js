@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.2 Real-Time Online Village & Presence System)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Real-Time Online Village & Presence System)
  * Blind-First Live Community Engine running 100% on FREE Firebase RTDB (Spark Plan)
  * Zero Firebase Rules Changes Required: Uses existing /presence, /free_table, /community_stats (Rules v14.11)
  * Features: Live Join/Leave Alerts (Sound + Screen Reader), Online Friends Roster + Activity,
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var VILLAGE_VERSION = "15.0.2";
+  var VILLAGE_VERSION = "15.0.5";
   var PREF_KEY = "th_village_social_prefs_v14_19";
   var ONLINE_TIMEOUT_MS = 65000;
   var HEARTBEAT_MS = 15000;

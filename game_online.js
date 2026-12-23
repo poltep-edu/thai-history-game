@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.2 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -1475,6 +1475,7 @@
       return auth.signInWithPopup(provider).catch(function (err) {
         if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
           if (st) st.textContent = "เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กำลังเปลี่ยนไปหน้าเข้าสู่ระบบ Google แบบเต็มจอ...";
+          try { sessionStorage.setItem("th_admin_google_pending_redirect", "1"); } catch (_) {}
           return auth.signInWithRedirect(provider);
         }
         throw err;
@@ -1923,7 +1924,7 @@
 
     function applyJoin(room) {
       if (!room || room.type !== "group_room") {
-        var nf = "ไม่พบห้องตามรหัสเชิญนี้ กรุณาตรวจสอบรหัสเชิญ 35 ตัวอักษร (128 บิต) กับเพื่อนอีกครั้ง หรือให้หัวหน้าห้องสร้างห้องใหม่ในรุ่น 14.11 ครับ";
+        var nf = "ไม่พบห้องตามรหัสเชิญนี้ กรุณาตรวจสอบรหัสเชิญ 35 ตัวอักษร (128 บิต) กับเพื่อนอีกครั้ง หรือให้หัวหน้าห้องสร้างห้องใหม่ในรุ่นปัจจุบันครับ";
         if (statusEl) statusEl.textContent = nf;
         announceSR(nf, "assertive");
         if (window.ThaiHistoryUIShell) window.ThaiHistoryUIShell.focusElement("online-group-room-status", 40);
@@ -2971,26 +2972,6 @@
     box.innerHTML = "<pre style=\"white-space:pre-wrap; font-family:inherit; margin:0;\">" + escapeHtml(txt) + "</pre>";
   }
 
-  function renderSmartWelcomeBanner() {
-    var banner = getEl("smart-welcome-banner");
-    var txtEl = getEl("smart-welcome-text");
-    if (!banner || !txtEl) return;
-    var stats = getUnifiedLearningStats();
-    var lastBackup = Number(localStorage.getItem("th_last_cloud_backup_ts") || "0");
-    var hoursSinceBackup = lastBackup ? Math.floor((Date.now() - lastBackup) / 3600000) : 999;
-    var needBackupNote = (stats.grandTotal > 0 && hoursSinceBackup >= 24)
-      ? " แนะนำให้กดสำรองข้อมูลขึ้นคลาวด์ 6 หลักไว้กันหายเวลาเปลี่ยนเครื่องหรือล้างแคชครับ"
-      : " พร้อมผจญภัยต่อในยุคประวัติศาสตร์ สังคม 5 สาระ และภาษาไทยได้เลยครับ";
-
-    if (stats.grandTotal > 0) {
-      txtEl.textContent = "ยินดีต้อนรับกลับมา! ตอนนี้คุณมีคะแนนรวม " + stats.grandTotal +
-        " คะแนน (สังคม 5 สาระ " + stats.s5Total + " | ภาษาไทย " + stats.tlTotal +
-        " | ฉากจบ " + stats.endingsCount + " ยุค) ระดับ " + stats.obecLevel + "." + needBackupNote;
-    } else {
-      txtEl.textContent = "ยินดีต้อนรับสู่เกม THAI HISTORY เวอร์ชัน 11.5! ระบบจะบันทึกความก้าวหน้าในเครื่องอัตโนมัติ และคุณสามารถสำรองขึ้นคลาวด์ 6 หลักไว้ย้ายเครื่องได้ทุกเมื่อครับ";
-    }
-    banner.classList.remove("hidden");
-  }
 
   function announceQuickFullStatus() {
     var stats = getUnifiedLearningStats();
@@ -3004,8 +2985,6 @@
   }
 
   function initDualAlertAndPortfolio() {
-    // 1. On-Open Smart Banner (works 100% on iPhone VoiceOver, Android, and Desktop)
-    renderSmartWelcomeBanner();
 
     // 2. Desktop Exit Protection (beforeunload) with user toggle
     var exitChk = getEl("chk-exit-confirm");
@@ -3033,22 +3012,6 @@
       }
     });
 
-    // 3. Banner buttons
-    bindClick("btn-welcome-dismiss", function () {
-      var b = getEl("smart-welcome-banner");
-      if (b) b.classList.add("hidden");
-      announceSR("ปิดแถบแจ้งเตือนต้อนรับแล้วครับ");
-    });
-    bindClick("btn-welcome-open-portfolio", function () {
-      var btn = getEl("btn-open-portfolio");
-      if (btn) btn.click();
-    });
-    bindClick("btn-welcome-cloud-backup", function () {
-      var hubBtn = getEl("btn-open-online-hub");
-      if (hubBtn) hubBtn.click();
-      switchOnlineTab("online-panel-cloud");
-      announceSR("เปิดแท็บสำรองเซฟขึ้นคลาวด์ 6 หลักแล้วครับ");
-    });
 
     // 4. Unified Portfolio Screen
     bindClick("btn-open-portfolio", function () {
@@ -3066,7 +3029,6 @@
       screens.forEach(function (s) { s.classList.add("hidden"); });
       var st = getEl("screen-start");
       if (st) st.classList.remove("hidden");
-      renderSmartWelcomeBanner();
       var h = getEl("start-heading");
       if (h) h.focus();
       announceSR("กลับสู่หน้าแรกแล้วครับ");
@@ -3302,6 +3264,25 @@
     // Admin Firebase Auth & LiveOps Controls
     restoreSavedApiKeyField();
     bindClick("btn-admin-google-signin", adminGoogleSignIn);
+    // Auto-restore Google Admin session after mobile redirect sign-in
+    try {
+      if (sessionStorage.getItem("th_admin_google_pending_redirect") === "1") {
+        sessionStorage.removeItem("th_admin_google_pending_redirect");
+        ensureFirebaseAuthReady(DEFAULT_PUBLIC_WEB_API_KEY).then(function (auth) {
+          return auth.getRedirectResult().then(function (res) {
+            var u = (res && res.user) || auth.currentUser;
+            if (!u) return;
+            return u.getIdToken().then(function (tok) {
+              adminAuthToken = tok;
+              adminAuthEmail = u.email || "";
+              var st = getEl("admin-auth-status");
+              if (st) st.textContent = "เข้าสู่ระบบด้วยบัญชี Google สำเร็จแล้ว (" + adminAuthEmail + ") พร้อมสั่งการเซิร์ฟเวอร์ครับ";
+              announceSR("เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google สำเร็จแล้ว พร้อมสั่งอัปเดตทุกเครื่องครับ");
+            });
+          });
+        }).catch(function () {});
+      }
+    } catch (_) {}
     bindClick("btn-admin-auth-signin", adminFirebaseSignIn);
     bindClick("btn-admin-auth-signout", function () {
       if (typeof window.__clearAdminAuthToken === "function") window.__clearAdminAuthToken();
@@ -3625,16 +3606,6 @@
       applyA11yPrefs(prefs, "คืนค่าการแสดงผลเริ่มต้นเรียบร้อยแล้วครับ");
     });
 
-    bindClick("btn-expand-all-sections", function () {
-      var list = document.querySelectorAll("#screen-start details.category-accordion");
-      list.forEach(function (d) { d.open = true; });
-      announceSR("ขยายหมวดทั้งหมดในหน้าแรกจำนวน " + list.length + " หมวดเรียบร้อยแล้วครับ");
-    });
-    bindClick("btn-collapse-all-sections", function () {
-      var list = document.querySelectorAll("#screen-start details.category-accordion");
-      list.forEach(function (d) { d.open = false; });
-      announceSR("ย่อหมวดทั้งหมดในหน้าแรกจำนวน " + list.length + " หมวดให้กระชับเรียบร้อยแล้วครับ");
-    });
   }
 
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initV117AccessibilityTools); } else { initV117AccessibilityTools(); }

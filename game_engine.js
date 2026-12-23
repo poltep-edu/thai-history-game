@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.2 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -5566,19 +5566,19 @@
           if (guardMsg) {
             guardMsg.textContent = "ระบบซ่อมแซมข้อมูลเกมชั่วคราวให้เรียบร้อยแล้ว สามารถเล่นต่อหรือกดกลับหน้าหลักได้ครับ";
           }
-          if (guardBanner) guardBanner.hidden = false; guardBanner.classList.remove("hidden");
+          // Silent auto-recovery: logged to Admin console only
         } catch (e) {}
       }
 
       safeBind("btn-guard-recover", "click", function () {
         sanitizeGameState();
-        if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
+        if (guardBanner) { guardBanner.hidden = true; guardBanner.classList.add("hidden"); }
         showScreen("screen-start", "start-heading");
         announce("กู้คืนและกลับสู่หน้าหลักเรียบร้อยแล้ว");
       });
 
       safeBind("btn-guard-dismiss", "click", function () {
-        if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
+        if (guardBanner) { guardBanner.hidden = true; guardBanner.classList.add("hidden"); }
         announce("ปิดข้อความแจ้งเตือนแล้ว");
       });
 
@@ -5616,7 +5616,7 @@
             if (guardMsg) {
               guardMsg.textContent = "ตรวจพบข้อผิดพลาดที่บรรทัด " + (entry.line || "ไม่ระบุ") + ": " + entry.reason + " (กดเปิดห้องควบคุมผู้พัฒนาเพื่อก๊อปปี้รายงานส่งผู้ช่วย AI ได้ทันที)";
             }
-            if (guardBanner) guardBanner.hidden = false; guardBanner.classList.remove("hidden");
+            // Silent auto-recovery: logged to Admin console only
             announce("ระบบตรวจพบข้อผิดพลาดที่บรรทัด " + (entry.line || "ไม่ระบุ") + " และบันทึกไว้ในห้องควบคุมผู้พัฒนาแล้วครับ");
           }
         } catch (e) {}
@@ -6693,9 +6693,13 @@
         if (!banner) return;
         if (isOnline) {
           banner.classList.add("hidden");
+          banner.hidden = true;
+          banner.setAttribute("aria-hidden", "true");
           banner.textContent = "";
         } else {
           banner.textContent = "ขาดการเชื่อมต่ออินเทอร์เน็ตชั่วคราว กรุณาตรวจสอบสัญญาณเน็ตเพื่อซิงก์ข้อมูลกับเซิร์ฟเวอร์ออนไลน์ครับ";
+          banner.hidden = false;
+          banner.removeAttribute("aria-hidden");
           banner.classList.remove("hidden");
         }
       }
@@ -6717,7 +6721,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "ระบบโหลดเร็ว v12.0 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "ระบบโหลดเร็ว v15.0.5 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -7037,6 +7041,8 @@
           cancelBtn.hidden = !showCancelBtn;
         }
         if (banner) {
+          banner.hidden = false;
+          banner.removeAttribute("aria-hidden");
           banner.classList.remove("hidden");
           banner.hidden = false;
         }
@@ -7155,14 +7161,33 @@
         });
       }
 
+      function ensureAdminGoogleSignedInBeforeBroadcast() {
+        var tok = (typeof window.ThaiHistoryGetAdminToken === "function") ? window.ThaiHistoryGetAdminToken() : "";
+        if (tok) return true;
+        var st = document.getElementById("admin-ops-status");
+        var msg = "กรุณากดปุ่ม เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ด้านบนก่อนนะครับ เพื่อยืนยันสิทธิ์ส่งคำสั่งไปทุกเครื่อง";
+        if (st) st.textContent = msg;
+        announce(msg, "assertive");
+        var gBtn = document.getElementById("btn-admin-google-signin");
+        if (gBtn && typeof gBtn.focus === "function") { try { gBtn.focus(); } catch (_) {} }
+        return false;
+      }
+
       rebindClean("btn-admin-force-update-all", function () {
+        if (!ensureAdminGoogleSignedInBeforeBroadcast()) return;
         var sec = getSelectedCountdownSec();
         var st = document.getElementById("admin-ops-status");
         if (st) st.textContent = "กำลังส่งคำสั่งอัปเดตและรีสตาร์ททุกเครื่องพร้อมนับถอยหลัง " + sec + " วินาที...";
-        sendFirebaseBroadcast("force_update", sec, "ผู้ดูแลระบบสั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องเป็นรุ่นล่าสุด");
-        startAdminCountdown("กำลังบันทึกเซฟขึ้นเซิร์ฟเวอร์และรีสตาร์ทเกมเป็นรุ่นล่าสุดทุกเครื่อง", sec, function () {
-          hideGlobalBroadcast();
-          forceUpdateAndReloadFromServer();
+        sendFirebaseBroadcast("force_update", sec, "ผู้ดูแลระบบสั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องเป็นรุ่นล่าสุด").then(function (ok) {
+          if (!ok) {
+            if (st) st.textContent = "ส่งคำสั่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณาเข้าสู่ระบบบัญชี Google แอดมินใหม่อีกครั้งครับ";
+            announce("ส่งคำสั่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณาล็อกอินบัญชี Google แอดมินใหม่อีกครั้งครับ", "assertive");
+            return;
+          }
+          startAdminCountdown("กำลังบันทึกเซฟขึ้นเซิร์ฟเวอร์และรีสตาร์ทเกมเป็นรุ่นล่าสุดทุกเครื่อง", sec, function () {
+            hideGlobalBroadcast();
+            forceUpdateAndReloadFromServer();
+          });
         });
       });
 
@@ -8330,7 +8355,7 @@
         var btnGuardCopy = document.getElementById("btn-guard-copy");
         var btnGuardDismiss = document.getElementById("btn-guard-dismiss");
 
-        function recordRuntimeError(source, detail) {
+        function recordRuntimeError(source, detail, silentOnly) {
           var entry = {
             ts: new Date().toISOString(),
             source: String(source || "runtime").slice(0, 40),
@@ -8338,10 +8363,11 @@
           };
           errorLogs.push(entry);
           if (errorLogs.length > 10) errorLogs.shift();
+          if (silentOnly) return;
           if (guardMsg) {
             guardMsg.textContent = "ตรวจพบอาการขัดข้องชั่วคราว (" + entry.source + ") ระบบป้องกันไม่ให้เกมค้างแล้ว คุณสามารถกดกู้คืนกลับหน้าหลักได้ทันที";
           }
-          if (guardBanner) guardBanner.hidden = false; guardBanner.classList.remove("hidden");
+          // Silent logging only (no popup banner)
           announce("ตรวจพบอาการขัดข้องชั่วคราว ระบบได้ป้องกันไม่ให้เกมค้างแล้ว สามารถกดปุ่มกู้คืนกลับสู่หน้าหลักได้ครับ", "assertive");
         }
 
@@ -8350,34 +8376,37 @@
           report: recordRuntimeError,
           clear: function () {
             errorLogs = [];
-            if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
+            if (guardBanner) {
+              guardBanner.hidden = true;
+              guardBanner.classList.add("hidden");
+            }
           }
         };
 
         window.addEventListener("error", function (ev) {
-          if (ev && ev.message) recordRuntimeError("script", ev.message);
+          if (ev && ev.message) recordRuntimeError("script", ev.message, true);
         });
         window.addEventListener("unhandledrejection", function (ev) {
           var reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "network_or_async";
-          recordRuntimeError("async", reason);
+          recordRuntimeError("async", reason, true);
         });
 
         if (btnGuardRecover) {
           btnGuardRecover.addEventListener("click", function () {
-            if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
+            if (guardBanner) { guardBanner.hidden = true; guardBanner.classList.add("hidden"); }
             if (typeof showScreen === "function") showScreen("screen-start", "start-heading");
             announce("กู้คืนกลับสู่หน้าหลักอย่างปลอดภัยแล้วครับ", "assertive");
           });
         }
         if (btnGuardDismiss) {
           btnGuardDismiss.addEventListener("click", function () {
-            if (guardBanner) guardBanner.hidden = true; guardBanner.classList.add("hidden");
+            if (guardBanner) { guardBanner.hidden = true; guardBanner.classList.add("hidden"); }
             announce("ปิดแถบแจ้งเตือนอาการขัดข้องแล้วครับ");
           });
         }
         if (btnGuardCopy) {
           btnGuardCopy.addEventListener("click", function () {
-            var reportText = "THAI HISTORY v12.2 Diagnostic Log:\n" + errorLogs.map(function (e) {
+            var reportText = "THAI HISTORY v15.0.5 Diagnostic Log:\n" + errorLogs.map(function (e) {
               return "[" + e.ts + "] " + e.source + ": " + e.detail;
             }).join("\n");
             if (navigator.clipboard && navigator.clipboard.writeText) {

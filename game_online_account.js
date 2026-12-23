@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.2 Online Account & Auto Cloud Sync Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Online Account & Auto Cloud Sync Engine)
  * 100% Online Persistent Account on FREE Firebase RTDB (Spark Plan)
  * Cross-device Login with Account Name + 4-6 Digit PIN (Hashed Client-Side, Zero Plaintext Password)
  * Auto-syncs Player Hub (Gold/Honor/Armory/Bosses), Farming Sim, Homestead Life, and War Progress
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var ACCOUNT_VERSION = "15.0.2";
+  var ACCOUNT_VERSION = "15.0.5";
   var SESSION_STORAGE_KEY = "th_online_account_session_v15_0";
   var SYNC_DEBOUNCE_MS = 2500;
   var AUTO_SYNC_INTERVAL_MS = 25000;
@@ -215,7 +215,7 @@
     }).catch(function (err) {
       var msg = String((err && err.message) || "");
       if (msg.indexOf("401") !== -1 || msg.indexOf("403") !== -1) {
-        state.syncStatus = "รออัปเดตกฎ Firebase Rules v15.0.2 ใน Firebase Console เพื่อเปิดซิงก์บัญชีออนไลน์ 100%";
+        state.syncStatus = "รออัปเดตกฎ Firebase Rules v15.0.5 ใน Firebase Console เพื่อเปิดซิงก์บัญชีออนไลน์ 100%";
         if (!state.rulesMissingWarned) {
           state.rulesMissingWarned = true;
           if (!silent) announce(state.syncStatus, "polite");
@@ -293,7 +293,7 @@
       saveSessionLocal();
       return pushCloudSaveNow(true).then(function (saved) {
         if (!saved) {
-          announce("บันทึกบัญชีไว้ในเครื่องแล้ว แต่คลาวด์ยังรอวางกฎ Firebase Rules v15.0.2 ใน Firebase Console ครับ", "assertive");
+          announce("บันทึกบัญชีไว้ในเครื่องแล้ว แต่คลาวด์ยังรอวางกฎ Firebase Rules v15.0.5 ใน Firebase Console ครับ", "assertive");
           return { ok: false, reason: "rules_needed" };
         }
         refreshInbox();
@@ -304,7 +304,7 @@
         return { ok: true, mode: "register" };
       });
     }).catch(function () {
-      announce("ไม่สามารถเชื่อมต่อบัญชีออนไลน์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0.2 ครับ", "assertive");
+      announce("ไม่สามารถเชื่อมต่อบัญชีออนไลน์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0.5 ครับ", "assertive");
       return { ok: false, reason: "network_or_rules" };
     });
   }

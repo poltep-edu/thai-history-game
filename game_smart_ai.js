@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.18 Adaptive Pattern-Learning AI & Smart Advisor)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Adaptive Pattern-Learning AI & Smart Advisor)
  * 100% Free & Offline-Ready Intelligence:
  * 1. Adaptive Combat Pattern Tracker: learns player's recent move habits (attack/parry/flank/raid)
  *    and dynamically adjusts AI counter-tactics & contextual Thai commander taunts/responses.
@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var AI_VERSION = "14.18";
+  var AI_VERSION = "15.0.5";
   var PATTERN_KEY = "th_smart_ai_pattern_v14";
   var BYOK_KEY = "th_smart_ai_optional_key_v14";
 
@@ -108,8 +108,49 @@
   }
 
   // Built-in offline Thai Smart Advisor (instant, zero cost, works without internet)
+  function buildLivePlayerContextAdvice() {
+    var parts = [];
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryPlayerHub && typeof window.ThaiHistoryPlayerHub.getProfile === "function") {
+        var prof = window.ThaiHistoryPlayerHub.getProfile();
+        parts.push("ตอนนี้คุณมีเบี้ยทอง " + (prof.gold || 0) + " และเกียรติยศ " + (prof.honor || 0) + " (อาวุธ Lv." + (prof.weaponLv || 1) + " เกราะ Lv." + (prof.armorLv || 1) + ")");
+        if ((prof.gold || 0) >= 120) {
+          parts.push("แนะนำให้แวะโรงตีเหล็กอัปเกรดอาวุธหรือเกราะเพื่อเพิ่มดาเมจตีบอสโลกได้ทันที");
+        } else {
+          parts.push("แนะนำให้ช่วยเพื่อนตีบอสโลกหรือเก็บผลผลิตในไร่นาและเรือนไทยเพื่อสะสมเบี้ยทองก่อนครับ");
+        }
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.isLoggedIn === "function") {
+        if (!window.ThaiHistoryOnlineAccount.isLoggedIn()) {
+          parts.push("อย่าลืมกดปุ่ม โลกออนไลน์ 100% (Alt+W) เพื่อตั้งชื่อบัญชีและรหัส PIN ให้เซฟซิงก์ขึ้นเซิร์ฟเวอร์ข้ามเครื่องอัตโนมัติครับ");
+        } else {
+          parts.push("บัญชีออนไลน์ของคุณ (" + window.ThaiHistoryOnlineAccount.getAccountName() + ") เชื่อมต่อและซิงก์เซฟขึ้นเซิร์ฟเวอร์เรียบร้อยแล้ว");
+        }
+      }
+    } catch (_) {}
+    if (!parts.length) {
+      return "คำแนะนำแผนการเล่นออนไลน์ 100%: กด Alt+W เพื่อเข้าสู่โลกออนไลน์ ผูกบัญชีข้ามเครื่อง ช่วยเพื่อนตีบอสโลก และลงขายสินค้าในตลาดกลางได้เลยครับ";
+    }
+    return "คำแนะนำสดจากขุนปัญญา AI: " + parts.join(" | ");
+  }
+
   function answerLocally(questionText) {
     var q = String(questionText || "").trim().toLowerCase();
+    if (q.indexOf("ควรทำอะไร") !== -1 || q.indexOf("วางแผน") !== -1 || q.indexOf("เริ่มยังไง") !== -1) {
+      return buildLivePlayerContextAdvice();
+    }
+    if (q.indexOf("บอสโลก") !== -1 || q.indexOf("world boss") !== -1) {
+      return "กลยุทธ์ตีบอสโลกออนไลน์ (กด Alt+W): 1. อัปเกรดอาวุธในโรงตีเหล็กก่อนเพราะโบนัสอาวุธจะบวกดาเมจให้ทุกครั้งที่ตีบอสโลก 2. กดท่าไม้ตายรวมพลังทุกครั้งที่ครบคูลดาวน์ 15 วินาที 3. ชวนเพื่อนในลานหมู่บ้าน (Alt+V) มาช่วยกันรุมตีเพื่อแบ่งรางวัลเบี้ยทองและเกียรติยศก้อนใหญ่ครับ";
+    }
+    if (q.indexOf("ตลาด") !== -1 || q.indexOf("ขายของ") !== -1 || q.indexOf("หาเบี้ยทอง") !== -1 || q.indexOf("หาเงิน") !== -1) {
+      return "วิธีหาเบี้ยทองเร็วที่สุดในรุ่นออนไลน์ 100%: 1. กดรับโบนัสรายวันและส่งกำลังใจให้เพื่อนในลานหมู่บ้าน (Alt+V) 2. ตกปลาและทำอาหารไทยในเรือนไทยแล้วนำไปลงขายในตลาดกลางออนไลน์ (Alt+W) เงินขายของจะโอนเข้ากล่องของขวัญอัตโนมัติ 3. ช่วยเพื่อนตีบอสโลกหรือชนะดวลสด PvP รับเบี้ยทองและเกียรติยศทันทีครับ";
+    }
+    if (q.indexOf("ดวลสด") !== -1 || q.indexOf("pvp") !== -1) {
+      return "เทคนิคดวลสด PvP กับผู้เล่นจริง (กด Alt+W): หากคู่ต่อสู้ชอบกดทุ่มสุดแรง ให้สลับกดตั้งรับสวนกลับเพื่อลดความเสียหายและฟื้นพลังพร้อมกัน และเก็บท่าดื่มยาสมุนไพรไว้ใช้ตอนเลือดต่ำกว่า 50 หน่วยครับ";
+    }
+    if (q.indexOf("บัญชี") !== -1 || q.indexOf("ซิงก์") !== -1 || q.indexOf("ข้ามเครื่อง") !== -1) {
+      return "ระบบบัญชีออนไลน์ 100% (กด Alt+A เช็กสถานะ หรือ Alt+W เพื่อล็อกอิน): ตั้งชื่อบัญชีกับรหัส PIN 4 ถึง 6 หลักครั้งเดียว ระบบจะเข้ารหัส PIN และซิงก์เซฟทั้งหมดขึ้นเซิร์ฟเวอร์อัตโนมัติ หากมือถือความจำน้อยสามารถกดปุ่มล้างแคชชั่วคราวในเครื่องได้โดยเซฟบนเซิร์ฟเวอร์ยังอยู่ครบ 100% ครับ";
+    }
     if (!q) {
       return "พิมพ์คำถามที่อยากรู้ได้เลยครับ เช่น วิธีชนะบอสสงคราม วิธีรดน้ำใส่ปุ๋ยต้นไม้ อาวุธยุคไหนแรงสุด หรือถามประวัติศาสตร์แต่ละศึก";
     }
@@ -121,13 +162,13 @@
       return "เคล็ดลับตกปลาริมแม่น้ำเจ้าพระยา (ขุนปัญญาแนะนำ): ยิ่งกดเหวี่ยงเบ็ดแรงขึ้น (แรงเต็มกำลัง) ยิ่งรอนานน้อยลงและมีโอกาสเจอปลาหายากอย่างปลากรายและปลาบึกแม่น้ำโขง! รอฟังเสียงเตือนปลากินเบ็ดแล้วกดปุ่มดึงเบ็ดทันทีครับ";
     }
     if (q.indexOf("ครัว") !== -1 || q.indexOf("ทำอาหาร") !== -1 || q.indexOf("เครื่องเคียง") !== -1 || q.indexOf("เลี้ยงสัตว์") !== -1 || q.indexOf("เรือนไทย") !== -1 || q.indexOf("ปิดเกม") !== -1) {
-      return "คำแนะนำเรือนไทยพอเพียง (เวอร์ชัน 14.18): พืช สัตว์ และกับดักในป่าทำงานต่อให้ตามเวลาจริงแม้ตอนปิดเกมและไม่มีอะไรตายครับ ให้อาหารโปรดแก่สัตว์จะได้ผลผลิตเพิ่ม 2 เท่า ส่วนในครัวไทยให้เลือกเครื่องเคียงให้เข้ากับประเภทอาหาร (ของหวานคู่กะทิหรือน้ำผึ้ง ของคาวคู่พริกไทย ใบมะกรูด หรือเกลือ) จะได้ระดับชาววังและแถมยาฟื้นพลังเข้าคลังทัพด้วย!";
+      return "คำแนะนำเรือนไทยพอเพียง: พืช สัตว์ และกับดักในป่าทำงานต่อให้ตามเวลาจริงแม้ตอนปิดเกมและไม่มีอะไรตายครับ ให้อาหารโปรดแก่สัตว์จะได้ผลผลิตเพิ่ม 2 เท่า ส่วนในครัวไทยให้เลือกเครื่องเคียงให้เข้ากับประเภทอาหาร (ของหวานคู่กะทิหรือน้ำผึ้ง ของคาวคู่พริกไทย ใบมะกรูด หรือเกลือ) จะได้ระดับชาววังและแถมยาฟื้นพลังเข้าคลังทัพด้วย!";
     }
     if (q.indexOf("ตีบวก") !== -1 || q.indexOf("โรงตีเหล็ก") !== -1 || q.indexOf("บอสลับ") !== -1 || q.indexOf("ลายแทง") !== -1 || q.indexOf("ยาสมุนไพร") !== -1) {
       return "คำแนะนำคลังยุทธภัณฑ์และบอสลับ: นำเบี้ยทองจากการรบ ดวลบอท หรือเก็บเกี่ยวพืชในไร่นา มาตีบวกอาวุธ เกราะ และพาหนะในโรงตีเหล็ก (สูงสุดระดับ 5) เพื่อเพิ่มพลังจริงทุกโหมด ส่วนสมุนไพรและข้าวที่ปลูกเองจะแถมยาฟื้นพลัง (+35 HP) และเสบียงเข้าคลังทัพให้อัตโนมัติครับ";
     }
     if (q.indexOf("คีย์ลัด") !== -1 || q.indexOf("ปุ่มลัด") !== -1 || q.indexOf("แป้นพิมพ์") !== -1) {
-      return "คีย์ลัดคนตาบอดเวอร์ชัน 14.18: กด Alt+S เพื่อฟังสรุปเบี้ยทอง ระดับอาวุธ และยาฟื้นพลังทันที กด Alt+R เพื่อฟังข้อความล่าสุดซ้ำ และกด Alt+H เพื่อย้อนกลับหน้าหลักอย่างปลอดภัยครับ";
+      return "คีย์ลัดคนตาบอดเวอร์ชัน 15.0.5: กด Alt+S เพื่อฟังสรุปเบี้ยทอง ระดับอาวุธ และยาฟื้นพลังทันที กด Alt+R เพื่อฟังข้อความล่าสุดซ้ำ และกด Alt+H เพื่อย้อนกลับหน้าหลักอย่างปลอดภัยครับ";
     }
     if (q.indexOf("ปลูก") !== -1 || q.indexOf("ต้นไม้") !== -1 || q.indexOf("น้ำ") !== -1 || q.indexOf("ปุ๋ย") !== -1 || q.indexOf("แมลง") !== -1 || q.indexOf("เมล็ด") !== -1) {
       return "คำแนะนำจากที่ปรึกษา AI ด้านเกษตรกรรม: เริ่มจากซื้อเมล็ดพันธุ์และปุ๋ยที่ร้านค้า จากนั้นเลือกปลูกในแปลงที่ว่าง คอยเช็กความชุ่มชื้นอย่าให้ต่ำกว่า 30 เปอร์เซ็นต์ (รดน้ำฟรีได้ตลอด แต่อย่ารดเกิน 100 เปอร์เซ็นต์บ่อยเพราะรากจะแฉะ) ใส่ปุ๋ยคอกหรือปุ๋ยหมักชีวภาพเพื่อเร่งโตและลุ้นผลผลิตเกรดพรีเมียมราคาคูณ 1.5 เท่า หากมีวัชพืชให้กดถอนหญ้าฟรี และถ้ามีแมลงลงให้ฉีดน้ำหมักสมุนไพรเพื่อรักษาสุขภาพต้นไม้ครับ";
@@ -224,6 +265,28 @@
       });
     }
 
+    var quickMap = [
+      ["btn-ai-q-plan", "ตอนนี้ควรทำอะไรดี"],
+      ["btn-ai-q-boss", "แนะนำวิธีตีบอสโลกให้แรง"],
+      ["btn-ai-q-farm", "วิธีดูแลไร่นาและเรือนไทย"],
+      ["btn-ai-q-gold", "วิธีหาเบี้ยทองเร็วที่สุด"]
+    ];
+    quickMap.forEach(function (pair) {
+      var qb = document.getElementById(pair[0]);
+      if (!qb) return;
+      qb.addEventListener("click", function () {
+        var inp = document.getElementById("smart-ai-input");
+        var out = document.getElementById("smart-ai-reply");
+        if (inp) inp.value = pair[1];
+        askAdvisor(pair[1]).then(function (res) {
+          var modeLabel = res.source === "user_gemini_api" ? " (ตอบจากคีย์ AI ส่วนตัวของคุณ)" : " (ตอบจากขุนปัญญา AI ในระบบเกม)";
+          var finalMsg = res.text + modeLabel;
+          if (out) out.textContent = finalMsg;
+          announce(finalMsg, "assertive");
+        });
+      });
+    });
+
     var saveKeyBtn = document.getElementById("btn-smart-ai-save-key");
     if (saveKeyBtn) {
       saveKeyBtn.addEventListener("click", function () {
@@ -256,6 +319,7 @@
     recordPlayerMove: recordPlayerMove,
     analyzePlayerPattern: analyzePlayerPattern,
     answerLocally: answerLocally,
+    buildLivePlayerContextAdvice: buildLivePlayerContextAdvice,
     askAdvisor: askAdvisor,
     resetPattern: function () { playerHistory = []; saveHistory(); }
   };

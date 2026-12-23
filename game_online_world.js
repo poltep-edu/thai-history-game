@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.2 Full 100% Online World Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Full 100% Online World Engine)
  * Runs 100% on FREE Firebase RTDB (Spark Plan) with firebase_rules_v15_0.json
  * 1. Co-op World Boss (4 Rotating Fictional Thai Epic Bosses with Shared Server HP & Live Attack Feed)
  * 2. Player-to-Player Online Market & Direct Friend Gifting (Sell/Buy Thai Fish, Crops, Dishes, Herbs)
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var WORLD_VERSION = "15.0.2";
+  var WORLD_VERSION = "15.0.5";
   var WORLD_POLL_MS = 6000;
 
   var WORLD_BOSSES = [
@@ -223,7 +223,7 @@
     }).catch(function () {
       state.rulesBlocked = true;
       renderWorldScreen();
-      announce("ไม่สามารถตีบอสโลกได้ กรุณาตรวจสอบว่าวางกฎ Firebase Rules v15.0.2 ใน Firebase Console แล้วครับ", "assertive");
+      announce("ไม่สามารถตีบอสโลกได้ กรุณาตรวจสอบว่าวางกฎ Firebase Rules v15.0.5 ใน Firebase Console แล้วครับ", "assertive");
       return false;
     });
   }
@@ -275,7 +275,7 @@
       announce("ลงขาย " + item.name + " ในราคา " + price + " เบี้ยทอง บนตลาดกลางออนไลน์เรียบร้อยแล้วครับ", "assertive");
       return pollMarket().then(function () { return true; });
     }).catch(function () {
-      announce("ลงขายไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อหรือกฎ Firebase Rules v15.0.2 ครับ", "assertive");
+      announce("ลงขายไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อหรือกฎ Firebase Rules v15.0.5 ครับ", "assertive");
       return false;
     });
   }
@@ -423,7 +423,7 @@
       announce("สร้างห้องท้าดวลสดออนไลน์เรียบร้อยแล้ว รอเพื่อนกดเข้ามาร่วมประลองได้เลยครับ", "assertive");
       return pollPvpDuels().then(function () { return true; });
     }).catch(function () {
-      announce("สร้างห้องดวลสดไม่สำเร็จ กรุณาตรวจสอบกฎ Firebase Rules v15.0.2 ครับ", "assertive");
+      announce("สร้างห้องดวลสดไม่สำเร็จ กรุณาตรวจสอบกฎ Firebase Rules v15.0.5 ครับ", "assertive");
       return false;
     });
   }
@@ -613,7 +613,7 @@
           playSfx("playHealChime");
           announce("ส่งเบี้ยทองน้ำใจ " + amt + " เบี้ย ไปที่กล่องของขวัญของคุณ " + target + " เรียบร้อยแล้วครับ", "assertive");
         } else {
-          announce("ส่งของขวัญไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0.2 ครับ", "assertive");
+          announce("ส่งของขวัญไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0.5 ครับ", "assertive");
         }
       });
     });
