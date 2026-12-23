@@ -1,6 +1,6 @@
 /* ============================================================================
  * THAI HISTORY – LIFE THROUGH TIME
- * Module: game_homestead_life.js (v15.0)
+ * Module: game_homestead_life.js (v15.0.2)
  * Role:
  *   - Real-Time Idle Thai Homestead (Nothing dies while offline + Catch-Up summary)
  *   - 4 Thai Historical Livestock with Favorite-Feed Production Boost
@@ -12,7 +12,7 @@
 (function () {
   "use strict";
 
-  var LIFE_VERSION = "15.0";
+  var LIFE_VERSION = "15.0.2";
   var STORAGE_KEY = "th_homestead_life_v14";
 
   var ANIMALS = {

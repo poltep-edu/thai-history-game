@@ -1,11 +1,11 @@
-# THAI HISTORY – LIFE THROUGH TIME (Development Version 15.0 | Public Version 1.0)
+# THAI HISTORY – LIFE THROUGH TIME (Development Version 15.0.2 | Public Version 1.0)
 
 คู่มือสถาปัตยกรรม ความปลอดภัย การย้ายข้อมูล และการทดสอบสำหรับผู้ดูแลโครงการและคณะกรรมการตรวจรับ (TAB Games for All / 1414Plus)
 
 ## 1. ขอบเขตเวอร์ชันและข้อจำกัดของแพลตฟอร์ม
 
 - Public Version: `1.0` (คงไว้จนกว่า TAB Games for All จะอนุมัติ)
-- Development Version: `15.0`
+- Development Version: `15.0.2`
 - สถาปัตยกรรม: GitHub Pages + Vanilla JavaScript (20 โมดูล) + Firebase Realtime Database บนแผน **Spark ฟรีเท่านั้น** (ไม่ใช้ Blaze, ไม่ผูกบัตรเครดิต, ไม่ใช้ Cloud Functions)
 - สถานะการเชื่อมต่อ TAB 1414Plus / Games for All: ฟังก์ชัน `window.onGames4AllJoinRoom`, `window.onGames4AllRoomEvent`, `window.onGames4AllSendChat` ยังอยู่ในสถานะ **`experimentalCallback: true`** ยังไม่ใช่การเชื่อมต่อ Production API ของ TAB 1414Plus จนกว่าจะมี Integration Contract และผลทดสอบจากระบบปลายทางจริง
 
@@ -67,7 +67,7 @@
 ```bash
 node smoke_check.mjs
 ```
-ตรวจสอบความสอดคล้องของเวอร์ชัน 14.11, ID ไม่ซ้ำ, การจำลอง Service Worker (`cache.addAll` ผ่าน Fetch Mock, โหมดออฟไลน์ครบ 15 ไฟล์บังคับรวม `./`, `503 JSON` สำหรับไฟล์ JSON), รหัสเชิญ 128 บิต, สิทธิ์ผู้สังเกตการณ์, `toggleGroupReady`, `leaveGroupRoom`, `mergeLivePollVotes`, ETag/412 Retry, Event Whitelist และตัวตรวจภารกิจ 50 นาทีแบบเข้มงวด
+ตรวจสอบความสอดคล้องของเวอร์ชัน 14.11, ID ไม่ซ้ำ, การจำลอง Service Worker (`cache.addAll` ผ่าน Fetch Mock, โหมดออนไลน์ 100%ครบ 15 ไฟล์บังคับรวม `./`, `503 JSON` สำหรับไฟล์ JSON), รหัสเชิญ 128 บิต, สิทธิ์ผู้สังเกตการณ์, `toggleGroupReady`, `leaveGroupRoom`, `mergeLivePollVotes`, ETag/412 Retry, Event Whitelist และตัวตรวจภารกิจ 50 นาทีแบบเข้มงวด
 
 ### 8.2 Firebase Realtime Database Rules Emulator Test Suite
 ต้องติดตั้ง Node.js 18+, Java 17+ และแพ็กเกจทดสอบก่อนรันในเครื่อง (ไม่เขียนข้อมูลลง Production):
@@ -81,7 +81,7 @@ npx firebase emulators:exec --only database --project demo-thai-history-game "no
 การผ่าน Smoke Test และ Rules Emulator **ไม่ถือว่าเป็นการผ่านการทดสอบโปรแกรมอ่านหน้าจอบนอุปกรณ์จริง** ต้องทดสอบด้วยตนเองก่อนเผยแพร่สาธารณะ:
 
 - iOS / iPadOS VoiceOver (Safari): ตรวจลำดับปัดหน้าแรก (`#screen-start`), การเข้า-ออกห้องกลุ่ม, ปุ่มคัดลอกรหัสเชิญ 128 บิต (ไม่อ่านอักขระ 35 ตัวทีละตัว), ปุ่มจัดการผู้สังเกตการณ์ของหัวหน้าห้อง, การโหวต Co-op และคีย์ลัด/หน้าต่างโต้ตอบ
-- Android TalkBack (Chrome): ตรวจ Explore by Touch, การประกาศ Live Region ทั้ง 4 ช่องทางไม่พูดซ้ำหรือกลบกัน, การสลับโหมดออฟไลน์ และเสียงบรรยากาศ
+- Android TalkBack (Chrome): ตรวจ Explore by Touch, การประกาศ Live Region ทั้ง 4 ช่องทางไม่พูดซ้ำหรือกลบกัน, การสลับโหมดออนไลน์ 100% และเสียงบรรยากาศ
 - Windows NVDA (Firefox / Chrome): ตรวจคีย์ลัด `Alt+W`, `Alt+R`, `Alt+S`, `Alt+H`, `Escape`, ลำดับโฟกัสหลัง Join/Leave Room และการเล่นร่วมกันระหว่างผู้เล่นตาบอดกับผู้เล่นตาดี
 
 
@@ -90,15 +90,25 @@ npx firebase emulators:exec --only database --project demo-thai-history-game "no
 - รุ่น 14.13: ปรับโครงสร้างเมนูหลักเป็น 7 หัวข้อแบบไม่ซ้อนทับ ลบข้อความ CSS ที่รบกวนโปรแกรมอ่านหน้าจอ เพิ่ม `game_nav_menu.js` สำหรับปุ่มย้อนกลับและการคืนโฟกัส พร้อมระบบป้องกันการเขียนทับเซฟเดิม
 - รุ่น 14.14: เพิ่ม 2 โมดูลใหม่แยกอิสระ ได้แก่ `game_bot_ai.js` (บอทคู่แข่ง 4 บุคลิก 3 ระดับความยาก สำหรับดวล 1 ต่อ 1 และห้องกลุ่มจำลองเมื่อไม่มีเพื่อนออนไลน์) และ `game_war_strategy.js` (ยุทธศาสตร์สงครามประวัติศาสตร์แบบผลัดตา 14 สมรภูมิตั้งแต่สมัยสุโขทัยถึง พ.ศ. 2569 ครบ 5 ช่วง พร้อมเมือง อาวุธ สัตว์พาหนะ และยานพาหนะประจำยุค) โดยคงแผนฟรี Firebase Spark, กฎความปลอดภัยเดิม และ `publicVersion: "1.0"` ไว้ทั้งหมด
 - รุ่น 14.15: ยกระดับความมันและความตื่นเต้นของโหมดต่อสู้และสงคราม เพิ่มระบบเสียงเอฟเฟกต์สงครามแบบสเตอริโอ (`game_war_combat_sfx.js`), ระบบเลือกอาวุธและพาหนะศึกจริงตามยุค, เกจท่าไม้ตาย, การอ่านท่าบอสแล้วกดยกโล่สวนกลับติดคริติคอล, เหตุการณ์พลิกเกมกลางสนามรบ, ระบบสะสมยศแม่ทัพ และโหมดประลองยุทธ์ดวลอาวุธ 1 ต่อ 1 กับบอท
-- รุ่น 15.0: เพิ่ม `game_smart_ai.js` (AI อัจฉริยะเรียนรู้สไตล์การต่อสู้ของผู้เล่นเพื่อแก้ทางจริง + ที่ปรึกษา AI ในเกมแบบออฟไลน์ฟรีและรองรับคีย์ส่วนตัวแบบไม่ฝังในโค้ด) และ `game_farming_sim.js` (ระบบเกษตรกรรมและเพาะปลูกสมจริง 4 แปลง ซื้อเมล็ดพันธุ์ 6 ชนิด เช็กความหิวน้ำ รดน้ำ ใส่ปุ๋ย ถอนหญ้า ไล่แมลง สภาพอากาศ และเก็บเกี่ยวขายตามเกรด)
+- รุ่น 15.0.2: เพิ่ม `game_smart_ai.js` (AI อัจฉริยะเรียนรู้สไตล์การต่อสู้ของผู้เล่นเพื่อแก้ทางจริง + ที่ปรึกษา AI ในเกมแบบออนไลน์ 100%ฟรีและรองรับคีย์ส่วนตัวแบบไม่ฝังในโค้ด) และ `game_farming_sim.js` (ระบบเกษตรกรรมและเพาะปลูกสมจริง 4 แปลง ซื้อเมล็ดพันธุ์ 6 ชนิด เช็กความหิวน้ำ รดน้ำ ใส่ปุ๋ย ถอนหญ้า ไล่แมลง สภาพอากาศ และเก็บเกี่ยวขายตามเกรด)
 
 
-## v15.0 Live Online Village Square & Presence System (Spark Free Plan)
+## v15.0.2 Live Online Village Square & Presence System (Spark Free Plan)
 - Added `game_online_village.js` (Module #21): real-time join/leave sound and screen-reader announcements, live online friends roster with current activity, 1-tap cheers, global Village Square chat with 6 blind-friendly quick phrases, community co-op goal, and Alt+L / Alt+V shortcuts.
 - 100% compatible with Firebase RTDB Rules v14.11 on the free Spark plan (0 THB cost, zero Rules changes required).
 
 
-## อัปเดตเวอร์ชัน 15.0 (โลกออนไลน์ 100% บน Firebase ฟรี)
+## อัปเดตเวอร์ชัน 15.0.2 (โลกออนไลน์ 100% บน Firebase ฟรี)
 - เพิ่มบัญชีออนไลน์ 100% (`game_online_account.js`, คีย์ลัด Alt+A) ผูกชื่อบัญชีและรหัส PIN เข้ารหัส ซิงก์เซฟข้ามเครื่องอัตโนมัติพร้อมกล่องของขวัญออนไลน์
 - เพิ่มโลกออนไลน์ 100% (`game_online_world.js`, คีย์ลัด Alt+W): บอสโลกช่วยกันตีทั้งเซิร์ฟเวอร์ 4 ตัว ตลาดกลางซื้อขายสินค้าพื้นบ้าน ส่งเบี้ยทองให้เพื่อน และลานดวลสด PvP ระหว่างผู้เล่นจริง
-- เพิ่มกฎความปลอดภัย `firebase_rules_v15_0.json` (คงโครงสร้างเดิมครบ 23 โหนด + เพิ่ม 5 โหนดใหม่สำหรับ v15.0)
+- เพิ่มกฎความปลอดภัย `firebase_rules_v15_0.json` (คงโครงสร้างเดิมครบ 23 โหนด + เพิ่ม 5 โหนดใหม่สำหรับ v15.0.2)
+
+
+## อัปเดตเวอร์ชัน 15.0.2 (ออนไลน์ 100% เต็มรูปแบบ + ปุ่มแอดมินสั่งอัปเดตทุกเครื่องทันที)
+- ถอดปุ่มและคำอธิบายโหมดออฟไลน์ทั้งหมดออกจากหน้าเกม เชื่อมต่อเซิร์ฟเวอร์ออนไลน์ 100% อัตโนมัติตั้งแต่เปิดหน้าเว็บ
+- เพิ่มปุ่มแอดมิน `สั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องทันที` (`btn-admin-force-update-all`) ส่งคำสั่ง `force_update` ผ่าน `admin_broadcast` ให้ทุกเครื่องบันทึกเซฟขึ้นคลาวด์ ล้างแคชเก่า และรีโหลดเป็นรุ่นล่าสุดอัตโนมัติ
+- เพิ่มปุ่มล้างแคชชั่วคราวในเครื่องโดยคงเซฟหลักไว้บนเซิร์ฟเวอร์ 100% (`btn-acct-clear-local-cache`) ช่วยให้มือถือสเปกไม่แรงเล่นลื่นขึ้น
+
+
+## อัปเดตเวอร์ชัน 15.0.2 (เก็บกวาดโค้ดออฟไลน์เก่าออกทั้งหมดให้เกมเบาลง)
+- ลบฟังก์ชัน ตัวแปร และปุ่มที่ไม่ได้ใช้งานแล้วของโหมดออฟไลน์และหน้ายินยอมเดิมออกจาก `index.html`, `game_engine.js`, `game_online.js` และ `game_online_village.js` อย่างสมบูรณ์

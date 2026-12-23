@@ -1,6 +1,6 @@
 {
   "name": "thai-history-game-tests",
-  "version": "15.0.0",
+  "version": "15.0.2",
   "private": true,
   "description": "Local smoke check and Firebase RTDB Security Rules Emulator test suite for THAI HISTORY – LIFE THROUGH TIME v14.11",
   "scripts": {

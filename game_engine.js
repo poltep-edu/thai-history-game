@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.2 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -225,7 +225,6 @@
         if (!state.name || typeof state.name !== "string") state.name = "นักเดินทาง";
         if (!state.role || typeof state.role !== "string") state.role = "ชาวบ้าน";
       }
-      var OFFLINE_ONLY_KEY = "thai_history_offline_only_v1";
       var VISUAL_PREFS_KEY = "thai_history_visual_prefs_v1";
       var VISUAL_THEMES = [
         { id: "dark", label: "โหมดมืดสบายตา", announceText: "โหมดมืดสบายตา พื้นกรมท่าเข้มตัวหนังสือขาวและปุ่มทอง" },
@@ -276,14 +275,8 @@
         safeStorageSet(VISUAL_PREFS_KEY, JSON.stringify({ theme: prefs.theme, fontSize: prefs.fontSize }));
         return applyVisualPrefs(prefs);
       }
-      function isOfflineOnlyEnabled() {
-        return safeStorageGet(OFFLINE_ONLY_KEY, "0") === "1";
-      }
 
       function fetchWithTimeout(url, timeoutMs) {
-        if (isOfflineOnlyEnabled()) {
-          return Promise.reject(new Error("ปิดการเชื่อมต่อภายนอกอยู่ (โหมดออฟไลน์ 100%)"));
-        }
         if (typeof AbortController !== "undefined" && typeof fetch === "function") {
           var ctrl = new AbortController();
           var timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 8000);
@@ -2350,7 +2343,7 @@
             if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
               navigator.clipboard.writeText(summaryCopy).catch(function () {});
             }
-            sheetStatus.textContent = "ตอนนี้คุณกำลังเปิดเล่นแบบไฟล์เดี่ยวออฟไลน์ (ไม่ได้รันผ่าน Google Apps Script) ระบบจึงคัดลอกข้อความสรุปคะแนนให้แทนแล้ว: " + summaryCopy;
+            sheetStatus.textContent = "ระบบคัดลอกข้อความสรุปคะแนนให้พร้อมส่งต่อแล้ว: " + summaryCopy;
             AudioEngine.playCue("choice");
             announce(sheetStatus.textContent);
           }
@@ -2548,7 +2541,7 @@
                 announce("โหลดข้อมูลงานวิจัยจาก Crossref สำเร็จ");
               })
               .catch(function () {
-                box.textContent = "ไม่สามารถเชื่อมต่อฐานข้อมูลงานวิจัยภายนอกได้ในขณะนี้ (อาจใช้งานแบบออฟไลน์) เกมยังคงเล่นได้ปกติจากฐานข้อมูลหลักฐานภายในไฟล์";
+                box.textContent = "ไม่สามารถเชื่อมต่อฐานข้อมูลงานวิจัยภายนอกได้ในขณะนี้ (สัญญาณอินเทอร์เน็ตขัดข้องชั่วคราว) เกมยังคงเล่นได้ปกติจากฐานข้อมูลหลักฐานภายในไฟล์";
                 announce("ไม่สามารถเชื่อมต่ออินเทอร์เน็ตได้ แต่เกมเล่นต่อได้ปกติ");
               });
           });
@@ -3208,7 +3201,7 @@
             announce("โหลดรายการหนังสืออ้างอิงจำนวน " + docs.length + " เล่มสำเร็จ");
           })
           .catch(function () {
-            box.textContent = "ไม่สามารถเชื่อมต่อ Open Library API ได้ในขณะนี้ (อาจใช้งานแบบออฟไลน์)";
+            box.textContent = "ไม่สามารถเชื่อมต่อ Open Library API ได้ในขณะนี้ (สัญญาณอินเทอร์เน็ตขัดข้องชั่วคราว)";
             announce("ไม่สามารถเชื่อมต่อฐานข้อมูลหนังสือได้ในขณะนี้");
           });
       });
@@ -4182,7 +4175,7 @@
             announce(msg);
           })
           .catch(function () {
-            var fb = "ไม่สามารถเชื่อมต่อ Open-Meteo API ได้ในขณะนี้ (อาจใช้งานแบบออฟไลน์) เกมยังเล่นได้ปกติครับ";
+            var fb = "ไม่สามารถเชื่อมต่อ Open-Meteo API ได้ในขณะนี้ (สัญญาณอินเทอร์เน็ตขัดข้องชั่วคราว) เกมยังเล่นได้ปกติครับ";
             if (out) out.textContent = fb;
             announce(fb);
           });
@@ -4223,7 +4216,7 @@
             announce(msg);
           })
           .catch(function () {
-            var fb = "ไม่สามารถเชื่อมต่อ Frankfurter API ได้ในขณะนี้ (อาจใช้งานแบบออฟไลน์)";
+            var fb = "ไม่สามารถเชื่อมต่อ Frankfurter API ได้ในขณะนี้ (สัญญาณอินเทอร์เน็ตขัดข้องชั่วคราว)";
             if (out) out.textContent = fb;
             announce(fb);
           });
@@ -5057,25 +5050,10 @@
       // === Governance, Security, PDPA, Offline-Only Toggle, Full JSON Backup & 2-Step Wipe (v9.0) ===
       var wipeConfirmPending = false;
 
-      function syncOfflineOnlyButton() {
-        var btn = document.getElementById("btn-toggle-offline-only");
-        var st = document.getElementById("governance-offline-status");
-        var on = isOfflineOnlyEnabled();
-        if (btn) {
-          btn.textContent = on
-            ? "โหมดออฟไลน์ 100%: เปิดใช้งานอยู่ (บล็อกการเชื่อมต่อภายนอกทั้งหมดแล้ว กดเพื่อกลับเป็นปกติ)"
-            : "โหมดออฟไลน์ 100%: ปิดอยู่ (กดเพื่อปิดการเชื่อมต่อบริการข้อมูลภายนอกทั้งหมด)";
-        }
-        if (st) {
-          st.textContent = on
-            ? "สถานะปัจจุบัน: บล็อกการเชื่อมต่อเครือข่ายภายนอก 100% เกมทำงานจากข้อมูลในไฟล์นี้เท่านั้น"
-            : "สถานะปัจจุบัน: ปกติ (จะเชื่อมต่อเฉพาะบริการข้อมูลสาธารณะแบบอ่านอย่างเดียวเมื่อคุณกดปุ่มค้นคว้าเองเท่านั้น)";
-        }
-      }
+
 
       safeBind("btn-view-governance", "click", function () {
         wipeConfirmPending = false;
-        syncOfflineOnlyButton();
         var dataSt = document.getElementById("governance-data-status");
         if (dataSt) dataSt.textContent = "";
         showScreen("screen-governance", "governance-heading");
@@ -5088,15 +5066,6 @@
         announce("กลับสู่หน้าแรกแล้วครับ");
       });
 
-      safeBind("btn-toggle-offline-only", "click", function () {
-        var nextVal = isOfflineOnlyEnabled() ? "0" : "1";
-        safeStorageSet(OFFLINE_ONLY_KEY, nextVal);
-        syncOfflineOnlyButton();
-        AudioEngine.playCue("choice");
-        announce(nextVal === "1"
-          ? "เปิดโหมดออฟไลน์ 100 เปอร์เซ็นต์แล้ว ปิดการเชื่อมต่อภายนอกทั้งหมดเรียบร้อยครับ"
-          : "ปิดโหมดออฟไลน์ 100 เปอร์เซ็นต์แล้ว สามารถใช้ปุ่มค้นคว้าออนไลน์เสริมได้ตามปกติครับ");
-      });
 
       safeBind("btn-download-json-backup", "click", function () {
         var st = document.getElementById("governance-data-status");
@@ -5108,7 +5077,6 @@
             autoSave: safeJsonParse(safeStorageGet(AUTOSAVE_KEY, "null"), null),
             legacy: safeJsonParse(safeStorageGet(LEGACY_KEY, "[]"), []),
             codex: safeJsonParse(safeStorageGet(CODEX_KEY, "[]"), []),
-            offlineOnly: isOfflineOnlyEnabled(),
             visualPrefs: getVisualPrefs(),
             learningHistory: safeJsonParse(safeStorageGet(LEARNING_HISTORY_KEY, "[]"), [])
           };
@@ -5152,14 +5120,12 @@
           safeStorageRemove(SHORTCUTS_KEY);
           safeStorageRemove(LEGACY_KEY);
           safeStorageRemove(CODEX_KEY);
-          safeStorageRemove(OFFLINE_ONLY_KEY);
           safeStorageRemove(VISUAL_PREFS_KEY);
           safeStorageRemove(LEARNING_HISTORY_KEY);
         } catch (e) {}
         state.legacy = [];
         state.codex = [];
         if (btn) btn.textContent = "ลบข้อมูลเกมทั้งหมดออกจากเครื่องนี้ถาวร (ต้องกดยืนยัน 2 ครั้ง)";
-        syncOfflineOnlyButton();
         applyVisualPrefs({ theme: "dark", fontSize: "normal" });
         AudioEngine.playCue("end");
         if (st) st.textContent = "ลบข้อมูลเกมทั้งหมดออกจากเบราว์เซอร์เครื่องนี้เรียบร้อยแล้วครับ";
@@ -6111,7 +6077,7 @@
         try { localStorage.setItem("_th_hc", "1"); localStorage.removeItem("_th_hc"); storageOk = true; } catch (e) {}
         var loadMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
         var checks = ALL_MP3_FILES.map(function (f) {
-          if (typeof fetch !== "function" || isOfflineOnlyEnabled()) return Promise.resolve({ f: f, ok: false, skipped: true });
+          if (typeof fetch !== "function") return Promise.resolve({ f: f, ok: false, skipped: true });
           return fetch("sounds/" + f, { method: "HEAD" }).then(function (r) {
             return { f: f, ok: r.ok };
           }, function () {
@@ -6123,7 +6089,7 @@
           var missing = [];
           var skipped = results.some(function (x) { return x.skipped; });
           results.forEach(function (x) { if (x.ok) okCount++; else missing.push(x.f); });
-          var soundMsg = skipped ? "โหมดออฟไลน์ (ใช้เสียงสังเคราะห์สำรองอัตโนมัติ)" : ("ไฟล์เสียง MP3 พร้อมใช้งาน " + okCount + "/" + ALL_MP3_FILES.length + " ไฟล์" + (missing.length ? " (ขาด: " + missing.slice(0, 5).join(", ") + ")" : " ครบ 100%"));
+          var soundMsg = skipped ? "ใช้เสียงสังเคราะห์สำรองอัตโนมัติ" : ("ไฟล์เสียง MP3 พร้อมใช้งาน " + okCount + "/" + ALL_MP3_FILES.length + " ไฟล์" + (missing.length ? " (ขาด: " + missing.slice(0, 5).join(", ") + ")" : " ครบ 100%"));
           lastHealthSummary = soundMsg + " | ความจำเบราว์เซอร์: " + (storageOk ? "ปกติ" : "ถูกจำกัด") + " | Error สะสม: " + guardErrorLog.length + " รายการ | เวลาเปิดหน้า: " + loadMs + " ms";
           if (out) out.textContent = lastHealthSummary;
           refreshAdminReportBox();
@@ -6540,7 +6506,6 @@
       function isGoatCounterAllowed() {
         var code = sanitizeSiteCode(getActiveGoatCounterCode());
         if (!code) return false;
-        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
         try {
           if (localStorage.getItem("th_history_online_consent_v1") !== "1") return false;
         } catch (e) { return false; }
@@ -6730,14 +6695,14 @@
           banner.classList.add("hidden");
           banner.textContent = "";
         } else {
-          banner.textContent = "โหมดออฟไลน์: ขาดการเชื่อมต่ออินเทอร์เน็ตชั่วคราว แต่เนื้อเรื่องหลัก การบันทึกเกม และระบบเสียงทั้งหมดยังเล่นต่อได้ตามปกติครับ";
+          banner.textContent = "ขาดการเชื่อมต่ออินเทอร์เน็ตชั่วคราว กรุณาตรวจสอบสัญญาณเน็ตเพื่อซิงก์ข้อมูลกับเซิร์ฟเวอร์ออนไลน์ครับ";
           banner.classList.remove("hidden");
         }
       }
       if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
         window.addEventListener("offline", function () {
           updateNetworkBanner(false);
-          announce("ขาดการเชื่อมต่ออินเทอร์เน็ต ระบบสลับสู่โหมดเล่นออฟไลน์ให้อัตโนมัติ เนื้อเรื่องหลักยังเล่นต่อได้ตามปกติครับ");
+          announce("ขาดการเชื่อมต่ออินเทอร์เน็ตชั่วคราว เมื่อสัญญาณกลับมาเกมจะซิงก์ข้อมูลขึ้นเซิร์ฟเวอร์ให้อัตโนมัติครับ");
         });
         window.addEventListener("online", function () {
           updateNetworkBanner(true);
@@ -6746,9 +6711,6 @@
       }
 
       // === v9.0 Modular Boot Complete, Live Speed Meter & AR Seminar 1-Tap Demo ===
-      if (typeof isOfflineOnlyEnabled === "function") {
-        window.isOfflineOnlyEnabled = isOfflineOnlyEnabled;
-      }
       var bootBanner = document.getElementById("v8-boot-status");
       if (bootBanner) bootBanner.classList.add("hidden");
 
@@ -7156,6 +7118,53 @@
         var sel = document.getElementById("select-admin-countdown");
         return sel ? (parseInt(sel.value, 10) || 10) : 10;
       }
+
+      function forceUpdateAndReloadFromServer() {
+        try {
+          if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.pushCloudSaveNow === "function") {
+            window.ThaiHistoryOnlineAccount.pushCloudSaveNow(true);
+          }
+        } catch (e) {}
+        try { clearCacheAndJunkOnly(); } catch (e) {}
+        var cleanCaches = Promise.resolve();
+        try {
+          if (typeof caches !== "undefined" && typeof caches.keys === "function") {
+            cleanCaches = caches.keys().then(function (keys) {
+              return Promise.all(keys.map(function (k) {
+                if (String(k).indexOf("thai-history-life-through-time-") === 0) return caches.delete(k);
+                return Promise.resolve();
+              }));
+            }).catch(function () {});
+          }
+        } catch (e) {}
+        try {
+          if (typeof navigator !== "undefined" && navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === "function") {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (r) { try { r.update(); } catch (_) {} });
+            }).catch(function () {});
+          }
+        } catch (e) {}
+        cleanCaches.finally(function () {
+          try {
+            setTimeout(function () {
+              if (typeof window !== "undefined" && window.location) {
+                window.location.reload();
+              }
+            }, 450);
+          } catch (e) {}
+        });
+      }
+
+      rebindClean("btn-admin-force-update-all", function () {
+        var sec = getSelectedCountdownSec();
+        var st = document.getElementById("admin-ops-status");
+        if (st) st.textContent = "กำลังส่งคำสั่งอัปเดตและรีสตาร์ททุกเครื่องพร้อมนับถอยหลัง " + sec + " วินาที...";
+        sendFirebaseBroadcast("force_update", sec, "ผู้ดูแลระบบสั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องเป็นรุ่นล่าสุด");
+        startAdminCountdown("กำลังบันทึกเซฟขึ้นเซิร์ฟเวอร์และรีสตาร์ทเกมเป็นรุ่นล่าสุดทุกเครื่อง", sec, function () {
+          hideGlobalBroadcast();
+          forceUpdateAndReloadFromServer();
+        });
+      });
 
       rebindClean("btn-admin-restart-game", function () {
         var sec = getSelectedCountdownSec();
@@ -7572,7 +7581,7 @@
         if (el) {
           el.textContent = ok
             ? "สถานะเซิร์ฟเวอร์กลาง Firebase (สิงคโปร์): เชื่อมต่อสดเรียบร้อยแล้ว (" + (detail || "พร้อมสั่งการข้ามเครื่อง") + ")"
-            : "สถานะเซิร์ฟเวอร์กลาง Firebase: ยังไม่เชื่อมต่อ (" + (detail || "โหมดออฟไลน์") + ")";
+            : "สถานะเซิร์ฟเวอร์กลาง Firebase: ยังไม่เชื่อมต่อ (" + (detail || "รอสัญญาณอินเทอร์เน็ต") + ")";
         }
       }
 
@@ -7615,19 +7624,21 @@
           });
           return;
         }
+        if (action === "force_update") {
+          startAdminCountdown(msg || "ผู้ดูแลระบบสั่งอัปเดตเกมเป็นรุ่นล่าสุด กำลังบันทึกเซฟขึ้นเซิร์ฟเวอร์และรีสตาร์ททุกเครื่อง", sec, function () {
+            hideGlobalBroadcast();
+            forceUpdateAndReloadFromServer();
+          });
+          return;
+        }
         if (action === "clear_cache") {
           startAdminCountdown(msg || "ผู้ดูแลระบบสั่งล้างแคชและรีเฟรชหน้าเกม", sec, function () {
             hideGlobalBroadcast();
-            clearCacheAndJunkOnly();
-            try { setTimeout(function () { window.location.reload(); }, 600); } catch (e) {}
+            forceUpdateAndReloadFromServer();
           });
         }
       }
 
-      function isOnlineConsentGrantedEngine() {
-        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
-        try { return localStorage.getItem("th_history_online_consent_v1") === "1"; } catch (_) { return false; }
-      }
 
       function stopFirebaseRealtimeListener() {
         if (firebaseEventSource) {
@@ -7640,14 +7651,6 @@
       window.__thStopBroadcastListener = stopFirebaseRealtimeListener;
 
       function fetchFirebaseBroadcastOnce() {
-        if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) {
-          updateFirebaseStatusUI(false, "โหมดออฟไลน์");
-          return Promise.resolve(null);
-        }
-        if (!isOnlineConsentGrantedEngine()) {
-          updateFirebaseStatusUI(false, "รอความยินยอมออนไลน์");
-          return Promise.resolve(null);
-        }
         if (typeof fetch !== "function") return Promise.resolve(null);
         return fetch(FIREBASE_DB_URL + "/admin_broadcast.json?t=" + Date.now())
           .then(function (r) {
@@ -7666,11 +7669,6 @@
       }
 
       function startFirebaseRealtimeListener() {
-        if (!isOnlineConsentGrantedEngine()) {
-          stopFirebaseRealtimeListener();
-          updateFirebaseStatusUI(false, (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) ? "โหมดออฟไลน์" : "รอความยินยอมออนไลน์");
-          return;
-        }
         fetchFirebaseBroadcastOnce();
         if (typeof EventSource === "function" && !firebaseEventSource) {
           try {
@@ -7779,12 +7777,6 @@
       function refreshGlobalLeaderboard() {
         var st = document.getElementById("gps-leaderboard-status");
         var ul = document.getElementById("gps-leaderboard-list");
-        if (!isOnlineConsentGrantedEngine()) {
-          if (st) st.textContent = (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled())
-            ? "ปิดโหมดออฟไลน์ก่อนเพื่อดูอันดับคะแนนออนไลน์ครับ"
-            : "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ที่หน้าแรกก่อนดูอันดับคะแนนรวมครับ";
-          return;
-        }
         if (typeof fetch !== "function") return;
         fetch(FIREBASE_DB_URL + "/leaderboard.json?t=" + Date.now())
           .then(function (r) { return r.json(); })
@@ -7820,12 +7812,6 @@
 
       safeBind("btn-sync-leaderboard", "click", function () {
         var st = document.getElementById("gps-leaderboard-status");
-        if (!isOnlineConsentGrantedEngine()) {
-          var m = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ที่หน้าแรกก่อนส่งคะแนนขึ้นกระดานรวมครับ";
-          if (st) st.textContent = m;
-          announce(m, "assertive");
-          return;
-        }
         var inp = document.getElementById("input-leaderboard-name");
         var alias = inp ? inp.value.trim() : "";
         if (!alias) alias = "นักเดินทางไทย";
@@ -8866,7 +8852,6 @@
               ts: Date.now()
             };
             var canSendOnline = (function () {
-              if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
               try { return localStorage.getItem("th_history_online_consent_v1") === "1"; } catch (_) { return false; }
             })();
             if (!canSendOnline) {

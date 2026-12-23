@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0 Real-Time Online Village & Presence System)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.2 Real-Time Online Village & Presence System)
  * Blind-First Live Community Engine running 100% on FREE Firebase RTDB (Spark Plan)
  * Zero Firebase Rules Changes Required: Uses existing /presence, /free_table, /community_stats (Rules v14.11)
  * Features: Live Join/Leave Alerts (Sound + Screen Reader), Online Friends Roster + Activity,
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var VILLAGE_VERSION = "15.0";
+  var VILLAGE_VERSION = "15.0.2";
   var PREF_KEY = "th_village_social_prefs_v14_19";
   var ONLINE_TIMEOUT_MS = 65000;
   var HEARTBEAT_MS = 15000;
@@ -125,11 +125,7 @@
   }
 
   function isOnlineReady() {
-    var core = getOnlineCore();
-    if (!core) return false;
-    if (typeof core.isOffline === "function" && core.isOffline()) return false;
-    if (typeof core.hasConsent === "function" && !core.hasConsent()) return false;
-    return true;
+    return !!getOnlineCore();
   }
 
   function getMyAlias() {
@@ -276,34 +272,7 @@
 
   function renderMainSocialStrip() {
     var lineEl = getEl("hub-live-social-text");
-    var joinBtn = getEl("btn-strip-enable-online");
-    var openBtn = getEl("btn-strip-open-village");
-    var readBtn = getEl("btn-strip-read-online");
     if (!lineEl) return;
-
-    var core = getOnlineCore();
-    var isOff = core && typeof core.isOffline === "function" && core.isOffline();
-    var hasCon = core && typeof core.hasConsent === "function" && core.hasConsent();
-
-    if (isOff) {
-      lineEl.textContent = "สังคมออนไลน์: ปิดชั่วคราว (คุณเปิดโหมดออฟไลน์แท้อยู่)";
-      if (joinBtn) { joinBtn.classList.remove("hidden"); joinBtn.hidden = false; joinBtn.textContent = "กลับมาเปิดโหมดออนไลน์ฟรี"; }
-      if (openBtn) { openBtn.classList.add("hidden"); openBtn.hidden = true; }
-      if (readBtn) { readBtn.classList.add("hidden"); readBtn.hidden = true; }
-      return;
-    }
-
-    if (!hasCon) {
-      lineEl.textContent = "สังคมออนไลน์ฟรี (รองรับสูงสุด ~100 คน): แตะปุ่มด้านล่าง 1 ครั้ง เพื่อเห็นเพื่อนเข้า-ออกเกมและคุยที่ลานหมู่บ้าน";
-      if (joinBtn) { joinBtn.classList.remove("hidden"); joinBtn.hidden = false; joinBtn.textContent = "เปิดโหมดออนไลน์ฟรี (เห็นเพื่อนเข้า-ออกเกม)"; }
-      if (openBtn) { openBtn.classList.add("hidden"); openBtn.hidden = true; }
-      if (readBtn) { readBtn.classList.add("hidden"); readBtn.hidden = true; }
-      return;
-    }
-
-    if (joinBtn) { joinBtn.classList.add("hidden"); joinBtn.hidden = true; }
-    if (openBtn) { openBtn.classList.remove("hidden"); openBtn.hidden = false; }
-    if (readBtn) { readBtn.classList.remove("hidden"); readBtn.hidden = false; }
 
     var list = getOnlineListSorted();
     var count = list.length;
@@ -347,7 +316,7 @@
     var list = getOnlineListSorted();
     if (summaryEl) {
       if (!isOnlineReady()) {
-        summaryEl.textContent = "ขณะนี้อยู่ในโหมดออฟไลน์ กรุณาเปิดโหมดออนไลน์เพื่อเห็นเพื่อนและแชตลานหมู่บ้านครับ";
+        summaryEl.textContent = "กำลังเชื่อมต่อเซิร์ฟเวอร์ลานหมู่บ้านออนไลน์ครับ";
       } else {
         summaryEl.textContent = "ชื่อของคุณ: " + getMyAlias() + " | ออนไลน์พร้อมกันตอนนี้: " + list.length + " คน | อัปเดตอัตโนมัติ (เซิร์ฟเวอร์ฟรี Firebase Spark)";
       }
@@ -384,7 +353,7 @@
 
     if (chatEl) {
       if (!isOnlineReady()) {
-        chatEl.innerHTML = "<li>ไม่สามารถโหลดแชตลานหมู่บ้านได้ขณะออฟไลน์</li>";
+        chatEl.innerHTML = "<li>กำลังรอสัญญาณอินเทอร์เน็ตเพื่อโหลดแชตลานหมู่บ้าน</li>";
       } else if (state.latestMessages.length === 0) {
         chatEl.innerHTML = "<li>ลานหมู่บ้านเงียบสงบ ลองกดปุ่มทักทายด่วนหรือพิมพ์คุยกับเพื่อนได้เลย!</li>";
       } else {
@@ -599,7 +568,7 @@
 
   function announceOnlineRosterNow() {
     if (!isOnlineReady()) {
-      announce("ตอนนี้คุณอยู่ในโหมดออฟไลน์ครับ กดเปิดโหมดออนไลน์เพื่อดูรายชื่อเพื่อนได้ทันที", "assertive");
+      announce("กำลังเชื่อมต่อรายชื่อเพื่อนออนไลน์จากเซิร์ฟเวอร์ครับ", "assertive");
       return;
     }
     var list = getOnlineListSorted();
@@ -640,24 +609,6 @@
     announce("เปิดลานหมู่บ้านออนไลน์แล้ว คุณสามารถดูรายชื่อเพื่อนที่ออนไลน์ ประวัติเข้า-ออกเกม และแชตคุยกันได้ทันทีครับ", "polite");
   }
 
-  function enableOnlineFromStrip() {
-    try {
-      localStorage.setItem("th_history_online_consent_v1", "1");
-      localStorage.setItem("th_history_offline_mode_v1", "0");
-    } catch (_) {}
-    var core = getOnlineCore();
-    if (core && typeof core.syncOnlinePrivacyUI === "function") {
-      core.syncOnlinePrivacyUI();
-    }
-    state.sessionJoinedAt = Date.now();
-    sendHeartbeat(false).then(function () {
-      pollPresence();
-      pollVillageChat();
-      pollCoopStats();
-    });
-    announce("เปิดโหมดออนไลน์ฟรีเรียบร้อยแล้ว กำลังเชื่อมต่อไปยังลานหมู่บ้านและรายชื่อเพื่อนครับ", "polite");
-    renderMainSocialStrip();
-  }
 
   function runPollCycle() {
     if (typeof document !== "undefined" && document.hidden) return;
@@ -715,7 +666,6 @@
     bind("btn-open-village-square", openVillageScreen);
     bind("btn-strip-open-village", openVillageScreen);
     bind("btn-strip-read-online", announceOnlineRosterNow);
-    bind("btn-strip-enable-online", enableOnlineFromStrip);
 
     bind("btn-village-refresh", function () {
       sendHeartbeat(false);

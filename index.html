@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 15.0)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 15.0.2)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -46,7 +46,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v15.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v15.0.2) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -812,7 +812,7 @@
           </nav>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 15.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 15.0.2) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
     </header>
 
@@ -881,7 +881,6 @@
               <p id="hub-live-social-text" aria-live="polite" style="margin:0 0 8px 0; font-weight:700;">สังคมออนไลน์: กำลังเชื่อมต่อรายชื่อเพื่อนในหมู่บ้าน...</p>
               <p id="hub-account-sync-line" aria-live="polite" style="margin:0 0 8px 0; font-size:0.95em;">บัญชีออนไลน์ 100%: ยังไม่ได้ล็อกอิน (กดเข้าโลกออนไลน์เพื่อผูกบัญชีและซิงก์เซฟข้ามเครื่อง)</p>
               <div class="btn-group">
-                <button id="btn-strip-enable-online" type="button" class="btn btn-primary hidden" hidden>เปิดโหมดออนไลน์ฟรี (เห็นเพื่อนเข้า-ออกเกม)</button>
                 <button id="btn-strip-open-village" type="button" class="btn btn-primary">เข้าลานหมู่บ้านออนไลน์และแชตเพื่อน</button>
                 <button id="btn-strip-read-online" type="button" class="btn">เช็กเพื่อนออนไลน์ตอนนี้ (Alt+L)</button>
               </div>
@@ -1209,7 +1208,7 @@
             </div>
 
             <div class="scene-box" style="margin-bottom:12px;">
-              <h3 style="margin-top:0;">สถานะระบบออนไลน์และออฟไลน์</h3>
+              <h3 style="margin-top:0;">สถานะระบบออนไลน์ 100% (เซฟขึ้นเซิร์ฟเวอร์อัตโนมัติ)</h3>
               <p id="start-season-streak-line" class="muted" style="margin:0 0 8px 0;">ฤดูกาลไทยปัจจุบัน: กำลังโหลด...</p>
               <div id="online-status-strip" aria-label="สถานะเซิร์ฟเวอร์ออนไลน์">
                 <p id="online-server-status" style="margin:0 0 4px 0; font-weight:700;">ระบบออนไลน์: กำลังตรวจสอบ...</p>
@@ -1221,8 +1220,6 @@
               </div>
               <p class="muted" style="margin:8px 0 6px 0;">การเปิดใช้งานออนไลน์จะส่งเฉพาะชื่อเล่น รหัสเซสชันไม่ระบุตัวตน คะแนน แชทในห้อง และข้อเสนอแนะ ไม่เก็บชื่อจริงหรืออีเมล</p>
               <div class="btn-group">
-                <button id="btn-accept-online-consent" type="button" class="btn btn-primary" aria-pressed="false">ยินยอมใช้งานระบบออนไลน์</button>
-                <button id="btn-toggle-offline-mode" type="button" class="btn" aria-pressed="false">โหมดออฟไลน์: ปิดอยู่</button>
               </div>
             </div>
 
@@ -1333,7 +1330,7 @@
 
         <div class="scene-box" style="margin-bottom:12px;">
           <p style="margin-top:0;"><strong>ไม่มีเพื่อนออนไลน์ตอนนี้ใช่ไหม</strong> คุณสามารถแข่งตอบคำถาม 1 ต่อ 1 หรือเปิดห้องกลุ่มเล่นกับบอทคู่แข่งได้ทันทีโดยไม่ต้องรอคนครบ</p>
-          <button id="btn-online-play-with-bots" type="button" class="btn btn-primary btn-block">เล่นกับบอทคู่แข่งแทนทันที (ออฟไลน์ก็ได้)</button>
+          <button id="btn-online-play-with-bots" type="button" class="btn btn-primary btn-block">เล่นกับบอทคู่แข่งแทนทันที (ออนไลน์ 100% บันทึกคะแนนขึ้นเซิร์ฟเวอร์)</button>
         </div>
 
         <div class="btn-group" role="tablist" aria-label="หมวดหมู่ระบบออนไลน์">
@@ -1378,11 +1375,11 @@
 
           <h3 style="margin-top:16px;">เข้าร่วมห้องเพื่อนด้วยรหัสห้อง</h3>
           <div class="form-row">
-            <label for="input-group-room-join-code">กรอกรหัสเชิญห้องรุ่น 15.0 (35 ตัวอักษร ขึ้นต้นด้วย GRP ความสุ่ม 128 บิต):</label>
+            <label for="input-group-room-join-code">กรอกรหัสเชิญห้องรุ่น 15.0.2 (35 ตัวอักษร ขึ้นต้นด้วย GRP ความสุ่ม 128 บิต):</label>
             <input id="input-group-room-join-code" type="text" maxlength="40" placeholder="วางรหัสเชิญ 35 ตัวอักษรที่เพื่อนส่งให้ เช่น GRP9F3A..." />
           </div>
           <div class="form-row">
-            <label for="input-group-room-join-pass">รหัสผ่านห้องรุ่นเดิม (ไม่ใช้กับห้องรุ่น 15.0 — ห้องส่วนตัวรุ่นเก่าเปิดอ่านได้เฉพาะหัวหน้าห้องและสมาชิกเดิม):</label>
+            <label for="input-group-room-join-pass">รหัสผ่านห้องรุ่นเดิม (ไม่ใช้กับห้องรุ่น 15.0.2 — ห้องส่วนตัวรุ่นเก่าเปิดอ่านได้เฉพาะหัวหน้าห้องและสมาชิกเดิม):</label>
             <input id="input-group-room-join-pass" type="text" maxlength="12" placeholder="เว้นว่างสำหรับห้องรุ่น 14.11" />
           </div>
           <div class="btn-group">
@@ -1425,7 +1422,7 @@
               </div>
               <div class="btn-group" style="margin-top:6px;">
                 <button id="btn-coop-start" type="button" class="btn btn-primary">เริ่มภารกิจร่วมมือของห้อง</button>
-                <button id="btn-coop-start-solo-ai" type="button" class="btn">เล่นร่วมมือออฟไลน์กับเพื่อนร่วมทีมจำลอง</button>
+                <button id="btn-coop-start-solo-ai" type="button" class="btn">เล่นร่วมมือออนไลน์กับเพื่อนร่วมทีมจำลอง</button>
                 <button id="btn-coop-sync" type="button" class="btn">อัปเดตสถานะทีมล่าสุด</button>
                 <button id="btn-coop-read-status" type="button" class="btn">อ่านสถานะทีมและทรัพยากร</button>
               </div>
@@ -1561,7 +1558,6 @@
         </div>
 
         <div class="btn-group" style="margin-top:16px;">
-          <button id="btn-hub-toggle-offline" type="button" class="btn" aria-pressed="false">เปิดโหมดออฟไลน์แท้ (ตัดเน็ตทั้งหมด)</button>
           <button id="btn-close-online-hub" type="button" class="btn">ย้อนกลับ</button>
         </div>
       </section>
@@ -2384,10 +2380,10 @@
         <button id="btn-close-glossary" type="button" class="btn btn-primary">ย้อนกลับ</button>
       </section>
 
-      <!-- Screen: AI Bot Arena (v15.0) -->
+      <!-- Screen: AI Bot Arena (v15.0.2) -->
       <section id="screen-bot-arena" class="card screen hidden" aria-labelledby="bot-arena-heading" hidden aria-hidden="true">
         <h2 id="bot-arena-heading" tabindex="-1">สนามแข่งกับบอทคู่แข่ง (ไม่ต้องรอเพื่อนออนไลน์)</h2>
-        <p class="muted">บอททุกตัวเล่นตามกติกาเดียวกัน ไม่โกงคะแนน และไม่แอบรู้คำตอบของคุณ เล่นได้ทันทีทั้งแบบออฟไลน์และออนไลน์</p>
+        <p class="muted">บอททุกตัวเล่นตามกติกาเดียวกัน ไม่โกงคะแนน และไม่แอบรู้คำตอบของคุณ เล่นออนไลน์ 100% และซิงก์สถิติขึ้นเซิร์ฟเวอร์อัตโนมัติ</p>
 
         <div id="bot-arena-setup" class="scene-box">
           <p id="bot-arena-stats-summary" class="muted"></p>
@@ -2456,7 +2452,7 @@
         </div>
       </section>
 
-      <!-- Screen: Turn-Based Historical War Strategy (v15.0) -->
+      <!-- Screen: Turn-Based Historical War Strategy (v15.0.2) -->
       <section id="screen-war-strategy" class="card screen hidden" aria-labelledby="war-strategy-heading" hidden aria-hidden="true">
         <h2 id="war-strategy-heading" tabindex="-1">ยุทธศาสตร์สงครามประวัติศาสตร์แบบผลัดตา (สุโขทัย ถึง พ.ศ. 2569)</h2>
         <p class="muted">บัญชาการจริงครบ 5 ช่วง เตรียมการ การทูตและข่าวกรอง ยุทธการผลัดตากับแม่ทัพบอท สรุปผลแพ้ชนะ และฟื้นฟูบ้านเมือง พร้อมเมือง อาวุธ สัตว์พาหนะ และยานพาหนะจริงตามยุค</p>
@@ -2496,7 +2492,7 @@
         </div>
       </section>
 
-      <!-- Screen: Realistic Thai Farming Simulator (v15.0) -->
+      <!-- Screen: Realistic Thai Farming Simulator (v15.0.2) -->
       <section id="screen-farming-sim" class="card screen hidden" aria-labelledby="farming-sim-heading" hidden aria-hidden="true">
         <h2 id="farming-sim-heading" tabindex="-1">ไร่นาและระบบเพาะปลูกสมจริง</h2>
         <p class="muted">ซื้อเมล็ดพันธุ์ลงปลูก เช็กความหิวน้ำ ความอุดมสมบูรณ์ของดิน และสุขภาพต้นไม้ทีละแปลง รดน้ำ ใส่ปุ๋ย ถอนหญ้า ไล่แมลง แล้วเก็บเกี่ยวขายตามเกรดผลผลิต</p>
@@ -2539,10 +2535,10 @@
         <div id="farm-plots-container"></div>
       </section>
 
-      <!-- Screen: Smart In-Game AI Advisor (v15.0) -->
+      <!-- Screen: Smart In-Game AI Advisor (v15.0.2) -->
       <section id="screen-smart-ai" class="card screen hidden" aria-labelledby="smart-ai-heading" hidden aria-hidden="true">
         <h2 id="smart-ai-heading" tabindex="-1">ที่ปรึกษา AI อัจฉริยะประจำเกม</h2>
-        <p class="muted">ถามได้ทันทีทั้งวิธีเอาชนะแม่ทัพบอท วิธีจับจังหวะสวนกลับ เกร็ดประวัติศาสตร์ 14 สมรภูมิ และวิธีดูแลต้นไม้ในไร่นา ทำงานฟรีและออฟไลน์ได้ทันที</p>
+        <p class="muted">ถามได้ทันทีทั้งวิธีเอาชนะแม่ทัพบอท วิธีจับจังหวะสวนกลับ เกร็ดประวัติศาสตร์ 14 สมรภูมิ และวิธีดูแลต้นไม้ในไร่นา ใช้งานออนไลน์ฟรีได้ทันที</p>
 
         <div class="scene-box" style="margin-bottom:12px;">
           <div class="form-row">
@@ -2555,10 +2551,10 @@
 
         <div class="scene-box">
           <h3 style="margin-top:0;">ตัวเลือกเสริม (ไม่จำเป็นต้องตั้งค่า): เชื่อมคีย์ AI ฟรีส่วนตัวของคุณเอง</h3>
-          <p class="muted">หากคุณมีคีย์ Gemini ฟรีจาก Google AI Studio สามารถกรอกเก็บไว้เฉพาะในเครื่องนี้เพื่อให้ที่ปรึกษา AI ตอบคำถามอิสระได้กว้างขึ้น (หากไม่ใส่ เกมจะใช้สมอง AI ออฟไลน์ฟรีอัตโนมัติ)</p>
+          <p class="muted">หากคุณมีคีย์ Gemini ฟรีจาก Google AI Studio สามารถกรอกเพื่อเชื่อมให้ที่ปรึกษา AI ตอบคำถามอิสระได้กว้างขึ้น (หากไม่ใส่ เกมจะใช้สมอง AI ฟรีในระบบเกมอัตโนมัติ)</p>
           <div class="form-row">
             <label for="smart-ai-byok-input">คีย์ AI ส่วนตัว (เก็บเฉพาะในเครื่องนี้ ไม่ส่งขึ้นเว็บ)</label>
-            <input id="smart-ai-byok-input" type="password" placeholder="เว้นว่างไว้เพื่อใช้ AI ออฟไลน์ฟรี" style="width:100%; padding:8px;" />
+            <input id="smart-ai-byok-input" type="password" placeholder="เว้นว่างไว้เพื่อใช้ AI ฟรีในระบบเกม" style="width:100%; padding:8px;" />
           </div>
           <button id="btn-smart-ai-save-key" type="button" class="btn" style="margin-top:8px;">บันทึกหรือล้างคีย์ส่วนตัว</button>
           <p id="smart-ai-key-status" class="muted"></p>
@@ -2569,7 +2565,7 @@
       
       
       <section id="screen-village-square" class="card screen hidden" aria-labelledby="village-heading" hidden aria-hidden="true">
-        <h2 id="village-heading" tabindex="-1">ลานหมู่บ้านออนไลน์และเพื่อนในเกม (v15.0)</h2>
+        <h2 id="village-heading" tabindex="-1">ลานหมู่บ้านออนไลน์และเพื่อนในเกม (v15.0.2)</h2>
         <div class="btn-group" style="margin-bottom:10px;">
           <button type="button" class="btn btn-standard-back">ย้อนกลับหน้าหลัก</button>
           <button id="btn-village-refresh" type="button" class="btn">รีเฟรชรายชื่อเพื่อนและแชต</button>
@@ -2628,7 +2624,7 @@
         </div>
 
         <div id="world-rules-warning" class="scene-box hidden" hidden role="alert" style="margin-bottom:12px; border-left:4px solid #c62828;">
-          <p style="margin:0; font-weight:700;">แจ้งเตือนผู้ดูแลระบบ: ระบบกำลังรอการอัปเดต Firebase Rules รุ่น 15.0 (firebase_rules_v15_0.json) ใน Firebase Console เพื่อให้บัญชีออนไลน์ บอสโลก ตลาดกลาง และดวลสด PvP บันทึกขึ้นเซิร์ฟเวอร์ได้เต็มรูปแบบ</p>
+          <p style="margin:0; font-weight:700;">แจ้งเตือนผู้ดูแลระบบ: ระบบกำลังรอการอัปเดต Firebase Rules รุ่น 15.0.2 (firebase_rules_v15_0.json) ใน Firebase Console เพื่อให้บัญชีออนไลน์ บอสโลก ตลาดกลาง และดวลสด PvP บันทึกขึ้นเซิร์ฟเวอร์ได้เต็มรูปแบบ</p>
         </div>
 
         <div class="mission-box" style="margin-bottom:12px;">
@@ -2643,6 +2639,7 @@
               <button id="btn-acct-login" type="button" class="btn btn-primary">เข้าสู่ระบบ / สมัครบัญชีออนไลน์</button>
               <button id="btn-acct-sync-now" type="button" class="btn hidden" hidden>ซิงก์เซฟขึ้นคลาวด์ตอนนี้</button>
               <button id="btn-acct-logout" type="button" class="btn hidden" hidden>ออกจากบัญชีนี้</button>
+              <button id="btn-acct-clear-local-cache" type="button" class="btn">ล้างแคชชั่วคราวในเครื่อง (เก็บเซฟไว้บนเซิร์ฟเวอร์ 100%)</button>
             </div>
           </div>
           <h4 style="margin:10px 0 4px 0;">กล่องของขวัญและเงินขายของจากตลาดกลาง</h4>
@@ -2884,7 +2881,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading" hidden>
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v15.0)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v15.0.2)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -3154,8 +3151,8 @@
         <div class="box">
           <h3>1. ความปลอดภัยและข้อมูลส่วนบุคคล (Privacy และ PDPA)</h3>
           <ul class="clean-list">
-            <li>โหมดเล่นหลักทำงานแบบออฟไลน์ในเบราว์เซอร์ของคุณ (localStorage) โดยไม่ต้องสมัครสมาชิกและไม่เก็บชื่อ-นามสกุลจริง เบอร์โทร ที่อยู่ หรืออีเมล</li>
-            <li>ระบบออนไลน์เสริม (ห้องเล่นกลุ่ม แชทห้อง ภารกิจร่วมมือ ห้องสอบครู และคลาวด์เซฟ) จะเชื่อมต่อฐานข้อมูล Firebase Realtime Database (ภูมิภาคสิงคโปร์) เฉพาะเมื่อคุณกดยินยอมเท่านั้น โดยส่งเฉพาะชื่อเล่นที่ตั้งเอง รหัสเครื่องแบบสุ่ม และข้อมูลห้องหรือเซฟที่คุณกดส่งเอง และคุณสามารถเปิดโหมดออฟไลน์แท้หรือถอนความยินยอมได้ทุกเมื่อ</li>
+            <li>เกมทำงานแบบออนไลน์ 100% โดยซิงก์ความก้าวหน้า บัญชีผู้เล่น และคะแนนขึ้นเซิร์ฟเวอร์กลาง Firebase อัตโนมัติเพื่อให้โทรศัพท์เครื่องเล็กไม่หนักเครื่อง โดยไม่เก็บชื่อ-นามสกุลจริง เบอร์โทร ที่อยู่ หรืออีเมล</li>
+            <li>ระบบออนไลน์ 100% (บัญชีข้ามเครื่อง บอสโลก ตลาดกลาง ดวลสด PvP ลานหมู่บ้าน ห้องเล่นกลุ่ม และคลาวด์เซฟ) เชื่อมต่อฐานข้อมูล Firebase Realtime Database (ภูมิภาคสิงคโปร์) โดยส่งเฉพาะชื่อเล่นที่ตั้งเอง รหัส PIN ที่เข้ารหัสแล้ว และข้อมูลความก้าวหน้าในเกมเท่านั้น</li>
             <li>ป้องกันช่องโหว่การฝังโค้ดอันตราย (XSS) ด้วยการกรองข้อความผ่านฟังก์ชัน escapeHtml ทุกจุดที่แสดงผล และกำหนดนโยบายความปลอดภัย Content-Security-Policy (CSP) อนุญาตเฉพาะแหล่งข้อมูลที่จำเป็น (เช่น Firebase Auth สำหรับผู้ดูแลและสถิติไม่ระบุตัวตน)</li>
           </ul>
         </div>
@@ -3171,16 +3168,14 @@
         </div>
 
         <div class="box">
-          <h3>3. การใช้งานแบบออฟไลน์และระบบออนไลน์อย่างปลอดภัย</h3>
+          <h3>3. ระบบออนไลน์ 100% และการบันทึกบนเซิร์ฟเวอร์อย่างปลอดภัย</h3>
           <ul class="clean-list">
             <li>เกมนี้เล่นฟรีไม่มีค่าใช้จ่าย และไม่มีการเก็บข้อมูลส่วนตัวจริงหรือรหัสผ่านของผู้เล่น</li>
-            <li>เกมสามารถเล่นได้ครบทุกด่านแบบออฟไลน์ 100% โดยไม่จำเป็นต้องต่ออินเทอร์เน็ต</li>
+            <li>เกมทำงานแบบออนไลน์ 100% และบันทึกความก้าวหน้าขึ้นเซิร์ฟเวอร์กลางอัตโนมัติ ช่วยลดภาระความจำในเครื่องมือถือและสลับเล่นข้ามเครื่องได้ทันที</li>
             <li>ปุ่มค้นคว้าเสริมบางปุ่ม (เฉพาะเมื่อผู้เล่นกดเอง) เชื่อมต่อเฉพาะบริการข้อมูลสาธารณะแบบอ่านอย่างเดียว (Read-Only) ที่อนุญาตให้ใช้งานฟรี ได้แก่ CrossRef, OpenAlex, Open Library, Open-Meteo, Frankfurter และ REST Countries โดยไม่ส่งข้อมูลส่วนตัวของผู้เล่น</li>
           </ul>
           <div class="btn-group" style="margin-top:8px;">
-            <button id="btn-toggle-offline-only" type="button" class="btn">โหมดออฟไลน์ 100%: ปิดอยู่ (กดเพื่อเปิดปิดการเชื่อมต่อภายนอกทั้งหมด)</button>
           </div>
-          <p id="governance-offline-status" class="muted" style="margin-top:6px;"></p>
         </div>
 
         <div class="box">
@@ -3460,8 +3455,8 @@
 
         <div class="scene-box">
           <h3>1. การคุ้มครองข้อมูลส่วนบุคคล (PDPA Compliance)</h3>
-          <p>โหมดเล่นหลักของเกมทำงานในเครื่องของคุณได้ 100% แม้ไม่มีอินเทอร์เน็ต และคุณสามารถกดเปิด 'โหมดออฟไลน์แท้' เพื่อตัดการเชื่อมต่อทั้งหมดได้ทุกเมื่อ สำหรับระบบออนไลน์เสริม (จะทำงานเมื่อคุณกดยินยอมเปิดใช้งานแล้วเท่านั้น) ระบบจะส่งเฉพาะข้อมูลที่คุณเลือกใช้ ได้แก่ ชื่อเล่นที่ตั้งเอง รหัสเครื่องแบบสุ่ม ข้อความในห้องแชทหรือห้องกลุ่ม คะแนนห้องเรียนสด และข้อมูลเซฟเมื่อคุณกดสำรองขึ้นคลาวด์ โดยไม่เก็บชื่อ-นามสกุลจริง เบอร์โทรศัพท์ อีเมล หรือคุกกี้ติดตามตัวข้ามเว็บไซต์ครับ</p>
-          <p>ระบบนับยอดผู้เข้าชมแบบไม่ระบุตัวตน (GoatCounter) ถูกปิดเป็นค่าเริ่มต้นเพื่อความเป็นส่วนตัวสูงสุด และจะทำงานเฉพาะเมื่อผู้ดูแลระบบตั้งรหัสเปิดใช้งานร่วมกับผู้เล่นยินยอมเชื่อมต่อออนไลน์และไม่ได้เปิดโหมดออฟไลน์เท่านั้น โดยไม่มีการฝังคุกกี้ติดตามตัว ไม่เก็บชื่อจริง และไม่ติดตามข้ามเว็บไซต์ตามมาตรฐาน PDPA
+          <p>เกมนี้ทำงานแบบออนไลน์ 100% เชื่อมต่อฐานข้อมูลเซิร์ฟเวอร์กลาง Google Firebase (สิงคโปร์) เพื่อซิงก์เซฟข้ามเครื่อง ลดการเก็บข้อมูลหนักไว้ในโทรศัพท์ และเปิดให้เล่นร่วมกับเพื่อนได้เต็มรูปแบบ โดยส่งเฉพาะชื่อบัญชีที่ตั้งเอง รหัส PIN ที่เข้ารหัสแล้ว ข้อความแชต คะแนน และความก้าวหน้าในเกม ไม่เก็บชื่อ-นามสกุลจริง เบอร์โทรศัพท์ อีเมล หรือคุกกี้ติดตามตัวข้ามเว็บไซต์ครับ</p>
+          <p>ระบบนับยอดผู้เข้าชมแบบไม่ระบุตัวตน (GoatCounter) ถูกปิดเป็นค่าเริ่มต้นเพื่อความเป็นส่วนตัวสูงสุด และจะทำงานเฉพาะเมื่อผู้ดูแลระบบตั้งรหัสเปิดใช้งานเท่านั้น โดยไม่มีการฝังคุกกี้ติดตามตัว ไม่เก็บชื่อจริง และไม่ติดตามข้ามเว็บไซต์ตามมาตรฐาน PDPA
           </p>
           <p>สำหรับการใช้งานในห้องเรียน ระบบใบประเมิน OBEC Rubric กำหนดให้ใช้รหัสผู้เรียนแบบไม่ระบุชื่อจริง (เช่น รหัส 01 หรือ กลุ่ม A) แทนชื่อ-นามสกุลจริง เพื่อคุ้มครองความเป็นส่วนตัวของนักเรียนอย่างเคร่งครัด</p>
         </div>
@@ -3666,6 +3661,7 @@
             </select>
           </div>
           <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-admin-force-update-all" type="button" class="btn btn-primary">สั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องทันที (ดึงรุ่นล่าสุดจากเซิร์ฟเวอร์)</button>
             <button id="btn-admin-restart-game" type="button" class="btn btn-primary">รีสตาร์ทเกมพร้อมนับถอยหลังแจ้งเตือน</button>
             <button id="btn-admin-clear-junk" type="button" class="btn">ล้างแคชและขยะระบบพร้อมแจ้งเตือน</button>
             <button id="btn-admin-factory-reset" type="button" class="btn">รีเซ็ตข้อมูลทั้งหมดเฉพาะเครื่องนี้ (กดยืนยัน 2 ครั้ง)</button>
@@ -3810,29 +3806,29 @@
   <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="sr-live-result" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "15.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 15.0)" };</script>
-  <script defer src="game_audio.js?v=15.0"></script>
-  <script defer src="game_data.js?v=15.0"></script>
-  <script defer src="game_content_lore.js?v=15.0"></script>
-  <script defer src="game_content_world.js?v=15.0"></script>
-  <script defer src="game_engine.js?v=15.0"></script>
-  <script defer src="game_online.js?v=15.0"></script>
-  <script defer src="game_social5.js?v=15.0"></script>
-  <script defer src="game_thai_lang.js?v=15.0"></script>
-  <script defer src="game_story_npc.js?v=15.0"></script>
-  <script defer src="game_ui_shell.js?v=15.0"></script>
-  <script defer src="game_nav_menu.js?v=15.0"></script>
-  <script defer src="game_soundscapes.js?v=15.0"></script>
-  <script defer src="game_detective_sources.js?v=15.0"></script>
-  <script defer src="game_war_combat_sfx.js?v=15.0"></script>
-  <script defer src="game_bot_ai.js?v=15.0"></script>
-  <script defer src="game_smart_ai.js?v=15.0"></script>
-  <script defer src="game_war_strategy.js?v=15.0"></script>
-  <script defer src="game_farming_sim.js?v=15.0"></script>
-  <script defer src="game_player_hub.js?v=15.0"></script>
-  <script defer src="game_homestead_life.js?v=15.0"></script>
-  <script defer src="game_online_village.js?v=15.0"></script>
-  <script defer src="game_online_account.js?v=15.0"></script>
-  <script defer src="game_online_world.js?v=15.0"></script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "15.0.2", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 15.0.2)" };</script>
+  <script defer src="game_audio.js?v=15.0.2"></script>
+  <script defer src="game_data.js?v=15.0.2"></script>
+  <script defer src="game_content_lore.js?v=15.0.2"></script>
+  <script defer src="game_content_world.js?v=15.0.2"></script>
+  <script defer src="game_engine.js?v=15.0.2"></script>
+  <script defer src="game_online.js?v=15.0.2"></script>
+  <script defer src="game_social5.js?v=15.0.2"></script>
+  <script defer src="game_thai_lang.js?v=15.0.2"></script>
+  <script defer src="game_story_npc.js?v=15.0.2"></script>
+  <script defer src="game_ui_shell.js?v=15.0.2"></script>
+  <script defer src="game_nav_menu.js?v=15.0.2"></script>
+  <script defer src="game_soundscapes.js?v=15.0.2"></script>
+  <script defer src="game_detective_sources.js?v=15.0.2"></script>
+  <script defer src="game_war_combat_sfx.js?v=15.0.2"></script>
+  <script defer src="game_bot_ai.js?v=15.0.2"></script>
+  <script defer src="game_smart_ai.js?v=15.0.2"></script>
+  <script defer src="game_war_strategy.js?v=15.0.2"></script>
+  <script defer src="game_farming_sim.js?v=15.0.2"></script>
+  <script defer src="game_player_hub.js?v=15.0.2"></script>
+  <script defer src="game_homestead_life.js?v=15.0.2"></script>
+  <script defer src="game_online_village.js?v=15.0.2"></script>
+  <script defer src="game_online_account.js?v=15.0.2"></script>
+  <script defer src="game_online_world.js?v=15.0.2"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.2 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -128,50 +128,10 @@
     }
   }
 
-  var OFFLINE_MODE_KEY = "th_history_offline_mode_v1";
-  var ONLINE_CONSENT_KEY = "th_history_online_consent_v1";
-
-  function isOfflineModeActive() {
-    try { return localStorage.getItem(OFFLINE_MODE_KEY) === "1"; } catch (e) { return false; }
-  }
-
-  function hasOnlineConsent() {
-    try { return localStorage.getItem(ONLINE_CONSENT_KEY) === "1"; } catch (e) { return false; }
-  }
-
-  function checkOnlineAllowed() {
-    if (isOfflineModeActive()) return Promise.reject(new Error("OFFLINE_MODE_ACTIVE"));
-    if (!hasOnlineConsent()) return Promise.reject(new Error("ONLINE_CONSENT_REQUIRED"));
-    return null;
-  }
-
   function syncOnlinePrivacyUI() {
-    var off = isOfflineModeActive();
-    var consent = hasOnlineConsent();
     var srv = getEl("online-server-status");
-    var btnConsent = getEl("btn-accept-online-consent");
-    var btnOffline = getEl("btn-toggle-offline-mode");
-    var btnHubOffline = getEl("btn-hub-toggle-offline");
-    if (btnConsent) {
-      btnConsent.classList.toggle("hidden", consent && !off);
-      btnConsent.setAttribute("aria-pressed", consent ? "true" : "false");
-    }
-    if (btnOffline) {
-      btnOffline.setAttribute("aria-pressed", off ? "true" : "false");
-      btnOffline.textContent = off
-        ? "โหมดออฟไลน์แท้: เปิดอยู่ (ตัดการเชื่อมต่อทั้งหมดแล้ว - แตะเพื่อกลับไปออนไลน์)"
-        : "โหมดออฟไลน์แท้: ปิดอยู่ (แตะเพื่อตัดการเชื่อมต่อออนไลน์ทั้งหมด)";
-    }
-    if (btnHubOffline) {
-      btnHubOffline.setAttribute("aria-pressed", off ? "true" : "false");
-      btnHubOffline.textContent = off ? "ปิดโหมดออฟไลน์แท้ (กลับมาออนไลน์)" : "เปิดโหมดออฟไลน์แท้ (ตัดเน็ตทั้งหมด)";
-    }
     if (srv) {
-      if (off) {
-        srv.textContent = "ระบบออนไลน์: ปิดใช้งาน (อยู่ในโหมดออฟไลน์แท้ ไม่มีการส่งข้อมูลออกนอกเครื่อง)";
-      } else if (!consent) {
-        srv.textContent = "ระบบออนไลน์: รอความยินยอมจากคุณ (ยังไม่เชื่อมต่อจนกว่าจะกดยินยอมเปิดใช้งาน)";
-      }
+      srv.textContent = "ระบบออนไลน์ 100%: เชื่อมต่อเซิร์ฟเวอร์กลาง Firebase อัตโนมัติ";
     }
   }
 
@@ -208,7 +168,6 @@
         return Promise.resolve(__cachedPublicApiKey);
       }
     } catch (_) {}
-    if (isOfflineModeActive() || !hasOnlineConsent()) return Promise.resolve("");
     return fetch(FB_BASE + "/platform_meta/publicWebApiKey.json?t=" + Date.now())
       .then(function (r) { return r.ok ? r.json() : ""; })
       .then(function (val) {
@@ -223,7 +182,6 @@
   }
 
   function ensureAnonAuth() {
-    if (isOfflineModeActive() || !hasOnlineConsent()) return Promise.resolve(null);
     var cur = loadAnonSession();
     if (cur && cur.expiresAt && Date.now() < cur.expiresAt - 60000) {
       return Promise.resolve(cur);
@@ -294,7 +252,7 @@
       return (s && s.idToken) ? s.idToken : "";
     },
     hasConsent: function () {
-      return !isOfflineModeActive() && hasOnlineConsent();
+      return true;
     },
     setPublicWebApiKey: function (key) {
       if (typeof key === "string" && key.trim().length > 20) {
@@ -316,8 +274,6 @@
   }
 
   function fbGet(path, authToken) {
-    var blocked = checkOnlineAllowed();
-    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var opts = {};
       var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
@@ -356,8 +312,6 @@
   };
 
   function fbPut(path, data, authToken) {
-    var blocked = checkOnlineAllowed();
-    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       return fetch(url, {
@@ -372,8 +326,6 @@
   }
 
   function fbPatch(path, data, authToken) {
-    var blocked = checkOnlineAllowed();
-    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       return fetch(url, {
@@ -388,8 +340,6 @@
   }
 
   function fbPost(path, data, authToken) {
-    var blocked = checkOnlineAllowed();
-    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       return fetch(url, {
@@ -404,8 +354,6 @@
   }
 
   function fbDelete(path, authToken) {
-    var blocked = checkOnlineAllowed();
-    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       return fetch(url, { method: "DELETE" })
@@ -417,8 +365,6 @@
   }
 
   function fbGetQuery(path, queryStr, authToken) {
-    var blocked = checkOnlineAllowed();
-    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var parts = [];
       if (queryStr) parts.push(queryStr);
@@ -435,8 +381,6 @@
   function fbConditionalUpdate(path, computeNextFn, options) {
     var opts = options || {};
     var maxRetries = typeof opts.maxRetries === "number" ? Math.max(1, Math.min(8, opts.maxRetries)) : 5;
-    var blocked = checkOnlineAllowed();
-    if (blocked) return blocked;
     return resolveAuthToken(opts.authToken).then(function (tok) {
       var attempt = 0;
       function step() {
@@ -512,7 +456,7 @@
         if (evBox) evBox.textContent = "ข่าวด่วนประวัติศาสตร์จากผู้ดูแล: " + meta.breakingEvent;
       }
     }).catch(function () {
-      if (statusEl) statusEl.textContent = "ระบบออนไลน์: โหมดออฟไลน์ (เล่นคนเดียวได้ปกติ)";
+      if (statusEl) statusEl.textContent = "ระบบออนไลน์ 100%: กำลังเชื่อมต่อเซิร์ฟเวอร์";
     });
 
     // Heartbeat Presence (uses Firebase Auth UID to match security rules)
@@ -530,7 +474,7 @@
       }
       if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: " + count + " คน (อัปเดตใน 5 นาทีล่าสุด)";
     }).catch(function () {
-      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: ไม่สามารถตรวจสอบได้ (โหมดออฟไลน์)";
+      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: กำลังตรวจสอบจากเซิร์ฟเวอร์";
     });
 
     // Community Stats & Co-op Milestone
@@ -959,16 +903,6 @@
 
   function cloudSaveUpload() {
     var st = getEl("online-cloud-status");
-    if (isOfflineModeActive()) {
-      if (st) st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนใช้คลาวด์เซฟครับ";
-      announceSR("ไม่สามารถใช้คลาวด์เซฟในโหมดออฟไลน์ได้ครับ", "assertive");
-      return;
-    }
-    if (!hasOnlineConsent()) {
-      if (st) st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนใช้คลาวด์เซฟครับ";
-      announceSR("กรุณากดยินยอมระบบออนไลน์ก่อนครับ", "assertive");
-      return;
-    }
     var code = generateSecureCloudCode12();
     if (!code) {
       if (st) st.textContent = "เบราว์เซอร์นี้ไม่รองรับการสร้างรหัสคลาวด์ปลอดภัย (Web Crypto) กรุณาใช้เบราว์เซอร์รุ่นใหม่ครับ";
@@ -1009,9 +943,7 @@
       announceSR("บันทึกเซฟขึ้นคลาวด์สำเร็จ รหัสสิบสองหลักคือ " + code.split("").join(" "));
     }).catch(function (err) {
       if (st) {
-        if (err && err.message === "OFFLINE_MODE_ACTIVE") st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนใช้คลาวด์เซฟครับ";
-        else if (err && err.message === "ONLINE_CONSENT_REQUIRED") st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนใช้คลาวด์เซฟครับ";
-        else st.textContent = "บันทึกคลาวด์ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่ครับ";
+        st.textContent = "บันทึกคลาวด์ไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่ครับ";
       }
       announceSR("บันทึกคลาวด์ไม่สำเร็จ", "assertive");
     });
@@ -1054,9 +986,7 @@
       announceSR("ดึงข้อมูลเซฟจากคลาวด์สำเร็จ กู้คืนทั้งหมด " + restoredCount + " โมดูล");
     }).catch(function (err) {
       if (st) {
-        if (err && err.message === "OFFLINE_MODE_ACTIVE") st.textContent = "อยู่ในโหมดออฟไลน์แท้ กรุณาปิดโหมดออฟไลน์ก่อนดึงคลาวด์เซฟครับ";
-        else if (err && err.message === "ONLINE_CONSENT_REQUIRED") st.textContent = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ก่อนดึงคลาวด์เซฟครับ";
-        else st.textContent = "ดึงข้อมูลคลาวด์ไม่สำเร็จ";
+        st.textContent = "ดึงข้อมูลคลาวด์ไม่สำเร็จ";
       }
       announceSR("ดึงข้อมูลคลาวด์ไม่สำเร็จ", "assertive");
     });
@@ -2210,7 +2140,7 @@
       if (connSt) connSt.textContent = "สถานะแชท: ส่งข้อความสำเร็จ (เชื่อมต่อปกติ)";
       announceSR("ส่งข้อความในห้องเรียบร้อยแล้วครับ");
     }).catch(function () {
-      if (connSt) connSt.textContent = "สถานะแชท: บันทึกในเครื่องชั่วคราว (ออฟไลน์หรือยังไม่ได้ยินยอมออนไลน์)";
+      if (connSt) connSt.textContent = "สถานะแชท: กำลังรอเชื่อมต่อเซิร์ฟเวอร์ออนไลน์";
       announceSR("บันทึกข้อความในเครื่องแล้ว แต่ยังไม่สามารถส่งออนไลน์ได้ครับ");
     });
     renderActiveGroupRoom();
@@ -2487,13 +2417,13 @@
       activeGroupRoom = {
         type: "group_room",
         code: "SOLOAI",
-        name: "ห้องฝึกภารกิจร่วมมือออฟไลน์ (พร้อมเพื่อนร่วมทีมจำลอง)",
+        name: "ห้องฝึกภารกิจร่วมมือออนไลน์ (พร้อมเพื่อนร่วมทีมจำลอง)",
         era: "ayutthaya",
         privacy: "private",
         host: hostName,
         createdAt: Date.now(),
         members: {},
-        chat: [{ sender: "ระบบภารกิจร่วมมือ", text: "เริ่มโหมดฝึกภารกิจร่วมมือแบบออฟไลน์พร้อมเพื่อนร่วมทีมจำลอง 2 คน (แม่หญิงพิกุล และ นายมั่น)" }]
+        chat: [{ sender: "ระบบภารกิจร่วมมือ", text: "เริ่มโหมดฝึกภารกิจร่วมมือออนไลน์พร้อมเพื่อนร่วมทีมจำลอง 2 คน (แม่หญิงพิกุล และ นายมั่น)" }]
       };
       activeGroupRoom.members[safeFbKey(hostName)] = { name: hostName, isHost: true, ready: true };
       activeGroupRoom.members.ai_pikul = { name: "แม่หญิงพิกุล (ผู้วางแผนทรัพยากร - ทีมจำลอง)", isHost: false, ready: true };
@@ -2524,7 +2454,7 @@
     activeGroupRoom.chat.push({ sender: "นายมั่น", text: "ส่วนผมขอเสนอข้อ " + aiChoice2.toUpperCase() + " เพื่อให้ชุมชนมีส่วนร่วมมากที่สุด แล้วคุณเห็นว่าอย่างไรครับ" });
     renderActiveGroupRoom();
     renderCoopState();
-    var msg = "เริ่มภารกิจร่วมมือออฟไลน์ '" + sc.title + "' กับแม่หญิงพิกุลและนายมั่นแล้ว เชิญเลือกเสียงโหวตของคุณได้เลยครับ";
+    var msg = "เริ่มภารกิจร่วมมือออนไลน์ '" + sc.title + "' กับแม่หญิงพิกุลและนายมั่นแล้ว เชิญเลือกเสียงโหวตของคุณได้เลยครับ";
     var stMsg = getEl("coop-status-msg");
     if (stMsg) stMsg.textContent = msg;
     announceSR(msg, "assertive");
@@ -2737,7 +2667,7 @@
 
   function startGroupRoomRealtimeSync(roomCode) {
     stopGroupRoomRealtimeSync();
-    if (!roomCode || isOfflineModeActive() || !hasOnlineConsent()) return;
+    if (!roomCode) return;
     var cleanCode = String(roomCode).trim().toUpperCase();
     groupRoomSyncedCode = cleanCode;
     var fbKey = getGroupRoomKey(cleanCode);
@@ -2786,7 +2716,7 @@
           groupRoomEventSource.onerror = function () {
             if (!groupRoomFallbackTimer && groupRoomSyncedCode === cleanCode) {
               groupRoomFallbackTimer = setInterval(function () {
-                if (!activeGroupRoom || isOfflineModeActive() || !hasOnlineConsent()) {
+                if (!activeGroupRoom) {
                   stopGroupRoomRealtimeSync();
                   return;
                 }
@@ -3389,36 +3319,12 @@
     });
     bindClick("btn-admin-load-bugs", adminLoadBugInbox);
 
-    bindClick("btn-accept-online-consent", function () {
-      try {
-        localStorage.setItem(ONLINE_CONSENT_KEY, "1");
-        localStorage.setItem(OFFLINE_MODE_KEY, "0");
-      } catch (e) {}
-      ensureAnonAuth().catch(function () {});
-      if (typeof window.__thStartBroadcastIfConsented === "function") {
-        try { window.__thStartBroadcastIfConsented(); } catch (_) {}
-      }
-      syncOnlinePrivacyUI();
-      updateServerStatusAndPresence();
-      announceSR("เปิดใช้งานระบบออนไลน์เรียบร้อยแล้วครับ");
-    });
 
-    function toggleOfflineHandler() {
-      var nextOff = !isOfflineModeActive();
-      try { localStorage.setItem(OFFLINE_MODE_KEY, nextOff ? "1" : "0"); } catch (e) {}
-      syncOnlinePrivacyUI();
-      if (!nextOff && hasOnlineConsent()) updateServerStatusAndPresence();
-      announceSR(nextOff ? "เปิดโหมดออฟไลน์แท้แล้ว ระบบจะไม่ส่งข้อมูลออกนอกเครื่องครับ" : "ปิดโหมดออฟไลน์แท้แล้วครับ");
-    }
-    bindClick("btn-toggle-offline-mode", toggleOfflineHandler);
-    bindClick("btn-hub-toggle-offline", toggleOfflineHandler);
 
     syncOnlinePrivacyUI();
     initInGameOnlineHooks();
     initUniversalSearch();
-    if (!isOfflineModeActive() && hasOnlineConsent()) {
-      updateServerStatusAndPresence();
-    }
+    updateServerStatusAndPresence();
     initDualAlertAndPortfolio();
   }
 
@@ -3771,7 +3677,7 @@
       setHiddenState(postHub, false);
       setHiddenState(headerDrawer, false);
       if (postUserLine) {
-        postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (พร้อมเล่นทั้งออนไลน์และออฟไลน์)";
+        postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (ออนไลน์ 100% ซิงก์เซฟบนเซิร์ฟเวอร์)";
       }
       if (moveFocus && postHeading) {
         try { postHeading.focus(); } catch (_) {}
@@ -3811,8 +3717,7 @@
       enterPostLoginHub(name, true);
       announceSR("บันทึกชื่อ " + name + " และเข้าสู่หน้าเมนูหลักเรียบร้อยแล้วครับ");
 
-      if (connectNow && !isOfflineModeActive()) {
-        try { localStorage.setItem(ONLINE_CONSENT_KEY, "1"); } catch (_) {}
+      if (connectNow) {
         if (typeof updateOnlinePolicyUI === "function") updateOnlinePolicyUI();
         ensureAnonAuth().then(function () {
           if (postUserLine) {
@@ -3822,7 +3727,7 @@
           if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") window.ThaiHistoryOnlineVillage.onPlayerLogin();
         }).catch(function () {
           if (postUserLine) {
-            postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (พร้อมเล่นแบบออฟไลน์)";
+            postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + name + " (ออนไลน์ 100% พร้อมซิงก์เซฟ)";
           }
         });
       }
@@ -3872,8 +3777,6 @@
     version: CURRENT_APP_VERSION,
     refreshStatus: updateServerStatusAndPresence,
     incrementStat: incrementCommunityStat,
-    isOffline: isOfflineModeActive,
-    hasConsent: hasOnlineConsent,
     fbGet: fbGet,
     fbPut: fbPut,
     fbPost: fbPost,
