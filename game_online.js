@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.3.0 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v16.0.0 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.3.0";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "16.0.0";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -261,6 +261,8 @@
 
   window.ThaiHistoryFirebaseAuth = {
     ensureAnonAuth: ensureAnonAuth,
+      resolveAuthIdentity: resolveAuthIdentity,
+      extractUidFromJwt: extractUidFromJwt,
     getUid: function () {
       var s = loadAnonSession();
       return (s && s.localId) ? s.localId : getClientId();
@@ -283,6 +285,37 @@
   function getCurrentAuthUid() {
     var s = loadAnonSession();
     return (s && s.localId) ? String(s.localId) : "";
+  }
+
+
+  function extractUidFromJwt(tok) {
+    if (!tok || typeof tok !== "string") return "";
+    try {
+      var parts = tok.split(".");
+      if (parts.length < 2) return "";
+      var b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      var decoded = (typeof atob === "function")
+        ? atob(b64)
+        : (typeof Buffer !== "undefined" ? Buffer.from(b64, "base64").toString("utf8") : "");
+      if (!decoded) return "";
+      var obj = JSON.parse(decoded);
+      return String(obj.user_id || obj.sub || "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function resolveAuthIdentity(explicitToken) {
+    return resolveAuthToken(explicitToken).then(function (tok) {
+      var uid = extractUidFromJwt(tok) || getCurrentAuthUid();
+      if (uid) return { token: tok || "", uid: uid };
+      return ensureAnonAuth().then(function (s) {
+        var t2 = (s && s.idToken) ? s.idToken : (tok || "");
+        var u2 = (s && s.localId) ? String(s.localId) : extractUidFromJwt(t2);
+        return { token: t2, uid: u2 || "" };
+      });
+    });
   }
 
   function resolveAuthToken(explicitToken) {
@@ -799,12 +832,26 @@
     var inp = getEl("input-table-msg");
     var txt = customText || (inp ? cleanText(inp.value, 180) : "");
     if (!txt) return;
-    fbPost("free_table", { alias: getPlayerAlias(), text: txt, ts: Date.now() }).then(function () {
+    resolveAuthIdentity().then(function (authInfo) {
+      var payload = {
+        alias: String(getPlayerAlias() || "นักเดินทาง").slice(0, 40),
+        text: String(txt).slice(0, 240),
+        ts: Date.now(),
+        uid: (authInfo && authInfo.uid) ? authInfo.uid : getCurrentAuthUid()
+      };
+      return fbPost("free_table", payload, authInfo && authInfo.token ? authInfo.token : undefined);
+    }).then(function () {
       if (inp && !customText) inp.value = "";
       loadFreeTableMessages();
       announceSR("ส่งข้อความขึ้นโต๊ะสนทนาเสรีแล้ว");
-    }).catch(function () {
-      announceSR("ส่งข้อความไม่สำเร็จ");
+    }).catch(function (err) {
+      var isOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+      var statusMsg = isOffline
+        ? "ส่งข้อความไม่สำเร็จ ไม่พบสัญญาณอินเทอร์เน็ตครับ"
+        : (err && String(err.message || "").indexOf("401") >= 0
+          ? "ส่งข้อความไม่สำเร็จ สิทธิ์การเชื่อมต่อบัญชีหมดอายุหรือถูกจำกัดสิทธิ์แชท กรุณารีเฟรชหน้าแล้วลองใหม่ครับ"
+          : "ส่งข้อความไม่สำเร็จ (" + (err && err.message ? err.message : "เซิร์ฟเวอร์ปฏิเสธคำขอ") + ") กรุณาลองใหม่อีกครั้งครับ");
+      announceSR(statusMsg);
     });
   }
 
@@ -3335,7 +3382,7 @@
       var on = chk ? chk.checked : false;
       adminPushPlatformMeta({ maintenanceMode: on, maintenanceMsg: "กำลังปรับปรุงระบบชั่วคราว" }, on ? "เปิดโหมดปิดปรับปรุงชั่วคราวแล้ว" : "ปิดโหมดปรับปรุง เปิดให้ผู้เล่นเข้าใช้งานปกติแล้ว");
     });
-    // v15.3.0: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
+    // v16.0.0: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
 
 
 
@@ -3723,7 +3770,10 @@
       try { localStorage.setItem("th_online_alias_v1", name); } catch (_) {}
       // Enter the full menu hub immediately so the player is never blocked by network
       enterPostLoginHub(name, true);
-      announceSR("บันทึกชื่อ " + name + " และเข้าสู่หน้าเมนูหลักเรียบร้อยแล้วครับ");
+      announceSR("บันทึกชื่อ " + name + " เรียบร้อยแล้วครับ");
+      if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.onPostLogin === "function") {
+        window.ThaiHistoryCharAndOps.onPostLogin(name);
+      }
 
       if (connectNow) {
         if (typeof updateOnlinePolicyUI === "function") updateOnlinePolicyUI();
@@ -3771,7 +3821,7 @@
     ensureFirebaseAuthReady: ensureFirebaseAuthReady,
     getFirebaseAuthSync: getFirebaseAuthSync,
     getPublicWebApiKey: function () { return DEFAULT_PUBLIC_WEB_API_KEY; },
-    securityHardened: "15.3.0",
+    securityHardened: "16.0.0",
     genGroupRoomCode: genGroupRoomCode,
     isValidNewGroupCode: isValidNewGroupCode,
     isMemberSpectator: isMemberSpectator,
@@ -3799,6 +3849,8 @@
     fbPut: fbPut,
     fbPost: fbPost,
     ensureAnonAuth: ensureAnonAuth,
+      resolveAuthIdentity: resolveAuthIdentity,
+      extractUidFromJwt: extractUidFromJwt,
     getPlayerAlias: getPlayerAlias,
     getClientId: getClientId,
     getFbBase: function () { return FB_BASE; },

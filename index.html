@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 15.3.0)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 16.0.0)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -51,7 +51,7 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://accounts.google.com https://apis.google.com https://*.firebaseapp.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://lh3.googleusercontent.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v15.3.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v16.0.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -698,7 +698,7 @@
     body.a11y-theme-hc .btn { background: #000000 !important; color: #fde047 !important; border: 2px solid #fde047 !important; }
     body.a11y-theme-hc .btn-primary { background: #fde047 !important; color: #000000 !important; border: 2px solid #ffffff !important; font-weight: 800 !important; }
 
-/* === v15.3.0 Dual-Interface Visual + Text/Audio Map, Inclusive Co-op & Evidence Metadata === */
+/* === v16.0.0 Dual-Interface Visual + Text/Audio Map, Inclusive Co-op & Evidence Metadata === */
 .dual-map-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(48px, 1fr));
@@ -757,7 +757,7 @@
   font-size: 0.92rem;
 }
   
-    /* === v15.3.0 Stability, Simple Menu, Mobile Quick Pad & Accessible Dialog === */
+    /* === v16.0.0 Stability, Simple Menu, Mobile Quick Pad & Accessible Dialog === */
     body.th-simple-menu .th-advanced-menu-item { display: none !important; }
     .th-quick-pad {
       display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
@@ -801,7 +801,7 @@
       outline-offset: 2px !important;
     }
   
-    /* === v15.3.0 Accessibility Polish: Manual Reduce Motion & Clear Focus Ring === */
+    /* === v16.0.0 Accessibility Polish: Manual Reduce Motion & Clear Focus Ring === */
     body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
@@ -834,7 +834,7 @@
           </nav>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 15.3.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 16.0.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
     </header>
 
@@ -853,24 +853,40 @@
         <div id="quick-player-name-box" class="scene-box" role="region" aria-labelledby="start-heading">
           <h2 id="start-heading" tabindex="-1" style="margin-top:0;">สวัสดีครับ! ยินดีต้อนรับสู่เกมประวัติศาสตร์ไทย</h2>
           <p id="greeting-time-line" style="font-weight:700; margin:0 0 6px 0;">THAI HISTORY – LIFE THROUGH TIME</p>
-          <p style="margin:0 0 12px 0;">เลือกวิธีเข้าสู่ระบบที่สะดวกที่สุด เพื่อบันทึกความก้าวหน้าและเล่นต่อได้ทุกเครื่อง ทั้งมือถือและคอมพิวเตอร์ครับ</p>
-          <div style="display:flex; flex-direction:column; gap:10px; max-width:460px;">
+          <p style="margin:0 0 12px 0;">เข้าสู่ระบบครั้งเดียว ระบบจะจำบัญชีไว้ให้และพาเข้าเล่นต่อในเมืองประวัติศาสตร์ทันทีเมื่อเปิดลิงก์ครั้งถัดไปครับ</p>
+          <div style="display:flex; flex-direction:column; gap:10px; max-width:480px;">
             <button id="btn-start-google-login" type="button" class="btn btn-primary" style="min-height:48px; width:100%; font-weight:700;">เข้าสู่ระบบด้วยบัญชี Google / Gmail (แนะนำ แตะครั้งเดียว)</button>
-            <p class="muted" style="margin:2px 0; text-align:center; font-size:0.9rem;">หรือเข้าสู่ระบบด้วยชื่อบัญชีและรหัส PIN 4 ถึง 6 หลัก</p>
+            <p class="muted" style="margin:2px 0; text-align:center; font-size:0.9rem;">หรือเข้าสู่ระบบ / สมัครสมาชิกด้วยอีเมล (Gmail) และรหัสผ่าน</p>
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-              <label for="start-player-alias" style="font-weight:700; min-width:110px;">ชื่อบัญชี / ชื่อเล่น:</label>
-              <input id="start-player-alias" type="text" maxlength="24" autocomplete="username" placeholder="เช่น ปลื้ม หรือ นักเดินทางไทย" style="flex:1; min-width:180px; padding:8px;" />
+              <label for="start-player-email" style="font-weight:700; min-width:120px;">อีเมล (Gmail):</label>
+              <input id="start-player-email" type="email" autocomplete="email" placeholder="เช่น example@gmail.com" style="flex:1; min-width:200px; padding:8px;" />
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-              <label for="start-player-pin" style="font-weight:700; min-width:110px;">รหัส PIN (4-6 หลัก):</label>
-              <input id="start-player-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="ตั้งรหัสเฉพาะเกมนี้ (ห้ามใช้รหัสธนาคาร/อีเมล)" style="flex:1; min-width:180px; padding:8px;" />
+              <label for="start-player-password" style="font-weight:700; min-width:120px;">รหัสผ่าน (6 ตัวขึ้นไป):</label>
+              <input id="start-player-password" type="password" minlength="6" autocomplete="current-password" placeholder="กรอกรหัสผ่านของคุณ" style="flex:1; min-width:200px; padding:8px;" />
             </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <label for="start-player-alias" style="font-weight:700; min-width:120px;">ชื่อเล่น (ตอนสมัคร):</label>
+              <input id="start-player-alias" type="text" maxlength="24" autocomplete="nickname" placeholder="เช่น ปลื้ม หรือ นักเดินทางไทย" style="flex:1; min-width:200px; padding:8px;" />
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
+              <input id="start-remember-me" type="checkbox" checked />
+              <span>จำการเข้าสู่ระบบของฉันไว้ (เปิดลิงก์ครั้งหน้าเข้าเล่นต่อทันที)</span>
+            </label>
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:4px;">
-              <button id="btn-start-pin-login" type="button" class="btn btn-primary">เข้าสู่ระบบ / สร้างบัญชี (แนะนำ)</button>
-              <button id="btn-start-save-alias" type="button" class="btn">เข้าเล่นทันที (Guest ออนไลน์เฉพาะเครื่องนี้)</button>
+              <button id="btn-start-email-login" type="button" class="btn btn-primary">เข้าสู่ระบบด้วยอีเมล</button>
+              <button id="btn-start-email-register" type="button" class="btn">สมัครสมาชิกใหม่ด้วยอีเมล</button>
+              <button id="btn-open-forgot-password" type="button" class="btn">ลืมรหัสผ่าน?</button>
+              <button id="btn-start-save-alias" type="button" class="hidden" hidden aria-hidden="true" tabindex="-1">internal-bridge</button>
+            </div>
+            <div id="forgot-password-panel" class="hidden" hidden role="region" aria-label="ตั้งรหัสผ่านใหม่ทางอีเมล" style="padding:10px; border:1px solid var(--accent); border-radius:8px; margin-top:6px;">
+              <label for="reset-email-input" style="display:block; font-weight:700; margin-bottom:6px;">กรอกอีเมลที่ใช้สมัครสมาชิกเพื่อรับลิงก์ตั้งรหัสผ่านใหม่:</label>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <input id="reset-email-input" type="email" autocomplete="email" placeholder="example@gmail.com" style="flex:1; min-width:180px; padding:8px;" />
+                <button id="btn-send-reset-email" type="button" class="btn btn-primary">ส่งลิงก์ตั้งรหัสผ่านใหม่ทางอีเมล</button>
+              </div>
             </div>
           </div>
-          <p class="muted" style="margin:8px 0 0 0; font-size:0.88rem;">หมายเหตุด้านความปลอดภัย: รหัส PIN ใช้สำหรับเกมเพื่อการศึกษาแผนฟรีเพื่อกันการสวมชื่อทั่วไป กรุณาตั้งรหัสเฉพาะสำหรับเกมนี้เท่านั้นครับ</p>
           <p id="start-alias-status" role="status" aria-live="polite" class="muted" style="margin:6px 0 0 0; font-size:0.95rem;"></p>
         </div>
 
@@ -879,7 +895,7 @@
             <h2 id="post-login-heading" tabindex="-1" style="margin-top:0;">เมนูหลัก</h2>
             <div class="scene-box" style="margin-bottom:12px;" role="region" aria-label="ข้อมูลผู้เล่นปัจจุบัน">
               <p id="post-login-user-line" style="font-weight:700; margin:0 0 8px 0;">ผู้เล่นปัจจุบัน: ยังไม่ได้ระบุชื่อ</p>
-              <button id="btn-logout-to-welcome" type="button" class="btn">เปลี่ยนชื่อเล่น</button>
+              <button id="btn-logout-to-welcome" type="button" class="btn">ออกจากระบบ (กลับหน้าล็อกอิน)</button>
             </div>
 
             <div id="autosave-box" class="mission-box hidden" hidden aria-hidden="true">
@@ -1405,11 +1421,11 @@
 
           <h3 style="margin-top:16px;">เข้าร่วมห้องเพื่อนด้วยรหัสห้อง</h3>
           <div class="form-row">
-            <label for="input-group-room-join-code">กรอกรหัสเชิญห้องรุ่น 15.3.0 (35 ตัวอักษร ขึ้นต้นด้วย GRP ความสุ่ม 128 บิต):</label>
+            <label for="input-group-room-join-code">กรอกรหัสเชิญห้องรุ่น 16.0.0 (35 ตัวอักษร ขึ้นต้นด้วย GRP ความสุ่ม 128 บิต):</label>
             <input id="input-group-room-join-code" type="text" maxlength="40" placeholder="วางรหัสเชิญ 35 ตัวอักษรที่เพื่อนส่งให้ เช่น GRP9F3A..." />
           </div>
           <div class="form-row">
-            <label for="input-group-room-join-pass">รหัสผ่านห้องรุ่นเดิม (ไม่ใช้กับห้องรุ่น 15.3.0 — ห้องส่วนตัวรุ่นเก่าเปิดอ่านได้เฉพาะหัวหน้าห้องและสมาชิกเดิม):</label>
+            <label for="input-group-room-join-pass">รหัสผ่านห้องรุ่นเดิม (ไม่ใช้กับห้องรุ่น 16.0.0 — ห้องส่วนตัวรุ่นเก่าเปิดอ่านได้เฉพาะหัวหน้าห้องและสมาชิกเดิม):</label>
             <input id="input-group-room-join-pass" type="text" maxlength="12" placeholder="เว้นว่างสำหรับห้องออนไลน์รุ่นปัจจุบัน" />
           </div>
           <div class="btn-group">
@@ -2410,7 +2426,7 @@
         <button id="btn-close-glossary" type="button" class="btn btn-primary">ย้อนกลับ</button>
       </section>
 
-      <!-- Screen: AI Bot Arena (v15.3.0) -->
+      <!-- Screen: AI Bot Arena (v16.0.0) -->
       <section id="screen-bot-arena" class="card screen hidden" aria-labelledby="bot-arena-heading" hidden aria-hidden="true">
         <h2 id="bot-arena-heading" tabindex="-1">สนามแข่งกับบอทคู่แข่ง (ไม่ต้องรอเพื่อนออนไลน์)</h2>
         <p class="muted">บอททุกตัวเล่นตามกติกาเดียวกัน ไม่โกงคะแนน และไม่แอบรู้คำตอบของคุณ เล่นออนไลน์ 100% และซิงก์สถิติขึ้นเซิร์ฟเวอร์อัตโนมัติ</p>
@@ -2482,7 +2498,7 @@
         </div>
       </section>
 
-      <!-- Screen: Turn-Based Historical War Strategy (v15.3.0) -->
+      <!-- Screen: Turn-Based Historical War Strategy (v16.0.0) -->
       <section id="screen-war-strategy" class="card screen hidden" aria-labelledby="war-strategy-heading" hidden aria-hidden="true">
         <h2 id="war-strategy-heading" tabindex="-1">ยุทธศาสตร์สงครามประวัติศาสตร์แบบผลัดตา (สุโขทัย ถึง พ.ศ. 2569)</h2>
         <p class="muted">บัญชาการจริงครบ 5 ช่วง เตรียมการ การทูตและข่าวกรอง ยุทธการผลัดตากับแม่ทัพบอท สรุปผลแพ้ชนะ และฟื้นฟูบ้านเมือง พร้อมเมือง อาวุธ สัตว์พาหนะ และยานพาหนะจริงตามยุค</p>
@@ -2522,7 +2538,7 @@
         </div>
       </section>
 
-      <!-- Screen: Realistic Thai Farming Simulator (v15.3.0) -->
+      <!-- Screen: Realistic Thai Farming Simulator (v16.0.0) -->
       <section id="screen-farming-sim" class="card screen hidden" aria-labelledby="farming-sim-heading" hidden aria-hidden="true">
         <h2 id="farming-sim-heading" tabindex="-1">ไร่นาและระบบเพาะปลูกสมจริง</h2>
         <p class="muted">ซื้อเมล็ดพันธุ์ลงปลูก เช็กความหิวน้ำ ความอุดมสมบูรณ์ของดิน และสุขภาพต้นไม้ทีละแปลง รดน้ำ ใส่ปุ๋ย ถอนหญ้า ไล่แมลง แล้วเก็บเกี่ยวขายตามเกรดผลผลิต</p>
@@ -2565,7 +2581,7 @@
         <div id="farm-plots-container"></div>
       </section>
 
-      <!-- Screen: Smart In-Game AI Advisor (v15.3.0) -->
+      <!-- Screen: Smart In-Game AI Advisor (v16.0.0) -->
       <section id="screen-smart-ai" class="card screen hidden" aria-labelledby="smart-ai-heading" hidden aria-hidden="true">
         <h2 id="smart-ai-heading" tabindex="-1">ที่ปรึกษา AI อัจฉริยะประจำเกม</h2>
         <p class="muted">ถามได้ทันทีทั้งวิธีเอาชนะแม่ทัพบอท วิธีจับจังหวะสวนกลับ เกร็ดประวัติศาสตร์ 14 สมรภูมิ และวิธีดูแลต้นไม้ในไร่นา ใช้งานออนไลน์ฟรีได้ทันที</p>
@@ -2602,7 +2618,7 @@
       
       
       <section id="screen-village-square" class="card screen hidden" aria-labelledby="village-heading" hidden aria-hidden="true">
-        <h2 id="village-heading" tabindex="-1">ลานหมู่บ้านออนไลน์และเพื่อนในเกม (v15.3.0)</h2>
+        <h2 id="village-heading" tabindex="-1">ลานหมู่บ้านออนไลน์และเพื่อนในเกม (v16.0.0)</h2>
         <div class="btn-group" style="margin-bottom:10px;">
           <button type="button" class="btn btn-standard-back">ย้อนกลับหน้าหลัก</button>
           <button id="btn-village-refresh" type="button" class="btn">รีเฟรชรายชื่อเพื่อนและแชต</button>
@@ -2661,7 +2677,7 @@
         </div>
 
         <div id="world-rules-warning" class="scene-box hidden" hidden role="alert" style="margin-bottom:12px; border-left:4px solid #c62828;">
-          <p style="margin:0; font-weight:700;">แจ้งเตือนผู้ดูแลระบบ: ระบบกำลังรอการอัปเดต Firebase Rules รุ่น 15.3.0 (firebase_rules_v15_0.json) ใน Firebase Console เพื่อให้บัญชีออนไลน์ บอสโลก ตลาดกลาง และดวลสด PvP บันทึกขึ้นเซิร์ฟเวอร์ได้เต็มรูปแบบ</p>
+          <p style="margin:0; font-weight:700;">แจ้งเตือนผู้ดูแลระบบ: ระบบกำลังรอการอัปเดต Firebase Rules รุ่น 16.0.0 (firebase_rules_v15_0.json) ใน Firebase Console เพื่อให้บัญชีออนไลน์ บอสโลก ตลาดกลาง และดวลสด PvP บันทึกขึ้นเซิร์ฟเวอร์ได้เต็มรูปแบบ</p>
         </div>
 
         <div class="mission-box" style="margin-bottom:12px;">
@@ -2918,7 +2934,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading" hidden>
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v15.3.0)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v16.0.0)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -3583,7 +3599,7 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading" hidden>
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v15.3.0)</h2>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v16.0.0)</h2>
             <p class="muted">รวมข้อมูลผู้เล่นสดจาก Firebase การประกาศด่วน สั่งอัปเดตทุกเครื่อง และกล่องตรวจปัญหาไว้ในที่เดียว</p>
           </div>
           <div class="btn-group">
@@ -3686,7 +3702,7 @@
 
         <div class="scene-box" style="margin-top:12px;">
           <h3>3. ตรวจสุขภาพระบบ รายงานบั๊ก และแจ้งพฤติกรรมผู้เล่น (รวมในกล่องเดียว)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v15.3.0...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v16.0.0...</p>
           <div class="btn-group">
             <button id="btn-admin-health" type="button" class="btn btn-primary">ตรวจสุขภาพเกม (เสียง + การเชื่อมต่อ + ความจำ)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ</button>
@@ -3804,34 +3820,39 @@
   <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="sr-live-result" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "15.3.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 15.3.0)" };</script>
-  <script defer src="game_errlog.js?v=15.3.0"></script>
-  <script defer src="game_admin_dashboard.js?v=15.3.0"></script>
-  <script defer src="game_start_auth.js?v=15.3.0"></script>
-  <script defer src="game_audio.js?v=15.3.0"></script>
-  <script defer src="game_data.js?v=15.3.0"></script>
-  <script defer src="game_content_lore.js?v=15.3.0"></script>
-  <script defer src="game_content_world.js?v=15.3.0"></script>
-  <script defer src="game_engine.js?v=15.3.0"></script>
-  <script defer src="game_online.js?v=15.3.0"></script>
-  <script defer src="game_social5.js?v=15.3.0"></script>
-  <script defer src="game_thai_lang.js?v=15.3.0"></script>
-  <script defer src="game_story_npc.js?v=15.3.0"></script>
-  <script defer src="game_ui_shell.js?v=15.3.0"></script>
-  <script defer src="game_nav_menu.js?v=15.3.0"></script>
-  <script defer src="game_soundscapes.js?v=15.3.0"></script>
-  <script defer src="game_detective_sources.js?v=15.3.0"></script>
-  <script defer src="game_war_combat_sfx.js?v=15.3.0"></script>
-  <script defer src="game_bot_ai.js?v=15.3.0"></script>
-  <script defer src="game_smart_ai.js?v=15.3.0"></script>
-  <script defer src="game_war_strategy.js?v=15.3.0"></script>
-  <script defer src="game_farming_sim.js?v=15.3.0"></script>
-  <script defer src="game_player_hub.js?v=15.3.0"></script>
-  <script defer src="game_homestead_life.js?v=15.3.0"></script>
-  <script defer src="game_online_village.js?v=15.3.0"></script>
-  <script defer src="game_online_account.js?v=15.3.0"></script>
-  <script defer src="game_online_world.js?v=15.3.0"></script>
-  <script defer src="game_a11y_suite.js?v=15.3.0"></script>
-  <script defer src="game_living_world.js?v=15.3.0"></script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "16.0.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 16.0.0)" };</script>
+  <script defer src="game_errlog.js?v=16.0.0"></script>
+  <script defer src="game_admin_dashboard.js?v=16.0.0"></script>
+  <script defer src="game_start_auth.js?v=16.0.0"></script>
+  <script defer src="game_audio.js?v=16.0.0"></script>
+  <script defer src="game_data.js?v=16.0.0"></script>
+  <script defer src="game_content_lore.js?v=16.0.0"></script>
+  <script defer src="game_content_world.js?v=16.0.0"></script>
+  <script defer src="game_engine.js?v=16.0.0"></script>
+  <script defer src="game_online.js?v=16.0.0"></script>
+  <script defer src="game_social5.js?v=16.0.0"></script>
+  <script defer src="game_thai_lang.js?v=16.0.0"></script>
+  <script defer src="game_story_npc.js?v=16.0.0"></script>
+  <script defer src="game_ui_shell.js?v=16.0.0"></script>
+  <script defer src="game_nav_menu.js?v=16.0.0"></script>
+  <script defer src="game_soundscapes.js?v=16.0.0"></script>
+  <script defer src="game_detective_sources.js?v=16.0.0"></script>
+  <script defer src="game_war_combat_sfx.js?v=16.0.0"></script>
+  <script defer src="game_bot_ai.js?v=16.0.0"></script>
+  <script defer src="game_smart_ai.js?v=16.0.0"></script>
+  <script defer src="game_war_strategy.js?v=16.0.0"></script>
+  <script defer src="game_farming_sim.js?v=16.0.0"></script>
+  <script defer src="game_player_hub.js?v=16.0.0"></script>
+  <script defer src="game_homestead_life.js?v=16.0.0"></script>
+  <script defer src="game_online_village.js?v=16.0.0"></script>
+  <script defer src="game_online_account.js?v=16.0.0"></script>
+  <script defer src="game_online_world.js?v=16.0.0"></script>
+  <script defer src="game_a11y_suite.js?v=16.0.0"></script>
+  <script defer src="game_real_audio.js?v=16.0.0"></script>
+  <script defer src="game_living_world.js?v=16.0.0"></script>
+  <script defer src="game_living_survival.js?v=16.0.0"></script>
+  <script defer src="game_historical_depth.js?v=16.0.0"></script>
+  <script defer src="game_character_and_ops.js?v=16.0.0"></script>
+  <script defer src="game_dark_horizon_systems.js?v=16.0.0"></script>
 </body>
 </html>

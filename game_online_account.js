@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.3.0 Online Account & Auto Cloud Sync Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v16.0.0 Online Account & Auto Cloud Sync Engine)
  * 100% Online Persistent Account on FREE Firebase RTDB (Spark Plan)
  * Cross-device Login with Account Name + 4-6 Digit PIN (Hashed Client-Side, Zero Plaintext Password)
  * Auto-syncs Player Hub (Gold/Honor/Armory/Bosses), Farming Sim, Homestead Life, and War Progress
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var ACCOUNT_VERSION = "15.3.0";
+  var ACCOUNT_VERSION = "16.0.0";
   var SESSION_STORAGE_KEY = "th_online_account_session_v15_0";
   var SYNC_DEBOUNCE_MS = 2500;
   var AUTO_SYNC_INTERVAL_MS = 25000;
@@ -21,6 +21,11 @@
     "th_war_strategy_records_v14",
     "th_bot_arena_stats_v14",
     "th_living_world_v15_3",
+    "th_living_survival_v15_6",
+    "th_historical_depth_v15_7",
+    "th_character_profile_v15_9",
+    "th_dh_systems_v16_0",
+    "th_real_audio_settings_v15_7",
     "th_online_alias_v1"
   ];
   var LEGACY_KEY_MAP = {
@@ -942,6 +947,134 @@
     return Promise.resolve();
   }
 
+
+  function applyAuthPersistence(authObj, rememberMe) {
+    try {
+      if (authObj && window.firebase && window.firebase.auth && window.firebase.auth.Auth && window.firebase.auth.Auth.Persistence) {
+        var pMode = (rememberMe !== false)
+          ? window.firebase.auth.Auth.Persistence.LOCAL
+          : window.firebase.auth.Auth.Persistence.SESSION;
+        return authObj.setPersistence(pMode).catch(function () {});
+      }
+    } catch (_) {}
+    return Promise.resolve();
+  }
+
+  function registerWithEmail(email, password, displayName, rememberMe) {
+    var cleanEmail = String(email || "").trim();
+    var cleanPass = String(password || "");
+    var cleanName = String(displayName || "").trim().slice(0, 24) || cleanEmail.split("@")[0];
+    if (!cleanEmail || cleanEmail.indexOf("@") === -1) return Promise.resolve({ ok: false, code: "auth/invalid-email" });
+    if (cleanPass.length < 6) return Promise.resolve({ ok: false, code: "auth/weak-password" });
+    var core = getOnlineCore();
+    if (!core || typeof core.ensureFirebaseAuthReady !== "function") return Promise.resolve({ ok: false, reason: "no_core" });
+    return core.ensureFirebaseAuthReady().then(function () {
+      var auth = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
+      if (!auth || typeof auth.createUserWithEmailAndPassword !== "function") return { ok: false, reason: "no_auth" };
+      return applyAuthPersistence(auth, rememberMe).then(function () {
+        return auth.createUserWithEmailAndPassword(cleanEmail, cleanPass);
+      }).then(function (cred) {
+        var user = cred && cred.user;
+        if (!user) return { ok: false, reason: "no_user" };
+        var pUpd = (typeof user.updateProfile === "function") ? user.updateProfile({ displayName: cleanName }).catch(function () {}) : Promise.resolve();
+        return pUpd.then(function () {
+          try {
+            localStorage.setItem("th_online_alias_v1", cleanName);
+            localStorage.removeItem("th_explicit_logout_v16");
+          } catch (_) {}
+          return completeGoogleSignIn(user).then(function (res) {
+            if (res && res.ok) state.authProvider = "email";
+            return res;
+          });
+        });
+      });
+    }).catch(function (err) {
+      return { ok: false, reason: "email_error", code: (err && err.code) || "", detail: String((err && err.message) || "unknown") };
+    });
+  }
+
+  function loginWithEmail(email, password, rememberMe) {
+    var cleanEmail = String(email || "").trim();
+    var cleanPass = String(password || "");
+    if (!cleanEmail || cleanEmail.indexOf("@") === -1) return Promise.resolve({ ok: false, code: "auth/invalid-email" });
+    if (cleanPass.length < 6) return Promise.resolve({ ok: false, code: "auth/weak-password" });
+    var core = getOnlineCore();
+    if (!core || typeof core.ensureFirebaseAuthReady !== "function") return Promise.resolve({ ok: false, reason: "no_core" });
+    return core.ensureFirebaseAuthReady().then(function () {
+      var auth = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
+      if (!auth || typeof auth.signInWithEmailAndPassword !== "function") return { ok: false, reason: "no_auth" };
+      return applyAuthPersistence(auth, rememberMe).then(function () {
+        return auth.signInWithEmailAndPassword(cleanEmail, cleanPass);
+      }).then(function (cred) {
+        var user = cred && cred.user;
+        if (!user) return { ok: false, reason: "no_user" };
+        try { localStorage.removeItem("th_explicit_logout_v16"); } catch (_) {}
+        return completeGoogleSignIn(user).then(function (res) {
+          if (res && res.ok) state.authProvider = "email";
+          return res;
+        });
+      });
+    }).catch(function (err) {
+      return { ok: false, reason: "email_error", code: (err && err.code) || "", detail: String((err && err.message) || "unknown") };
+    });
+  }
+
+  function sendPasswordReset(email) {
+    var cleanEmail = String(email || "").trim();
+    if (!cleanEmail || cleanEmail.indexOf("@") === -1) return Promise.resolve({ ok: false, code: "auth/invalid-email" });
+    var core = getOnlineCore();
+    if (!core || typeof core.ensureFirebaseAuthReady !== "function") return Promise.resolve({ ok: false, reason: "no_core" });
+    return core.ensureFirebaseAuthReady().then(function () {
+      var auth = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
+      if (!auth || typeof auth.sendPasswordResetEmail !== "function") return { ok: false, reason: "no_auth" };
+      return auth.sendPasswordResetEmail(cleanEmail).then(function () {
+        return { ok: true, email: cleanEmail };
+      });
+    }).catch(function (err) {
+      return { ok: false, reason: "reset_error", code: (err && err.code) || "", detail: String((err && err.message) || "unknown") };
+    });
+  }
+
+  function clearAutoResumeOnLogout() {
+    try {
+      localStorage.setItem("th_explicit_logout_v16", "1");
+      state.loggedIn = false;
+      state.googleIdToken = "";
+      if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+        window.firebase.auth().signOut().catch(function () {});
+      }
+    } catch (_) {}
+    return { ok: true };
+  }
+
+  function tryAutoResumeSession() {
+    try {
+      if (localStorage.getItem("th_auto_remember_v16") === "0") return { resumed: false, reason: "remember_off" };
+      if (localStorage.getItem("th_explicit_logout_v16") === "1") return { resumed: false, reason: "logged_out" };
+      var savedName = state.accountName || localStorage.getItem("th_online_alias_v1") || "";
+      if (state.loggedIn && savedName) {
+        if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("th-auto-resume-complete", { detail: { ok: true, name: savedName, source: "local_session" } }));
+        }
+        return { resumed: true, name: savedName, source: "local_session" };
+      }
+      var core = getOnlineCore();
+      if (core && typeof core.ensureFirebaseAuthReady === "function") {
+        core.ensureFirebaseAuthReady().then(function () {
+          var auth = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : null;
+          if (auth && auth.currentUser && !auth.currentUser.isAnonymous) {
+            completeGoogleSignIn(auth.currentUser).then(function (res) {
+              if (res && res.ok && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+                window.dispatchEvent(new CustomEvent("th-auto-resume-complete", { detail: { ok: true, name: res.name, source: "firebase_auth" } }));
+              }
+            });
+          }
+        }).catch(function () {});
+      }
+    } catch (_) {}
+    return { resumed: false, reason: "no_saved_session" };
+  }
+
   var api = {
     version: ACCOUNT_VERSION,
     SYNCED_LOCAL_KEYS: DEFAULT_SYNCED_LOCAL_KEYS,
@@ -954,6 +1087,13 @@
     applyFullGameSnapshot: applyFullGameSnapshot,
     loginOrRegisterAccount: loginOrRegisterAccount,
     loginWithGoogle: loginWithGoogle,
+    registerWithEmail: registerWithEmail,
+    loginWithEmail: loginWithEmail,
+    sendPasswordReset: sendPasswordReset,
+    tryAutoResumeSession: tryAutoResumeSession,
+    clearAutoResumeOnLogout: clearAutoResumeOnLogout,
+    getIdToken: function () { return state.googleIdToken || ""; },
+    getCurrentUid: function () { return state.ownerUid || ""; },
     checkGoogleRedirectResult: checkGoogleRedirectResult,
     completeGoogleSignIn: completeGoogleSignIn,
     getGoogleIdToken: function () { return state.googleIdToken || ""; },

@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v15.3.0 Live Admin Dashboard)
+/* THAI HISTORY - LIFE THROUGH TIME (v16.0.0 Live Admin Dashboard)
  * Replaces confusing external external analytics setup with direct Firebase RTDB live stats.
  * Reads only existing public/admin nodes allowed by firebase_rules_v15_0.json (Spark 0 THB).
  * Also loads admin-only /bug_reports and /moderation_reports with explicit Google Admin token.
@@ -288,4 +288,114 @@
   if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
     document.addEventListener("DOMContentLoaded", bindEvents);
   }
+
+  // ===== v16.0.0 ADMIN SECURITY, CHAT MODERATION, BAN/MUTE & AUDIT LOG =====
+  function fbAdminWrite(method, path, payload) {
+    var tok = getAdminToken();
+    if (!tok) return Promise.reject(new Error("กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลก่อนใช้งานคำสั่งแอดมินครับ"));
+    var url = FB_BASE + "/" + path + ".json?auth=" + encodeURIComponent(tok);
+    var opts = { method: method, headers: { "Content-Type": "application/json" } };
+    if (payload !== undefined && method !== "DELETE") opts.body = JSON.stringify(payload);
+    return fetch(url, opts).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function logAdminAction(action, target, reason) {
+    var entry = {
+      action: String(action || "mod").slice(0, 40),
+      target: String(target || "-").slice(0, 80),
+      reason: String(reason || "-").slice(0, 180),
+      ts: Date.now()
+    };
+    return fbAdminWrite("POST", "admin_audit_log", entry).catch(function () { return null; });
+  }
+
+  function banUserUid(uid, reason) {
+    var cleanUid = String(uid || "").trim();
+    if (!cleanUid || cleanUid === "rlruYYwU5ZMJiVQYBv61oT87wPo1") {
+      return Promise.reject(new Error("ไม่สามารถแบนบัญชีผู้ดูแลสูงสุดหรือรหัสที่ว่างได้ครับ"));
+    }
+    var rec = { uid: cleanUid, reason: String(reason || "ละเมิดกติกาชุมชน").slice(0, 160), ts: Date.now() };
+    return fbAdminWrite("PUT", "banned_users/" + encodeURIComponent(cleanUid), rec).then(function () {
+      return logAdminAction("ban_user", cleanUid, rec.reason);
+    }).then(function () {
+      announce("แบนรหัสผู้เล่น " + cleanUid + " เรียบร้อยแล้ว และบันทึกในประวัติแอดมินแล้วครับ", "assertive");
+      return { ok: true, uid: cleanUid };
+    });
+  }
+
+  function unbanUserUid(uid) {
+    var cleanUid = String(uid || "").trim();
+    if (!cleanUid) return Promise.reject(new Error("กรุณาระบุรหัสผู้เล่นที่ต้องการปลดแบนครับ"));
+    return fbAdminWrite("DELETE", "banned_users/" + encodeURIComponent(cleanUid)).then(function () {
+      return logAdminAction("unban_user", cleanUid, "ปลดแบนโดยผู้ดูแล");
+    }).then(function () {
+      announce("ปลดแบนรหัสผู้เล่น " + cleanUid + " เรียบร้อยแล้วครับ", "polite");
+      return { ok: true, uid: cleanUid };
+    });
+  }
+
+  function muteUserUid(uid, minutes, reason) {
+    var cleanUid = String(uid || "").trim();
+    if (!cleanUid || cleanUid === "rlruYYwU5ZMJiVQYBv61oT87wPo1") {
+      return Promise.reject(new Error("ไม่สามารถปิดเสียงผู้ดูแลสูงสุดหรือรหัสที่ว่างได้ครับ"));
+    }
+    var mins = Math.max(1, Math.min(10080, Number(minutes) || 30));
+    var rec = {
+      uid: cleanUid,
+      untilTs: Date.now() + mins * 60000,
+      reason: String(reason || "ส่งข้อความรบกวนในแชท").slice(0, 160),
+      ts: Date.now()
+    };
+    return fbAdminWrite("PUT", "muted_users/" + encodeURIComponent(cleanUid), rec).then(function () {
+      return logAdminAction("mute_user", cleanUid, mins + " นาที: " + rec.reason);
+    }).then(function () {
+      announce("ปิดเสียงแชทผู้เล่น " + cleanUid + " เป็นเวลา " + mins + " นาทีแล้วครับ", "assertive");
+      return { ok: true, uid: cleanUid, untilTs: rec.untilTs };
+    });
+  }
+
+  function deleteChatMessage(msgId) {
+    var cleanId = String(msgId || "").trim();
+    if (!cleanId) return Promise.reject(new Error("กรุณาระบุรหัสข้อความที่ต้องการลบครับ"));
+    return fbAdminWrite("DELETE", "free_table/" + encodeURIComponent(cleanId)).then(function () {
+      return logAdminAction("delete_chat", cleanId, "ลบข้อความไม่เหมาะสมออกจากลานหมู่บ้าน");
+    }).then(function () {
+      announce("ลบข้อความรหัส " + cleanId + " ออกจากห้องแชทแล้วครับ", "polite");
+      return { ok: true, msgId: cleanId };
+    });
+  }
+
+  function sendServerBroadcast(message) {
+    var txt = String(message || "").trim().slice(0, 240);
+    if (!txt) return Promise.reject(new Error("กรุณาพิมพ์ข้อความประกาศก่อนส่งครับ"));
+    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "16.0.0" }).then(function () {
+      return logAdminAction("broadcast", "all_players", txt);
+    }).then(function () {
+      announce("ส่งประกาศด่วนถึงผู้เล่นทั้งเซิร์ฟเวอร์เรียบร้อยแล้วครับ", "assertive");
+      return { ok: true, message: txt };
+    });
+  }
+
+  function loadAdminAuditLog() {
+    return fbFetch("admin_audit_log", true).then(function (data) {
+      if (!data || typeof data !== "object") return [];
+      return Object.keys(data).map(function (k) {
+        return Object.assign({ id: k }, data[k]);
+      }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    });
+  }
+
+  window.ThaiHistoryAdminMod = {
+    VERSION: "16.0.0",
+    banUserUid: banUserUid,
+    unbanUserUid: unbanUserUid,
+    muteUserUid: muteUserUid,
+    deleteChatMessage: deleteChatMessage,
+    sendServerBroadcast: sendServerBroadcast,
+    loadAdminAuditLog: loadAdminAuditLog
+  };
+
 })();

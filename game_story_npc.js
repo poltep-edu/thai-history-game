@@ -594,7 +594,7 @@
   }
 
   window.ThaiHistoryStoryNPC = {
-    version: "15.3.0",
+    version: "16.0.0",
     init: initStoryNpc,
     getState: function () { return npcState; }
   };

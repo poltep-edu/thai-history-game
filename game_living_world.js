@@ -1,195 +1,259 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v15.3.0 Living Historical World & Interactive RPG)
- * Full era-accurate historical cities, real walking between city districts, era-accurate vehicles
- * (ox cart, buffalo cart, horse, elephant, rowboat, junk ship, steamship, tram, train, bicycle, car, electric train),
- * social classes & professions with mandatory real equipment/items, real fishing with rod + bait + bite timing,
- * real ground item discovery & pickup, and multi-step interactive NPC dialogue & delivery quests.
- * 100% blind-accessible (iPhone VoiceOver, Android TalkBack, Windows NVDA, macOS VoiceOver).
+/* THAI HISTORY - LIFE THROUGH TIME (v16.0.0 Real-Scale Living Historical World & Interactive RPG)
+ * Proportional real-scale city maps (100x100 up to 400x400 across 8 eras / 32 historical cities),
+ * closed indoor buildings with real doors (enter/exit), stride speed & vehicle speed multiplier with smart snap-stop,
+ * target tracker & compass auto-walk, instant position (R) & status (H), reviewable log history ([ / ]),
+ * Thai historical seasonal festival system with daily gifts, smooth mobile performance mode,
+ * spatial audio radar & terrain footsteps, real (x,y) ground item pickup,
+ * interactive tension & direction fishing, hunger/energy + cooking & crafting,
+ * temple merit & historical fortune sticks, companion pet sanctuary,
+ * ruins/sunken wreck exploration & mystery chests, 14 era-accurate vehicles,
+ * travel weather/disasters & stereo supply defense minigame, collection encyclopedia,
+ * 6 social classes with mandatory real equipment, and multi-step NPC quests.
+ * 100% original code. 100% blind-accessible (iPhone VoiceOver, Android TalkBack, Windows NVDA, macOS VoiceOver).
  * Syncs automatically via game_online_account.js (STORAGE_KEY: th_living_world_v15_3). Spark free plan (0 THB).
  */
 (function () {
   "use strict";
 
-  var MODULE_VERSION = "15.3.0";
+  var MODULE_VERSION = "16.0.0";
   var STORAGE_KEY = "th_living_world_v15_3";
 
+  // 8 Historical Eras & 32 Cities with real-world proportional mapSize (100x100 up to 400x400)
   var ERAS = [
     {
       id: "sukhothai",
       name: "ยุคสุโขทัย (พ.ศ. 1792 - 1981)",
       cities: [
-        { id: "skt_capital", name: "เมืองสุโขทัย", desc: "ราชธานีแห่งรุ่งอรุณ ตลาดปสานคึกคัก เตาเผาทุเรียงและประตูเมืองใหญ่" },
-        { id: "skt_sisatchanalai", name: "เมืองศรีสัชนาลัย", desc: "เมืองลูกหลวงริมแม่น้ำยม แหล่งผลิตเครื่องสังคโลกส่งออกไกล" },
-        { id: "skt_kamphaengphet", name: "เมืองกำแพงเพชร", desc: "เมืองหน้าด่านศิลาแลงแข็งแกร่ง เฝ้าระวังเส้นทางตะวันตก" },
-        { id: "skt_songkhwae", name: "เมืองสองแคว (พิษณุโลก)", desc: "ชุมทางแม่น้ำน่านและแม่น้ำแควน้อย จุดรวมเสบียงและเรือค้าขาย" }
+        { id: "skt_capital", name: "เมืองสุโขทัย", mapSize: 140, desc: "ราชธานีแห่งรุ่งอรุณ กำแพงเมือง 3 ชั้น ตลาดปสานคึกคัก (ขนาด 140x140 ก้าว)" },
+        { id: "skt_sisatchanalai", name: "เมืองศรีสัชนาลัย", mapSize: 110, desc: "เมืองลูกหลวงริมแม่น้ำยม แหล่งผลิตเครื่องสังคโลก (ขนาด 110x110 ก้าว)" },
+        { id: "skt_kamphaengphet", name: "เมืองกำแพงเพชร", mapSize: 100, desc: "เมืองหน้าด่านศิลาแลงแข็งแกร่งฝั่งตะวันตก (ขนาด 100x100 ก้าว)" },
+        { id: "skt_songkhwae", name: "เมืองสองแคว (พิษณุโลก)", mapSize: 100, desc: "ชุมทางแม่น้ำน่านและแม่น้ำแควน้อย จุดรวมเสบียง (ขนาด 100x100 ก้าว)" }
       ]
     },
     {
       id: "ayutthaya_early",
       name: "ยุคอยุธยาตอนต้น (พ.ศ. 1893 - 1991)",
       cities: [
-        { id: "aye_capital", name: "เกาะเมืองกรุงศรีอยุธยา", desc: "ราชธานีเกาะเมืองล้อมด้วยแม่น้ำสามสาย ท่าเรือและตลาดเริ่มเฟื่องฟู" },
-        { id: "aye_lavo", name: "เมืองละโว้ (ลพบุรี)", desc: "เมืองโบราณสำคัญทางเหนือของกรุง ศูนย์รวมช่างฝีมือและเสบียง" },
-        { id: "aye_suphan", name: "เมืองสุพรรณภูมิ (สุพรรณบุรี)", desc: "เมืองอู่ข้าวอู่น้ำและกองทัพสำคัญทางฝั่งตะวันตก" },
-        { id: "aye_phitsanulok", name: "เมืองพิษณุโลก", desc: "หัวเมืองเหนือยุทธศาสตร์เชื่อมต่ออาณาจักรสุโขทัยเดิม" }
+        { id: "aye_capital", name: "เกาะเมืองกรุงศรีอยุธยา", mapSize: 160, desc: "ราชธานีเกาะเมืองล้อมด้วยแม่น้ำสามสาย ท่าเรือเริ่มเฟื่องฟู (ขนาด 160x160 ก้าว)" },
+        { id: "aye_lavo", name: "เมืองละโว้ (ลพบุรี)", mapSize: 120, desc: "เมืองโบราณสำคัญทางเหนือของกรุง ศูนย์รวมช่างฝีมือ (ขนาด 120x120 ก้าว)" },
+        { id: "aye_suphan", name: "เมืองสุพรรณภูมิ (สุพรรณบุรี)", mapSize: 120, desc: "เมืองอู่ข้าวอู่น้ำและกองทัพสำคัญฝั่งตะวันตก (ขนาด 120x120 ก้าว)" },
+        { id: "aye_phitsanulok", name: "เมืองพิษณุโลก", mapSize: 120, desc: "หัวเมืองเหนือยุทธศาสตร์เชื่อมต่ออาณาจักรสุโขทัยเดิม (ขนาด 120x120 ก้าว)" }
       ]
     },
     {
       id: "ayutthaya_mid",
       name: "ยุคอยุธยาตอนกลาง (พ.ศ. 1991 - 2231)",
       cities: [
-        { id: "aym_bangkaja", name: "ท่าเรือบางกะจะ กรุงศรีอยุธยา", desc: "ศูนย์กลางเรือสำเภาและหมู่บ้านพ่อค้าต่างชาติจากทั่วโลก" },
-        { id: "aym_tenasserim", name: "เมืองตะนาวศรี-มะริด", desc: "เมืองท่าฝั่งตะวันตกจุดขนถ่ายสินค้าข้ามอ่าวเบงกอล" },
-        { id: "aym_nakhon", name: "เมืองนครศรีธรรมราช", desc: "หัวเมืองเอกปักษ์ใต้ แหล่งแร่ดีบุก พริกไทย และผ้าทอชั้นดี" },
-        { id: "aym_songkhwae", name: "เมืองพิษณุโลก (สองแคว)", desc: "ราชธานีฝ่ายเหนือ ศูนย์บัญชาการทัพและโรงเรียนช่างศึก" }
+        { id: "aym_bangkaja", name: "ท่าเรือบางกะจะ กรุงศรีอยุธยา", mapSize: 200, desc: "ศูนย์กลางเรือสำเภาและหมู่บ้านพ่อค้าต่างชาติจากทั่วโลก (ขนาด 200x200 ก้าว)" },
+        { id: "aym_tenasserim", name: "เมืองตะนาวศรี-มะริด", mapSize: 140, desc: "เมืองท่าฝั่งตะวันตกจุดขนถ่ายสินค้าข้ามอ่าวเบงกอล (ขนาด 140x140 ก้าว)" },
+        { id: "aym_nakhon", name: "เมืองนครศรีธรรมราช", mapSize: 150, desc: "หัวเมืองเอกปักษ์ใต้ แหล่งแร่ดีบุก พริกไทย และผ้าทอชั้นดี (ขนาด 150x150 ก้าว)" },
+        { id: "aym_songkhwae", name: "เมืองพิษณุโลก (สองแคว)", mapSize: 140, desc: "ราชธานีฝ่ายเหนือ ศูนย์บัญชาการทัพและโรงเรียนช่างศึก (ขนาด 140x140 ก้าว)" }
       ]
     },
     {
       id: "ayutthaya_late",
       name: "ยุคอยุธยาตอนปลาย (พ.ศ. 2231 - 2310)",
       cities: [
-        { id: "ayl_paphalueang", name: "ย่านป่าผ้าเหลือง กรุงศรีอยุธยา", desc: "ย่านการค้าและช่างทองช่างผ้าเลื่องชื่อริมคลองในเกาะเมือง" },
-        { id: "ayl_chanthaburi", name: "เมืองจันทบุรี", desc: "เมืองชายทะเลฝั่งตะวันออก อุดมด้วยพลอย เครื่องเทศ และอู่ต่อเรือ" },
-        { id: "ayl_ratchaburi", name: "เมืองราชบุรี", desc: "เมืองด่านสำคัญริมแม่น้ำแม่กลอง แหล่งเครื่องปั้นดินเผาและเสบียง" },
-        { id: "ayl_korat", name: "เมืองนครราชสีมา", desc: "เมืองปราการด่านสำคัญสู่ที่ราบสูงอีสาน เส้นทางเกวียนค้าขาย" }
+        { id: "ayl_paphalueang", name: "ย่านป่าผ้าเหลือง กรุงศรีอยุธยา", mapSize: 240, desc: "มหานครใหญ่แห่งอุษาคเนย์ ย่านการค้าและช่างทองช่างผ้าเลื่องชื่อ (ขนาด 240x240 ก้าว)" },
+        { id: "ayl_chanthaburi", name: "เมืองจันทบุรี", mapSize: 150, desc: "เมืองชายทะเลฝั่งตะวันออก อุดมด้วยพลอย เครื่องเทศ และอู่ต่อเรือ (ขนาด 150x150 ก้าว)" },
+        { id: "ayl_ratchaburi", name: "เมืองราชบุรี", mapSize: 140, desc: "เมืองด่านสำคัญริมแม่น้ำแม่กลอง แหล่งเครื่องปั้นดินเผา (ขนาด 140x140 ก้าว)" },
+        { id: "ayl_korat", name: "เมืองนครราชสีมา", mapSize: 150, desc: "เมืองปราการด่านสำคัญสู่ที่ราบสูงอีสาน เส้นทางเกวียนค้าขาย (ขนาด 150x150 ก้าว)" }
       ]
     },
     {
       id: "thonburi",
       name: "ยุคกรุงธนบุรี (พ.ศ. 2310 - 2325)",
       cities: [
-        { id: "thb_capital", name: "กรุงธนบุรี (พระราชวังเดิม)", desc: "ราชธานีฝั่งตะวันตกของเจ้าพระยา กำลังฟื้นฟูบ้านเมืองและตลาดพลู" },
-        { id: "thb_chanthaburi", name: "เมืองจันทบุรี", desc: "ฐานที่มั่นรวมพลและอู่ต่อเรือรบสำคัญฝั่งตะวันออก" },
-        { id: "thb_phitsanulok", name: "เมืองพิษณุโลก", desc: "หัวเมืองเหนือที่ร่วมรวบรวมผู้คนและข้าวปลาอาหาร" },
-        { id: "thb_nakhon", name: "เมืองนครศรีธรรมราช", desc: "ศูนย์กลางการค้าและศิลปวิทยาการฝั่งภาคใต้" }
+        { id: "thb_capital", name: "กรุงธนบุรี (พระราชวังเดิม)", mapSize: 180, desc: "ราชธานีฝั่งตะวันตกของเจ้าพระยา กำลังฟื้นฟูบ้านเมืองและตลาดพลู (ขนาด 180x180 ก้าว)" },
+        { id: "thb_chanthaburi", name: "เมืองจันทบุรี", mapSize: 150, desc: "ฐานที่มั่นรวมพลและอู่ต่อเรือรบสำคัญฝั่งตะวันออก (ขนาด 150x150 ก้าว)" },
+        { id: "thb_phitsanulok", name: "เมืองพิษณุโลก", mapSize: 150, desc: "หัวเมืองเหนือที่ร่วมรวบรวมผู้คนและข้าวปลาอาหาร (ขนาด 150x150 ก้าว)" },
+        { id: "thb_nakhon", name: "เมืองนครศรีธรรมราช", mapSize: 160, desc: "ศูนย์กลางการค้าและศิลปวิทยาการฝั่งภาคใต้ (ขนาด 160x160 ก้าว)" }
       ]
     },
     {
       id: "rattanakosin_early",
       name: "ยุครัตนโกสินทร์ตอนต้น (รัชกาลที่ 1 - 3)",
       cities: [
-        { id: "rte_phranakhon", name: "พระนคร (ท่าเตียน-สำเพ็ง)", desc: "ย่านการค้าเรือสำเภาและตลาดบกคึกคักริมแม่น้ำเจ้าพระยา" },
-        { id: "rte_thonburi", name: "ฝั่งธนบุรี (ตลาดพลู)", desc: "ชุมชนสวนผลไม้และลำคลองเชื่อมต่อย่านค้าขายเก่าแก่" },
-        { id: "rte_paknam", name: "เมืองสมุทรปราการ (ปากน้ำ)", desc: "ป้อมปราการปากอ่าวและท่าเรือประมงทะเล" },
-        { id: "rte_chiangmai", name: "นครเชียงใหม่", desc: "ศูนย์กลางล้านนาที่ฟื้นฟูศิลปหัตถกรรมและการค้าทางบก" }
+        { id: "rte_phranakhon", name: "พระนคร (ท่าเตียน-สำเพ็ง)", mapSize: 260, desc: "ขยายคูเมืองรอบกรุง ย่านเรือสำเภาและตลาดบกคึกคักริมเจ้าพระยา (ขนาด 260x260 ก้าว)" },
+        { id: "rte_thonburi", name: "ฝั่งธนบุรี (ตลาดพลู)", mapSize: 180, desc: "ชุมชนสวนผลไม้และลำคลองเชื่อมต่อย่านค้าขายเก่าแก่ (ขนาด 180x180 ก้าว)" },
+        { id: "rte_paknam", name: "เมืองสมุทรปราการ (ปากน้ำ)", mapSize: 160, desc: "ป้อมปราการปากอ่าวและท่าเรือประมงทะเล (ขนาด 160x160 ก้าว)" },
+        { id: "rte_chiangmai", name: "นครเชียงใหม่", mapSize: 190, desc: "ศูนย์กลางล้านนาที่ฟื้นฟูศิลปหัตถกรรมและการค้าทางบก (ขนาด 190x190 ก้าว)" }
       ]
     },
     {
       id: "rattanakosin_reform",
       name: "ยุครัตนโกสินทร์ปฏิรูป (รัชกาลที่ 4 - 7)",
       cities: [
-        { id: "rtr_charoenkrung", name: "พระนคร (ถนนเจริญกรุง-หัวลำโพง)", desc: "ถนนสายแรก รถรางไฟฟ้า โรงพิมพ์ และสถานีรถไฟสมัยใหม่" },
-        { id: "rtr_nakhonpathom", name: "เมืองนครปฐม", desc: "เมืององค์พระปฐมเจดีย์และเส้นทางรถไฟสายใต้" },
-        { id: "rtr_ayutthaya_rail", name: "เมืองอยุธยา (สถานีรถไฟสายเหนือ)", desc: "เมืองเก่าที่เชื่อมด้วยรถไฟไอน้ำและเรือกลไฟ" },
-        { id: "rtr_songkhla", name: "เมืองสงขลา", desc: "เมืองท่าทะเลสาบและศูนย์กลางการค้าภาคใต้ตอนล่าง" }
+        { id: "rtr_charoenkrung", name: "พระนคร (ถนนเจริญกรุง-หัวลำโพง)", mapSize: 320, desc: "ถนนสายแรก รถรางไฟฟ้า โรงพิมพ์ และสถานีรถไฟสมัยใหม่ (ขนาด 320x320 ก้าว)" },
+        { id: "rtr_nakhonpathom", name: "เมืองนครปฐม", mapSize: 200, desc: "เมืององค์พระปฐมเจดีย์และเส้นทางรถไฟสายใต้ (ขนาด 200x200 ก้าว)" },
+        { id: "rtr_ayutthaya_rail", name: "เมืองอยุธยา (สถานีรถไฟสายเหนือ)", mapSize: 210, desc: "เมืองเก่าที่เชื่อมด้วยรถไฟไอน้ำและเรือกลไฟ (ขนาด 210x210 ก้าว)" },
+        { id: "rtr_songkhla", name: "เมืองสงขลา", mapSize: 200, desc: "เมืองท่าทะเลสาบและศูนย์กลางการค้าภาคใต้ตอนล่าง (ขนาด 200x200 ก้าว)" }
       ]
     },
     {
       id: "modern",
       name: "ยุคสมัยใหม่และปัจจุบัน",
       cities: [
-        { id: "mod_bkk", name: "กรุงเทพมหานคร", desc: "มหานครร่วมสมัย เชื่อมด้วยรถไฟฟ้า เรือด่วน และย่านวัฒนธรรม" },
-        { id: "mod_cnx", name: "จังหวัดเชียงใหม่", desc: "เมืองเศรษฐกิจสร้างสรรค์และวัฒนธรรมล้านนาภาคเหนือ" },
-        { id: "mod_kkc", name: "จังหวัดขอนแก่น", desc: "ศูนย์กลางการคมนาคมและการศึกษาภาคตะวันออกเฉียงเหนือ" },
-        { id: "mod_hkt", name: "จังหวัดภูเก็ต", desc: "เมืองท่าท่องเที่ยวและประมงทะเลอันดามันระดับนานาชาติ" }
+        { id: "mod_bkk", name: "กรุงเทพมหานคร", mapSize: 400, desc: "มหานครร่วมสมัยขนาดใหญ่ที่สุด เชื่อมด้วยรถไฟฟ้าและเรือด่วน (ขนาด 400x400 ก้าว)" },
+        { id: "mod_cnx", name: "จังหวัดเชียงใหม่", mapSize: 280, desc: "เมืองเศรษฐกิจสร้างสรรค์และวัฒนธรรมล้านนาภาคเหนือ (ขนาด 280x280 ก้าว)" },
+        { id: "mod_kkc", name: "จังหวัดขอนแก่น", mapSize: 260, desc: "ศูนย์กลางการคมนาคมและการศึกษาภาคอีสาน (ขนาด 260x260 ก้าว)" },
+        { id: "mod_hkt", name: "จังหวัดภูเก็ต", mapSize: 250, desc: "เมืองท่าท่องเที่ยวและประมงทะเลอันดามันระดับนานาชาติ (ขนาด 250x250 ก้าว)" }
       ]
     }
   ];
 
+  // Landmarks positioned proportionally (rx, ry in 0..1) inside each city's real mapSize x mapSize
+  // hasDoor: true means it is a closed indoor building (walk to door -> press Enter to step inside -> press Exit to step back outside)
   var DISTRICTS = [
-    { id: "square", name: "ลานกลางเมือง", desc: "จุดศูนย์รวมชาวบ้าน บอร์ดภารกิจ และชาวเมืองที่พร้อมพูดคุย", exits: ["market", "river", "workshop", "temple", "stable"] },
-    { id: "market", name: "ตลาดและร้านค้าอุปกรณ์", desc: "ร้านขายเบ็ดตกปลา เหยื่อตกปลา อุปกรณ์ทุกอาชีพ และจุดรับซื้อปลาหรือของป่า", exits: ["square", "river", "workshop"] },
-    { id: "river", name: "ท่าน้ำและริมแม่น้ำ", desc: "น้ำไหลเย็น ปลาชุกชุม สามารถใช้เบ็ดและเหยื่อตกปลาจริงได้ที่นี่", exits: ["square", "market", "wilds"] },
-    { id: "workshop", name: "ย่านช่างและศูนย์อาชีพ", desc: "โรงตีเหล็ก ลานเกษตร สำนักการค้า และจุดลงมือทำงานตามอาชีพโดยใช้อุปกรณ์จริง", exits: ["square", "market", "wilds"] },
-    { id: "wilds", name: "ทุ่งนาและป่าชานเมือง", desc: "แหล่งเดินสำรวจหาของจริง มีสมุนไพร แร่เหล็ก ไม้ไผ่ และหลักฐานประวัติศาสตร์ให้เก็บ", exits: ["river", "workshop", "stable"] },
-    { id: "temple", name: "วัด ศาลา และศูนย์เรียนรู้", desc: "สถานที่สงบ พักฟื้นพลังงาน และพูดคุยกับปราชญ์ประจำเมือง", exits: ["square"] },
-    { id: "stable", name: "คอกสัตว์พาหนะและสถานีเดินทาง", desc: "จุดซื้อ เช่า เปลี่ยนยานพาหนะประจำยุค และออกเดินทางข้ามเมือง", exits: ["square", "wilds"] }
+    { id: "square", name: "ลานกลางเมือง", rx: 0.50, ry: 0.50, terrain: "stone", hasDoor: false, desc: "ศูนย์รวมชาวบ้าน ป้ายภารกิจ และผู้ใหญ่บ้านประจำเมือง" },
+    { id: "market", name: "เรือนตลาดและร้านค้าอุปกรณ์", rx: 0.25, ry: 0.50, terrain: "wood", hasDoor: true, desc: "อาคารตลาดกลาง ร้านแม่ค้าบัว ขายเบ็ด เหยื่อ อุปกรณ์ทุกอาชีพ และหีบปริศนา" },
+    { id: "river", name: "ท่าน้ำและริมแม่น้ำ", rx: 0.50, ry: 0.12, terrain: "mud", hasDoor: false, desc: "ริมน้ำไหลเย็น ตกปลาแบบดึงสายคุมแรงตึงและทิศทางปลาจริงได้ที่นี่" },
+    { id: "workshop", name: "โรงช่าง โรงตีเหล็ก และครัวไฟ", rx: 0.78, ry: 0.50, terrain: "stone", hasDoor: true, desc: "อาคารย่านช่าง ทำงานอาชีพ ปรุงอาหารจากปลาสด และสร้างเครื่องมือจากวัสดุจริง" },
+    { id: "temple", name: "ศาลาวัด ศาลเจ้า และศูนย์เรียนรู้", rx: 0.24, ry: 0.78, terrain: "temple", hasDoor: true, desc: "ศาลาวัดเงียบสงบ พักฟื้นพลังงาน ทำบุญเสริมโชค เสี่ยงเซียมซี และคุยกับปราชญ์" },
+    { id: "stable", name: "โรงคอกพาหนะ สถานีเดินทาง และเรือนสัตว์เลี้ยง", rx: 0.50, ry: 0.88, terrain: "dirt", hasDoor: true, desc: "โรงคอกและสถานี ซื้อเปลี่ยนยานพาหนะ ออกเดินทางข้ามเมือง และดูแลสัตว์เลี้ยงคู่ใจ" },
+    { id: "wilds", name: "ทุ่งนาและป่าชานเมือง", rx: 0.80, ry: 0.80, terrain: "grass", hasDoor: false, desc: "พื้นที่กว้างชานเมือง เดินเก็บสมุนไพร แร่เหล็ก ไม้ไผ่ และชิ้นส่วนจารึกบนพื้นจริง" },
+    { id: "ruins", name: "โบราณสถานและซากเรือล่ม", rx: 0.90, ry: 0.90, terrain: "ruins", hasDoor: true, desc: "ทางเข้าซากโบราณสถานและซากเรือสำเภาล่ม ค้นหาวัตถุโบราณและหีบปริศนา" }
+  ];
+
+  // Thai Historical Seasonal Festivals (auto-activated by real calendar month)
+  var FESTIVALS = [
+    { id: "fest_newyear", name: "เทศกาลตรุษไทยและปีใหม่", months: [1, 12], giftGold: 45, giftItem: "shrimp_bait", giftQty: 2, luck: 3, desc: "รับถุงเงินมงคล 45 เหรียญ เหยื่อกุ้งฝอยสด 2 ชิ้น และพรโชคดี 3 ครั้ง" },
+    { id: "fest_songkran", name: "ประเพณีสงกรานต์และรดน้ำดำหัว", months: [3, 4], giftGold: 50, giftItem: "herbal_elixir", giftQty: 1, luck: 4, desc: "รับเงินขวัญถุง 50 เหรียญ ยาต้มสมุนไพรหลวง 1 ขวด และพรโชคดี 4 ครั้ง" },
+    { id: "fest_ploughing", name: "พระราชพิธีพืชมงคลแรกนาขวัญ", months: [5, 6], giftGold: 40, giftItem: "rice_seed", giftQty: 3, luck: 3, desc: "รับเมล็ดพันธุ์ข้าวพระราชทาน 3 ถุง เหรียญ 40 และพรโชคดี 3 ครั้ง" },
+    { id: "fest_khao_phansa", name: "เทศกาลเข้าพรรษาและแห่เทียน", months: [7, 8, 9], giftGold: 35, giftItem: "wild_herb", giftQty: 2, luck: 5, desc: "รับพรบุญโชคดี 5 ครั้ง สมุนไพรป่า 2 ชิ้น และเหรียญ 35" },
+    { id: "fest_loy_krathong", name: "ประเพณีลอยกระทงและจองเปรียง", months: [10, 11], giftGold: 55, giftItem: "mystery_chest", giftQty: 1, luck: 4, desc: "รับหีบปริศนาโบราณ 1 หีบ เหรียญ 55 และพรโชคดี 4 ครั้ง" }
+  ];
+
+  var STRIDE_MODES = [
+    { id: "walk", name: "เดินปกติ (ทีละ 1 ก้าว)", baseSteps: 1 },
+    { id: "brisk", name: "เดินเร็ว (ทีละ 5 ก้าว)", baseSteps: 5 },
+    { id: "dash", name: "วิ่ง / เร่งพาหนะ (10 ก้าว + โบนัสพาหนะ)", baseSteps: 10 }
   ];
 
   var CLASSES = [
     { id: "farmer", name: "ไพร่ชาวนา / เกษตรกร", reqItems: ["iron_hoe", "rice_seed"], workName: "ทำนาและเก็บเกี่ยวพืชผล", rewardGold: 38, rewardXp: 24, produceItem: "rice_sack", desc: "เพาะปลูกและผลิตเสบียงหลักของเมือง ต้องมีจอบเหล็กและเมล็ดพันธุ์ข้าว" },
-    { id: "fisher", name: "ชาวประมงพื้นบ้าน", reqItems: ["bamboo_rod", "earthworm_bait"], workName: "ออกเรือหาปลาและวางไซ", rewardGold: 35, rewardXp: 22, produceItem: "fish_tapian", desc: "เชี่ยวชาญการตกปลาและหาสัตว์น้ำ โอกาสได้ปลาหายากสูงขึ้น" },
+    { id: "fisher", name: "ชาวประมงพื้นบ้าน", reqItems: ["bamboo_rod", "earthworm_bait"], workName: "ออกเรือหาปลาและวางไซ", rewardGold: 35, rewardXp: 22, produceItem: "fish_tapian", desc: "เชี่ยวชาญการตกปลาและหาสัตว์น้ำ โอกาสได้ปลาตัวใหญ่สูงขึ้น" },
     { id: "merchant", name: "พ่อค้าวาณิช / ผู้ประกอบการ", reqItems: ["balance_scale", "trade_ledger"], workName: "ชั่งตวงและเจรจาค้าขาย", rewardGold: 48, rewardXp: 25, produceItem: "silk_bolt", desc: "ซื้อขายแลกเปลี่ยนสินค้าข้ามเมือง ขายของได้ราคาดีขึ้น 20%" },
     { id: "artisan", name: "ช่างฝีมือ / ช่างหลวง", reqItems: ["smith_hammer", "iron_ore"], workName: "ตีเครื่องมือและปั้นเครื่องเคลือบ", rewardGold: 46, rewardXp: 28, produceItem: "crafted_tool", desc: "สร้างเครื่องมือและงานศิลปะประจำยุค ต้องมีค้อนช่างและแร่เหล็ก" },
-    { id: "soldier", name: "ทหารนักรบ / ผู้พิทักษ์เมือง", reqItems: ["era_weapon", "herb_balm"], workName: "ลาดตระเวนคุ้มกันเส้นทางค้าขาย", rewardGold: 44, rewardXp: 28, produceItem: "patrol_token", desc: "ปกป้องเมืองและขบวนสินค้า ต้องมีอาวุธประจำยุคและยาสมุนไพร" },
+    { id: "soldier", name: "ทหารนักรบ / ผู้พิทักษ์เมือง", reqItems: ["era_weapon", "herb_balm"], workName: "ลาดตระเวนคุ้มกันเส้นทางค้าขาย", rewardGold: 44, rewardXp: 28, produceItem: "patrol_token", desc: "ปกป้องเมืองและขบวนสินค้า ได้เปรียบในมินิเกมป้องกันเสบียง" },
     { id: "scholar", name: "ขุนนาง / ปราชญ์ / หมอหลวง", reqItems: ["khoy_book", "mortar_pestle"], workName: "บันทึกพงศาวดารและปรุงยาหลวง", rewardGold: 50, rewardXp: 32, produceItem: "herbal_elixir", desc: "ดูแลความรู้ การปกครอง และการแพทย์ ต้องมีสมุดข่อยและโกร่งบดยา" }
   ];
 
   var ITEMS = {
-    // Fishing gear & bait
-    bamboo_rod: { id: "bamboo_rod", name: "เบ็ดไม้ไผ่", cat: "fishing", price: 25, sell: 12, durability: 12, bonus: 0, desc: "เบ็ดตกปลาพื้นฐานสำหรับจับปลาริมฝั่ง" },
-    rattan_rod: { id: "rattan_rod", name: "เบ็ดหวายถักอย่างดี", cat: "fishing", price: 75, sell: 38, durability: 24, bonus: 15, desc: "เบ็ดเหนียวทน เพิ่มโอกาสจับปลาตัวใหญ่และยืดเวลาตวัดเบ็ด" },
-    steel_rod: { id: "steel_rod", name: "เบ็ดเหล็กกล้า/คาร์บอน", cat: "fishing", price: 150, sell: 75, durability: 40, bonus: 30, desc: "เบ็ดระดับสูง ตกปลาหายากได้ง่ายและทนทานมาก" },
+    bamboo_rod: { id: "bamboo_rod", name: "เบ็ดไม้ไผ่", cat: "fishing", price: 25, sell: 12, durability: 14, bonus: 0, pullPower: 3, desc: "เบ็ดตกปลาพื้นฐานสำหรับจับปลาริมฝั่ง" },
+    rattan_rod: { id: "rattan_rod", name: "เบ็ดหวายถักอย่างดี", cat: "fishing", price: 75, sell: 38, durability: 26, bonus: 15, pullPower: 4, desc: "เบ็ดเหนียวทน ดึงปลาแรงขึ้นและเพิ่มโอกาสจับปลาตัวใหญ่" },
+    steel_rod: { id: "steel_rod", name: "เบ็ดเหล็กกล้า/คาร์บอน", cat: "fishing", price: 150, sell: 75, durability: 42, bonus: 30, pullPower: 5, desc: "เบ็ดระดับสูง คุมแรงตึงง่ายและตกปลาหายากได้ดีเยี่ยม" },
     earthworm_bait: { id: "earthworm_bait", name: "เหยื่อไส้เดือนดิน", cat: "bait", price: 8, sell: 3, consumable: true, bonus: 0, desc: "เหยื่อตกปลาพื้นฐาน ใช้ 1 ชิ้นต่อการหย่อนเบ็ด 1 ครั้ง" },
     rice_bait: { id: "rice_bait", name: "เหยื่อข้าวสุกปั้น", cat: "bait", price: 14, sell: 6, consumable: true, bonus: 12, desc: "เหยื่อหอมดึงดูดปลาตะเพียนและปลากราย" },
-    shrimp_bait: { id: "shrimp_bait", name: "เหยื่อกุ้งฝอยสด", cat: "bait", price: 24, sell: 10, consumable: true, bonus: 25, desc: "เหยื่อชั้นเลิศ เพิ่มโอกาสเจอปลาช่อนยักษ์และปลาบึก" },
+    shrimp_bait: { id: "shrimp_bait", name: "เหยื่อกุ้งฝอยสด", cat: "bait", price: 24, sell: 10, consumable: true, bonus: 26, desc: "เหยื่อชั้นเลิศ เพิ่มโอกาสเจอปลาช่อน ปลาเทพา และปลาบึกยักษ์" },
 
-    // Profession tools (mandatory for working)
     iron_hoe: { id: "iron_hoe", name: "จอบเหล็กทำนา", cat: "tool", price: 35, sell: 16, desc: "อุปกรณ์บังคับสำหรับอาชีพชาวนา/เกษตรกร" },
-    rice_seed: { id: "rice_seed", name: "เมล็ดพันธุ์ข้าวไทย", cat: "material", price: 12, sell: 5, consumable: true, desc: "ใช้เพาะปลูกในอาชีพชาวนา" },
+    rice_seed: { id: "rice_seed", name: "เมล็ดพันธุ์ข้าวไทย", cat: "material", price: 12, sell: 5, consumable: true, desc: "ใช้เพาะปลูกในอาชีพชาวนาหรือหมักเหยื่อ" },
     balance_scale: { id: "balance_scale", name: "ตาชั่งคันชั่ง", cat: "tool", price: 45, sell: 20, desc: "อุปกรณ์บังคับสำหรับอาชีพพ่อค้าวาณิช" },
     trade_ledger: { id: "trade_ledger", name: "สมุดบัญชีและใบเบิกทาง", cat: "tool", price: 30, sell: 14, desc: "เอกสารสำคัญสำหรับค้าขายข้ามเมือง" },
     smith_hammer: { id: "smith_hammer", name: "ค้อนช่างฝีมือ", cat: "tool", price: 50, sell: 24, desc: "อุปกรณ์บังคับสำหรับอาชีพช่างตีเหล็กและช่างหลวง" },
     era_weapon: { id: "era_weapon", name: "อาวุธประจำยุค (ดาบ/ปืนตามสมัย)", cat: "tool", price: 65, sell: 30, desc: "อุปกรณ์บังคับสำหรับทหารและผู้พิทักษ์เมือง" },
-    herb_balm: { id: "herb_balm", name: "ยาสมุนไพรห้ามเลือด", cat: "consumable", price: 18, sell: 8, consumable: true, energyRestore: 30, desc: "ฟื้นฟูพลังงาน 30 หน่วย และใช้ปฏิบัติหน้าที่ทหาร" },
+    herb_balm: { id: "herb_balm", name: "ยาสมุนไพรห้ามเลือด", cat: "consumable", price: 18, sell: 8, consumable: true, energyRestore: 30, hungerRestore: 5, desc: "ฟื้นฟูพลังงาน 30 หน่วย และใช้ปฏิบัติหน้าที่ทหาร" },
     khoy_book: { id: "khoy_book", name: "สมุดข่อยและเครื่องเขียน", cat: "tool", price: 45, sell: 20, desc: "อุปกรณ์บังคับสำหรับปราชญ์ ขุนนาง และครู" },
     mortar_pestle: { id: "mortar_pestle", name: "โกร่งบดยาสมุนไพร", cat: "tool", price: 40, sell: 18, desc: "ใช้ปรุงยาหลวงและงานวิจัย" },
 
-    // Fish & gathered/produced items
-    fish_tapian: { id: "fish_tapian", name: "ปลาตะเพียนสด", cat: "fish", price: 22, sell: 18, energyRestore: 15, desc: "ปลาน้ำจืดยอดนิยม ขายตลาดหรือส่งภารกิจได้" },
-    fish_chon: { id: "fish_chon", name: "ปลาช่อนนาตัวโต", cat: "fish", price: 38, sell: 32, energyRestore: 22, desc: "ปลาเนื้อแน่นราคาดี หาได้จากท่าน้ำ" },
-    fish_krai: { id: "fish_krai", name: "ปลากรายแม่น้ำ", cat: "fish", price: 55, sell: 46, energyRestore: 28, desc: "ปลาหายากเนื้ออร่อย เป็นที่ต้องการของแม่ครัวในเมือง" },
-    fish_buek: { id: "fish_buek", name: "ปลาบึกยักษ์ลุ่มน้ำ", cat: "fish", price: 110, sell: 92, energyRestore: 40, desc: "ปลาหายากระดับตำนาน ขายได้ราคาสูงมาก" },
-    wild_herb: { id: "wild_herb", name: "สมุนไพรป่าหายาก", cat: "material", price: 20, sell: 15, desc: "เก็บได้จากการเดินสำรวจป่าชานเมือง" },
-    iron_ore: { id: "iron_ore", name: "ก้อนแร่เหล็กดิบ", cat: "material", price: 24, sell: 16, desc: "เก็บได้จากชานเมืองหรือซื้อที่ตลาด ใช้ในงานช่างฝีมือ" },
-    bamboo_stalk: { id: "bamboo_stalk", name: "ลำไม้ไผ่ตรง", cat: "material", price: 15, sell: 10, desc: "เก็บได้จากป่าชานเมือง ใช้ซ่อมเบ็ดและสร้างเครื่องมือ" },
-    ancient_shard: { id: "ancient_shard", name: "ชิ้นส่วนจารึกและหลักฐานโบราณ", cat: "quest", price: 40, sell: 28, desc: "หลักฐานทางประวัติศาสตร์ที่พบระหว่างสำรวจพื้นที่" },
-    rice_sack: { id: "rice_sack", name: "กระสอบข้าวสารใหม่", cat: "goods", price: 32, sell: 26, desc: "ผลผลิตจากอาชีพชาวนา" },
+    fish_tapian: { id: "fish_tapian", name: "ปลาตะเพียนสด", cat: "fish", price: 22, sell: 18, energyRestore: 15, hungerRestore: 22, minKg: 0.5, maxKg: 2.2, diff: 1, desc: "ปลาน้ำจืดยอดนิยม ย่างเกลือ ขายตลาด หรือส่งภารกิจได้" },
+    fish_chon: { id: "fish_chon", name: "ปลาช่อนนาตัวโต", cat: "fish", price: 38, sell: 32, energyRestore: 22, hungerRestore: 30, minKg: 1.0, maxKg: 4.5, diff: 2, desc: "ปลาเนื้อแน่นราคาดี ใช้ทำต้มยำสมุนไพรได้" },
+    fish_krai: { id: "fish_krai", name: "ปลากรายแม่น้ำ", cat: "fish", price: 55, sell: 46, energyRestore: 28, hungerRestore: 35, minKg: 1.8, maxKg: 7.5, diff: 3, desc: "ปลาหายากเนื้ออร่อย แรงดึงสูง" },
+    fish_kapong: { id: "fish_kapong", name: "ปลากะพงขาวปากน้ำ", cat: "fish", price: 68, sell: 58, energyRestore: 30, hungerRestore: 38, minKg: 2.5, maxKg: 11.0, diff: 3, desc: "ปลาสองน้ำรสเลิศ พบบ่อยเมื่อใช้เหยื่อดี" },
+    fish_thepha: { id: "fish_thepha", name: "ปลาเทพาเจ้าพระยา", cat: "fish", price: 90, sell: 76, energyRestore: 35, hungerRestore: 42, minKg: 4.0, maxKg: 18.0, diff: 4, desc: "ปลาลุ่มน้ำเจ้าพระยาหายาก แรงสู้เบ็ดดุดัน" },
+    fish_buek: { id: "fish_buek", name: "ปลาบึกยักษ์ลุ่มน้ำ", cat: "fish", price: 130, sell: 110, energyRestore: 45, hungerRestore: 50, minKg: 12.0, maxKg: 48.0, diff: 5, desc: "ปลาหายากระดับตำนาน ขายได้ราคาสูงมาก" },
+
+    grilled_tapian: { id: "grilled_tapian", name: "ปลาตะเพียนย่างเกลือ", cat: "consumable", price: 36, sell: 30, consumable: true, energyRestore: 28, hungerRestore: 48, desc: "อาหารปรุงสุกหอมกรุ่น ฟื้นความอิ่ม 48 และพลังงาน 28" },
+    tom_yum_chon: { id: "tom_yum_chon", name: "ต้มยำปลาช่อนสมุนไพร", cat: "consumable", price: 78, sell: 65, consumable: true, energyRestore: 52, hungerRestore: 78, desc: "อาหารไทยรสเด็ด ฟื้นความอิ่ม 78 และพลังงาน 52" },
+    herbal_elixir: { id: "herbal_elixir", name: "ยาต้มสมุนไพรหลวง", cat: "consumable", price: 52, sell: 40, consumable: true, energyRestore: 55, hungerRestore: 20, desc: "ฟื้นฟูพลังงาน 55 หน่วยและลดความหิว 20 หน่วย" },
+
+    wild_herb: { id: "wild_herb", name: "สมุนไพรป่าหายาก", cat: "material", price: 20, sell: 15, desc: "เก็บได้จากการเดินสำรวจพื้นป่าชานเมือง ใช้ปรุงอาหารและยา" },
+    iron_ore: { id: "iron_ore", name: "ก้อนแร่เหล็กดิบ", cat: "material", price: 24, sell: 16, desc: "เก็บได้จากชานเมืองหรือซื้อที่ตลาด ใช้ตีเครื่องมือ" },
+    bamboo_stalk: { id: "bamboo_stalk", name: "ลำไม้ไผ่ตรง", cat: "material", price: 15, sell: 10, desc: "เก็บได้จากป่าชานเมือง ใช้เหลาเบ็ดและด้ามจอบ" },
+    ancient_shard: { id: "ancient_shard", name: "ชิ้นส่วนจารึกและหลักฐานโบราณ", cat: "quest", price: 40, sell: 28, desc: "หลักฐานทางประวัติศาสตร์ที่พบระหว่างเดินสำรวจ" },
+    rice_sack: { id: "rice_sack", name: "กระสอบข้าวสารใหม่", cat: "goods", price: 32, sell: 26, desc: "ผลผลิตจากอาชีพชาวนา ใช้ขายหรือเลี้ยงสัตว์เลี้ยง" },
     silk_bolt: { id: "silk_bolt", name: "พับผ้าไหมทอมือ", cat: "goods", price: 55, sell: 45, desc: "สินค้าค้าขายชั้นดี" },
     crafted_tool: { id: "crafted_tool", name: "เครื่องมือช่างชั้นเยี่ยม", cat: "goods", price: 60, sell: 48, desc: "ผลงานจากโรงตีเหล็ก" },
-    patrol_token: { id: "patrol_token", name: "ตราเบิกทางลาดตระเวน", cat: "goods", price: 45, sell: 35, desc: "หลักฐานการคุ้มกันเมือง" },
-    herbal_elixir: { id: "herbal_elixir", name: "ยาต้มสมุนไพรหลวง", cat: "consumable", price: 52, sell: 40, energyRestore: 50, desc: "ฟื้นฟูพลังงาน 50 หน่วยทันที" }
+    patrol_token: { id: "patrol_token", name: "ตราเบิกทางลาดตระเวน", cat: "goods", price: 45, sell: 35, desc: "หลักฐานการคุ้มกันเมืองและขบวนเสบียง" },
+    mystery_chest: { id: "mystery_chest", name: "หีบปริศนาโบราณ", cat: "special", price: 65, sell: 30, desc: "หีบปิดผนึกจากซากโบราณหรือตลาด เปิดลุ้นของหายากและสมบัติ" },
+
+    relic_sukhothai_celadon: { id: "relic_sukhothai_celadon", name: "ถ้วยสังคโลกลายปลาสุโขทัย", cat: "relic", price: 120, sell: 95, desc: "เครื่องถ้วยโบราณสมบูรณ์จากซากเตาเผาและเรือสำเภา" },
+    relic_ayutthaya_coin: { id: "relic_ayutthaya_coin", name: "เงินพดด้วงตราครุฑโบราณ", cat: "relic", price: 135, sell: 108, desc: "เงินตราประวัติศาสตร์หายากจากท้องพระคลังเก่า" },
+    relic_royal_seal: { id: "relic_royal_seal", name: "ตราประทับใบเบิกทางสำเภาหลวง", cat: "relic", price: 150, sell: 120, desc: "ตราการค้าข้ามมหาสมุทรที่จมไปพร้อมซากเรือ" },
+    relic_sunken_porcelain: { id: "relic_sunken_porcelain", name: "โถลายครามจากซากเรืออ่าวไทย", cat: "relic", price: 165, sell: 132, desc: "เครื่องกระเบื้องหายากที่กู้ขึ้นมาจากซากเรือล่ม" }
   };
 
+  var FISH_SPECIES = ["fish_tapian", "fish_chon", "fish_krai", "fish_kapong", "fish_thepha", "fish_buek"];
+  var RELIC_IDS = ["relic_sukhothai_celadon", "relic_ayutthaya_coin", "relic_royal_seal", "relic_sunken_porcelain"];
+
+  var RECIPES = [
+    { id: "cook_grilled_tapian", name: "ย่างปลาตะเพียนเกลือ", type: "cook", ingredients: { fish_tapian: 1 }, outputItem: "grilled_tapian", outputQty: 1, energyCost: 4, xp: 14, desc: "ใช้ปลาตะเพียนสด 1 ตัว ย่างสุกหอมฟื้นความอิ่มสูง" },
+    { id: "cook_tom_yum_chon", name: "ต้มยำปลาช่อนสมุนไพร", type: "cook", ingredients: { fish_chon: 1, wild_herb: 1 }, outputItem: "tom_yum_chon", outputQty: 1, energyCost: 6, xp: 24, desc: "ใช้ปลาช่อนนา 1 ตัว และสมุนไพรป่า 1 ชิ้น ฟื้นอิ่มและแรงมหาศาล" },
+    { id: "craft_bamboo_rod", name: "เหลาเบ็ดไม้ไผ่เอง", type: "craft", ingredients: { bamboo_stalk: 2 }, outputItem: "bamboo_rod", outputQty: 1, energyCost: 6, xp: 18, desc: "ใช้ลำไม้ไผ่ตรง 2 ลำ เหลาเป็นเบ็ดไม้ไผ่พร้อมใช้" },
+    { id: "craft_rattan_rod", name: "ถักเบ็ดหวายอย่างดี", type: "craft", ingredients: { bamboo_rod: 1, bamboo_stalk: 2, iron_ore: 1 }, outputItem: "rattan_rod", outputQty: 1, energyCost: 8, xp: 30, desc: "อัปเกรดเบ็ดไม้ไผ่ด้วยไม้ไผ่ 2 และแร่เหล็ก 1" },
+    { id: "forge_iron_hoe", name: "ตีจอบเหล็กทำนา", type: "craft", ingredients: { iron_ore: 2, bamboo_stalk: 1 }, outputItem: "iron_hoe", outputQty: 1, energyCost: 8, xp: 26, desc: "ใช้แร่เหล็กดิบ 2 ก้อน และลำไม้ไผ่ 1 ลำ ตีเป็นจอบเหล็ก" },
+    { id: "brew_royal_elixir", name: "ปรุงยาต้มสมุนไพรหลวง", type: "cook", ingredients: { wild_herb: 2 }, outputItem: "herbal_elixir", outputQty: 1, energyCost: 5, xp: 22, desc: "ใช้สมุนไพรป่า 2 ชิ้น เคี่ยวเป็นยาฟื้นพลังงาน 55 หน่วย" },
+    { id: "craft_shrimp_bait", name: "หมักเหยื่อชั้นเลิศ (ได้ 2 ชิ้น)", type: "craft", ingredients: { rice_seed: 1, wild_herb: 1 }, outputItem: "shrimp_bait", outputQty: 2, energyCost: 4, xp: 16, desc: "ใช้เมล็ดพันธุ์ข้าว 1 และสมุนไพรป่า 1 ได้เหยื่อกุ้งฝอยสด 2 ชิ้น" }
+  ];
+
+  var FORTUNES = [
+    { id: "f1", title: "ใบที่ 1: น้ำขึ้นให้รีบตัก", text: "สมัยพ่อขุนรามคำแหงบ้านเมืองอุดมสมบูรณ์ ในน้ำมีปลาในนามีข้าว วันนี้โชคด้านการหาปลาและค้าขายเปิดกว้าง", effect: "luck", value: 4, bonusGold: 15 },
+    { id: "f2", title: "ใบที่ 2: สำเภาทองเข้าท่า", text: "เรือสินค้าต่างแดนเทียบท่าบางกะจะ โชคลาภด้านทรัพย์สินกำลังไหลมาเทมา", effect: "gold", value: 40, bonusGold: 40 },
+    { id: "f3", title: "ใบที่ 3: ปัญญาเป็นแสงสว่าง", text: "การบันทึกสมุดข่อยและเรียนรู้ประวัติศาสตร์ช่วยนำทางชีวิต รับค่าประสบการณ์พิเศษ", effect: "xp", value: 35, bonusGold: 10 },
+    { id: "f4", title: "ใบที่ 4: ร่มโพธิ์ร่มไทร", text: "จิตใจสงบเย็น พลังกายฟื้นคืนเต็มเปี่ยม พร้อมเดินสำรวจทุกหัวเมือง", effect: "energy", value: 100, bonusGold: 0 },
+    { id: "f5", title: "ใบที่ 5: เหยื่อดีปลากินเบ็ด", text: "ชาวประมงใจเย็นย่อมได้ปลาใหญ่ วัดมอบเหยื่อตกปลาชั้นดีเป็นของขวัญ", effect: "bait", value: 2, bonusGold: 0 },
+    { id: "f6", title: "ใบที่ 6: เส้นทางไกลต้องระวังภัย", text: "การเดินทางข้ามหัวเมืองอาจเจอพายุหรือโจรป่า จงเตรียมเสบียงและสติให้พร้อม", effect: "luck", value: 2, bonusGold: 12 },
+    { id: "f7", title: "ใบที่ 7: ช่างฝีมือไม่อดตาย", text: "มีวิชาและเครื่องมือติดตัวย่อมสร้างตัวได้ทุกยุคสมัย รับแร่เหล็กและไม้ไผ่เสริมทุน", effect: "mats", value: 1, bonusGold: 0 },
+    { id: "f8", title: "ใบที่ 8: มหาโชคแห่งแผ่นดิน", text: "ดวงชะตารุ่งโรจน์ดุจราชธานียามสงบสุข รับทั้งโชคลาภและพลังเสริมความโชคดี", effect: "jackpot", value: 5, bonusGold: 55 }
+  ];
+
+  var PETS = [
+    { id: "thai_cat", name: "แมววิเชียรมาศ", price: 45, food: "fish_tapian", desc: "แมวมงคลโบราณ ชอบกินปลา ช่วยหาเหยื่อตกปลาและเหรียญตกหล่น", foragePool: ["earthworm_bait", "rice_bait", "shrimp_bait"] },
+    { id: "thai_dog", name: "สุนัขไทยหลังอาน", price: 55, food: "fish_tapian", desc: "คู่หูเฝ้าเรือนซื่อสัตย์ ช่วยดมกลิ่นหาสมุนไพรป่าและไม้ไผ่", foragePool: ["wild_herb", "bamboo_stalk", "iron_ore"] },
+    { id: "thai_myna", name: "นกขุนทอง", price: 50, food: "rice_sack", desc: "นกแสนรู้ช่างเจรจา ชอบคาบชิ้นส่วนจารึกและเบาะแสสมบัติกลับมาฝาก", foragePool: ["ancient_shard", "wild_herb", "earthworm_bait"] }
+  ];
+
   var VEHICLES = [
-    { id: "foot", name: "เดินเท้า", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early", "rattanakosin_reform", "modern"], price: 0, energyCost: 14, speedLabel: "ช้า (ใช้แรง 14)", sfx: "foot", desc: "เดินทางด้วยสองเท้า ฟรีทุกยุค" },
-    { id: "ox_cart", name: "เกวียนเทียมวัว", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 80, energyCost: 9, speedLabel: "ปานกลาง (ใช้แรง 9)", sfx: "cart", desc: "พาหนะบรรทุกของทางบกคู่สังคมไทยโบราณ" },
-    { id: "buffalo_cart", name: "เกวียนเทียมควาย", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 95, energyCost: 8, speedLabel: "ทนทานลุยโคลน (ใช้แรง 8)", sfx: "cart", desc: "ลุยทุ่งนาและทางดินชื้นได้ดีเยี่ยม" },
-    { id: "rowboat", name: "เรือขุด / เรือพาย", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 70, energyCost: 8, speedLabel: "ล่องน้ำคล่องตัว (ใช้แรง 8)", sfx: "boat", desc: "ลัดเลาะตามแม่น้ำลำคลองได้รวดเร็ว" },
-    { id: "horse", name: "ม้าเร็ว / ม้าศึก", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early", "rattanakosin_reform"], price: 160, energyCost: 5, speedLabel: "เร็วมาก (ใช้แรง 5)", sfx: "horse", desc: "เดินทางข้ามหัวเมืองได้ไวและประหยัดแรง" },
-    { id: "elephant", name: "ช้างทรง / ช้างพาหนะ", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 240, energyCost: 4, speedLabel: "สง่างามและบรรทุกหนัก (ใช้แรง 4)", sfx: "elephant", desc: "พาหนะชั้นสูง ลุยป่าเขาและขนเสบียงได้มหาศาล" },
-    { id: "junk_ship", name: "เรือสำเภาค้าขาย", eras: ["ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 220, energyCost: 4, speedLabel: "เดินทะเลและแม่น้ำใหญ่ (ใช้แรง 4)", sfx: "boat", desc: "เรือใบขนาดใหญ่สำหรับพ่อค้าข้ามเมืองท่า" },
-    { id: "steamship", name: "เรือกลไฟ", eras: ["rattanakosin_reform"], price: 180, energyCost: 4, speedLabel: "เร็วสม่ำเสมอ (ใช้แรง 4)", sfx: "train", desc: "เรือขับเคลื่อนด้วยไอน้ำแห่งยุคปฏิรูป" },
-    { id: "tram_carriage", name: "รถม้าและรถรางไฟฟ้า", eras: ["rattanakosin_reform"], price: 140, energyCost: 5, speedLabel: "คล่องตัวในพระนคร (ใช้แรง 5)", sfx: "cart", desc: "พาหนะประจำถนนเจริญกรุงและย่านการค้ายุคปฏิรูป" },
-    { id: "steam_train", name: "รถไฟไอน้ำหลวง", eras: ["rattanakosin_reform"], price: 260, energyCost: 2, speedLabel: "ด่วนพิเศษข้ามเมือง (ใช้แรง 2)", sfx: "train", desc: "ย่อระยะทางข้ามหัวเมืองจากหลายวันเหลือเพียงไม่กี่ชั่วโมง" },
-    { id: "bicycle", name: "รถจักรยาน", eras: ["rattanakosin_reform", "modern"], price: 65, energyCost: 7, speedLabel: "คล่องตัวประหยัด (ใช้แรง 7)", sfx: "cart", desc: "ปั่นเดินทางในเมืองและชานเมืองได้สะดวก" },
-    { id: "motorcycle", name: "รถจักรยานยนต์", eras: ["modern"], price: 150, energyCost: 4, speedLabel: "คล่องตัวสูง (ใช้แรง 4)", sfx: "car", desc: "ซอกแซกเดินทางในเมืองสมัยใหม่ได้รวดเร็ว" },
-    { id: "car", name: "รถยนต์", eras: ["rattanakosin_reform", "modern"], price: 260, energyCost: 3, speedLabel: "สะดวกสบายข้ามจังหวัด (ใช้แรง 3)", sfx: "car", desc: "เดินทางไกลได้รวดเร็วและบรรทุกของได้มาก" },
-    { id: "electric_train", name: "รถไฟฟ้า / รถไฟความเร็วสูง", eras: ["modern"], price: 320, energyCost: 1, speedLabel: "เร็วที่สุด (ใช้แรง 1)", sfx: "train", desc: "ระบบรางสมัยใหม่ เชื่อมต่อเมืองหลักแทบไม่เสียแรง" }
+    { id: "foot", name: "เดินเท้า", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early", "rattanakosin_reform", "modern"], price: 0, energyCost: 14, strideBonus: 0, speedLabel: "ช้า (ใช้แรง 14)", sfx: "foot", desc: "เดินทางด้วยสองเท้า ฟรีทุกยุค" },
+    { id: "ox_cart", name: "เกวียนเทียมวัว", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 80, energyCost: 9, strideBonus: 2, speedLabel: "ปานกลาง (ใช้แรง 9 | วิ่ง +2 ก้าว)", sfx: "cart", desc: "พาหนะบรรทุกของทางบกคู่สังคมไทยโบราณ" },
+    { id: "buffalo_cart", name: "เกวียนเทียมควาย", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 95, energyCost: 8, strideBonus: 2, speedLabel: "ทนทานลุยโคลน (ใช้แรง 8 | วิ่ง +2 ก้าว)", sfx: "cart", desc: "ลุยทุ่งนาและทางดินชื้นได้ดีเยี่ยม" },
+    { id: "rowboat", name: "เรือขุด / เรือพาย", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 70, energyCost: 8, strideBonus: 3, speedLabel: "ล่องน้ำคล่องตัว (ใช้แรง 8 | วิ่ง +3 ก้าว)", sfx: "boat", desc: "ลัดเลาะตามแม่น้ำลำคลองได้รวดเร็ว กันภัยน้ำหลากได้ดี" },
+    { id: "horse", name: "ม้าเร็ว / ม้าศึก", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early", "rattanakosin_reform"], price: 160, energyCost: 5, strideBonus: 6, speedLabel: "เร็วมาก (ใช้แรง 5 | วิ่ง +6 ก้าว)", sfx: "horse", desc: "เดินทางข้ามหัวเมืองได้ไวและประหยัดแรง" },
+    { id: "elephant", name: "ช้างทรง / ช้างพาหนะ", eras: ["sukhothai", "ayutthaya_early", "ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 240, energyCost: 4, strideBonus: 5, speedLabel: "สง่างามและบรรทุกหนัก (ใช้แรง 4 | วิ่ง +5 ก้าว)", sfx: "elephant", desc: "พาหนะชั้นสูง ลุยพายุป่าเขาและขนเสบียงได้มหาศาล" },
+    { id: "junk_ship", name: "เรือสำเภาค้าขาย", eras: ["ayutthaya_mid", "ayutthaya_late", "thonburi", "rattanakosin_early"], price: 220, energyCost: 4, strideBonus: 6, speedLabel: "เดินทะเลและแม่น้ำใหญ่ (ใช้แรง 4 | วิ่ง +6 ก้าว)", sfx: "boat", desc: "เรือใบขนาดใหญ่สำหรับพ่อค้าข้ามเมืองท่า" },
+    { id: "steamship", name: "เรือกลไฟ", eras: ["rattanakosin_reform"], price: 180, energyCost: 4, strideBonus: 8, speedLabel: "เร็วสม่ำเสมอ (ใช้แรง 4 | วิ่ง +8 ก้าว)", sfx: "train", desc: "เรือขับเคลื่อนด้วยไอน้ำแห่งยุคปฏิรูป" },
+    { id: "tram_carriage", name: "รถม้าและรถรางไฟฟ้า", eras: ["rattanakosin_reform"], price: 140, energyCost: 5, strideBonus: 8, speedLabel: "คล่องตัวในพระนคร (ใช้แรง 5 | วิ่ง +8 ก้าว)", sfx: "cart", desc: "พาหนะประจำถนนเจริญกรุงและย่านการค้ายุคปฏิรูป" },
+    { id: "steam_train", name: "รถไฟไอน้ำหลวง", eras: ["rattanakosin_reform"], price: 260, energyCost: 2, strideBonus: 12, speedLabel: "ด่วนพิเศษข้ามเมือง (ใช้แรง 2 | วิ่ง +12 ก้าว)", sfx: "train", desc: "ย่อระยะทางข้ามหัวเมืองจากหลายวันเหลือเพียงไม่กี่ชั่วโมง" },
+    { id: "bicycle", name: "รถจักรยาน", eras: ["rattanakosin_reform", "modern"], price: 65, energyCost: 7, strideBonus: 5, speedLabel: "คล่องตัวประหยัด (ใช้แรง 7 | วิ่ง +5 ก้าว)", sfx: "cart", desc: "ปั่นเดินทางในเมืองและชานเมืองได้สะดวก" },
+    { id: "motorcycle", name: "รถจักรยานยนต์", eras: ["modern"], price: 150, energyCost: 4, strideBonus: 10, speedLabel: "คล่องตัวสูง (ใช้แรง 4 | วิ่ง +10 ก้าว)", sfx: "car", desc: "ซอกแซกเดินทางในเมืองสมัยใหม่ได้รวดเร็ว" },
+    { id: "car", name: "รถยนต์", eras: ["rattanakosin_reform", "modern"], price: 260, energyCost: 3, strideBonus: 12, speedLabel: "สะดวกสบายข้ามจังหวัด (ใช้แรง 3 | วิ่ง +12 ก้าว)", sfx: "car", desc: "เดินทางไกลได้รวดเร็วและบรรทุกของได้มาก" },
+    { id: "electric_train", name: "รถไฟฟ้า / รถไฟความเร็วสูง", eras: ["modern"], price: 320, energyCost: 1, strideBonus: 15, speedLabel: "เร็วที่สุด (ใช้แรง 1 | วิ่ง +15 ก้าว)", sfx: "train", desc: "ระบบรางสมัยใหม่ เชื่อมต่อเมืองหลักแทบไม่เสียแรง" }
   ];
 
   var NPCS = {
     square: {
       id: "npc_headman",
       name: "ผู้ใหญ่บ้าน/นายด่านประจำเมือง",
-      greeting: "ยินดีต้อนรับสู่เมืองของเรา! ช่วงนี้ชาวเมืองมีงานหลายอย่างที่ต้องคนลงมือทำจริง อยากช่วยรับภารกิจไหนไหม?",
+      greeting: "ยินดีต้อนรับสู่เมืองของเรา! เมืองยุคนี้กว้างใหญ่ ลองปรับความเร็วการเดิน (F9) หรือล็อกเป้าเข็มทิศ (Shift+N) แล้วเดินสำรวจให้ทั่วเมืองนะ",
       questId: "q_herb_delivery"
     },
     market: {
       id: "npc_bua",
       name: "แม่ค้าบัว (ร้านตลาดกลาง)",
-      greeting: "สวัสดีจ้ะ! ร้านเรามีทั้งเบ็ดตกปลา เหยื่อตกปลา และเครื่องมือครบทุกอาชีพ ถ้าตกปลาสดๆ มาได้ แม่ค้ารับซื้อให้ราคาดีเลยนะ",
+      greeting: "ยินดีต้อนรับเข้าสู่เรือนตลาดกลางจ้ะ! ร้านเรามีเบ็ดตกปลา เหยื่อ เครื่องมือทุกอาชีพ และหีบปริศนา ถ้าตกปลาสดจากท่าน้ำมาได้ แม่ค้ารับซื้อให้ราคาดีเลย",
       questId: "q_fresh_fish"
     },
     workshop: {
       id: "npc_man",
-      name: "ช่างมั่น (หัวหน้าย่านช่าง)",
-      greeting: "งานช่างต้องมีของจริงอยู่ในมือ! ถ้าไม่มีค้อนหรือแร่เหล็กก็ตีงานไม่ได้ ลองเดินไปหาแร่เหล็กที่ทุ่งนาป่าชานเมืองแล้วหยิบมาส่งให้ข้าหน่อยสิ",
+      name: "ช่างมั่น (หัวหน้าโรงช่าง)",
+      greeting: "เข้ามาในโรงตีเหล็กและครัวไฟแล้ว! เก็บแร่เหล็ก ไม้ไผ่ หรือปลาสดมาตีเครื่องมือและทำอาหารกันได้เลย",
       questId: "q_iron_gather"
     },
     temple: {
       id: "npc_sage",
       name: "ปราชญ์ประจำเมือง",
-      greeting: "ขอความสวัสดีจงมีแก่ท่าน หากเหน็ดเหนื่อยพักดื่มน้ำที่นี่ได้เสมอ และหากท่านเดินสำรวจพบชิ้นส่วนจารึกโบราณ นำมามอบให้ศูนย์เรียนรู้ได้เลย",
+      greeting: "ขอความสวัสดีจงมีแก่ท่านภายในศาลาวัด พักดื่มน้ำ ทำบุญ เสี่ยงเซียมซีประวัติศาสตร์ และนำชิ้นส่วนจารึกโบราณมามอบที่นี่ได้เสมอ",
       questId: "q_ancient_shard"
     }
   };
@@ -197,13 +261,13 @@
   var QUEST_DEFS = {
     q_fresh_fish: {
       id: "q_fresh_fish",
-      title: "ภารกิจแม่ค้าบัว: ตกปลาสดจากท่าน้ำมาส่งที่ตลาด",
+      title: "ภารกิจแม่ค้าบัว: ตกปลาสดจากท่าน้ำมาส่งที่เรือนตลาด",
       giverDistrict: "market",
       giverName: "แม่ค้าบัว",
       targetDistrict: "river",
       needItem: "fish_tapian",
       needQty: 1,
-      stepText: "1) ซื้อเบ็ดตกปลาและเหยื่อที่ตลาด 2) เดินไปท่าน้ำแล้วตกปลาให้ได้ปลาตะเพียนสดอย่างน้อย 1 ตัว 3) เดินกลับมาคุยกับแม่ค้าบัวที่ตลาดเพื่อส่งมอบ",
+      stepText: "1) เข้าเรือนตลาดซื้อเบ็ดและเหยื่อ 2) เดินไปท่าน้ำแล้วตกปลาตะเพียนสดอย่างน้อย 1 ตัว 3) เดินกลับมาเข้าเรือนตลาดส่งมอบให้แม่ค้าบัว",
       rewardGold: 75,
       rewardXp: 45
     },
@@ -215,7 +279,7 @@
       targetDistrict: "wilds",
       needItem: "wild_herb",
       needQty: 1,
-      stepText: "1) เดินไปทุ่งนาและป่าชานเมือง 2) กดสำรวจพื้นที่แล้วหยิบสมุนไพรป่าหายากใส่กระเป๋า 3) เดินกลับมาส่งที่ลานกลางเมือง",
+      stepText: "1) ใช้เรดาร์เสียง (S) หรือล็อกเป้าของใกล้สุด (Shift+A) 2) เดินไปเหยียบพิกัดสมุนไพรป่าแล้วกดหยิบใส่กระเป๋า 3) เดินกลับมาส่งที่ลานกลางเมือง",
       rewardGold: 65,
       rewardXp: 40
     },
@@ -227,7 +291,7 @@
       targetDistrict: "wilds",
       needItem: "iron_ore",
       needQty: 1,
-      stepText: "1) เดินไปทุ่งนาและป่าชานเมือง 2) สำรวจและหยิบก้อนแร่เหล็กดิบใส่กระเป๋า 3) เดินกลับมาส่งให้ช่างมั่นที่ย่านช่าง",
+      stepText: "1) เดินไปแถวป่าชานเมืองหาแร่เหล็กดิบบนพื้น 2) หยิบใส่กระเป๋า 3) เดินกลับมาเข้าโรงช่างส่งให้ช่างมั่น",
       rewardGold: 70,
       rewardXp: 45
     },
@@ -239,7 +303,7 @@
       targetDistrict: "wilds",
       needItem: "ancient_shard",
       needQty: 1,
-      stepText: "1) เดินไปทุ่งนาและป่าชานเมือง 2) กดสำรวจจนพบชิ้นส่วนจารึกแล้วหยิบใส่กระเป๋า 3) เดินกลับมาส่งที่วัดและศูนย์เรียนรู้",
+      stepText: "1) เดินสำรวจป่าชานเมืองหรือเข้าซากโบราณสถาน 2) หยิบชิ้นส่วนจารึกโบราณใส่กระเป๋า 3) เดินกลับมาเข้าศาลาวัดส่งให้ปราชญ์",
       rewardGold: 95,
       rewardXp: 60
     }
@@ -249,142 +313,189 @@
     eraId: "sukhothai",
     cityId: "skt_capital",
     districtId: "square",
+    posX: 70,
+    posY: 70,
+    indoorRoom: null, // null = outdoor city map, or landmark id (market/workshop/temple/stable/ruins)
+    strideMode: "brisk", // walk (1) | brisk (5) | dash (10 + vehicle bonus)
+    trackedTarget: null, // { type: "landmark"|"item", id, name, x, y }
+    smoothMode: true,
+    lastFestivalClaimDay: "",
     classId: "fisher",
     gold: 120,
     xp: 0,
     level: 1,
     energy: 100,
     maxEnergy: 100,
+    hunger: 100,
+    maxHunger: 100,
+    luckCharges: 0,
     vehicleId: "foot",
     ownedVehicles: ["foot"],
     inventory: {
       bamboo_rod: 1,
-      earthworm_bait: 3,
+      earthworm_bait: 4,
       herb_balm: 1
     },
-    rodDurability: 12,
+    rodDurability: 14,
+    activeQuests: [],
+    completedQuests: [],
     groundItems: [],
-    activeQuestId: "",
-    completedQuests: {},
-    stats: { fishCaught: 0, itemsPicked: 0, citiesVisited: 1, questsDone: 0, workDone: 0 }
+    pet: { id: null, affection: 0, fedToday: 0 },
+    encyclopedia: {
+      fish: {},
+      cities: { skt_capital: true },
+      recipes: {},
+      relics: {},
+      fortunes: {}
+    },
+    fishing: {
+      phase: "idle",
+      rodId: "bamboo_rod",
+      baitId: "earthworm_bait",
+      fishId: null,
+      fishName: "",
+      weightKg: 0,
+      distance: 0,
+      tension: 35,
+      swimDir: "center",
+      timerId: null
+    },
+    defense: {
+      active: false,
+      targetCityId: null,
+      wave: 0,
+      totalWaves: 3,
+      hitsBlocked: 0,
+      incomingDir: "center",
+      threatName: ""
+    },
+    activeTab: "map",
+    logHistory: [],
+    logCursor: -1,
+    lastLog: "คุณยืนอยู่ที่ลานกลางเมืองสุโขทัย (ขนาด 140x140 ก้าว พิกัด 70, 70) กดลูกศรเดินจริง, F9 ปรับความเร็ว, S เรดาร์เสียง, R เช็กพิกัด, N นำทาง"
   };
 
-  // Real fishing state
-  var fishing = {
-    phase: "idle", // idle | waiting | biting
-    timer: null,
-    biteTimer: null,
-    currentFishId: "",
-    biteSide: "center"
-  };
-
-  var lastTriggerEl = null;
+  var modalEl = null;
   var audioCtx = null;
+  var lastFootstepTs = 0;
 
-  function el(id) { return typeof document !== "undefined" ? document.getElementById(id) : null; }
+  function safeStorageGet(k) {
+    try { return (typeof localStorage !== "undefined") ? localStorage.getItem(k) : null; } catch (_) { return null; }
+  }
+  function safeStorageSet(k, v) {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(k, v); } catch (_) {}
+  }
 
-  function speak(msg, prio) {
-    var clean = String(msg || "").trim();
-    if (!clean) return;
-    var st = el("lw-live-status");
-    if (st) st.textContent = clean;
-    if (typeof window.announce === "function") {
-      window.announce(clean, prio || "polite");
+  function getTodayKey() {
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function getActiveFestival() {
+    var m = (new Date()).getMonth() + 1;
+    for (var i = 0; i < FESTIVALS.length; i++) {
+      if (FESTIVALS[i].months.indexOf(m) !== -1) return FESTIVALS[i];
     }
-  }
-
-  function playSfx(kind) {
-    try {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!audioCtx) audioCtx = new Ctx();
-      if (audioCtx.state === "suspended") audioCtx.resume().catch(function () {});
-      var t = audioCtx.currentTime + 0.01;
-      function tone(freq, dur, delay, type, panVal) {
-        var osc = audioCtx.createOscillator();
-        var gain = audioCtx.createGain();
-        osc.type = type || "sine";
-        osc.frequency.setValueAtTime(freq, t + (delay || 0));
-        gain.gain.setValueAtTime(0.0001, t + (delay || 0));
-        gain.gain.linearRampToValueAtTime(0.18, t + (delay || 0) + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + (delay || 0) + dur);
-        if (typeof audioCtx.createStereoPanner === "function" && typeof panVal === "number") {
-          var panner = audioCtx.createStereoPanner();
-          panner.pan.setValueAtTime(panVal, t + (delay || 0));
-          osc.connect(gain);
-          gain.connect(panner);
-          panner.connect(audioCtx.destination);
-        } else {
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-        }
-        osc.start(t + (delay || 0));
-        osc.stop(t + (delay || 0) + dur + 0.02);
-      }
-
-      if (kind === "foot") { tone(160, 0.06, 0, "triangle"); tone(140, 0.06, 0.14, "triangle"); }
-      else if (kind === "horse") { tone(220, 0.05, 0, "square"); tone(260, 0.05, 0.08, "square"); tone(220, 0.05, 0.16, "square"); }
-      else if (kind === "elephant") { tone(280, 0.14, 0, "sawtooth"); tone(420, 0.2, 0.12, "sawtooth"); }
-      else if (kind === "boat") { tone(200, 0.12, 0, "sine"); tone(170, 0.14, 0.14, "sine"); }
-      else if (kind === "train" || kind === "car" || kind === "cart") { tone(190, 0.09, 0, "sawtooth"); tone(240, 0.12, 0.1, "triangle"); }
-      else if (kind === "cast") { tone(520, 0.08, 0, "sine"); tone(340, 0.14, 0.09, "sine"); }
-      else if (kind === "bite_left") { tone(880, 0.12, 0, "triangle", -0.8); tone(1046, 0.14, 0.13, "triangle", -0.8); }
-      else if (kind === "bite_right") { tone(880, 0.12, 0, "triangle", 0.8); tone(1046, 0.14, 0.13, "triangle", 0.8); }
-      else if (kind === "pickup") { tone(587, 0.07, 0, "sine"); tone(880, 0.11, 0.08, "sine"); }
-      else if (kind === "quest_done") { tone(523, 0.09, 0, "sine"); tone(659, 0.09, 0.1, "sine"); tone(784, 0.18, 0.2, "sine"); }
-      else if (kind === "talk") { tone(440, 0.07, 0, "sine"); tone(494, 0.08, 0.08, "sine"); }
-      else if (kind === "error") { tone(200, 0.14, 0, "triangle"); tone(160, 0.16, 0.15, "triangle"); }
-
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-        if (kind === "bite_left" || kind === "bite_right") navigator.vibrate([80, 40, 80]);
-        else if (kind === "pickup" || kind === "quest_done") navigator.vibrate(35);
-      }
-    } catch (_) {}
-  }
-
-  function loadState() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      var parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") {
-        state = Object.assign({}, state, parsed);
-        if (!state.inventory || typeof state.inventory !== "object") state.inventory = {};
-        if (!Array.isArray(state.ownedVehicles) || !state.ownedVehicles.length) state.ownedVehicles = ["foot"];
-        if (!Array.isArray(state.groundItems)) state.groundItems = [];
-        if (!state.completedQuests || typeof state.completedQuests !== "object") state.completedQuests = {};
-      }
-    } catch (_) {}
-  }
-
-  function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
-        window.ThaiHistoryOnlineAccount.scheduleAutoSync();
-      }
-    } catch (_) {}
+    return FESTIVALS[0];
   }
 
   function getEra(eraId) {
-    return ERAS.find(function (e) { return e.id === (eraId || state.eraId); }) || ERAS[0];
+    for (var i = 0; i < ERAS.length; i++) {
+      if (ERAS[i].id === (eraId || state.eraId)) return ERAS[i];
+    }
+    return ERAS[0];
   }
 
-  function getCity(cityId) {
-    var era = getEra(state.eraId);
-    return era.cities.find(function (c) { return c.id === (cityId || state.cityId); }) || era.cities[0];
+  function getCity(cityId, eraId) {
+    var era = getEra(eraId || state.eraId);
+    for (var i = 0; i < era.cities.length; i++) {
+      if (era.cities[i].id === (cityId || state.cityId)) return era.cities[i];
+    }
+    return era.cities[0];
   }
 
-  function getDistrict(dId) {
-    return DISTRICTS.find(function (d) { return d.id === (dId || state.districtId); }) || DISTRICTS[0];
+  function getCurrentMapSize() {
+    var city = getCity();
+    return (city && city.mapSize) ? city.mapSize : 100;
   }
 
-  function getClass(cId) {
-    return CLASSES.find(function (c) { return c.id === (cId || state.classId); }) || CLASSES[0];
+  function getCityLandmarks(cityObj) {
+    var size = (cityObj && cityObj.mapSize) ? cityObj.mapSize : getCurrentMapSize();
+    return DISTRICTS.map(function (d) {
+      return {
+        id: d.id,
+        name: d.name,
+        x: Math.max(2, Math.min(size - 3, Math.round(d.rx * size))),
+        y: Math.max(2, Math.min(size - 3, Math.round(d.ry * size))),
+        terrain: d.terrain,
+        hasDoor: !!d.hasDoor,
+        desc: d.desc
+      };
+    });
   }
 
-  function getVehicle(vId) {
-    return VEHICLES.find(function (v) { return v.id === (vId || state.vehicleId); }) || VEHICLES[0];
+  function getDistrict(districtId) {
+    var lms = getCityLandmarks();
+    for (var i = 0; i < lms.length; i++) {
+      if (lms[i].id === (districtId || state.districtId)) return lms[i];
+    }
+    return lms[0];
+  }
+
+  function getDistrictAt(x, y, tolerance) {
+    var tol = typeof tolerance === "number" ? tolerance : 2;
+    var lms = getCityLandmarks();
+    var best = null;
+    var bestDist = 999999;
+    for (var i = 0; i < lms.length; i++) {
+      var dist = Math.abs(lms[i].x - x) + Math.abs(lms[i].y - y);
+      if (dist <= tol && dist < bestDist) {
+        best = lms[i];
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  function getTerrainAt(x, y) {
+    var d = getDistrictAt(x, y, 3);
+    if (d) return d.terrain;
+    var sz = getCurrentMapSize();
+    var rx = x / sz;
+    var ry = y / sz;
+    if (ry <= 0.20) return "mud";
+    if (rx >= 0.70 && ry >= 0.70) return "grass";
+    if (rx <= 0.35 && ry >= 0.68) return "temple";
+    if (rx <= 0.35 && ry <= 0.65) return "wood";
+    if (ry >= 0.80) return "dirt";
+    return "stone";
+  }
+
+  function getTerrainLabel(terrain) {
+    var map = {
+      stone: "ถนนหินในเมือง",
+      wood: "พื้นไม้ย่านตลาด",
+      mud: "ดินชื้นริมแม่น้ำ",
+      grass: "ทุ่งหญ้าชานเมือง",
+      dirt: "ทางดินลูกรัง",
+      temple: "ลานวัดเงียบสงบ",
+      ruins: "ซากอิฐโบราณสถาน"
+    };
+    return map[terrain] || "ถนนในเมือง";
+  }
+
+  function getClassDef(classId) {
+    for (var i = 0; i < CLASSES.length; i++) {
+      if (CLASSES[i].id === (classId || state.classId)) return CLASSES[i];
+    }
+    return CLASSES[0];
+  }
+
+  function getVehicleDef(vehicleId) {
+    for (var i = 0; i < VEHICLES.length; i++) {
+      if (VEHICLES[i].id === (vehicleId || state.vehicleId)) return VEHICLES[i];
+    }
+    return VEHICLES[0];
   }
 
   function getEraVehicles(eraId) {
@@ -392,790 +503,2086 @@
     return VEHICLES.filter(function (v) { return v.eras.indexOf(eid) !== -1; });
   }
 
-  function getItemQty(itemId) {
-    return Number(state.inventory[itemId] || 0);
+  function getPetDef(petId) {
+    for (var i = 0; i < PETS.length; i++) {
+      if (PETS[i].id === petId) return PETS[i];
+    }
+    return null;
+  }
+
+  function getRecipeDef(recipeId) {
+    for (var i = 0; i < RECIPES.length; i++) {
+      if (RECIPES[i].id === recipeId) return RECIPES[i];
+    }
+    return null;
+  }
+
+  function getStrideStepCount() {
+    var mode = state.strideMode || "brisk";
+    if (mode === "walk") return 1;
+    if (mode === "brisk") return 5;
+    var veh = getVehicleDef();
+    var gearBonus = (typeof window !== "undefined" && window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.getEquipmentStats === "function") ? (window.ThaiHistoryLivingSurvival.getEquipmentStats().speedBonus || 0) : 0;
+    return 10 + (veh ? (veh.strideBonus || 0) : 0) + gearBonus;
+  }
+
+  function getItemCount(itemId) {
+    return Math.max(0, Number((state.inventory && state.inventory[itemId]) || 0));
   }
 
   function addItem(itemId, qty) {
-    var n = Number(qty) || 1;
-    state.inventory[itemId] = Math.max(0, getItemQty(itemId) + n);
-    if (state.inventory[itemId] === 0) delete state.inventory[itemId];
-    saveState();
-  }
-
-  function addXp(amount) {
-    state.xp += Number(amount) || 0;
-    while (state.xp >= state.level * 100) {
-      state.xp -= state.level * 100;
-      state.level += 1;
-      state.maxEnergy += 10;
-      state.energy = state.maxEnergy;
-      speak("ยินดีด้วย! เลื่อนระดับเป็นเลเวล " + state.level + " พลังงานสูงสุดเพิ่มเป็น " + state.maxEnergy + " แล้วครับ", "assertive");
+    var n = Math.max(1, Number(qty) || 1);
+    if (!state.inventory) state.inventory = {};
+    state.inventory[itemId] = getItemCount(itemId) + n;
+    if (ITEMS[itemId] && ITEMS[itemId].cat === "fishing") {
+      state.rodDurability = ITEMS[itemId].durability || 14;
     }
   }
 
-  function addGold(amount) {
-    var n = Number(amount) || 0;
-    state.gold = Math.max(0, state.gold + n);
-    try {
-      if (n > 0 && window.ThaiHistoryPlayerHub && typeof window.ThaiHistoryPlayerHub.awardReward === "function") {
-        window.ThaiHistoryPlayerHub.awardReward(n, 0, "living_world");
-      }
-    } catch (_) {}
-    saveState();
+  function removeItem(itemId, qty) {
+    var n = Math.max(1, Number(qty) || 1);
+    var cur = getItemCount(itemId);
+    if (cur < n) return false;
+    state.inventory[itemId] = cur - n;
+    if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
+    return true;
   }
 
+  function getBestRodId() {
+    if (getItemCount("steel_rod") > 0) return "steel_rod";
+    if (getItemCount("rattan_rod") > 0) return "rattan_rod";
+    if (getItemCount("bamboo_rod") > 0) return "bamboo_rod";
+    return null;
+  }
+
+  function getBestBaitId() {
+    if (getItemCount("shrimp_bait") > 0) return "shrimp_bait";
+    if (getItemCount("rice_bait") > 0) return "rice_bait";
+    if (getItemCount("earthworm_bait") > 0) return "earthworm_bait";
+    return null;
+  }
+
+  // Smooth Mobile-Safe Stereo Web Audio
+  function ensureAudioCtx() {
+    if (typeof window === "undefined") return null;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) {
+        try {
+          audioCtx = new AC({ latencyHint: state.smoothMode ? "playback" : "interactive" });
+        } catch (_) {
+          audioCtx = new AC();
+        }
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    } catch (_) { return null; }
+  }
+
+  function playStereoTone(freq, dur, type, vol, pan) {
+    try {
+      var ctx = ensureAudioCtx();
+      if (!ctx) return;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      var now = ctx.currentTime;
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol || 0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (dur || 0.13));
+      osc.connect(gain);
+      if (typeof ctx.createStereoPanner === "function") {
+        var panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, Number(pan) || 0)), now);
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        gain.connect(ctx.destination);
+      }
+      osc.start(now);
+      osc.stop(now + (dur || 0.13) + 0.02);
+    } catch (_) {}
+  }
+
+  function playTerrainFootstep(terrain) {
+    var now = Date.now();
+    if (state.smoothMode && (now - lastFootstepTs) < 110) return;
+    lastFootstepTs = now;
+    if (terrain === "mud") { playStereoTone(170, 0.08, "triangle", 0.08, 0); return; }
+    if (terrain === "grass") { playStereoTone(280, 0.07, "sine", 0.07, 0); return; }
+    if (terrain === "wood") { playStereoTone(240, 0.07, "square", 0.05, 0); return; }
+    if (terrain === "temple") { playStereoTone(360, 0.08, "sine", 0.06, 0); return; }
+    if (terrain === "ruins") { playStereoTone(150, 0.09, "sawtooth", 0.05, 0); return; }
+    playStereoTone(210, 0.07, "triangle", 0.07, 0);
+  }
+
+  function playWorldSfx(kind, pan) {
+    var p = Number(pan) || 0;
+    if (kind === "door_open") {
+      playStereoTone(290, 0.09, "triangle", 0.09, 0);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(440, 0.12, "triangle", 0.09, 0); }, 90);
+      return;
+    }
+    if (kind === "door_close") {
+      playStereoTone(410, 0.09, "triangle", 0.09, 0);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(260, 0.12, "triangle", 0.09, 0); }, 90);
+      return;
+    }
+    if (kind === "bump") { playStereoTone(110, 0.14, "sawtooth", 0.10, p); return; }
+    if (kind === "pickup") {
+      playStereoTone(523, 0.09, "sine", 0.08, p);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(784, 0.12, "sine", 0.08, p); }, 85);
+      return;
+    }
+    if (kind === "cast") { playStereoTone(390, 0.12, "sine", 0.08, 0); return; }
+    if (kind === "bite") {
+      playStereoTone(880, 0.10, "square", 0.10, p);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(1046, 0.13, "square", 0.10, p); }, 105);
+      return;
+    }
+    if (kind === "reel") { playStereoTone(460, 0.07, "triangle", 0.08, p); return; }
+    if (kind === "tension_warn") { playStereoTone(200, 0.16, "sawtooth", 0.11, p); return; }
+    if (kind === "radar") { playStereoTone(620, 0.09, "sine", 0.07, p); return; }
+    if (kind === "danger") {
+      playStereoTone(300, 0.14, "sawtooth", 0.11, p);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(240, 0.15, "sawtooth", 0.11, p); }, 130);
+      return;
+    }
+    if (kind === "success" || kind === "quest" || kind === "chest" || kind === "festival") {
+      playStereoTone(523, 0.09, "sine", 0.08, 0);
+      if (typeof setTimeout === "function") {
+        setTimeout(function () { playStereoTone(659, 0.09, "sine", 0.08, 0); }, 95);
+        setTimeout(function () { playStereoTone(784, 0.15, "sine", 0.09, 0); }, 190);
+      }
+      return;
+    }
+    if (kind === "temple" || kind === "fortune") {
+      playStereoTone(440, 0.16, "sine", 0.08, 0);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(660, 0.20, "sine", 0.08, 0); }, 150);
+      return;
+    }
+    if (kind === "pet") { playStereoTone(720, 0.10, "triangle", 0.08, 0); return; }
+    playStereoTone(340, 0.10, "triangle", 0.08, p);
+  }
+
+  function announce(msg, priority, skipHistory) {
+    state.lastLog = msg;
+    if (!skipHistory) {
+      state.logHistory.push(msg);
+      if (state.logHistory.length > 30) state.logHistory.shift();
+      state.logCursor = state.logHistory.length - 1;
+    }
+    if (typeof window !== "undefined") {
+      if (window.ThaiHistoryA11ySuite && typeof window.ThaiHistoryA11ySuite.recordLog === "function") {
+        window.ThaiHistoryA11ySuite.recordLog(msg, "โลกมีชีวิต");
+      }
+      if (typeof window.thAnnounce === "function") {
+        window.thAnnounce(msg, priority || "polite");
+      } else if (typeof document !== "undefined") {
+        var live = document.getElementById("lw-live-region");
+        if (live) {
+          live.textContent = "";
+          if (typeof setTimeout === "function") {
+            setTimeout(function () { if (live) live.textContent = msg; }, 25);
+          } else {
+            live.textContent = msg;
+          }
+        }
+      }
+    }
+  }
+
+  function reviewLog(delta) {
+    if (!state.logHistory || state.logHistory.length === 0) {
+      var empty = "ยังไม่มีประวัติข้อความในรอบนี้";
+      announce(empty, "polite", true);
+      return { ok: false, message: empty };
+    }
+    var nextIdx = Math.max(0, Math.min(state.logHistory.length - 1, state.logCursor + (delta || 0)));
+    state.logCursor = nextIdx;
+    var text = "ข้อความที่ " + (nextIdx + 1) + "/" + state.logHistory.length + ": " + state.logHistory[nextIdx];
+    announce(text, "polite", true);
+    renderModal();
+    return { ok: true, index: nextIdx, message: text };
+  }
+
+  function addXp(amount) {
+    state.xp = (Number(state.xp) || 0) + (Number(amount) || 0);
+    while (state.xp >= state.level * 100) {
+      state.xp -= state.level * 100;
+      state.level += 1;
+      state.maxEnergy = Math.min(160, 100 + (state.level - 1) * 5);
+      state.energy = state.maxEnergy;
+      playWorldSfx("success");
+    }
+  }
+
+  function consumeHunger(amount) {
+    state.hunger = Math.max(0, (Number(state.hunger) || 0) - (Number(amount) || 0));
+  }
+
+  function saveState() {
+    var payload = {
+      eraId: state.eraId,
+      cityId: state.cityId,
+      districtId: state.districtId,
+      posX: state.posX,
+      posY: state.posY,
+      indoorRoom: state.indoorRoom,
+      strideMode: state.strideMode,
+      smoothMode: state.smoothMode,
+      lastFestivalClaimDay: state.lastFestivalClaimDay,
+      classId: state.classId,
+      gold: state.gold,
+      xp: state.xp,
+      level: state.level,
+      energy: state.energy,
+      maxEnergy: state.maxEnergy,
+      hunger: state.hunger,
+      maxHunger: state.maxHunger,
+      luckCharges: state.luckCharges,
+      vehicleId: state.vehicleId,
+      ownedVehicles: state.ownedVehicles,
+      inventory: state.inventory,
+      rodDurability: state.rodDurability,
+      activeQuests: state.activeQuests,
+      completedQuests: state.completedQuests,
+      groundItems: state.groundItems,
+      pet: state.pet,
+      encyclopedia: state.encyclopedia
+    };
+    safeStorageSet(STORAGE_KEY, JSON.stringify(payload));
+    if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
+      try { window.ThaiHistoryOnlineAccount.scheduleAutoSync("living_world"); } catch (_) {}
+    }
+  }
+
+  function spawnCityGroundItems() {
+    var sz = getCurrentMapSize();
+    var templates = [
+      { itemId: "wild_herb", rx: 0.72, ry: 0.76 },
+      { itemId: "iron_ore", rx: 0.86, ry: 0.68 },
+      { itemId: "bamboo_stalk", rx: 0.68, ry: 0.62 },
+      { itemId: "ancient_shard", rx: 0.82, ry: 0.88 },
+      { itemId: "earthworm_bait", rx: 0.44, ry: 0.18 },
+      { itemId: "wild_herb", rx: 0.34, ry: 0.68 },
+      { itemId: "bamboo_stalk", rx: 0.62, ry: 0.28 }
+    ];
+    state.groundItems = templates.map(function (entry, idx) {
+      var def = ITEMS[entry.itemId];
+      return {
+        uid: "gi_" + Date.now() + "_" + idx,
+        itemId: entry.itemId,
+        name: def ? def.name : entry.itemId,
+        x: Math.max(2, Math.min(sz - 3, Math.round(entry.rx * sz))),
+        y: Math.max(2, Math.min(sz - 3, Math.round(entry.ry * sz))),
+        qty: 1
+      };
+    });
+  }
+
+  function loadState() {
+    var raw = safeStorageGet(STORAGE_KEY);
+    if (raw) {
+      try {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          if (parsed.eraId) state.eraId = parsed.eraId;
+          if (parsed.cityId) state.cityId = parsed.cityId;
+          if (parsed.districtId) state.districtId = parsed.districtId;
+          var sz = getCurrentMapSize();
+          if (typeof parsed.posX === "number") state.posX = Math.max(0, Math.min(sz - 1, parsed.posX));
+          if (typeof parsed.posY === "number") state.posY = Math.max(0, Math.min(sz - 1, parsed.posY));
+          if (typeof parsed.indoorRoom === "string" || parsed.indoorRoom === null) state.indoorRoom = parsed.indoorRoom;
+          if (parsed.strideMode) state.strideMode = parsed.strideMode;
+          if (typeof parsed.smoothMode === "boolean") state.smoothMode = parsed.smoothMode;
+          if (parsed.lastFestivalClaimDay) state.lastFestivalClaimDay = parsed.lastFestivalClaimDay;
+          if (parsed.classId) state.classId = parsed.classId;
+          if (typeof parsed.gold === "number") state.gold = parsed.gold;
+          if (typeof parsed.xp === "number") state.xp = parsed.xp;
+          if (typeof parsed.level === "number") state.level = parsed.level;
+          if (typeof parsed.energy === "number") state.energy = parsed.energy;
+          if (typeof parsed.maxEnergy === "number") state.maxEnergy = parsed.maxEnergy;
+          if (typeof parsed.hunger === "number") state.hunger = parsed.hunger;
+          if (typeof parsed.maxHunger === "number") state.maxHunger = parsed.maxHunger;
+          if (typeof parsed.luckCharges === "number") state.luckCharges = parsed.luckCharges;
+          if (parsed.vehicleId) state.vehicleId = parsed.vehicleId;
+          if (Array.isArray(parsed.ownedVehicles)) state.ownedVehicles = parsed.ownedVehicles;
+          if (parsed.inventory && typeof parsed.inventory === "object") state.inventory = parsed.inventory;
+          if (typeof parsed.rodDurability === "number") state.rodDurability = parsed.rodDurability;
+          if (Array.isArray(parsed.activeQuests)) state.activeQuests = parsed.activeQuests;
+          if (Array.isArray(parsed.completedQuests)) state.completedQuests = parsed.completedQuests;
+          if (Array.isArray(parsed.groundItems) && parsed.groundItems.length) {
+            state.groundItems = parsed.groundItems.filter(function (g) { return g && typeof g.x === "number" && typeof g.y === "number"; });
+          }
+          if (parsed.pet && typeof parsed.pet === "object") state.pet = parsed.pet;
+          if (parsed.encyclopedia && typeof parsed.encyclopedia === "object") {
+            state.encyclopedia.fish = parsed.encyclopedia.fish || {};
+            state.encyclopedia.cities = parsed.encyclopedia.cities || {};
+            state.encyclopedia.recipes = parsed.encyclopedia.recipes || {};
+            state.encyclopedia.relics = parsed.encyclopedia.relics || {};
+            state.encyclopedia.fortunes = parsed.encyclopedia.fortunes || {};
+          }
+        }
+      } catch (_) {}
+    }
+    state.encyclopedia.cities[state.cityId] = true;
+    // Migrate old v15.4 small (<=10) ground items to real-scale city coordinates
+    var curSz = getCurrentMapSize();
+    if (!state.groundItems || !state.groundItems.length || state.groundItems.every(function (g) { return g.x <= 10 && g.y <= 10; })) {
+      spawnCityGroundItems();
+    }
+    if (state.posX <= 10 && state.posY <= 10 && curSz >= 100 && state.districtId === "square") {
+      var sq = getDistrict("square");
+      state.posX = sq.x;
+      state.posY = sq.y;
+    }
+  }
+
+  function describeDirection(fromX, fromY, toX, toY) {
+    var dx = toX - fromX;
+    var dy = toY - fromY;
+    var steps = Math.abs(dx) + Math.abs(dy);
+    if (steps === 0) return { dirText: "ตรงจุดที่คุณยืนอยู่", steps: 0, pan: 0 };
+    var parts = [];
+    if (dy < 0) parts.push("เหนือ " + Math.abs(dy) + " ก้าว");
+    if (dy > 0) parts.push("ใต้ " + Math.abs(dy) + " ก้าว");
+    if (dx < 0) parts.push("ตะวันตก " + Math.abs(dx) + " ก้าว");
+    if (dx > 0) parts.push("ตะวันออก " + Math.abs(dx) + " ก้าว");
+    var pan = dx === 0 ? 0 : (dx < 0 ? -Math.min(1, Math.abs(dx) / 30) : Math.min(1, Math.abs(dx) / 30));
+    return { dirText: parts.join(" และ "), steps: steps, pan: pan };
+  }
+
+  function getGroundItemsHere(tolerance) {
+    var tol = typeof tolerance === "number" ? tolerance : 2;
+    return (state.groundItems || []).filter(function (g) {
+      return (Math.abs(g.x - state.posX) + Math.abs(g.y - state.posY)) <= tol;
+    });
+  }
+
+  // === 1. STRIDE SPEED, SMOOTH MODE, POSITION (R) & STATUS (H) ===
+  function cycleStrideMode(explicitMode) {
+    var order = ["walk", "brisk", "dash"];
+    if (explicitMode && order.indexOf(explicitMode) !== -1) {
+      state.strideMode = explicitMode;
+    } else {
+      var idx = order.indexOf(state.strideMode);
+      state.strideMode = order[(idx + 1) % order.length];
+    }
+    var steps = getStrideStepCount();
+    var label = state.strideMode === "walk" ? "เดินปกติ (ทีละ 1 ก้าว)" : (state.strideMode === "brisk" ? "เดินเร็ว (ทีละ 5 ก้าว)" : "วิ่ง/เร่งพาหนะ (ทีละ " + steps + " ก้าว)");
+    playWorldSfx("radar", 0);
+    saveState();
+    var msg = "ปรับความเร็วการเดินเป็น: " + label;
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, strideMode: state.strideMode, stepsPerMove: steps, message: msg };
+  }
+
+  function toggleSmoothMode() {
+    state.smoothMode = !state.smoothMode;
+    saveState();
+    var msg = state.smoothMode ? "เปิดโหมดลื่นสำหรับมือถือและเครื่องสเปกต่ำแล้ว (ลดเสียงสะดุดบน VoiceOver/TalkBack)" : "ปิดโหมดลื่น ใช้เสียงเต็มรูปแบบ";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, smoothMode: state.smoothMode, message: msg };
+  }
+
+  function readPosition() {
+    var city = getCity();
+    var sz = getCurrentMapSize();
+    var curLm = getDistrictAt(state.posX, state.posY, 2);
+    var roomText = state.indoorRoom ? ("อยู่ภายในอาคาร: " + getDistrict(state.indoorRoom).name + " (กดออกอาคารเพื่อกลับถนน)") : ("อยู่กลางแจ้ง " + (curLm ? "หน้า" + curLm.name : getTerrainLabel(getTerrainAt(state.posX, state.posY))));
+    var trackNote = "";
+    if (state.trackedTarget) {
+      var info = describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y);
+      trackNote = " | เป้าหมายที่ล็อกไว้ (" + state.trackedTarget.name + "): " + info.dirText;
+    }
+    var msg = "พิกัด (" + state.posX + ", " + state.posY + ") ใน" + city.name + " (ขนาด " + sz + "x" + sz + " ก้าว) | " + roomText + trackNote;
+    announce(msg, "polite");
+    return { ok: true, x: state.posX, y: state.posY, mapSize: sz, indoorRoom: state.indoorRoom, message: msg };
+  }
+
+  function readQuickStatus() {
+    var cls = getClassDef();
+    var veh = getVehicleDef();
+    var msg = "สถานะตัวละคร: เลเวล " + state.level + " (" + state.xp + " XP) | เหรียญ " + state.gold + " | พลังงาน " + state.energy + "/" + state.maxEnergy + " | ความอิ่ม " + state.hunger + "% | พรโชคดี " + state.luckCharges + " ครั้ง | อาชีพ " + cls.name + " | พาหนะ " + veh.name;
+    announce(msg, "polite");
+    return { ok: true, message: msg };
+  }
+
+  // === 2. REAL-SCALE 2D WALKING WITH SMART SNAP-STOP & CLOSED INDOOR ROOMS ===
+  function enterBuilding(landmarkId) {
+    var target = landmarkId ? getDistrict(landmarkId) : getDistrictAt(state.posX, state.posY, 3);
+    if (!target || !target.hasDoor) {
+      var noDoor = "ตรงพิกัด (" + state.posX + ", " + state.posY + ") ไม่มีประตูอาคารให้เข้า (สถานที่ที่มีประตูเข้าคือ เรือนตลาด โรงช่าง ศาลาวัด โรงคอกพาหนะ และซากโบราณสถาน)";
+      announce(noDoor, "assertive");
+      return { ok: false, message: noDoor };
+    }
+    var dist = Math.abs(target.x - state.posX) + Math.abs(target.y - state.posY);
+    if (dist > 3) {
+      var dir = describeDirection(state.posX, state.posY, target.x, target.y);
+      var tooFar = "คุณยังอยู่ห่างจากประตู" + target.name + " (" + dir.dirText + ") ต้องเดินไปหน้าประตูก่อนจึงจะเปิดเข้าไปได้";
+      announce(tooFar, "assertive");
+      return { ok: false, message: tooFar };
+    }
+    state.posX = target.x;
+    state.posY = target.y;
+    state.districtId = target.id;
+    state.indoorRoom = target.id;
+    playWorldSfx("door_open", 0);
+    saveState();
+    var msg = "เปิดประตูเดินเข้าไปภายใน" + target.name + "แล้ว | " + target.desc + " (กดปุ่มออกจากอาคาร หรือ Backspace เพื่อกลับออกไปบนถนน)";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, indoorRoom: target.id, message: msg };
+  }
+
+  function exitBuilding() {
+    if (!state.indoorRoom) {
+      var alreadyOut = "คุณอยู่กลางแจ้งบนถนนในเมืองอยู่แล้ว";
+      announce(alreadyOut, "polite");
+      return { ok: false, message: alreadyOut };
+    }
+    var prev = getDistrict(state.indoorRoom);
+    state.indoorRoom = null;
+    playWorldSfx("door_close", 0);
+    saveState();
+    var msg = "เปิดประตูเดินออกจาก" + prev.name + " กลับมาบนถนนพิกัด (" + state.posX + ", " + state.posY + ") แล้ว";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, indoorRoom: null, x: state.posX, y: state.posY, message: msg };
+  }
+
+  function moveStep(direction, customSteps) {
+    if (state.defense.active) {
+      var msgD = "คุณกำลังอยู่ในมินิเกมป้องกันขบวนเสบียง กดปุ่มป้องกันซ้าย กลาง หรือขวาให้จบก่อน";
+      announce(msgD, "assertive");
+      return { ok: false, message: msgD };
+    }
+    if (state.indoorRoom) {
+      var inMsg = "คุณอยู่ภายในอาคาร" + getDistrict(state.indoorRoom).name + " กดปุ่มออกจากอาคาร (Backspace) ก่อนจึงจะเดินบนถนนเมืองต่อได้";
+      announce(inMsg, "assertive");
+      return { ok: false, blocked: true, indoor: true, message: inMsg };
+    }
+    if (state.fishing.phase !== "idle") cancelFishing();
+
+    var dx = 0, dy = 0, dirName = "";
+    if (direction === "north" || direction === "up") { dy = -1; dirName = "ทิศเหนือ"; }
+    else if (direction === "south" || direction === "down") { dy = 1; dirName = "ทิศใต้"; }
+    else if (direction === "west" || direction === "left") { dx = -1; dirName = "ทิศตะวันตก"; }
+    else if (direction === "east" || direction === "right") { dx = 1; dirName = "ทิศตะวันออก"; }
+    else return { ok: false, message: "ทิศทางไม่ถูกต้อง" };
+
+    var sz = getCurrentMapSize();
+    var maxSteps = typeof customSteps === "number" ? Math.max(1, customSteps) : getStrideStepCount();
+    var moved = 0;
+    var hitWall = false;
+    var snappedReason = "";
+
+    for (var s = 0; s < maxSteps; s++) {
+      var nx = state.posX + dx;
+      var ny = state.posY + dy;
+      if (nx < 0 || nx >= sz || ny < 0 || ny >= sz) {
+        hitWall = true;
+        break;
+      }
+      state.posX = nx;
+      state.posY = ny;
+      moved += 1;
+
+      // Smart snap-stop: if player passes right onto a landmark door or ground item while striding fast, stop there cleanly!
+      if (maxSteps > 1) {
+        var lmCheck = getDistrictAt(state.posX, state.posY, 0);
+        if (lmCheck) { snappedReason = "หยุดตรงหน้า" + lmCheck.name; break; }
+        var itemCheck = getGroundItemsHere(0);
+        if (itemCheck.length > 0) { snappedReason = "หยุดตรงของตกบนพื้น"; break; }
+      }
+    }
+
+    if (moved === 0 && hitWall) {
+      playWorldSfx("bump", dx < 0 ? -0.7 : (dx > 0 ? 0.7 : 0));
+      var wallMsg = "ชนกำแพงเมืองทาง" + dirName + " (ขอบแผนที่ " + sz + "x" + sz + " พิกัด " + state.posX + ", " + state.posY + ") ไปต่อไม่ได้";
+      announce(wallMsg, "assertive");
+      renderModal();
+      return { ok: false, blocked: true, x: state.posX, y: state.posY, message: wallMsg };
+    }
+
+    if (moved >= 5) consumeHunger(1);
+    if (typeof window !== "undefined" && window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.advanceEnvironmentTick === "function") { window.ThaiHistoryLivingSurvival.advanceEnvironmentTick(moved); }
+    var terrain = getTerrainAt(state.posX, state.posY);
+    playTerrainFootstep(terrain);
+
+    var landmark = getDistrictAt(state.posX, state.posY, 2);
+    if (landmark) state.districtId = landmark.id;
+    var hereItems = getGroundItemsHere(2);
+
+    var msgParts = ["เดินไป" + dirName + " " + moved + " ก้าว พิกัด (" + state.posX + ", " + state.posY + "/" + sz + ") " + getTerrainLabel(terrain)];
+    if (snappedReason) msgParts.push(snappedReason);
+    if (landmark) {
+      playWorldSfx("radar", 0);
+      if (landmark.hasDoor) {
+        msgParts.push("ยืนอยู่หน้าประตู" + landmark.name + " กด Enter หรือปุ่มเข้าอาคารเพื่อเข้าไปข้างใน");
+      } else {
+        msgParts.push("ถึง" + landmark.name + " " + landmark.desc);
+      }
+    }
+    if (hereItems.length > 0) {
+      playWorldSfx("pickup", 0);
+      msgParts.push("พบของตกใกล้เท้า: " + hereItems.map(function (i) { return i.name; }).join(", ") + " กด Space หรือปุ่มหยิบของเพื่อเก็บ!");
+    }
+    if (state.trackedTarget) {
+      var tr = describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y);
+      msgParts.push("เป้าหมาย (" + state.trackedTarget.name + "): " + tr.dirText);
+    }
+
+    var fullMsg = msgParts.join(" | ");
+    saveState();
+    announce(fullMsg, "polite");
+    renderModal();
+    return {
+      ok: true,
+      moved: moved,
+      x: state.posX,
+      y: state.posY,
+      terrain: terrain,
+      landmark: landmark ? landmark.id : null,
+      itemsHere: hereItems,
+      message: fullMsg
+    };
+  }
+
+  // === 3. TARGET TRACKER & COMPASS AUTO-WALK (N / Shift+A / Shift+N) ===
+  function trackTarget(type, idOrIndex) {
+    if (type === "nearest_item") {
+      var best = null;
+      var bestSteps = 999999;
+      (state.groundItems || []).forEach(function (g) {
+        var info = describeDirection(state.posX, state.posY, g.x, g.y);
+        if (info.steps < bestSteps) { bestSteps = info.steps; best = g; }
+      });
+      if (!best) {
+        var noI = "ไม่มีของบนพื้นเหลือให้ล็อกเป้า กดสำรวจพื้นที่เพื่อหาของรอบใหม่";
+        announce(noI, "assertive");
+        return { ok: false, message: noI };
+      }
+      state.trackedTarget = { type: "item", id: best.uid, name: best.name, x: best.x, y: best.y };
+    } else {
+      var lm = getDistrict(idOrIndex);
+      if (!lm) return { ok: false, message: "ไม่พบสถานที่ที่จะล็อกเป้า" };
+      state.trackedTarget = { type: "landmark", id: lm.id, name: lm.name, x: lm.x, y: lm.y };
+    }
+    var infoT = describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y);
+    playWorldSfx("radar", infoT.pan);
+    var msg = "ล็อกเป้าเข็มทิศไปที่ " + state.trackedTarget.name + " (พิกัด " + state.trackedTarget.x + ", " + state.trackedTarget.y + ") อยู่ทาง" + infoT.dirText + " กด Shift+N หรือปุ่มเดินตามเข็มทิศเพื่อก้าวไปหา";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, target: state.trackedTarget, steps: infoT.steps, message: msg };
+  }
+
+  function stepTowardTarget() {
+    if (state.indoorRoom) {
+      exitBuilding();
+    }
+    if (!state.trackedTarget) {
+      var noT = "ยังไม่ได้ล็อกเป้าหมาย กด Shift+A เพื่อล็อกของใกล้สุด หรือเลือกสถานที่ในแถบนำทางก่อน";
+      announce(noT, "assertive");
+      return { ok: false, message: noT };
+    }
+    var tx = state.trackedTarget.x;
+    var ty = state.trackedTarget.y;
+    var budget = Math.max(15, getStrideStepCount() * 2);
+    var moved = 0;
+
+    while (moved < budget && (state.posX !== tx || state.posY !== ty)) {
+      if (state.posX < tx) state.posX += 1;
+      else if (state.posX > tx) state.posX -= 1;
+      else if (state.posY < ty) state.posY += 1;
+      else if (state.posY > ty) state.posY -= 1;
+      moved += 1;
+    }
+
+    if (moved >= 10) consumeHunger(1);
+    playTerrainFootstep(getTerrainAt(state.posX, state.posY));
+
+    var info = describeDirection(state.posX, state.posY, tx, ty);
+    var arrived = info.steps === 0;
+    var lm = getDistrictAt(state.posX, state.posY, 2);
+    if (lm) state.districtId = lm.id;
+
+    var msg = "";
+    if (arrived) {
+      playWorldSfx("pickup", 0);
+      if (state.trackedTarget.type === "landmark" && lm && lm.hasDoor) {
+        msg = "เดินตามเข็มทิศมาถึงหน้าประตู" + lm.name + " (พิกัด " + state.posX + ", " + state.posY + ") แล้ว! กด Enter หรือปุ่มเข้าอาคารเพื่อเข้าไปข้างใน";
+      } else if (state.trackedTarget.type === "item") {
+        msg = "เดินตามเข็มทิศมาถึงจุดที่ " + state.trackedTarget.name + " ตกอยู่ (พิกัด " + state.posX + ", " + state.posY + ") แล้ว! กด Space หรือปุ่มหยิบของเพื่อเก็บ";
+      } else {
+        msg = "เดินตามเข็มทิศมาถึง" + state.trackedTarget.name + " (พิกัด " + state.posX + ", " + state.posY + ") แล้ว!";
+      }
+    } else {
+      playWorldSfx("radar", info.pan);
+      msg = "ก้าวตามเข็มทิศไป " + moved + " ก้าว (พิกัด " + state.posX + ", " + state.posY + ") เหลืออีก " + info.steps + " ก้าว (" + info.dirText + ") จะถึง " + state.trackedTarget.name;
+    }
+
+    saveState();
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, arrived: arrived, moved: moved, remaining: info.steps, x: state.posX, y: state.posY, message: msg };
+  }
+
+  // Backward-compatible helper: moves to landmark and enters door if indoor building
+  function walkToDistrict(districtId) {
+    var target = getDistrict(districtId);
+    if (!target) return { ok: false, message: "ไม่พบจุดหมายในเมืองนี้" };
+    state.posX = target.x;
+    state.posY = target.y;
+    state.districtId = target.id;
+    state.indoorRoom = target.hasDoor ? target.id : null;
+    playTerrainFootstep(target.terrain);
+    saveState();
+    var msg = "เดินมาถึง" + target.name + " (พิกัด " + target.x + ", " + target.y + ") " + target.desc;
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, district: target, x: target.x, y: target.y, indoorRoom: state.indoorRoom, message: msg };
+  }
+
+  // === 4. SPATIAL AUDIO RADAR & GROUND PICKUP ===
+  function scanRadar() {
+    var lines = [];
+    var city = getCity();
+    var sz = getCurrentMapSize();
+    var curLm = getDistrictAt(state.posX, state.posY, 2);
+    lines.push("เรดาร์เสียง" + city.name + " (" + sz + "x" + sz + ") พิกัด (" + state.posX + ", " + state.posY + ") " + (state.indoorRoom ? "อยู่ในอาคาร" + getDistrict(state.indoorRoom).name : (curLm ? "หน้า" + curLm.name : getTerrainLabel(getTerrainAt(state.posX, state.posY)))));
+
+    var nearestItem = null;
+    var bestItemSteps = 999999;
+    (state.groundItems || []).forEach(function (g) {
+      var info = describeDirection(state.posX, state.posY, g.x, g.y);
+      if (info.steps < bestItemSteps) { bestItemSteps = info.steps; nearestItem = { item: g, info: info }; }
+    });
+
+    if (nearestItem) {
+      playWorldSfx("radar", nearestItem.info.pan);
+      lines.push("ของบนพื้นใกล้สุด: " + nearestItem.item.name + " อยู่ทาง" + nearestItem.info.dirText + " (พิกัด " + nearestItem.item.x + ", " + nearestItem.item.y + ")");
+    } else {
+      lines.push("เก็บของบนพื้นครบแล้ว กดสำรวจพื้นที่เพื่อหาของรอบใหม่");
+    }
+
+    var sortedLandmarks = getCityLandmarks().map(function (d) {
+      return { d: d, info: describeDirection(state.posX, state.posY, d.x, d.y) };
+    }).sort(function (a, b) { return a.info.steps - b.info.steps; }).slice(0, 4);
+
+    sortedLandmarks.forEach(function (entry) {
+      lines.push(entry.d.name + ": " + entry.info.dirText);
+    });
+
+    var text = lines.join(" | ");
+    announce(text, "polite");
+    renderModal();
+    return { ok: true, nearestItem: nearestItem, landmarks: sortedLandmarks, message: text };
+  }
+
+  function searchGroundForItems() {
+    if (!state.groundItems || state.groundItems.length === 0) {
+      if (state.energy < 4) {
+        var low = "พลังงานไม่พอสำรวจพื้นที่ (ต้องการ 4 หน่วย)";
+        announce(low, "assertive");
+        return { ok: false, message: low };
+      }
+      state.energy -= 4;
+      spawnCityGroundItems();
+      saveState();
+    }
+    var here = getGroundItemsHere(2);
+    if (here.length > 0) {
+      playWorldSfx("pickup", 0);
+      var mHere = "ใกล้เท้าคุณมี " + here.map(function (i) { return i.name; }).join(", ") + " กดปุ่มหยิบของใส่กระเป๋าได้เลย!";
+      announce(mHere, "polite");
+      renderModal();
+      return { ok: true, items: state.groundItems, itemsHere: here, message: mHere };
+    }
+    return scanRadar();
+  }
+
+  function pickUpGroundItem(indexOrHere) {
+    var idx = -1;
+    if (typeof indexOrHere === "number") {
+      if (indexOrHere >= 0 && indexOrHere < state.groundItems.length) idx = indexOrHere;
+    } else {
+      for (var i = 0; i < state.groundItems.length; i++) {
+        var dist = Math.abs(state.groundItems[i].x - state.posX) + Math.abs(state.groundItems[i].y - state.posY);
+        if (dist <= 2) { idx = i; break; }
+      }
+    }
+
+    if (idx === -1) {
+      var noItem = "ไม่มีของตกใกล้พิกัด (" + state.posX + ", " + state.posY + ") กดเรดาร์เสียง (S) หรือล็อกเป้าของใกล้สุด (Shift+A) เพื่อเดินไปเก็บ";
+      announce(noItem, "assertive");
+      return { ok: false, message: noItem };
+    }
+
+    var picked = state.groundItems[idx];
+    state.groundItems.splice(idx, 1);
+    if (state.trackedTarget && state.trackedTarget.id === picked.uid) state.trackedTarget = null;
+    addItem(picked.itemId, picked.qty || 1);
+    addXp(10);
+    playWorldSfx("pickup", 0);
+    saveState();
+    var msg = "หยิบ " + picked.name + " ใส่กระเป๋าเรียบร้อย! (ตอนนี้มี " + getItemCount(picked.itemId) + " ชิ้น) รับ 10 XP";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, item: picked, message: msg };
+  }
+
+  // === 5. THAI SEASONAL FESTIVAL DAILY GIFT ===
+  function claimFestivalGift() {
+    var today = getTodayKey();
+    var fest = getActiveFestival();
+    if (state.lastFestivalClaimDay === today) {
+      var already = "คุณรับของขวัญ" + fest.name + "ประจำวันนี้ไปแล้ว กลับมาใหม่วันพรุ่งนี้นะ";
+      announce(already, "polite");
+      return { ok: false, message: already };
+    }
+    state.lastFestivalClaimDay = today;
+    state.gold += fest.giftGold;
+    addItem(fest.giftItem, fest.giftQty);
+    state.luckCharges = (Number(state.luckCharges) || 0) + fest.luck;
+    addXp(25);
+    playWorldSfx("festival", 0);
+    saveState();
+    var msg = "สุขสันต์" + fest.name + "! " + fest.desc + " (รับ 25 XP เพิ่มด้วย)";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, festival: fest, message: msg };
+  }
+
+  // === 6. INTERACTIVE TENSION & DIRECTION FISHING ===
+  function cancelFishing() {
+    if (state.fishing.timerId && typeof clearTimeout === "function") clearTimeout(state.fishing.timerId);
+    state.fishing.phase = "idle";
+    state.fishing.timerId = null;
+    state.fishing.fishId = null;
+  }
+
+  function rollFishSpecies(rodBonus, baitBonus) {
+    var luckBonus = state.luckCharges > 0 ? 18 : 0;
+    var classBonus = state.classId === "fisher" ? 15 : 0;
+    var roll = Math.random() * 100 + (rodBonus || 0) + (baitBonus || 0) + luckBonus + classBonus;
+    if (roll >= 132) return "fish_buek";
+    if (roll >= 112) return "fish_thepha";
+    if (roll >= 92) return "fish_kapong";
+    if (roll >= 72) return "fish_krai";
+    if (roll >= 46) return "fish_chon";
+    return "fish_tapian";
+  }
+
+  function triggerFishBiteNow() {
+    if (state.fishing.phase !== "waiting") return { ok: false, message: "ยังไม่ได้หย่อนเบ็ด" };
+    var rodDef = ITEMS[state.fishing.rodId] || ITEMS.bamboo_rod;
+    var baitDef = ITEMS[state.fishing.baitId] || ITEMS.earthworm_bait;
+    var fishId = rollFishSpecies(rodDef.bonus, baitDef.bonus);
+    var fishDef = ITEMS[fishId];
+    var weight = Number((fishDef.minKg + Math.random() * (fishDef.maxKg - fishDef.minKg)).toFixed(2));
+    var dirs = ["left", "center", "right"];
+    var swimDir = dirs[Math.floor(Math.random() * dirs.length)];
+    var pan = swimDir === "left" ? -0.8 : (swimDir === "right" ? 0.8 : 0);
+
+    state.fishing.phase = "battling";
+    state.fishing.fishId = fishId;
+    state.fishing.fishName = fishDef.name;
+    state.fishing.weightKg = weight;
+    state.fishing.distance = 8 + (fishDef.diff || 1) * 2;
+    state.fishing.tension = 40;
+    state.fishing.swimDir = swimDir;
+
+    playWorldSfx("bite", pan);
+    var dirTh = swimDir === "left" ? "ซ้าย" : (swimDir === "right" ? "ขวา" : "ตรงกลาง");
+    var msg = "ปลากินเบ็ดแล้ว! น่าจะเป็น" + fishDef.name + " ระยะ " + state.fishing.distance + " เมตร แรงตึงสาย " + state.fishing.tension + "% ปลาว่ายไปทาง" + dirTh + " กด R ดึงรอก, ลูกศรขึ้นเพิ่มแรงตึง, ลูกศรลงผ่อนสาย!";
+    announce(msg, "assertive");
+    renderModal();
+    return { ok: true, fishId: fishId, distance: state.fishing.distance, tension: state.fishing.tension, swimDir: swimDir, message: msg };
+  }
+
+  function castFishingLine(forceImmediateBite) {
+    var curLm = getDistrictAt(state.posX, state.posY, 3);
+    if (state.indoorRoom || !curLm || curLm.id !== "river") {
+      var riv = getDistrict("river");
+      var dir = describeDirection(state.posX, state.posY, riv.x, riv.y);
+      var notRiver = "ต้องเดินไปยืนที่ท่าน้ำและริมแม่น้ำ (พิกัด " + riv.x + ", " + riv.y + ") ก่อนจึงจะหย่อนเบ็ดได้ ตอนนี้อยู่ทาง" + dir.dirText;
+      announce(notRiver, "assertive");
+      return { ok: false, message: notRiver };
+    }
+    var rodId = getBestRodId();
+    if (!rodId) {
+      var noRod = "คุณไม่มีเบ็ดตกปลาในกระเป๋า! เดินไปเข้าเรือนตลาดเพื่อซื้อ หรือเหลาเบ็ดเองที่โรงช่าง";
+      announce(noRod, "assertive");
+      return { ok: false, message: noRod };
+    }
+    var baitId = getBestBaitId();
+    if (!baitId) {
+      var noBait = "คุณไม่มีเหยื่อตกปลาในกระเป๋า! ซื้อที่เรือนตลาดหรือให้แมวช่วยหา";
+      announce(noBait, "assertive");
+      return { ok: false, message: noBait };
+    }
+    if (state.energy < 6) {
+      var noEnergy = "พลังงานไม่พอตกปลา (ต้องการ 6 หน่วย) เดินไปพักที่ศาลาวัดหรือกินอาหารก่อน";
+      announce(noEnergy, "assertive");
+      return { ok: false, message: noEnergy };
+    }
+
+    removeItem(baitId, 1);
+    state.energy -= 6;
+    consumeHunger(3);
+    state.fishing.phase = "waiting";
+    state.fishing.rodId = rodId;
+    state.fishing.baitId = baitId;
+    playWorldSfx("cast", 0);
+    saveState();
+
+    if (forceImmediateBite) return triggerFishBiteNow();
+
+    var waitMsg = "หย่อน" + ITEMS[rodId].name + "พร้อม" + ITEMS[baitId].name + "ลงแม่น้ำแล้ว กำลังรอปลากินเบ็ด...";
+    announce(waitMsg, "polite");
+    renderModal();
+
+    if (typeof setTimeout === "function") {
+      var delay = 1100 + Math.floor(Math.random() * 1400);
+      state.fishing.timerId = setTimeout(function () {
+        if (state.fishing.phase === "waiting") triggerFishBiteNow();
+      }, delay);
+    } else {
+      return triggerFishBiteNow();
+    }
+    return { ok: true, phase: "waiting", message: waitMsg };
+  }
+
+  function adjustFishingTension(delta) {
+    if (state.fishing.phase !== "battling") {
+      var msg = "ยังไม่มีปลาติดเบ็ด หย่อนเบ็ดที่ท่าน้ำก่อน";
+      announce(msg, "assertive");
+      return { ok: false, message: msg };
+    }
+    state.fishing.tension = Math.max(5, Math.min(95, state.fishing.tension + delta));
+    var pan = state.fishing.swimDir === "left" ? -0.7 : (state.fishing.swimDir === "right" ? 0.7 : 0);
+    playWorldSfx(delta > 0 ? "reel" : "radar", pan);
+    var resMsg = (delta > 0 ? "ดึงเพิ่มแรงตึงสาย" : "ผ่อนสายลดแรงตึง") + " ตอนนี้แรงตึงสาย " + state.fishing.tension + "% ระยะปลา " + state.fishing.distance + " เมตร";
+    announce(resMsg, "polite");
+    renderModal();
+    return { ok: true, tension: state.fishing.tension, distance: state.fishing.distance, message: resMsg };
+  }
+
+  function getFishingStatus() {
+    if (state.fishing.phase !== "battling") {
+      var idleMsg = state.fishing.phase === "waiting" ? "กำลังรอปลากินเบ็ดอยู่ เตรียมกด R เมื่อได้ยินเสียงปลากัด" : "ยังไม่ได้ตกปลา";
+      announce(idleMsg, "polite");
+      return { ok: true, phase: state.fishing.phase, message: idleMsg };
+    }
+    var dirTh = state.fishing.swimDir === "left" ? "ซ้าย" : (state.fishing.swimDir === "right" ? "ขวา" : "ตรงกลาง");
+    var pan = state.fishing.swimDir === "left" ? -0.8 : (state.fishing.swimDir === "right" ? 0.8 : 0);
+    playWorldSfx("radar", pan);
+    var msg = "สถานะปลา: " + state.fishing.fishName + " ระยะ " + state.fishing.distance + " เมตร แรงตึงสาย " + state.fishing.tension + "% ปลาว่ายไปทาง" + dirTh;
+    announce(msg, "polite");
+    return { ok: true, phase: "battling", distance: state.fishing.distance, tension: state.fishing.tension, swimDir: state.fishing.swimDir, message: msg };
+  }
+
+  function reelFishingLine() {
+    if (state.fishing.phase === "idle") {
+      var m0 = "ยังไม่ได้หย่อนเบ็ด กดปุ่มหย่อนเบ็ดตกปลาก่อน";
+      announce(m0, "assertive");
+      return { ok: false, message: m0 };
+    }
+    if (state.fishing.phase === "waiting") {
+      cancelFishing();
+      var earlyMsg = "รีบตวัดเบ็ดเร็วไปหน่อย ปลายังไม่ทันกินเหยื่อ! ลองหย่อนเบ็ดใหม่อีกครั้ง";
+      announce(earlyMsg, "assertive");
+      renderModal();
+      return { ok: false, message: earlyMsg };
+    }
+
+    var rodDef = ITEMS[state.fishing.rodId] || ITEMS.bamboo_rod;
+    var fishDef = ITEMS[state.fishing.fishId] || ITEMS.fish_tapian;
+    var pull = (rodDef.pullPower || 3) + (state.classId === "fisher" ? 1 : 0);
+    var tensionGain = 12 + (fishDef.diff || 1) * 3;
+    var pan = state.fishing.swimDir === "left" ? -0.7 : (state.fishing.swimDir === "right" ? 0.7 : 0);
+
+    state.fishing.tension += tensionGain;
+    if (state.fishing.tension >= 100) {
+      playWorldSfx("tension_warn", pan);
+      cancelFishing();
+      var snapMsg = "สายเบ็ดตึงเกิน 100% จนขาด! ปลาหลุดไปแล้ว คราวหน้าถ้าแรงตึงสูงกว่า 75% ให้กดผ่อนสาย (ลูกศรลง) ก่อนดึงรอก";
+      announce(snapMsg, "assertive");
+      renderModal();
+      return { ok: false, snapped: true, message: snapMsg };
+    }
+
+    state.fishing.distance = Math.max(0, state.fishing.distance - pull);
+    playWorldSfx("reel", pan);
+
+    if (state.fishing.distance <= 0) {
+      var caughtId = state.fishing.fishId;
+      var caughtName = state.fishing.fishName;
+      var weightKg = state.fishing.weightKg;
+      addItem(caughtId, 1);
+      addXp(20 + (fishDef.diff || 1) * 6);
+      if (state.luckCharges > 0) state.luckCharges -= 1;
+
+      var prevBest = state.encyclopedia.fish[caughtId] || 0;
+      var isNewRecord = weightKg > prevBest;
+      if (isNewRecord) state.encyclopedia.fish[caughtId] = weightKg;
+
+      state.rodDurability = Math.max(0, (state.rodDurability || 1) - 1);
+      var rodNote = "";
+      if (state.rodDurability <= 0) {
+        removeItem(state.fishing.rodId, 1);
+        rodNote = " (เบ็ดชำรุดหลังใช้งานครบอายุแล้ว)";
+      }
+
+      cancelFishing();
+      playWorldSfx("success", 0);
+      saveState();
+      var catchMsg = "เย้! ดึง" + caughtName + " หนัก " + weightKg + " กิโลกรัม ขึ้นฝั่งสำเร็จ!" + (isNewRecord ? " บันทึกสถิติใหม่ในสมุดสะสมแล้ว!" : "") + rodNote;
+      announce(catchMsg, "polite");
+      renderModal();
+      return { ok: true, caught: true, fishId: caughtId, weightKg: weightKg, isNewRecord: isNewRecord, message: catchMsg };
+    }
+
+    var dirs = ["left", "center", "right"];
+    state.fishing.swimDir = dirs[Math.floor(Math.random() * dirs.length)];
+    var dirTh = state.fishing.swimDir === "left" ? "ซ้าย" : (state.fishing.swimDir === "right" ? "ขวา" : "ตรงกลาง");
+    var warn = state.fishing.tension >= 75 ? " ระวังสายใกล้ขาด กดผ่อนสาย (ลูกศรลง)!" : "";
+    var progMsg = "ดึงรอกเข้ามาได้! เหลือระยะ " + state.fishing.distance + " เมตร แรงตึงสาย " + state.fishing.tension + "% ปลาเปลี่ยนทิศไปทาง" + dirTh + warn;
+    announce(progMsg, "polite");
+    renderModal();
+    return { ok: true, caught: false, distance: state.fishing.distance, tension: state.fishing.tension, swimDir: state.fishing.swimDir, message: progMsg };
+  }
+
+  // === 7. COOKING, CRAFTING, TEMPLE, PETS, RUINS & CHEST ===
+  function craftRecipe(recipeId) {
+    var rec = getRecipeDef(recipeId);
+    if (!rec) return { ok: false, message: "ไม่พบสูตรที่ต้องการ" };
+    if (state.energy < rec.energyCost) {
+      var noE = "พลังงานไม่พอ (ต้องการ " + rec.energyCost + " หน่วย)";
+      announce(noE, "assertive");
+      return { ok: false, message: noE };
+    }
+    var missing = [];
+    Object.keys(rec.ingredients).forEach(function (itemId) {
+      var need = rec.ingredients[itemId];
+      var have = getItemCount(itemId);
+      if (have < need) missing.push((ITEMS[itemId] ? ITEMS[itemId].name : itemId) + " (ขาด " + (need - have) + ")");
+    });
+    if (missing.length > 0) {
+      var missMsg = "วัตถุดิบไม่พอสำหรับ" + rec.name + ": ขาด " + missing.join(", ");
+      announce(missMsg, "assertive");
+      return { ok: false, missing: missing, message: missMsg };
+    }
+
+    Object.keys(rec.ingredients).forEach(function (itemId) { removeItem(itemId, rec.ingredients[itemId]); });
+    state.energy -= rec.energyCost;
+    addItem(rec.outputItem, rec.outputQty);
+    addXp(rec.xp);
+    state.encyclopedia.recipes[rec.id] = true;
+    playWorldSfx("success", 0);
+    saveState();
+
+    var outName = ITEMS[rec.outputItem] ? ITEMS[rec.outputItem].name : rec.outputItem;
+    var okMsg = "ทำ" + rec.name + "สำเร็จ! ได้รับ " + outName + " " + rec.outputQty + " ชิ้น และ " + rec.xp + " XP";
+    announce(okMsg, "polite");
+    renderModal();
+    return { ok: true, outputItem: rec.outputItem, outputQty: rec.outputQty, message: okMsg };
+  }
+
+  function restAtTemple() {
+    state.energy = state.maxEnergy;
+    playWorldSfx("temple", 0);
+    saveState();
+    var msg = "พักผ่อนและดื่มน้ำที่ศาลาวัด พลังงานฟื้นเต็ม " + state.energy + "/" + state.maxEnergy + " แล้ว!";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, energy: state.energy, message: msg };
+  }
+
+  function makeMeritAtTemple() {
+    if (state.gold < 20) {
+      var noG = "เหรียญไม่พอทำบุญ (ต้องการ 20 เหรียญ)";
+      announce(noG, "assertive");
+      return { ok: false, message: noG };
+    }
+    state.gold -= 20;
+    state.luckCharges = (Number(state.luckCharges) || 0) + 5;
+    addXp(15);
+    playWorldSfx("temple", 0);
+    saveState();
+    var msg = "ทำบุญถวายทานเรียบร้อย ได้รับพรเพิ่มโชค 5 ครั้ง (รวม " + state.luckCharges + " ครั้ง) และ 15 XP";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, luckCharges: state.luckCharges, message: msg };
+  }
+
+  function drawFortuneStick() {
+    if (state.gold < 10) {
+      var noG = "เหรียญไม่พอเสี่ยงเซียมซี (ต้องการ 10 เหรียญ)";
+      announce(noG, "assertive");
+      return { ok: false, message: noG };
+    }
+    state.gold -= 10;
+    var f = FORTUNES[Math.floor(Math.random() * FORTUNES.length)];
+    state.encyclopedia.fortunes[f.id] = true;
+    var bonusDesc = "";
+    if (f.bonusGold > 0) { state.gold += f.bonusGold; bonusDesc += " รับ " + f.bonusGold + " เหรียญ"; }
+    if (f.effect === "luck" || f.effect === "jackpot") { state.luckCharges = (Number(state.luckCharges) || 0) + f.value; bonusDesc += " พรโชคดี +" + f.value; }
+    else if (f.effect === "xp") { addXp(f.value); bonusDesc += " รับ " + f.value + " XP"; }
+    else if (f.effect === "energy") { state.energy = state.maxEnergy; bonusDesc += " พลังงานฟื้นเต็ม"; }
+    else if (f.effect === "bait") { addItem("shrimp_bait", f.value); bonusDesc += " รับเหยื่อกุ้งฝอย " + f.value + " ชิ้น"; }
+    else if (f.effect === "mats") { addItem("iron_ore", 1); addItem("bamboo_stalk", 1); bonusDesc += " รับแร่เหล็กและไม้ไผ่"; }
+    playWorldSfx("fortune", 0);
+    saveState();
+    var msg = "เสี่ยงเซียมซีได้ " + f.title + " | " + f.text + " |" + bonusDesc;
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, fortune: f, message: msg };
+  }
+
+  function adoptPet(petId) {
+    var petDef = getPetDef(petId);
+    if (!petDef) return { ok: false, message: "ไม่พบสัตว์เลี้ยงชนิดนี้" };
+    if (state.pet && state.pet.id === petId) {
+      var same = "คุณเลี้ยง" + petDef.name + "อยู่แล้ว";
+      announce(same, "polite");
+      return { ok: true, message: same };
+    }
+    if (state.gold < petDef.price) {
+      var noG = "เหรียญไม่พอรับเลี้ยง" + petDef.name + " (ราคา " + petDef.price + " เหรียญ)";
+      announce(noG, "assertive");
+      return { ok: false, message: noG };
+    }
+    state.gold -= petDef.price;
+    state.pet = { id: petDef.id, affection: 20, fedToday: 0 };
+    playWorldSfx("pet", 0);
+    saveState();
+    var msg = "รับเลี้ยง" + petDef.name + "มาอยู่ประจำเรือนแล้ว! ให้อาหารเพิ่มความสนิทและชวนออกหาของได้";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, pet: state.pet, message: msg };
+  }
+
+  function feedPet() {
+    if (!state.pet || !state.pet.id) {
+      var noP = "คุณยังไม่มีสัตว์เลี้ยงคู่ใจ เดินไปรับเลี้ยงได้ที่โรงคอกพาหนะและเรือนสัตว์เลี้ยง";
+      announce(noP, "assertive");
+      return { ok: false, message: noP };
+    }
+    var petDef = getPetDef(state.pet.id);
+    var foodId = getItemCount(petDef.food) > 0 ? petDef.food : (getItemCount("fish_tapian") > 0 ? "fish_tapian" : (getItemCount("rice_sack") > 0 ? "rice_sack" : null));
+    if (!foodId) {
+      var noFood = "ไม่มีอาหารสำหรับ" + petDef.name + " (ต้องการ " + ITEMS[petDef.food].name + " หรือปลาตะเพียนสด)";
+      announce(noFood, "assertive");
+      return { ok: false, message: noFood };
+    }
+    removeItem(foodId, 1);
+    state.pet.affection = Math.min(100, (Number(state.pet.affection) || 0) + 20);
+    state.pet.fedToday = (Number(state.pet.fedToday) || 0) + 1;
+    addXp(10);
+    playWorldSfx("pet", 0);
+    saveState();
+    var msg = "ให้ " + ITEMS[foodId].name + " แก่" + petDef.name + " แล้ว! ความสนิทเพิ่มเป็น " + state.pet.affection + "/100";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, affection: state.pet.affection, message: msg };
+  }
+
+  function petForage() {
+    if (!state.pet || !state.pet.id) {
+      var noP = "คุณยังไม่มีสัตว์เลี้ยงคู่ใจ";
+      announce(noP, "assertive");
+      return { ok: false, message: noP };
+    }
+    if (state.energy < 4) {
+      var noE = "พลังงานไม่พอพาสัตว์เลี้ยงออกหาของ (ต้องการ 4 หน่วย)";
+      announce(noE, "assertive");
+      return { ok: false, message: noE };
+    }
+    var petDef = getPetDef(state.pet.id);
+    state.energy -= 4;
+    var foundId = petDef.foragePool[Math.floor(Math.random() * petDef.foragePool.length)];
+    addItem(foundId, 1);
+    var bonusGold = 5 + Math.floor((state.pet.affection || 0) / 10);
+    state.gold += bonusGold;
+    playWorldSfx("pickup", 0);
+    saveState();
+    var msg = petDef.name + "วิ่งออกไปสำรวจแล้วคาบ " + ITEMS[foundId].name + " พร้อมเหรียญตกหล่น " + bonusGold + " เหรียญกลับมาให้!";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, itemId: foundId, bonusGold: bonusGold, message: msg };
+  }
+
+  function exploreRuins() {
+    var curLm = getDistrictAt(state.posX, state.posY, 3);
+    if (state.indoorRoom !== "ruins" && (!curLm || curLm.id !== "ruins")) {
+      var rLm = getDistrict("ruins");
+      var dir = describeDirection(state.posX, state.posY, rLm.x, rLm.y);
+      var notRuins = "ต้องเดินไปเข้าโบราณสถานและซากเรือล่ม (พิกัด " + rLm.x + ", " + rLm.y + ") ก่อน ตอนนี้อยู่ทาง" + dir.dirText;
+      announce(notRuins, "assertive");
+      return { ok: false, message: notRuins };
+    }
+    if (state.energy < 12) {
+      var noE = "พลังงานไม่พอสำรวจซากโบราณ (ต้องการ 12 หน่วย)";
+      announce(noE, "assertive");
+      return { ok: false, message: noE };
+    }
+    state.energy -= 12;
+    consumeHunger(5);
+    var luckBoost = state.luckCharges > 0 ? 15 : 0;
+    if (state.luckCharges > 0) state.luckCharges -= 1;
+    var roll = Math.random() * 100 + luckBoost;
+
+    var rewardId;
+    if (roll >= 75) {
+      rewardId = RELIC_IDS[Math.floor(Math.random() * RELIC_IDS.length)];
+      state.encyclopedia.relics[rewardId] = true;
+    } else if (roll >= 45) {
+      rewardId = "mystery_chest";
+    } else {
+      rewardId = "ancient_shard";
+    }
+    addItem(rewardId, 1);
+    addXp(28);
+    playWorldSfx("chest", 0);
+    saveState();
+    var msg = "สำรวจซากโบราณและซากเรือล่มสำเร็จ! ค้นพบ " + ITEMS[rewardId].name + " และรับ 28 XP";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, itemId: rewardId, message: msg };
+  }
+
+  function openMysteryChest() {
+    if (getItemCount("mystery_chest") < 1) {
+      var noC = "คุณไม่มีหีบปริศนาโบราณในกระเป๋า หาได้จากซากโบราณสถานหรือซื้อที่เรือนตลาด";
+      announce(noC, "assertive");
+      return { ok: false, message: noC };
+    }
+    removeItem("mystery_chest", 1);
+    var roll = Math.random() * 100 + (state.luckCharges > 0 ? 12 : 0);
+    var lootDesc = "";
+    var rewardId = null;
+    if (roll >= 78) {
+      rewardId = RELIC_IDS[Math.floor(Math.random() * RELIC_IDS.length)];
+      addItem(rewardId, 1);
+      state.encyclopedia.relics[rewardId] = true;
+      lootDesc = "วัตถุโบราณหายาก " + ITEMS[rewardId].name;
+    } else if (roll >= 52) {
+      rewardId = "rattan_rod";
+      addItem(rewardId, 1);
+      addItem("shrimp_bait", 2);
+      lootDesc = ITEMS[rewardId].name + " พร้อมเหยื่อกุ้งฝอยสด 2 ชิ้น";
+    } else if (roll >= 25) {
+      var goldWin = 85 + Math.floor(Math.random() * 45);
+      state.gold += goldWin;
+      lootDesc = "ถุงเงินโบราณ " + goldWin + " เหรียญ";
+    } else {
+      addItem("herbal_elixir", 2);
+      addItem("shrimp_bait", 2);
+      lootDesc = "ยาต้มสมุนไพรหลวง 2 ขวด และเหยื่อกุ้งฝอยสด 2 ชิ้น";
+    }
+    addXp(25);
+    playWorldSfx("chest", 0);
+    saveState();
+    var msg = "เปิดหีบปริศนาโบราณแล้ว! ข้างในมี " + lootDesc + " และรับ 25 XP";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, rewardId: rewardId, message: msg };
+  }
+
+  // === 8. VEHICLES, CITY TRAVEL, DISASTERS & SUPPLY DEFENSE ===
+  function buyOrEquipVehicle(vehicleId) {
+    var v = getVehicleDef(vehicleId);
+    if (!v) return { ok: false, message: "ไม่พบยานพาหนะ" };
+    if (v.eras.indexOf(state.eraId) === -1) {
+      var eraMsg = v.name + " ยังไม่มีใช้ใน" + getEra().name + " กรุณาเลือกพาหนะที่ตรงกับยุคสมัย";
+      announce(eraMsg, "assertive");
+      return { ok: false, message: eraMsg };
+    }
+    if (state.ownedVehicles.indexOf(v.id) === -1) {
+      if (state.gold < v.price) {
+        var poor = "เหรียญไม่พอซื้อ" + v.name + " (ราคา " + v.price + " เหรียญ คุณมี " + state.gold + " เหรียญ)";
+        announce(poor, "assertive");
+        return { ok: false, message: poor };
+      }
+      state.gold -= v.price;
+      state.ownedVehicles.push(v.id);
+    }
+    state.vehicleId = v.id;
+    playWorldSfx(v.sfx, 0);
+    saveState();
+    var msg = "เปลี่ยนยานพาหนะเป็น " + v.name + " (" + v.speedLabel + ") เรียบร้อย";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, vehicle: v, message: msg };
+  }
+
+  function startSupplyDefense(targetCityId) {
+    var dirs = ["left", "center", "right"];
+    var d = dirs[Math.floor(Math.random() * dirs.length)];
+    var pan = d === "left" ? -0.9 : (d === "right" ? 0.9 : 0);
+    state.defense = {
+      active: true,
+      targetCityId: targetCityId,
+      wave: 1,
+      totalWaves: 3,
+      hitsBlocked: 0,
+      incomingDir: d,
+      threatName: "โจรป่าและสัตว์ร้ายกลางทาง"
+    };
+    playWorldSfx("danger", pan);
+    var dirTh = d === "left" ? "ซ้าย" : (d === "right" ? "ขวา" : "ตรงกลาง");
+    var msg = "เหตุการณ์ไม่คาดฝันระหว่างเดินทาง! " + state.defense.threatName + "บุกเข้ามาทาง" + dirTh + " (รอบที่ 1 จาก 3) กดปุ่มป้องกันทาง" + dirTh + " หรือกดลูกศรให้ตรงทิศ!";
+    announce(msg, "assertive");
+    renderModal();
+    return { ok: true, defenseStarted: true, incomingDir: d, message: msg };
+  }
+
+  function defendSupply(chosenDir) {
+    if (!state.defense.active) return { ok: false, message: "ไม่ได้อยู่ในเหตุการณ์ป้องกันขบวนเสบียง" };
+    var correct = (chosenDir === state.defense.incomingDir) || (state.classId === "soldier" && Math.random() < 0.25);
+    if (correct) { state.defense.hitsBlocked += 1; playWorldSfx("pickup", 0); }
+    else { playWorldSfx("bump", 0); }
+
+    if (state.defense.wave < state.defense.totalWaves) {
+      state.defense.wave += 1;
+      var dirs = ["left", "center", "right"];
+      var nextD = dirs[Math.floor(Math.random() * dirs.length)];
+      state.defense.incomingDir = nextD;
+      var pan = nextD === "left" ? -0.9 : (nextD === "right" ? 0.9 : 0);
+      playWorldSfx("danger", pan);
+      var dirTh = nextD === "left" ? "ซ้าย" : (nextD === "right" ? "ขวา" : "ตรงกลาง");
+      var midMsg = (correct ? "ป้องกันสำเร็จ!" : "หลบไม่ทัน!") + " รอบที่ " + state.defense.wave + " จาก 3 ศัตรูพุ่งมาจากทาง" + dirTh + "!";
+      announce(midMsg, "assertive");
+      renderModal();
+      return { ok: true, finished: false, correct: correct, incomingDir: nextD, message: midMsg };
+    }
+
+    var won = state.defense.hitsBlocked >= 2;
+    var destId = state.defense.targetCityId;
+    state.defense.active = false;
+    state.defense.targetCityId = null;
+
+    var outcomeText = "";
+    if (won) {
+      state.gold += 45;
+      addXp(35);
+      addItem("patrol_token", 1);
+      playWorldSfx("success", 0);
+      outcomeText = "ป้องกันขบวนเสบียงสำเร็จ (" + state.defense.hitsBlocked + "/3)! รับ 45 เหรียญ 35 XP และตราเบิกทางลาดตระเวน";
+    } else {
+      var loss = Math.min(state.gold, 15);
+      state.gold -= loss;
+      outcomeText = "ขบวนเสบียงเสียหายเล็กน้อย เสียเหรียญ " + loss + " เหรียญ แต่เดินทางต่อไปถึงเมืองปลายทางได้";
+    }
+
+    var destCity = getCity(destId);
+    state.cityId = destCity.id;
+    state.districtId = "square";
+    state.indoorRoom = null;
+    state.trackedTarget = null;
+    var sq = getDistrict("square");
+    state.posX = sq.x;
+    state.posY = sq.y;
+    state.encyclopedia.cities[destCity.id] = true;
+    spawnCityGroundItems();
+    saveState();
+
+    var finalMsg = outcomeText + " | เดินทางมาถึง" + destCity.name + " (ขนาด " + destCity.mapSize + "x" + destCity.mapSize + " ก้าว พิกัด " + state.posX + ", " + state.posY + ") แล้ว";
+    announce(finalMsg, "polite");
+    renderModal();
+    return { ok: true, finished: true, won: won, city: destCity, message: finalMsg };
+  }
+
+  function travelToCity(cityId, forceEncounter) {
+    var era = getEra();
+    var target = null;
+    for (var i = 0; i < era.cities.length; i++) {
+      if (era.cities[i].id === cityId) target = era.cities[i];
+    }
+    if (!target) return { ok: false, message: "ไม่พบเมืองนี้ในยุคปัจจุบัน" };
+    if (target.id === state.cityId) {
+      var same = "คุณอยู่ที่" + target.name + "อยู่แล้ว";
+      announce(same, "polite");
+      return { ok: true, message: same };
+    }
+    var v = getVehicleDef();
+    if (v.eras.indexOf(state.eraId) === -1) { state.vehicleId = "foot"; v = getVehicleDef("foot"); }
+    if (state.energy < v.energyCost) {
+      var tired = "พลังงานไม่พอเดินทางด้วย" + v.name + " (ต้องการ " + v.energyCost + " หน่วย) พักที่ศาลาวัดหรือกินอาหารก่อน";
+      announce(tired, "assertive");
+      return { ok: false, message: tired };
+    }
+
+    state.energy -= v.energyCost;
+    consumeHunger(6);
+    playWorldSfx(v.sfx, 0);
+
+    var roll = Math.random();
+    if (forceEncounter === "defense" || (forceEncounter !== "none" && roll < 0.28)) {
+      saveState();
+      return startSupplyDefense(target.id);
+    }
+
+    var weatherNote = "";
+    if (forceEncounter === "storm" || (forceEncounter !== "none" && roll < 0.50)) {
+      var protectedVehicle = (v.id === "elephant" || v.id === "rowboat" || v.id === "junk_ship" || v.id === "steam_train" || v.id === "electric_train");
+      if (protectedVehicle) weatherNote = " ระหว่างทางเจอพายุฝนและน้ำหลาก แต่" + v.name + "พาฝ่าไปได้อย่างปลอดภัย!";
+      else {
+        var extra = Math.min(state.energy, 4);
+        state.energy -= extra;
+        weatherNote = " ระหว่างทางเจอพายุฝนและทางลื่น เสียแรงเพิ่ม " + extra + " หน่วย";
+      }
+    }
+
+    state.cityId = target.id;
+    state.districtId = "square";
+    state.indoorRoom = null;
+    state.trackedTarget = null;
+    var sq = getDistrict("square");
+    state.posX = sq.x;
+    state.posY = sq.y;
+    state.encyclopedia.cities[target.id] = true;
+    spawnCityGroundItems();
+    addXp(12);
+    saveState();
+
+    var msg = "เดินทางด้วย" + v.name + "มาถึง" + target.name + " (ขนาด " + target.mapSize + "x" + target.mapSize + " ก้าว พิกัด " + state.posX + ", " + state.posY + ")!" + weatherNote + " " + target.desc;
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, city: target, vehicle: v, message: msg };
+  }
+
+  // === 9. ERA, CLASS, SHOP, PROFESSION, NPC & QUESTS ===
   function selectEra(eraId) {
     var era = getEra(eraId);
     state.eraId = era.id;
     state.cityId = era.cities[0].id;
     state.districtId = "square";
-    state.groundItems = [];
-    // Ensure equipped vehicle is valid for the chosen era (no out-of-era vehicles!)
-    var validVehs = getEraVehicles(era.id);
-    var curValid = validVehs.some(function (v) { return v.id === state.vehicleId; });
-    if (!curValid) state.vehicleId = "foot";
+    state.indoorRoom = null;
+    state.trackedTarget = null;
+    var sq = getDistrict("square");
+    state.posX = sq.x;
+    state.posY = sq.y;
+    state.encyclopedia.cities[state.cityId] = true;
+    var curVeh = getVehicleDef(state.vehicleId);
+    if (curVeh.eras.indexOf(state.eraId) === -1) state.vehicleId = "foot";
+    cancelFishing();
+    state.defense.active = false;
+    spawnCityGroundItems();
     saveState();
-    playSfx("foot");
-    speak("เปลี่ยนยุคเป็น " + era.name + " ตอนนี้คุณอยู่ที่ " + era.cities[0].name + " บริเวณลานกลางเมืองครับ", "assertive");
-    renderUI();
-    return { ok: true, eraId: state.eraId, cityId: state.cityId };
+    playWorldSfx("success", 0);
+    var c = getCity();
+    var msg = "เข้าสู่" + era.name + " เริ่มต้นที่" + c.name + " (ขนาด " + c.mapSize + "x" + c.mapSize + " ก้าว พิกัด " + state.posX + ", " + state.posY + ") มีเมืองประจำยุคให้เดินทาง " + era.cities.length + " เมือง";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, era: era, city: c, message: msg };
   }
 
   function selectClass(classId) {
-    var cls = getClass(classId);
+    var cls = getClassDef(classId);
     state.classId = cls.id;
     saveState();
-    speak("เลือกชนชั้นและอาชีพเป็น " + cls.name + " แล้วครับ อุปกรณ์ที่จำเป็นคือ " + cls.reqItems.map(function (id) { return ITEMS[id] ? ITEMS[id].name : id; }).join(" และ "), "assertive");
-    renderUI();
-    return { ok: true, classId: cls.id };
+    var reqNames = cls.reqItems.map(function (id) { return ITEMS[id] ? ITEMS[id].name : id; }).join(" และ ");
+    var msg = "เลือกชนชั้นและอาชีพ: " + cls.name + " | อุปกรณ์บังคับที่ต้องมีในกระเป๋า: " + reqNames;
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, classDef: cls, message: msg };
   }
 
-  function walkToDistrict(targetId) {
-    clearFishingTimers();
-    var cur = getDistrict(state.districtId);
-    var dest = getDistrict(targetId);
-    if (cur.id === dest.id) {
-      speak("คุณอยู่ที่ " + dest.name + " อยู่แล้วครับ", "polite");
-      return { ok: false, reason: "same" };
+  function buyItem(itemId, qty) {
+    var def = ITEMS[itemId];
+    var n = Math.max(1, Number(qty) || 1);
+    if (!def) return { ok: false, message: "ไม่พบสินค้านี้" };
+    var totalCost = def.price * n;
+    if (state.gold < totalCost) {
+      var noMoney = "เหรียญไม่พอซื้อ " + def.name + " (ต้องการ " + totalCost + " เหรียญ คุณมี " + state.gold + " เหรียญ)";
+      announce(noMoney, "assertive");
+      return { ok: false, message: noMoney };
     }
-    if (state.energy < 2) {
-      playSfx("error");
-      speak("พลังงานหมดแล้วครับ กดพักผ่อนที่วัดหรือใช้ยาสมุนไพรเพื่อฟื้นแรงก่อนเดินต่อนะ", "assertive");
-      return { ok: false, reason: "no_energy" };
-    }
-    state.energy = Math.max(0, state.energy - 2);
-    state.districtId = dest.id;
-    state.groundItems = [];
+    state.gold -= totalCost;
+    addItem(itemId, n);
+    playWorldSfx("pickup", 0);
     saveState();
-    playSfx("foot");
-    speak("เดินมาถึง " + dest.name + " แล้วครับ " + dest.desc, "assertive");
-    renderUI();
-    return { ok: true, districtId: dest.id };
+    var msg = "ซื้อ " + def.name + " จำนวน " + n + " ชิ้น เรียบร้อย (จ่าย " + totalCost + " เหรียญ คงเหลือ " + state.gold + " เหรียญ)";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, gold: state.gold, message: msg };
   }
 
-  function buyOrEquipVehicle(vehicleId) {
-    var valid = getEraVehicles(state.eraId);
-    var veh = valid.find(function (v) { return v.id === vehicleId; });
-    if (!veh) {
-      playSfx("error");
-      speak("ยานพาหนะนี้ยังไม่มีในยุค " + getEra().name + " ครับ ต้องเลือกพาหนะที่ตรงยุคสมัยเท่านั้น", "assertive");
-      return { ok: false, reason: "wrong_era" };
+  function sellItem(itemId, qty) {
+    var def = ITEMS[itemId];
+    var n = Math.max(1, Number(qty) || 1);
+    if (!def || getItemCount(itemId) < n) {
+      var none = "ไม่มี " + (def ? def.name : itemId) + " เพียงพอในกระเป๋า";
+      announce(none, "assertive");
+      return { ok: false, message: none };
     }
-    if (state.ownedVehicles.indexOf(veh.id) === -1) {
-      if (state.gold < veh.price) {
-        playSfx("error");
-        speak("ทองไม่พอซื้อ " + veh.name + " ครับ ต้องการ " + veh.price + " ทอง แต่คุณมี " + state.gold + " ทอง", "assertive");
-        return { ok: false, reason: "no_gold" };
-      }
-      state.gold -= veh.price;
-      state.ownedVehicles.push(veh.id);
-      state.vehicleId = veh.id;
-      saveState();
-      playSfx(veh.sfx);
-      speak("ซื้อและเปลี่ยนมาใช้ " + veh.name + " เรียบร้อยแล้วครับ เหลือทอง " + state.gold + " ทอง", "assertive");
-      renderUI();
-      return { ok: true, action: "bought", vehicleId: veh.id };
-    }
-    state.vehicleId = veh.id;
+    var multiplier = state.classId === "merchant" ? 1.2 : 1.0;
+    var earn = Math.round(def.sell * n * multiplier);
+    removeItem(itemId, n);
+    state.gold += earn;
+    playWorldSfx("pickup", 0);
     saveState();
-    playSfx(veh.sfx);
-    speak("เปลี่ยนพาหนะเป็น " + veh.name + " แล้วครับ (" + veh.speedLabel + ")", "assertive");
-    renderUI();
-    return { ok: true, action: "equipped", vehicleId: veh.id };
-  }
-
-  function travelToCity(cityId) {
-    clearFishingTimers();
-    var era = getEra(state.eraId);
-    var dest = era.cities.find(function (c) { return c.id === cityId; });
-    if (!dest) {
-      playSfx("error");
-      speak("เมืองนี้ไม่ได้อยู่ในยุค " + era.name + " ครับ", "assertive");
-      return { ok: false, reason: "wrong_era_city" };
-    }
-    if (dest.id === state.cityId) {
-      speak("คุณอยู่ใน " + dest.name + " อยู่แล้วครับ", "polite");
-      return { ok: false, reason: "same_city" };
-    }
-    var veh = getVehicle(state.vehicleId);
-    if (veh.eras.indexOf(state.eraId) === -1) {
-      state.vehicleId = "foot";
-      veh = getVehicle("foot");
-    }
-    if (state.energy < veh.energyCost) {
-      playSfx("error");
-      speak("พลังงานไม่พอเดินทางด้วย " + veh.name + " (ต้องใช้ " + veh.energyCost + " หน่วย) กรุณาพักที่วัดหรือกินอาหาร/ยาสมุนไพรก่อนครับ", "assertive");
-      return { ok: false, reason: "no_energy" };
-    }
-    state.energy -= veh.energyCost;
-    state.cityId = dest.id;
-    state.districtId = "square";
-    state.groundItems = [];
-    state.stats.citiesVisited += 1;
-    saveState();
-    playSfx(veh.sfx);
-    speak("เดินทางด้วย " + veh.name + " มาถึง " + dest.name + " เรียบร้อยแล้วครับ " + dest.desc + " (เสียแรง " + veh.energyCost + " หน่วย)", "assertive");
-    renderUI();
-    return { ok: true, cityId: dest.id, vehicle: veh.id };
-  }
-
-  function buyItem(itemId) {
-    var it = ITEMS[itemId];
-    if (!it) return { ok: false, reason: "unknown_item" };
-    if (state.gold < it.price) {
-      playSfx("error");
-      speak("ทองไม่พอซื้อ " + it.name + " ครับ ต้องการ " + it.price + " ทอง", "assertive");
-      return { ok: false, reason: "no_gold" };
-    }
-    state.gold -= it.price;
-    addItem(itemId, 1);
-    if (it.cat === "fishing") {
-      state.rodDurability = Math.max(state.rodDurability, it.durability || 12);
-    }
-    saveState();
-    playSfx("pickup");
-    speak("ซื้อ " + it.name + " ใส่กระเป๋าแล้วครับ เหลือทอง " + state.gold + " ทอง", "assertive");
-    renderUI();
-    return { ok: true, itemId: itemId };
-  }
-
-  function sellItem(itemId) {
-    var it = ITEMS[itemId];
-    if (!it || getItemQty(itemId) < 1) {
-      playSfx("error");
-      speak("คุณไม่มีไอเทมนี้ในกระเป๋าครับ", "assertive");
-      return { ok: false, reason: "no_item" };
-    }
-    var bonus = (state.classId === "merchant") ? Math.round(it.sell * 0.2) : 0;
-    var earn = (it.sell || 5) + bonus;
-    addItem(itemId, -1);
-    addGold(earn);
-    playSfx("pickup");
-    speak("ขาย " + it.name + " ได้รับ " + earn + " ทอง" + (bonus ? " (รวมโบนัสพ่อค้า +" + bonus + ")" : "") + " ตอนนี้มี " + state.gold + " ทองครับ", "assertive");
-    renderUI();
-    return { ok: true, earn: earn };
+    var msg = "ขาย " + def.name + " จำนวน " + n + " ชิ้น ได้รับ " + earn + " เหรียญ (รวมมี " + state.gold + " เหรียญ)";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, earned: earn, gold: state.gold, message: msg };
   }
 
   function useConsumable(itemId) {
-    var it = ITEMS[itemId];
-    if (!it || !it.energyRestore || getItemQty(itemId) < 1) return { ok: false };
-    addItem(itemId, -1);
-    state.energy = Math.min(state.maxEnergy, state.energy + it.energyRestore);
+    var def = ITEMS[itemId];
+    if (!def || (!def.energyRestore && !def.hungerRestore)) return { ok: false, message: "ไอเทมนี้ไม่สามารถกินหรือใช้ฟื้นพลังได้" };
+    if (!removeItem(itemId, 1)) {
+      var none = "ไม่มี " + def.name + " ในกระเป๋า";
+      announce(none, "assertive");
+      return { ok: false, message: none };
+    }
+    if (def.energyRestore) state.energy = Math.min(state.maxEnergy, state.energy + def.energyRestore);
+    if (def.hungerRestore) state.hunger = Math.min(state.maxHunger, state.hunger + def.hungerRestore);
+    playWorldSfx("temple", 0);
     saveState();
-    playSfx("pickup");
-    speak("ใช้ " + it.name + " ฟื้นฟูพลังงานเป็น " + state.energy + "/" + state.maxEnergy + " แล้วครับ", "assertive");
-    renderUI();
-    return { ok: true, energy: state.energy };
+    var msg = "ใช้ " + def.name + " แล้ว! พลังงาน " + state.energy + "/" + state.maxEnergy + " ความอิ่ม " + state.hunger + "%";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, energy: state.energy, hunger: state.hunger, message: msg };
   }
 
-  function restAtTemple() {
-    state.energy = state.maxEnergy;
-    saveState();
-    playSfx("talk");
-    speak("พักผ่อนที่วัดและศาลาจนหายเหนื่อยแล้ว พลังงานเต็ม " + state.energy + "/" + state.maxEnergy + " พร้อมลุยต่อครับ", "assertive");
-    renderUI();
-    return { ok: true, energy: state.energy };
-  }
-
-  // Real Profession Work (MUST own required items!)
   function doProfessionWork() {
-    var cls = getClass(state.classId);
-    var missing = cls.reqItems.filter(function (id) {
-      if (id === "bamboo_rod") {
-        return !(getItemQty("bamboo_rod") > 0 || getItemQty("rattan_rod") > 0 || getItemQty("steel_rod") > 0);
-      }
-      if (id === "earthworm_bait") {
-        return !(getItemQty("earthworm_bait") > 0 || getItemQty("rice_bait") > 0 || getItemQty("shrimp_bait") > 0);
-      }
-      return getItemQty(id) < 1;
-    });
-    if (missing.length) {
-      playSfx("error");
-      var names = missing.map(function (id) { return ITEMS[id] ? ITEMS[id].name : id; }).join(" และ ");
-      speak("ยังทำงานอาชีพ " + cls.name + " ไม่ได้ครับ เพราะในกระเป๋ายังขาดอุปกรณ์: " + names + " กรุณาเดินไปซื้อที่ตลาดหรือหาเก็บจากป่าชานเมืองก่อนครับ", "assertive");
-      return { ok: false, reason: "missing_items", missing: missing };
+    var cls = getClassDef();
+    var missing = [];
+    for (var i = 0; i < cls.reqItems.length; i++) {
+      var reqId = cls.reqItems[i];
+      if (getItemCount(reqId) < 1) missing.push(ITEMS[reqId] ? ITEMS[reqId].name : reqId);
+    }
+    if (missing.length > 0) {
+      var missMsg = "ยังทำงานอาชีพ" + cls.name + "ไม่ได้! ขาดอุปกรณ์บังคับ: " + missing.join(" และ ") + " กรุณาไปซื้อที่เรือนตลาดหรือสร้างเอง";
+      announce(missMsg, "assertive");
+      return { ok: false, missing: missing, message: missMsg };
     }
     if (state.energy < 15) {
-      playSfx("error");
-      speak("พลังงานไม่พอทำงาน (ต้องใช้ 15 หน่วย) กรุณาพักผ่อนก่อนครับ", "assertive");
-      return { ok: false, reason: "no_energy" };
+      var lowEnergy = "พลังงานไม่พอทำงาน (ต้องการ 15 หน่วย) พักที่ศาลาวัดหรือกินอาหารก่อน";
+      announce(lowEnergy, "assertive");
+      return { ok: false, message: lowEnergy };
     }
     state.energy -= 15;
-    // Consume consumable materials if required
-    cls.reqItems.forEach(function (id) {
-      if (ITEMS[id] && ITEMS[id].consumable && getItemQty(id) > 0) {
-        addItem(id, -1);
-      }
-    });
-    addGold(cls.rewardGold);
+    consumeHunger(8);
+    for (var j = 0; j < cls.reqItems.length; j++) {
+      var rId = cls.reqItems[j];
+      if (ITEMS[rId] && (ITEMS[rId].consumable || ITEMS[rId].cat === "material")) removeItem(rId, 1);
+    }
+    state.gold += cls.rewardGold;
     addXp(cls.rewardXp);
     if (cls.produceItem) addItem(cls.produceItem, 1);
-    state.stats.workDone += 1;
+    playWorldSfx("success", 0);
     saveState();
-    playSfx("quest_done");
-    var prodName = (cls.produceItem && ITEMS[cls.produceItem]) ? ITEMS[cls.produceItem].name : "";
-    speak("ลงมือ " + cls.workName + " สำเร็จ! ได้รับ " + cls.rewardGold + " ทอง, XP +" + cls.rewardXp + (prodName ? (" และได้ " + prodName + " 1 ชิ้นเข้ากระเป๋า") : "") + " ครับ", "assertive");
-    renderUI();
-    return { ok: true, gold: cls.rewardGold, produced: cls.produceItem };
+    var prodName = cls.produceItem && ITEMS[cls.produceItem] ? ITEMS[cls.produceItem].name : "";
+    var msg = "ลงมือ" + cls.workName + "สำเร็จ! รับ " + cls.rewardGold + " เหรียญ, " + cls.rewardXp + " XP" + (prodName ? " และผลผลิต " + prodName + " 1 ชิ้น" : "");
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, gold: state.gold, xp: state.xp, produceItem: cls.produceItem, message: msg };
   }
 
-  // Real Fishing (MUST have rod + bait, cast -> wait -> bite audio cue -> reel in!)
-  function getBestRod() {
-    if (getItemQty("steel_rod") > 0) return ITEMS.steel_rod;
-    if (getItemQty("rattan_rod") > 0) return ITEMS.rattan_rod;
-    if (getItemQty("bamboo_rod") > 0) return ITEMS.bamboo_rod;
-    return null;
-  }
-
-  function getSelectedBait() {
-    if (getItemQty("shrimp_bait") > 0) return ITEMS.shrimp_bait;
-    if (getItemQty("rice_bait") > 0) return ITEMS.rice_bait;
-    if (getItemQty("earthworm_bait") > 0) return ITEMS.earthworm_bait;
-    return null;
-  }
-
-  function clearFishingTimers() {
-    if (fishing.timer) { clearTimeout(fishing.timer); fishing.timer = null; }
-    if (fishing.biteTimer) { clearTimeout(fishing.biteTimer); fishing.biteTimer = null; }
-    fishing.phase = "idle";
-  }
-
-  function castFishingLine(instantForTest) {
-    if (state.districtId !== "river") {
-      playSfx("error");
-      speak("ต้องเดินไปที่ ท่าน้ำและริมแม่น้ำ ก่อนจึงจะตกปลาได้ครับ", "assertive");
-      return { ok: false, reason: "not_at_river" };
-    }
-    var rod = getBestRod();
-    var bait = getSelectedBait();
-    if (!rod) {
-      playSfx("error");
-      speak("คุณยังไม่มีเบ็ดตกปลาในกระเป๋าครับ กรุณาเดินไปซื้อเบ็ดตกปลาที่ตลาดก่อนนะ", "assertive");
-      return { ok: false, reason: "no_rod" };
-    }
-    if (!bait) {
-      playSfx("error");
-      speak("เหยื่อตกปลาหมดกระเป๋าแล้วครับ กรุณาเดินไปซื้อเหยื่อที่ตลาดก่อนหย่อนเบ็ดนะ", "assertive");
-      return { ok: false, reason: "no_bait" };
-    }
-    if (state.energy < 6) {
-      playSfx("error");
-      speak("พลังงานไม่พอตกปลาครับ กรุณาพักที่วัดหรือกินอาหารก่อน", "assertive");
-      return { ok: false, reason: "no_energy" };
-    }
-    if (fishing.phase !== "idle") {
-      speak("กำลังรอปลากินเบ็ดอยู่ครับ ฟังเสียงสัญญาณแล้วกดปุ่มตวัดเบ็ดได้เลย", "polite");
-      return { ok: false, reason: "already_casting" };
-    }
-
-    state.energy -= 6;
-    addItem(bait.id, -1);
-    fishing.phase = "waiting";
-    saveState();
-    playSfx("cast");
-    speak("หย่อน " + rod.name + " พร้อม " + bait.name + " ลงแม่น้ำแล้ว รอฟังเสียงทุ่นกระตุกแล้วกดปุ่มตวัดเบ็ดทันทีนะครับ", "assertive");
-    renderUI();
-
-    var roll = Math.random() * 100 + (rod.bonus || 0) + (bait.bonus || 0) + (state.classId === "fisher" ? 15 : 0);
-    if (roll >= 120) fishing.currentFishId = "fish_buek";
-    else if (roll >= 85) fishing.currentFishId = "fish_krai";
-    else if (roll >= 45) fishing.currentFishId = "fish_chon";
-    else fishing.currentFishId = "fish_tapian";
-
-    fishing.biteSide = Math.random() < 0.5 ? "left" : "right";
-    var waitMs = instantForTest ? 10 : (1400 + Math.floor(Math.random() * 1600));
-    var biteWindowMs = instantForTest ? 2000 : (4500 + ((rod.bonus || 0) * 60)); // Generous accessible window for VoiceOver/TalkBack!
-
-    fishing.timer = setTimeout(function () {
-      fishing.phase = "biting";
-      playSfx(fishing.biteSide === "left" ? "bite_left" : "bite_right");
-      speak("ปลากินเบ็ดทางฝั่ง" + (fishing.biteSide === "left" ? "ซ้าย" : "ขวา") + "แล้ว! กดปุ่มตวัดเบ็ดดึงปลาขึ้นเลยครับ!", "assertive");
-      renderUI();
-      fishing.biteTimer = setTimeout(function () {
-        if (fishing.phase === "biting") {
-          fishing.phase = "idle";
-          playSfx("error");
-          speak("ปลาหลุดเบ็ดไปแล้วครับ ไม่เป็นไร ลองหย่อนเบ็ดใหม่อีกครั้งได้", "assertive");
-          renderUI();
-        }
-      }, biteWindowMs);
-    }, waitMs);
-
-    return { ok: true, rod: rod.id, bait: bait.id };
-  }
-
-  function reelFishingLine() {
-    if (fishing.phase === "idle") {
-      speak("ยังไม่ได้หย่อนเบ็ดครับ กดปุ่มหย่อนเบ็ดตกปลาก่อนนะ", "polite");
-      return { ok: false, reason: "idle" };
-    }
-    if (fishing.phase === "waiting") {
-      clearFishingTimers();
-      playSfx("error");
-      speak("ตวัดเบ็ดเร็วเกินไป ปลายังไม่ทันฮุบเหยื่อครับ ลองรอเสียงสัญญาณก่อนนะ", "assertive");
-      renderUI();
-      return { ok: false, reason: "too_early" };
-    }
-    var caughtId = fishing.currentFishId || "fish_tapian";
-    var fish = ITEMS[caughtId] || ITEMS.fish_tapian;
-    clearFishingTimers();
-    addItem(fish.id, 1);
-    addXp(18);
-    state.stats.fishCaught += 1;
-    saveState();
-    playSfx("pickup");
-    speak("ตวัดเบ็ดสำเร็จ! จับได้ " + fish.name + " 1 ตัวใส่กระเป๋าเรียบร้อยแล้วครับ (มูลค่าขาย " + fish.sell + " ทอง)", "assertive");
-    renderUI();
-    return { ok: true, fishId: fish.id };
-  }
-
-  // Real Ground Exploration & Pickup (ต้องเดินหาของและหยิบใส่กระเป๋าจริง!)
-  function searchGroundForItems() {
-    if (state.districtId !== "wilds" && state.districtId !== "river") {
-      playSfx("error");
-      speak("จุดนี้เป็นเขตชุมชนครับ ลองเดินไป ทุ่งนาและป่าชานเมือง หรือ ท่าน้ำ เพื่อสำรวจหาของป่าและหลักฐานโบราณนะ", "assertive");
-      return { ok: false, reason: "wrong_district" };
-    }
-    if (state.energy < 5) {
-      playSfx("error");
-      speak("พลังงานไม่พอสำรวจพื้นที่ครับ กรุณาพักผ่อนก่อน", "assertive");
-      return { ok: false, reason: "no_energy" };
-    }
-    state.energy -= 5;
-    var pool = state.districtId === "wilds"
-      ? ["wild_herb", "iron_ore", "bamboo_stalk", "ancient_shard"]
-      : ["bamboo_stalk", "earthworm_bait", "wild_herb"];
-    var foundId = pool[Math.floor(Math.random() * pool.length)];
-    // If active quest needs a wilds item, guarantee high discovery chance so player feels rewarded!
-    var activeQ = state.activeQuestId ? QUEST_DEFS[state.activeQuestId] : null;
-    if (activeQ && activeQ.targetDistrict === state.districtId && Math.random() < 0.7) {
-      foundId = activeQ.needItem;
-    }
-    var uid = "g_" + Date.now() + "_" + Math.floor(Math.random() * 999);
-    var it = ITEMS[foundId];
-    state.groundItems.push({ uid: uid, itemId: foundId, name: it ? it.name : foundId });
-    saveState();
-    playSfx("foot");
-    speak("เดินสำรวจพบ " + (it ? it.name : foundId) + " ตกอยู่บนพื้นครับ กดปุ่ม หยิบของใส่กระเป๋า เพื่อเก็บได้เลย", "assertive");
-    renderUI();
-    return { ok: true, found: foundId, uid: uid };
-  }
-
-  function pickUpGroundItem(uid) {
-    var idx = state.groundItems.findIndex(function (g) { return g.uid === uid; });
-    if (idx === -1) return { ok: false, reason: "not_found" };
-    var g = state.groundItems.splice(idx, 1)[0];
-    addItem(g.itemId, 1);
-    addXp(10);
-    state.stats.itemsPicked += 1;
-    saveState();
-    playSfx("pickup");
-    speak("หยิบ " + g.name + " ใส่กระเป๋าเรียบร้อยแล้วครับ", "assertive");
-    renderUI();
-    return { ok: true, itemId: g.itemId };
-  }
-
-  // Real NPC Dialogue & Quest Acceptance / Delivery
   function talkToDistrictNpc() {
-    var npc = NPCS[state.districtId];
+    var activeLocId = state.indoorRoom || (getDistrictAt(state.posX, state.posY, 3) ? getDistrictAt(state.posX, state.posY, 3).id : null);
+    var npc = activeLocId ? NPCS[activeLocId] : null;
     if (!npc) {
-      speak("บริเวณนี้ไม่มี NPC ประจำจุด ลองเดินไปที่ ลานกลางเมือง ตลาด ย่านช่าง หรือ วัด เพื่อพูดคุยรับภารกิจครับ", "polite");
-      return { ok: false, reason: "no_npc" };
+      var noNpc = "ตรงนี้ไม่มีชาวเมืองให้คุย เดินไปที่ลานกลางเมือง หรือเข้าประตูเรือนตลาด โรงช่าง หรือศาลาวัด";
+      announce(noNpc, "polite");
+      return { ok: false, message: noNpc };
     }
-    playSfx("talk");
-    var q = QUEST_DEFS[npc.questId];
-    var msg = npc.name + " พูดว่า: " + npc.greeting;
-    if (q) {
-      if (state.activeQuestId === q.id) {
-        var have = getItemQty(q.needItem);
-        var needName = ITEMS[q.needItem] ? ITEMS[q.needItem].name : q.needItem;
-        if (have >= q.needQty) {
-          msg += " | คุณมี " + needName + " ครบแล้ว กดปุ่ม ส่งมอบภารกิจ ให้ " + npc.name + " ได้เลยครับ!";
-        } else {
-          msg += " | ภารกิจที่รับไว้: " + q.stepText;
-        }
-      } else {
-        msg += " | มีภารกิจ: " + q.title + " (รางวัล " + q.rewardGold + " ทอง)";
-      }
-    }
-    speak(msg, "assertive");
-    renderUI();
-    return { ok: true, npc: npc.id, questId: q ? q.id : "" };
+    var qDef = QUEST_DEFS[npc.questId];
+    var isActive = state.activeQuests.indexOf(npc.questId) !== -1;
+    var isDone = state.completedQuests.indexOf(npc.questId) !== -1;
+    var hasItem = qDef ? getItemCount(qDef.needItem) >= qDef.needQty : false;
+    var extra = "";
+    if (isDone) extra = " (คุณทำภารกิจของท่านนี้สำเร็จแล้ว)";
+    else if (isActive && hasItem) extra = " | คุณมีของครบแล้ว! กดปุ่มส่งมอบภารกิจได้เลย";
+    else if (isActive) extra = " | ภารกิจที่รับไว้: " + qDef.stepText;
+    else if (qDef) extra = " | มีภารกิจใหม่: " + qDef.title + " กดปุ่มรับภารกิจเพื่อเริ่มต้น";
+    var msg = npc.name + " กล่าวว่า: \"" + npc.greeting + "\"" + extra;
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, npc: npc, quest: qDef, canComplete: isActive && hasItem, message: msg };
   }
 
   function acceptNpcQuest(questId) {
-    var q = QUEST_DEFS[questId];
-    if (!q) return { ok: false };
-    state.activeQuestId = q.id;
+    var qDef = QUEST_DEFS[questId];
+    if (!qDef) return { ok: false, message: "ไม่พบภารกิจนี้" };
+    if (state.activeQuests.indexOf(questId) !== -1) {
+      var already = "คุณรับภารกิจนี้ไว้แล้ว: " + qDef.stepText;
+      announce(already, "polite");
+      return { ok: false, message: already };
+    }
+    state.activeQuests.push(questId);
+    playWorldSfx("quest", 0);
     saveState();
-    playSfx("talk");
-    speak("รับภารกิจ " + q.title + " แล้วครับ ขั้นตอน: " + q.stepText, "assertive");
-    renderUI();
-    return { ok: true, questId: q.id };
+    var msg = "รับภารกิจแล้ว: " + qDef.title + " | ขั้นตอน: " + qDef.stepText;
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, quest: qDef, message: msg };
   }
 
   function completeNpcQuest(questId) {
-    var q = QUEST_DEFS[questId || state.activeQuestId];
-    if (!q) return { ok: false, reason: "no_quest" };
-    if (state.districtId !== q.giverDistrict) {
-      playSfx("error");
-      var distName = getDistrict(q.giverDistrict).name;
-      speak("ต้องเดินกลับไปหา " + q.giverName + " ที่ " + distName + " เพื่อส่งมอบของจริงครับ", "assertive");
-      return { ok: false, reason: "wrong_district" };
+    var qDef = QUEST_DEFS[questId];
+    if (!qDef) return { ok: false, message: "ไม่พบภารกิจนี้" };
+    var idx = state.activeQuests.indexOf(questId);
+    if (idx === -1) {
+      var notAccepted = "ยังไม่ได้รับภารกิจนี้ กรุณาคุยกับ " + qDef.giverName + " เพื่อรับภารกิจก่อน";
+      announce(notAccepted, "assertive");
+      return { ok: false, message: notAccepted };
     }
-    if (getItemQty(q.needItem) < q.needQty) {
-      playSfx("error");
-      var needName = ITEMS[q.needItem] ? ITEMS[q.needItem].name : q.needItem;
-      speak("ในกระเป๋ายังไม่มี " + needName + " ครบตามภารกิจครับ กรุณาไปหาหรือตกมาให้ได้จริงก่อนนะ", "assertive");
-      return { ok: false, reason: "missing_quest_item" };
+    var activeLocId = state.indoorRoom || (getDistrictAt(state.posX, state.posY, 3) ? getDistrictAt(state.posX, state.posY, 3).id : null);
+    if (activeLocId !== qDef.giverDistrict) {
+      var gd = getDistrict(qDef.giverDistrict);
+      var wrongPlace = "ต้องเดินกลับมาที่" + gd.name + " (พิกัด " + gd.x + ", " + gd.y + ") เพื่อส่งมอบของให้ " + qDef.giverName;
+      announce(wrongPlace, "assertive");
+      return { ok: false, message: wrongPlace };
     }
-    addItem(q.needItem, -q.needQty);
-    addGold(q.rewardGold);
-    addXp(q.rewardXp);
-    state.activeQuestId = "";
-    state.completedQuests[q.id] = (state.completedQuests[q.id] || 0) + 1;
-    state.stats.questsDone += 1;
+    if (getItemCount(qDef.needItem) < qDef.needQty) {
+      var needName = ITEMS[qDef.needItem] ? ITEMS[qDef.needItem].name : qDef.needItem;
+      var noItem = "ยังขาดไอเทมภารกิจ: " + needName + " จำนวน " + qDef.needQty + " ชิ้น";
+      announce(noItem, "assertive");
+      return { ok: false, message: noItem };
+    }
+    removeItem(qDef.needItem, qDef.needQty);
+    state.activeQuests.splice(idx, 1);
+    if (state.completedQuests.indexOf(questId) === -1) state.completedQuests.push(questId);
+    state.gold += qDef.rewardGold;
+    addXp(qDef.rewardXp);
+    playWorldSfx("quest", 0);
     saveState();
-    playSfx("quest_done");
-    speak("ส่งมอบภารกิจ " + q.title + " สำเร็จ! ได้รับรางวัล " + q.rewardGold + " ทอง และ XP +" + q.rewardXp + " ครับ", "assertive");
-    renderUI();
-    return { ok: true, rewardGold: q.rewardGold };
+    var msg = "ส่งมอบภารกิจ " + qDef.title + " สำเร็จ! รับรางวัล " + qDef.rewardGold + " เหรียญ และ " + qDef.rewardXp + " XP";
+    announce(msg, "polite");
+    renderModal();
+    return { ok: true, gold: state.gold, xp: state.xp, message: msg };
+  }
+
+  function getEncyclopediaSummary() {
+    var fishCount = Object.keys(state.encyclopedia.fish || {}).length;
+    var cityCount = Object.keys(state.encyclopedia.cities || {}).length;
+    var recipeCount = Object.keys(state.encyclopedia.recipes || {}).length;
+    var relicCount = Object.keys(state.encyclopedia.relics || {}).length;
+    var fortuneCount = Object.keys(state.encyclopedia.fortunes || {}).length;
+    var totalFound = fishCount + cityCount + recipeCount + relicCount + fortuneCount;
+    var totalMax = FISH_SPECIES.length + 32 + RECIPES.length + RELIC_IDS.length + FORTUNES.length;
+    return {
+      fishCount: fishCount, fishMax: FISH_SPECIES.length,
+      cityCount: cityCount, cityMax: 32,
+      recipeCount: recipeCount, recipeMax: RECIPES.length,
+      relicCount: relicCount, relicMax: RELIC_IDS.length,
+      fortuneCount: fortuneCount, fortuneMax: FORTUNES.length,
+      completionPct: Math.round((totalFound / totalMax) * 100)
+    };
+  }
+
+  function interactHere() {
+    if (state.defense.active) return defendSupply("center");
+    if (state.indoorRoom) {
+      if (state.indoorRoom === "ruins") return exploreRuins();
+      if (NPCS[state.indoorRoom]) return talkToDistrictNpc();
+      return readPosition();
+    }
+    var hereItems = getGroundItemsHere(2);
+    if (hereItems.length > 0) return pickUpGroundItem();
+    var curLm = getDistrictAt(state.posX, state.posY, 3);
+    if (!curLm) return scanRadar();
+    if (curLm.hasDoor) return enterBuilding(curLm.id);
+    if (curLm.id === "river") {
+      if (state.fishing.phase === "idle") return castFishingLine(false);
+      return reelFishingLine();
+    }
+    if (NPCS[curLm.id]) return talkToDistrictNpc();
+    return scanRadar();
+  }
+
+  // === ACCESSIBLE UI MODAL ===
+  function escHtml(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
   function ensureModal() {
-    if (el("th-living-world-modal")) return el("th-living-world-modal");
-    var overlay = document.createElement("div");
-    overlay.id = "th-living-world-modal";
-    overlay.className = "hidden";
-    overlay.setAttribute("hidden", "");
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-labelledby", "lw-title");
-    overlay.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(8,14,26,0.94);overflow-y:auto;padding:14px;display:flex;justify-content:center;align-items:flex-start;";
-
-    var card = document.createElement("div");
-    card.style.cssText = "background:#101b2e;color:#f5f8fc;border:2px solid #f4a261;border-radius:12px;max-width:860px;width:100%;padding:18px;box-sizing:border-box;margin:8px auto;";
-    card.innerHTML = [
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">',
-      '  <h2 id="lw-title" tabindex="-1" style="margin:0;font-size:1.3rem;">โลกมีชีวิตและวิถีไทยข้ามยุค (รุ่น 15.3.0)</h2>',
-      '  <button type="button" id="btn-lw-close" class="btn" style="min-height:44px;min-width:96px;font-weight:700;">ปิดหน้าต่าง (Esc)</button>',
-      '</div>',
-      '<p id="lw-summary-line" style="background:#0a1220;padding:10px;border-radius:8px;border:1px solid #355070;font-weight:700;margin:0 0 10px 0;"></p>',
-      '<p id="lw-live-status" role="status" aria-live="polite" style="background:#16243d;padding:10px;border-radius:8px;border:1px solid #5ba4ff;margin:0 0 12px 0;min-height:24px;"></p>',
-      '<div id="lw-body"></div>'
-    ].join("\n");
-    overlay.appendChild(card);
-    document.body.appendChild(overlay);
-
-    var closeBtn = el("btn-lw-close");
-    if (closeBtn) closeBtn.addEventListener("click", closeWorld);
-    overlay.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape") { ev.preventDefault(); closeWorld(); }
-    });
-    return overlay;
+    if (typeof document === "undefined") return null;
+    if (modalEl && document.body.contains(modalEl)) return modalEl;
+    modalEl = document.createElement("div");
+    modalEl.id = "lw-modal";
+    modalEl.setAttribute("role", "dialog");
+    modalEl.setAttribute("aria-modal", "true");
+    modalEl.setAttribute("aria-labelledby", "lw-title");
+    modalEl.style.cssText = "position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,0.92);color:#f8fafc;overflow-y:auto;padding:12px;font-family:inherit;display:none;";
+    document.body.appendChild(modalEl);
+    return modalEl;
   }
 
-  function renderUI() {
-    var body = el("lw-body");
-    var sum = el("lw-summary-line");
-    if (!body || !sum) return;
+  function buildScaledMiniMapHtml() {
+    var sz = getCurrentMapSize();
+    var cellsN = 11;
+    var pBx = Math.min(cellsN - 1, Math.floor((state.posX / sz) * cellsN));
+    var pBy = Math.min(cellsN - 1, Math.floor((state.posY / sz) * cellsN));
+    var lms = getCityLandmarks();
+    var rows = [];
+    for (var y = 0; y < cellsN; y++) {
+      var cells = [];
+      for (var x = 0; x < cellsN; x++) {
+        var isPlayer = (x === pBx && y === pBy);
+        var lm = lms.find(function (d) { return Math.min(cellsN - 1, Math.floor((d.x / sz) * cellsN)) === x && Math.min(cellsN - 1, Math.floor((d.y / sz) * cellsN)) === y; });
+        var hasItem = (state.groundItems || []).some(function (g) { return Math.min(cellsN - 1, Math.floor((g.x / sz) * cellsN)) === x && Math.min(cellsN - 1, Math.floor((g.y / sz) * cellsN)) === y; });
+        var bg = "#1e293b", label = ".";
+        if (lm) { bg = "#334155"; label = lm.id.charAt(0).toUpperCase(); }
+        if (hasItem) { bg = "#065f46"; label = "*"; }
+        if (isPlayer) { bg = "#f59e0b"; label = "@"; }
+        cells.push('<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:1px;border-radius:4px;background:' + bg + ';color:' + (isPlayer ? "#0f172a" : "#e2e8f0") + ';font-size:12px;font-weight:700;">' + label + '</span>');
+      }
+      rows.push('<div style="line-height:0;white-space:nowrap;">' + cells.join("") + '</div>');
+    }
+    return '<div aria-hidden="true" style="margin:8px 0;padding:8px;background:#020617;border-radius:8px;overflow-x:auto;text-align:center;">' + rows.join("") + '<div style="font-size:11px;color:#94a3b8;margin-top:4px;">แผนที่ย่อมาตราส่วน ' + sz + 'x' + sz + ' ก้าว (@ = คุณ | * = ของบนพื้น | ตัวอักษร = ประตูสถานที่)</div></div>';
+  }
 
+  function renderModal() {
+    if (typeof document === "undefined" || !modalEl || modalEl.style.display === "none") return;
     var era = getEra();
     var city = getCity();
-    var dist = getDistrict();
-    var cls = getClass();
-    var veh = getVehicle();
-    var activeQ = state.activeQuestId ? QUEST_DEFS[state.activeQuestId] : null;
+    var sz = getCurrentMapSize();
+    var curLm = getDistrictAt(state.posX, state.posY, 3);
+    var cls = getClassDef();
+    var veh = getVehicleDef();
+    var hereItems = getGroundItemsHere(2);
+    var enc = getEncyclopediaSummary();
+    var fest = getActiveFestival();
+    var festClaimed = state.lastFestivalClaimDay === getTodayKey();
 
-    sum.textContent = "ยุค: " + era.name + " | เมือง: " + city.name + " | จุดปัจจุบัน: " + dist.name + " | ชนชั้น/อาชีพ: " + cls.name + " | พาหนะ: " + veh.name + " | ทอง: " + state.gold + " | พลังงาน: " + state.energy + "/" + state.maxEnergy + " | เลเวล: " + state.level;
+    var tabBtn = function (id, label) {
+      var active = state.activeTab === id;
+      return '<button type="button" data-lw-tab="' + id + '" aria-pressed="' + (active ? "true" : "false") + '" style="min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid ' + (active ? "#f59e0b" : "#475569") + ';background:' + (active ? "#f59e0b" : "#1e293b") + ';color:' + (active ? "#0f172a" : "#f8fafc") + ';font-weight:700;cursor:pointer;">' + escHtml(label) + '</button>';
+    };
 
-    var html = [];
+    var contentHtml = "";
 
-    // 1. Era & Class selectors
-    html.push('<section style="margin-bottom:16px;padding:12px;background:#0a1220;border-radius:8px;border:1px solid #355070;">');
-    html.push('<h3 style="margin-top:0;">1. เลือกยุคสมัยและชนชั้นอาชีพ</h3>');
-    html.push('<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;">');
-    html.push('<label for="lw-era-select" style="font-weight:700;">ยุคสมัย:</label>');
-    html.push('<select id="lw-era-select" style="min-height:44px;padding:6px;flex:1;min-width:220px;">');
-    ERAS.forEach(function (e) {
-      html.push('<option value="' + e.id + '"' + (e.id === state.eraId ? ' selected' : '') + '>' + e.name + '</option>');
-    });
-    html.push('</select>');
-    html.push('<label for="lw-class-select" style="font-weight:700;">ชนชั้น/อาชีพ:</label>');
-    html.push('<select id="lw-class-select" style="min-height:44px;padding:6px;flex:1;min-width:220px;">');
-    CLASSES.forEach(function (c) {
-      html.push('<option value="' + c.id + '"' + (c.id === state.classId ? ' selected' : '') + '>' + c.name + '</option>');
-    });
-    html.push('</select>');
-    html.push('</div>');
-    html.push('<p style="margin:0;font-size:0.93rem;">รายละเอียดอาชีพ: ' + cls.desc + '</p>');
-    html.push('</section>');
+    if (state.defense.active) {
+      var dirTh = state.defense.incomingDir === "left" ? "ซ้าย" : (state.defense.incomingDir === "right" ? "ขวา" : "ตรงกลาง");
+      contentHtml = '<section style="background:#450a0a;border:2px solid #ef4444;border-radius:12px;padding:14px;margin-top:10px;">' +
+        '<h3 style="margin:0 0 8px 0;color:#fecaca;">มินิเกมป้องกันขบวนเสบียง (รอบที่ ' + state.defense.wave + ' จาก ' + state.defense.totalWaves + ')</h3>' +
+        '<p style="margin:0 0 10px 0;">ศัตรูพุ่งเข้ามาทาง: <strong>' + dirTh + '</strong> (ป้องกันได้แล้ว ' + state.defense.hitsBlocked + ' ครั้ง)</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" data-lw-defend="left" style="min-height:52px;flex:1;background:#b91c1c;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">ป้องกันซ้าย (ลูกศรซ้าย)</button>' +
+        '<button type="button" data-lw-defend="center" style="min-height:52px;flex:1;background:#b91c1c;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">ป้องกันกลาง (ลูกศรขึ้น)</button>' +
+        '<button type="button" data-lw-defend="right" style="min-height:52px;flex:1;background:#b91c1c;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">ป้องกันขวา (ลูกศรขวา)</button>' +
+        '</div></section>';
+    } else if (state.activeTab === "map") {
+      var contextHtml = "";
 
-    // 2. Real Walking inside current city
-    html.push('<section style="margin-bottom:16px;padding:12px;background:#0a1220;border-radius:8px;border:1px solid #355070;">');
-    html.push('<h3 style="margin-top:0;">2. เดินสำรวจใน ' + city.name + ' (ตอนนี้คุณอยู่ที่ ' + dist.name + ')</h3>');
-    html.push('<p style="margin:0 0 8px 0;">' + dist.desc + '</p>');
-    html.push('<div style="display:flex;flex-wrap:wrap;gap:8px;">');
-    DISTRICTS.forEach(function (d) {
-      var isHere = d.id === state.districtId;
-      html.push('<button type="button" class="btn lw-walk-btn ' + (isHere ? 'btn-primary' : '') + '" data-dist="' + d.id + '" style="min-height:44px;"' + (isHere ? ' aria-current="location"' : '') + '>' + (isHere ? 'อยู่ที่นี่: ' : 'เดินไป ') + d.name + '</button>');
-    });
-    html.push('</div>');
-    html.push('</section>');
-
-    // 3. Location-specific Real Actions (Fishing, Searching/Picking up, Working, NPC, Temple, Vehicles)
-    html.push('<section style="margin-bottom:16px;padding:12px;background:#0a1220;border-radius:8px;border:1px solid #f4a261;">');
-    html.push('<h3 style="margin-top:0;">3. กิจกรรมที่ทำได้จริง ณ ' + dist.name + '</h3>');
-
-    if (activeQ) {
-      html.push('<p style="background:#1c2d4a;padding:8px;border-radius:6px;margin:0 0 10px 0;"><strong>ภารกิจปัจจุบัน:</strong> ' + activeQ.title + ' | ' + activeQ.stepText + '</p>');
-    }
-
-    // NPC at current district
-    var npc = NPCS[state.districtId];
-    if (npc) {
-      var nq = QUEST_DEFS[npc.questId];
-      html.push('<div style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;">');
-      html.push('<button type="button" id="btn-lw-talk-npc" class="btn btn-primary" style="min-height:44px;">คุยกับ ' + npc.name + '</button>');
-      if (nq && state.activeQuestId !== nq.id) {
-        html.push('<button type="button" class="btn lw-accept-quest" data-qid="' + nq.id + '" style="min-height:44px;">รับภารกิจ: ' + nq.title + '</button>');
+      // Indoor room banner + Exit button if inside a closed building
+      if (state.indoorRoom) {
+        var inLm = getDistrict(state.indoorRoom);
+        contextHtml += '<div style="background:#312e81;border:2px solid #818cf8;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+          '<h3 style="margin:0 0 6px 0;">ภายในอาคาร: ' + escHtml(inLm.name) + '</h3>' +
+          '<p style="margin:0 0 8px 0;">' + escHtml(inLm.desc) + '</p>' +
+          '<button type="button" data-lw-action="exit_building" style="min-height:48px;width:100%;background:#ef4444;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">เปิดประตูออกจากอาคารกลับสู่ถนน (Backspace)</button>' +
+          '</div>';
+      } else {
+        // Outdoor door prompt if standing near a closed building entrance
+        if (curLm && curLm.hasDoor) {
+          contextHtml += '<div style="background:#1e3a8a;border:2px solid #60a5fa;border-radius:10px;padding:10px;margin-bottom:10px;">' +
+            '<p style="margin:0 0 8px 0;">คุณยืนอยู่หน้าประตู <strong>' + escHtml(curLm.name) + '</strong></p>' +
+            '<button type="button" data-lw-action="enter_building" style="min-height:48px;width:100%;background:#38bdf8;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">เปิดประตูเข้าไปใน' + escHtml(curLm.name) + ' (Enter)</button>' +
+            '</div>';
+        }
+        if (hereItems.length > 0) {
+          contextHtml += '<div style="background:#064e3b;border:1px solid #34d399;border-radius:10px;padding:10px;margin-bottom:10px;">' +
+            '<p style="margin:0 0 8px 0;">พบของตกใกล้เท้า: <strong>' + escHtml(hereItems.map(function (i) { return i.name; }).join(", ")) + '</strong></p>' +
+            '<button type="button" data-lw-action="pickup_here" style="min-height:48px;width:100%;background:#10b981;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">หยิบของใส่กระเป๋า (Space)</button>' +
+            '</div>';
+        }
       }
-      if (nq && state.activeQuestId === nq.id) {
-        html.push('<button type="button" class="btn btn-primary lw-complete-quest" data-qid="' + nq.id + '" style="min-height:44px;">ส่งมอบของภารกิจให้ ' + npc.name + '</button>');
+
+      // Contextual room / outdoor zone panels
+      if (!state.indoorRoom && curLm && curLm.id === "river") {
+        if (state.fishing.phase === "battling") {
+          var fDir = state.fishing.swimDir === "left" ? "ซ้าย" : (state.fishing.swimDir === "right" ? "ขวา" : "ตรงกลาง");
+          contextHtml += '<div style="background:#1e3a8a;border:2px solid #60a5fa;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+            '<h4 style="margin:0 0 6px 0;">กำลังสู้กับ ' + escHtml(state.fishing.fishName) + '</h4>' +
+            '<p style="margin:0 0 8px 0;">ระยะ: ' + state.fishing.distance + ' เมตร | แรงตึงสาย: ' + state.fishing.tension + '% | ทิศปลา: ' + fDir + '</p>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+            '<button type="button" data-lw-action="fish_reel" style="min-height:48px;flex:1;background:#22c55e;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ดึงรอก (R)</button>' +
+            '<button type="button" data-lw-action="fish_tension_up" style="min-height:48px;flex:1;background:#f59e0b;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">เพิ่มแรงตึง (+15%)</button>' +
+            '<button type="button" data-lw-action="fish_tension_down" style="min-height:48px;flex:1;background:#38bdf8;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ผ่อนสาย (-18%)</button>' +
+            '<button type="button" data-lw-action="fish_status" style="min-height:48px;flex:1;background:#334155;color:#fff;border:1px solid #94a3b8;border-radius:8px;font-weight:700;cursor:pointer;">ฟังสถานะปลา (S)</button>' +
+            '</div></div>';
+        } else {
+          contextHtml += '<div style="background:#0c4a6e;border:1px solid #38bdf8;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+            '<h4 style="margin:0 0 6px 0;">ท่าน้ำและริมแม่น้ำ (ตกปลาจริง)</h4>' +
+            '<p style="margin:0 0 8px 0;">เบ็ด: ' + escHtml(getBestRodId() ? ITEMS[getBestRodId()].name : "ยังไม่มี") + ' | เหยื่อ: ' + escHtml(getBestBaitId() ? ITEMS[getBestBaitId()].name : "ยังไม่มี") + '</p>' +
+            '<button type="button" data-lw-action="fish_cast" style="min-height:48px;width:100%;background:#38bdf8;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">หย่อนเบ็ดตกปลา (Space)</button>' +
+            '</div>';
+        }
       }
-      html.push('</div>');
-    }
 
-    // Real Fishing at River
-    if (state.districtId === "river") {
-      var bestRod = getBestRod();
-      var bestBait = getSelectedBait();
-      html.push('<p style="margin:0 0 8px 0;">เบ็ดในกระเป๋า: ' + (bestRod ? bestRod.name : 'ยังไม่มีเบ็ด (ไปซื้อที่ตลาด)') + ' | เหยื่อ: ' + (bestBait ? (bestBait.name + ' (' + getItemQty(bestBait.id) + ')') : 'หมดแล้ว (ไปซื้อที่ตลาด)') + '</p>');
-      html.push('<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">');
-      html.push('<button type="button" id="btn-lw-cast" class="btn btn-primary" style="min-height:48px;">หย่อนเบ็ดตกปลาจริง (ใช้เหยื่อ 1 ชิ้น)</button>');
-      html.push('<button type="button" id="btn-lw-reel" class="btn ' + (fishing.phase === "biting" ? 'btn-primary' : '') + '" style="min-height:48px;">ตวัดเบ็ดดึงปลาขึ้น' + (fishing.phase === "biting" ? ' (ปลากินเบ็ดแล้ว กดเลย!)' : '') + '</button>');
-      html.push('</div>');
-    }
-
-    // Real Ground Search & Pickup at Wilds or River
-    if (state.districtId === "wilds" || state.districtId === "river") {
-      html.push('<div style="margin-bottom:10px;">');
-      html.push('<button type="button" id="btn-lw-search-ground" class="btn btn-primary" style="min-height:46px;">เดินสำรวจพื้นที่หาของป่าและหลักฐาน (เสียแรง 5)</button>');
-      html.push('</div>');
-      if (state.groundItems.length) {
-        html.push('<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">');
-        state.groundItems.forEach(function (g) {
-          html.push('<button type="button" class="btn btn-primary lw-pickup-btn" data-uid="' + g.uid + '" style="min-height:46px;">หยิบ ' + g.name + ' ใส่กระเป๋า</button>');
-        });
-        html.push('</div>');
+      if (state.indoorRoom === "market") {
+        var shopList = ["bamboo_rod", "rattan_rod", "steel_rod", "earthworm_bait", "rice_bait", "shrimp_bait", "iron_hoe", "rice_seed", "balance_scale", "trade_ledger", "smith_hammer", "era_weapon", "herb_balm", "khoy_book", "mortar_pestle", "mystery_chest"];
+        contextHtml += '<div style="background:#1e293b;border:1px solid #f59e0b;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+          '<h4 style="margin:0 0 8px 0;">ร้านแม่ค้าบัว (ภายในเรือนตลาดกลาง)</h4>' +
+          '<button type="button" data-lw-action="talk_npc" style="min-height:44px;width:100%;margin-bottom:8px;background:#f59e0b;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">คุยกับแม่ค้าบัว</button>' +
+          '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;">' +
+          shopList.map(function (id) {
+            var it = ITEMS[id];
+            return '<button type="button" data-lw-buy="' + id + '" style="min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;cursor:pointer;text-align:left;">ซื้อ ' + escHtml(it.name) + ' (' + it.price + ' เหรียญ)</button>';
+          }).join("") + '</div></div>';
       }
-    }
 
-    // Real Profession Work at Workshop
-    if (state.districtId === "workshop") {
-      html.push('<div style="margin-bottom:10px;">');
-      html.push('<button type="button" id="btn-lw-work" class="btn btn-primary" style="min-height:48px;">ลงมือทำงานอาชีพ: ' + cls.workName + ' (ตรวจอุปกรณ์จริงในกระเป๋า)</button>');
-      html.push('</div>');
-    }
+      if (state.indoorRoom === "workshop") {
+        contextHtml += '<div style="background:#1e293b;border:1px solid #a855f7;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+          '<h4 style="margin:0 0 8px 0;">ภายในโรงช่าง โรงตีเหล็ก และครัวไฟ</h4>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+          '<button type="button" data-lw-action="talk_npc" style="min-height:44px;flex:1;background:#a855f7;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">คุยกับช่างมั่น</button>' +
+          '<button type="button" data-lw-action="do_work" style="min-height:44px;flex:1;background:#22c55e;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ทำงานอาชีพ: ' + escHtml(cls.workName) + '</button>' +
+          '</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px;">' +
+          RECIPES.map(function (r) {
+            return '<button type="button" data-lw-craft="' + r.id + '" style="min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #64748b;background:#0f172a;color:#f8fafc;cursor:pointer;text-align:left;">' + escHtml(r.name) + ' (' + escHtml(r.desc) + ')</button>';
+          }).join("") + '</div></div>';
+      }
 
-    // Rest at Temple
-    if (state.districtId === "temple") {
-      html.push('<button type="button" id="btn-lw-rest" class="btn btn-primary" style="min-height:48px;">พักผ่อนฟื้นฟูพลังงานเต็ม 100%</button>');
-    }
+      if (state.indoorRoom === "temple") {
+        contextHtml += '<div style="background:#1e293b;border:1px solid #eab308;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+          '<h4 style="margin:0 0 8px 0;">ภายในศาลาวัด ศาลเจ้า และศูนย์เรียนรู้</h4>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<button type="button" data-lw-action="talk_npc" style="min-height:44px;flex:1;background:#334155;color:#fff;border:1px solid #94a3b8;border-radius:8px;font-weight:700;cursor:pointer;">คุยกับปราชญ์ประจำเมือง</button>' +
+          '<button type="button" data-lw-action="rest_temple" style="min-height:44px;flex:1;background:#22c55e;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">พักผ่อนฟื้นแรงเต็ม (ฟรี)</button>' +
+          '<button type="button" data-lw-action="make_merit" style="min-height:44px;flex:1;background:#eab308;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ทำบุญเสริมโชค (20 เหรียญ)</button>' +
+          '<button type="button" data-lw-action="draw_fortune" style="min-height:44px;flex:1;background:#f97316;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">เสี่ยงเซียมซีประวัติศาสตร์ (10 เหรียญ)</button>' +
+          '</div></div>';
+      }
 
-    // Shop at Market
-    if (state.districtId === "market") {
-      html.push('<h4>ร้านขายเบ็ดตกปลา เหยื่อ และอุปกรณ์ทุกอาชีพ</h4>');
-      html.push('<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">');
-      ["bamboo_rod", "rattan_rod", "steel_rod", "earthworm_bait", "rice_bait", "shrimp_bait", "iron_hoe", "rice_seed", "balance_scale", "trade_ledger", "smith_hammer", "iron_ore", "era_weapon", "herb_balm", "khoy_book", "mortar_pestle"].forEach(function (id) {
-        var it = ITEMS[id];
-        html.push('<button type="button" class="btn lw-buy-btn" data-item="' + id + '" style="min-height:44px;">ซื้อ ' + it.name + ' (' + it.price + ' ทอง)</button>');
-      });
-      html.push('</div>');
-    }
+      if (state.indoorRoom === "stable") {
+        var eraVehs = getEraVehicles();
+        var petHtml = (state.pet && state.pet.id)
+          ? '<p style="margin:6px 0;">สัตว์เลี้ยงคู่ใจ: <strong>' + escHtml(getPetDef(state.pet.id).name) + '</strong> (ความสนิท ' + state.pet.affection + '/100)</p><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;"><button type="button" data-lw-action="feed_pet" style="min-height:44px;flex:1;background:#10b981;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ให้อาหารสัตว์เลี้ยง</button><button type="button" data-lw-action="pet_forage" style="min-height:44px;flex:1;background:#38bdf8;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ชวนสัตว์เลี้ยงออกหาของ</button></div>'
+          : '<p style="margin:6px 0;">รับเลี้ยงสัตว์คู่ใจประจำเรือน:</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' + PETS.map(function (p) { return '<button type="button" data-lw-pet="' + p.id + '" style="min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#f8fafc;cursor:pointer;">รับเลี้ยง' + escHtml(p.name) + ' (' + p.price + ' เหรียญ)</button>'; }).join("") + '</div>';
+        contextHtml += '<div style="background:#1e293b;border:1px solid #38bdf8;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+          '<h4 style="margin:0 0 8px 0;">ภายในโรงคอกพาหนะ สถานีเดินทาง และเรือนสัตว์เลี้ยง</h4>' + petHtml +
+          '<p style="margin:6px 0;">ยานพาหนะประจำ' + escHtml(era.name) + ':</p><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">' +
+          eraVehs.map(function (v) {
+            var owned = state.ownedVehicles.indexOf(v.id) !== -1;
+            var equipped = state.vehicleId === v.id;
+            return '<button type="button" data-lw-vehicle="' + v.id + '" style="min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid ' + (equipped ? "#f59e0b" : "#475569") + ';background:' + (equipped ? "#f59e0b" : "#0f172a") + ';color:' + (equipped ? "#0f172a" : "#f8fafc") + ';cursor:pointer;">' + escHtml(v.name) + (equipped ? " (ใช้อยู่)" : (owned ? " (เปลี่ยนใช้)" : " (ซื้อ " + v.price + ")")) + '</button>';
+          }).join("") + '</div><p style="margin:6px 0;">ออกเดินทางข้ามเมืองในยุคนี้:</p><div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+          era.cities.map(function (c) {
+            return '<button type="button" data-lw-city="' + c.id + '" style="min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid #64748b;background:#0f172a;color:#f8fafc;cursor:pointer;">เดินทางไป' + escHtml(c.name) + ' (' + c.mapSize + 'x' + c.mapSize + ')' + (c.id === state.cityId ? " [อยู่ที่นี่]" : "") + '</button>';
+          }).join("") + '</div></div>';
+      }
 
-    // Vehicles & Inter-City Travel at Stable
-    if (state.districtId === "stable") {
-      html.push('<h4>เลือกหรือซื้อยานพาหนะประจำยุค ' + era.name + '</h4>');
-      html.push('<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">');
-      getEraVehicles(state.eraId).forEach(function (v) {
-        var owned = state.ownedVehicles.indexOf(v.id) !== -1;
-        var active = state.vehicleId === v.id;
-        var label = active ? ('กำลังใช้: ' + v.name) : (owned ? ('เปลี่ยนไปใช้ ' + v.name) : ('ซื้อ ' + v.name + ' (' + v.price + ' ทอง)'));
-        html.push('<button type="button" class="btn lw-veh-btn ' + (active ? 'btn-primary' : '') + '" data-veh="' + v.id + '" style="min-height:44px;">' + label + ' - ' + v.speedLabel + '</button>');
-      });
-      html.push('</div>');
+      if (state.indoorRoom === "ruins") {
+        contextHtml += '<div style="background:#3b0764;border:1px solid #c084fc;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+          '<h4 style="margin:0 0 8px 0;">ภายในโบราณสถานและซากเรือล่ม</h4>' +
+          '<button type="button" data-lw-action="explore_ruins" style="min-height:48px;width:100%;background:#c084fc;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">สำรวจซากโบราณและซากเรือล่ม (ใช้แรง 12)</button></div>';
+      }
 
-      html.push('<h4>เดินทางข้ามเมืองในยุค ' + era.name + ' (ด้วย ' + veh.name + ' ใช้แรง ' + veh.energyCost + ')</h4>');
-      html.push('<div style="display:flex;flex-wrap:wrap;gap:8px;">');
-      era.cities.forEach(function (c) {
-        var here = c.id === state.cityId;
-        html.push('<button type="button" class="btn lw-city-btn ' + (here ? 'btn-primary' : '') + '" data-city="' + c.id + '" style="min-height:44px;">' + (here ? 'อยู่ที่นี่: ' : 'เดินทางไป ') + c.name + '</button>');
-      });
-      html.push('</div>');
-    }
-    html.push('</section>');
+      if (!state.indoorRoom && curLm && curLm.id === "square") {
+        contextHtml += '<div style="background:#1e293b;border:1px solid #94a3b8;border-radius:10px;padding:12px;margin-bottom:10px;">' +
+          '<h4 style="margin:0 0 8px 0;">ลานกลางเมือง</h4>' +
+          '<button type="button" data-lw-action="talk_npc" style="min-height:46px;width:100%;background:#f59e0b;color:#0f172a;border:none;border-radius:8px;font-weight:700;cursor:pointer;">คุยกับผู้ใหญ่บ้าน/นายด่านประจำเมือง</button></div>';
+      }
 
-    // 4. Inventory (always visible so player knows exact items)
-    html.push('<section style="padding:12px;background:#0a1220;border-radius:8px;border:1px solid #355070;">');
-    html.push('<h3 style="margin-top:0;">4. กระเป๋าอุปกรณ์และไอเทมของคุณ</h3>');
-    var invKeys = Object.keys(state.inventory).filter(function (k) { return state.inventory[k] > 0 && ITEMS[k]; });
-    if (!invKeys.length) {
-      html.push('<p style="margin:0;">กระเป๋าว่างเปล่า เดินไปซื้ออุปกรณ์ที่ตลาดหรือสำรวจป่าชานเมืองเพื่อเก็บของครับ</p>');
-    } else {
-      html.push('<div style="display:flex;flex-wrap:wrap;gap:8px;">');
-      invKeys.forEach(function (k) {
+      var walkPadHtml = state.indoorRoom ? "" : [
+        '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:0 auto 10px auto;">',
+        '<div></div>',
+        '<button type="button" data-lw-move="north" aria-label="เดินไปทางทิศเหนือ" style="min-height:54px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">เดินเหนือ (ขึ้น)</button>',
+        '<div></div>',
+        '<button type="button" data-lw-move="west" aria-label="เดินไปทางทิศตะวันตก" style="min-height:54px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">ตะวันตก (ซ้าย)</button>',
+        '<button type="button" data-lw-action="interact_here" aria-label="โต้ตอบ เปิดประตู หรือหยิบของ" style="min-height:54px;background:#f59e0b;color:#0f172a;border:none;border-radius:10px;font-weight:700;cursor:pointer;">โต้ตอบ (Space)</button>',
+        '<button type="button" data-lw-move="east" aria-label="เดินไปทางทิศตะวันออก" style="min-height:54px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">ตะวันออก (ขวา)</button>',
+        '<div></div>',
+        '<button type="button" data-lw-move="south" aria-label="เดินไปทางทิศใต้" style="min-height:54px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-weight:700;cursor:pointer;">เดินใต้ (ลง)</button>',
+        '<div></div></div>',
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">',
+        '<button type="button" data-lw-action="cycle_stride" style="min-height:44px;flex:1;background:#7c3aed;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ความเร็ว: ' + getStrideStepCount() + ' ก้าว/ครั้ง (F9)</button>',
+        '<button type="button" data-lw-action="radar" style="min-height:44px;flex:1;background:#0f766e;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">เรดาร์เสียง (S)</button>',
+        '<button type="button" data-lw-action="track_nearest" style="min-height:44px;flex:1;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ล็อกของใกล้สุด (Shift+A)</button>',
+        '<button type="button" data-lw-action="auto_step" style="min-height:44px;flex:1;background:#15803d;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ก้าวตามเข็มทิศ (Shift+N)</button>',
+        '</div>'
+      ].join("");
+
+      contentHtml = '<section style="margin-top:10px;">' +
+        '<p style="margin:0 0 8px 0;"><strong>ตำแหน่ง:</strong> พิกัด (' + state.posX + ', ' + state.posY + ') จากขนาดเมือง ' + sz + 'x' + sz + ' ก้าว | ' + escHtml(state.indoorRoom ? "อยู่ในอาคาร" + getDistrict(state.indoorRoom).name : (curLm ? "หน้า" + curLm.name : getTerrainLabel(getTerrainAt(state.posX, state.posY)))) + '</p>' +
+        walkPadHtml + contextHtml +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' +
+        '<button type="button" data-lw-action="read_pos" style="min-height:42px;flex:1;background:#334155;color:#fff;border:1px solid #64748b;border-radius:8px;cursor:pointer;">เช็กพิกัด (R)</button>' +
+        '<button type="button" data-lw-action="log_prev" style="min-height:42px;flex:1;background:#334155;color:#fff;border:1px solid #64748b;border-radius:8px;cursor:pointer;">ย้อนข้อความก่อนหน้า ([)</button>' +
+        '<button type="button" data-lw-action="toggle_smooth" style="min-height:42px;flex:1;background:#334155;color:#fff;border:1px solid #64748b;border-radius:8px;cursor:pointer;">โหมดลื่น: ' + (state.smoothMode ? "เปิด" : "ปิด") + '</button>' +
+        '</div>' +
+        buildScaledMiniMapHtml() + '</section>';
+    } else if (state.activeTab === "nav") {
+      // Navigation & Landmark Tracker Tab
+      var lms = getCityLandmarks();
+      contentHtml = '<section style="margin-top:10px;"><h3>นำทางและล็อกเป้าเข็มทิศใน' + escHtml(city.name) + ' (' + sz + 'x' + sz + ' ก้าว)</h3>' +
+        '<p>กดล็อกเป้าสถานที่ที่ต้องการ แล้วกดปุ่มเดินตามเข็มทิศ (Shift+N) หรือเดินด้วยลูกศรทีละก้าวได้เลย</p>' +
+        '<button type="button" data-lw-action="track_nearest" style="min-height:46px;width:100%;margin-bottom:8px;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">ล็อกเป้าของตกบนพื้นที่ใกล้ที่สุด (Shift+A)</button>' +
+        lms.map(function (d) {
+          var info = describeDirection(state.posX, state.posY, d.x, d.y);
+          return '<button type="button" data-lw-track="' + d.id + '" style="display:block;width:100%;min-height:48px;margin-bottom:6px;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;text-align:left;cursor:pointer;"><strong>' + escHtml(d.name) + '</strong> (พิกัด ' + d.x + ', ' + d.y + ' | ' + escHtml(info.dirText) + ')' + (d.hasDoor ? " [มีประตูอาคาร]" : " [กลางแจ้ง]") + '</button>';
+        }).join("") + '</section>';
+    } else if (state.activeTab === "bag") {
+      var invKeys = Object.keys(state.inventory || {}).filter(function (k) { return state.inventory[k] > 0; });
+      var invHtml = invKeys.length === 0 ? '<p>กระเป๋ายังว่างอยู่</p>' : invKeys.map(function (k) {
         var it = ITEMS[k];
         var qty = state.inventory[k];
-        html.push('<div style="padding:8px;background:#16243d;border-radius:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">');
-        html.push('<span><strong>' + it.name + '</strong> x' + qty + '</span>');
-        if (it.energyRestore) {
-          html.push('<button type="button" class="btn lw-use-btn" data-item="' + k + '" style="min-height:40px;">ใช้ (+' + it.energyRestore + ' แรง)</button>');
-        }
-        if (state.districtId === "market") {
-          html.push('<button type="button" class="btn lw-sell-btn" data-item="' + k + '" style="min-height:40px;">ขาย (' + it.sell + ' ทอง)</button>');
-        }
-        html.push('</div>');
-      });
-      html.push('</div>');
+        if (!it) return "";
+        var btns = [];
+        if (it.energyRestore || it.hungerRestore) btns.push('<button type="button" data-lw-use="' + k + '" style="min-height:40px;padding:4px 10px;border-radius:6px;background:#10b981;color:#0f172a;border:none;font-weight:700;cursor:pointer;">กิน/ใช้</button>');
+        if (k === "mystery_chest") btns.push('<button type="button" data-lw-action="open_chest" style="min-height:40px;padding:4px 10px;border-radius:6px;background:#c084fc;color:#0f172a;border:none;font-weight:700;cursor:pointer;">เปิดหีบปริศนา</button>');
+        btns.push('<button type="button" data-lw-sell="' + k + '" style="min-height:40px;padding:4px 10px;border-radius:6px;background:#475569;color:#fff;border:none;cursor:pointer;">ขาย 1 ชิ้น (' + it.sell + ' เหรียญ)</button>');
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:#1e293b;border-radius:8px;margin-bottom:6px;flex-wrap:wrap;"><div><strong>' + escHtml(it.name) + '</strong> x' + qty + '<div style="font-size:0.85rem;color:#cbd5e1;">' + escHtml(it.desc) + '</div></div><div style="display:flex;gap:6px;">' + btns.join("") + '</div></div>';
+      }).join("");
+      contentHtml = '<section style="margin-top:10px;"><h3>กระเป๋าไอเทม (' + invKeys.length + ' รายการ)</h3>' + invHtml +
+        '<h3 style="margin-top:14px;">สูตรทำอาหารและสร้างอุปกรณ์</h3>' +
+        RECIPES.map(function (r) {
+          return '<button type="button" data-lw-craft="' + r.id + '" style="display:block;width:100%;min-height:46px;margin-bottom:6px;padding:8px 10px;border-radius:8px;border:1px solid #64748b;background:#1e293b;color:#f8fafc;text-align:left;cursor:pointer;"><strong>' + escHtml(r.name) + '</strong>: ' + escHtml(r.desc) + '</button>';
+        }).join("") + '</section>';
+    } else if (state.activeTab === "quests") {
+      var qHtml = Object.keys(QUEST_DEFS).map(function (qid) {
+        var q = QUEST_DEFS[qid];
+        var active = state.activeQuests.indexOf(qid) !== -1;
+        var done = state.completedQuests.indexOf(qid) !== -1;
+        var status = done ? "สำเร็จแล้ว" : (active ? "กำลังทำอยู่" : "ยังไม่รับ");
+        var actionBtn = done ? "" : (active
+          ? '<button type="button" data-lw-complete-quest="' + qid + '" style="min-height:42px;padding:6px 12px;border-radius:8px;background:#22c55e;color:#0f172a;border:none;font-weight:700;cursor:pointer;">ส่งมอบภารกิจ</button>'
+          : '<button type="button" data-lw-accept-quest="' + qid + '" style="min-height:42px;padding:6px 12px;border-radius:8px;background:#f59e0b;color:#0f172a;border:none;font-weight:700;cursor:pointer;">รับภารกิจนี้</button>');
+        return '<div style="padding:10px;background:#1e293b;border-radius:8px;margin-bottom:8px;"><div><strong>' + escHtml(q.title) + '</strong> (' + status + ')</div><p style="margin:4px 0 8px 0;font-size:0.9rem;color:#cbd5e1;">' + escHtml(q.stepText) + '</p>' + actionBtn + '</div>';
+      }).join("");
+      var clsHtml = CLASSES.map(function (c) {
+        var selected = c.id === state.classId;
+        return '<button type="button" data-lw-class="' + c.id + '" style="display:block;width:100%;min-height:48px;margin-bottom:6px;padding:8px 10px;border-radius:8px;border:1px solid ' + (selected ? "#f59e0b" : "#475569") + ';background:' + (selected ? "#f59e0b" : "#1e293b") + ';color:' + (selected ? "#0f172a" : "#f8fafc") + ';text-align:left;cursor:pointer;"><strong>' + escHtml(c.name) + '</strong>' + (selected ? " (อาชีพปัจจุบัน)" : "") + ' - ' + escHtml(c.desc) + '</button>';
+      }).join("");
+      contentHtml = '<section style="margin-top:10px;"><h3>ภารกิจชาวเมือง</h3>' + qHtml + '<h3 style="margin-top:14px;">ชนชั้นและอาชีพ</h3>' + clsHtml + '</section>';
+    } else if (state.activeTab === "book") {
+      var fishRows = FISH_SPECIES.map(function (fid) {
+        var best = state.encyclopedia.fish[fid];
+        return '<li>' + escHtml(ITEMS[fid].name) + ': ' + (best ? ("จับได้แล้ว สถิติสูงสุด " + best + " กิโลกรัม") : "ยังไม่เคยจับได้") + '</li>';
+      }).join("");
+      var relicRows = RELIC_IDS.map(function (rid) {
+        var found = state.encyclopedia.relics[rid];
+        return '<li>' + escHtml(ITEMS[rid].name) + ': ' + (found ? "ค้นพบแล้ว" : "ยังไม่พบ") + '</li>';
+      }).join("");
+      contentHtml = '<section style="margin-top:10px;"><h3>สมุดสะสมประวัติศาสตร์ (' + enc.completionPct + '%)</h3>' +
+        '<p>ปลา: ' + enc.fishCount + '/' + enc.fishMax + ' | เมือง: ' + enc.cityCount + '/' + enc.cityMax + ' | สูตรทำของ: ' + enc.recipeCount + '/' + enc.recipeMax + ' | วัตถุโบราณ: ' + enc.relicCount + '/' + enc.relicMax + ' | เซียมซี: ' + enc.fortuneCount + '/' + enc.fortuneMax + '</p>' +
+        '<h4>บันทึกชนิดปลา</h4><ul>' + fishRows + '</ul><h4>บันทึกวัตถุโบราณ</h4><ul>' + relicRows + '</ul></section>';
+    } else if (state.activeTab === "era") {
+      contentHtml = '<section style="margin-top:10px;"><h3>เลือกยุคประวัติศาสตร์ (8 ยุค 32 เมือง ขนาดตามยุคจริง 100x100 ถึง 400x400)</h3>' +
+        ERAS.map(function (e) {
+          var isCur = e.id === state.eraId;
+          return '<button type="button" data-lw-era="' + e.id + '" style="display:block;width:100%;min-height:48px;margin-bottom:6px;padding:8px 10px;border-radius:8px;border:1px solid ' + (isCur ? "#f59e0b" : "#475569") + ';background:' + (isCur ? "#f59e0b" : "#1e293b") + ';color:' + (isCur ? "#0f172a" : "#f8fafc") + ';text-align:left;cursor:pointer;"><strong>' + escHtml(e.name) + '</strong> (' + e.cities.map(function (c) { return c.name + " " + c.mapSize + "x" + c.mapSize; }).join(", ") + ')</button>';
+        }).join("") + '</section>';
     }
-    html.push('</section>');
 
-    body.innerHTML = html.join("\n");
+    var festBanner = '<div style="background:#422006;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '<span><strong>เทศกาลประจำฤดู:</strong> ' + escHtml(fest.name) + '</span>' +
+      '<button type="button" data-lw-action="claim_festival" style="min-height:40px;padding:4px 12px;border-radius:6px;background:' + (festClaimed ? "#475569" : "#f59e0b") + ';color:' + (festClaimed ? "#e2e8f0" : "#0f172a") + ';border:none;font-weight:700;cursor:pointer;">' + (festClaimed ? "รับของขวัญวันนี้แล้ว" : "รับของขวัญเทศกาลฟรี") + '</button></div>';
 
-    // Wire events
-    var eraSel = el("lw-era-select");
-    if (eraSel) eraSel.addEventListener("change", function () { selectEra(eraSel.value); });
-    var clsSel = el("lw-class-select");
-    if (clsSel) clsSel.addEventListener("change", function () { selectClass(clsSel.value); });
+    modalEl.innerHTML = [
+      '<div style="max-width:780px;margin:0 auto;background:#0f172a;border:2px solid #334155;border-radius:14px;padding:14px;">',
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">',
+      '  <h2 id="lw-title" tabindex="-1" style="margin:0;font-size:1.2rem;">โลกมีชีวิตและวิถีไทยข้ามยุค (รุ่น 16.0.0)</h2>',
+      '  <button type="button" id="lw-close-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:700;cursor:pointer;">ปิดหน้าต่าง (Esc)</button>',
+      '</div>',
+      '<p style="margin:6px 0;font-size:0.95rem;color:#e2e8f0;">' + escHtml(era.name) + ' | ' + escHtml(city.name) + ' (' + sz + 'x' + sz + ' ก้าว) | พาหนะ: ' + escHtml(veh.name) + '</p>',
+      '<p style="margin:4px 0 8px 0;font-size:0.95rem;color:#fbbf24;">เลเวล ' + state.level + ' | เหรียญ ' + state.gold + ' | แรง ' + state.energy + '/' + state.maxEnergy + ' | อิ่ม ' + state.hunger + '% | พรโชค ' + state.luckCharges + '</p>',
+      festBanner,
+      '<div id="lw-live-region" role="status" aria-live="polite" style="padding:10px;background:#1e293b;border-left:4px solid #38bdf8;border-radius:6px;margin-bottom:10px;font-size:0.95rem;">' + escHtml(state.lastLog) + '</div>',
+      '<nav aria-label="แถบเมนูโลกมีชีวิต" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">',
+      tabBtn("map", "แผนที่เดินจริง"),
+      tabBtn("nav", "นำทาง/ล็อกเป้า"),
+      tabBtn("bag", "กระเป๋าและทำของ"),
+      tabBtn("quests", "ภารกิจและอาชีพ"),
+      tabBtn("book", "สมุดสะสม (" + enc.completionPct + "%)"),
+      tabBtn("era", "เปลี่ยนยุค/เมือง"),
+      '</nav>',
+      contentHtml,
+      '</div>'
+    ].join("");
 
-    body.querySelectorAll(".lw-walk-btn").forEach(function (b) {
-      b.addEventListener("click", function () { walkToDistrict(b.getAttribute("data-dist")); });
-    });
-    body.querySelectorAll(".lw-buy-btn").forEach(function (b) {
-      b.addEventListener("click", function () { buyItem(b.getAttribute("data-item")); });
-    });
-    body.querySelectorAll(".lw-sell-btn").forEach(function (b) {
-      b.addEventListener("click", function () { sellItem(b.getAttribute("data-item")); });
-    });
-    body.querySelectorAll(".lw-use-btn").forEach(function (b) {
-      b.addEventListener("click", function () { useConsumable(b.getAttribute("data-item")); });
-    });
-    body.querySelectorAll(".lw-veh-btn").forEach(function (b) {
-      b.addEventListener("click", function () { buyOrEquipVehicle(b.getAttribute("data-veh")); });
-    });
-    body.querySelectorAll(".lw-city-btn").forEach(function (b) {
-      b.addEventListener("click", function () { travelToCity(b.getAttribute("data-city")); });
-    });
-    body.querySelectorAll(".lw-pickup-btn").forEach(function (b) {
-      b.addEventListener("click", function () { pickUpGroundItem(b.getAttribute("data-uid")); });
-    });
-    body.querySelectorAll(".lw-accept-quest").forEach(function (b) {
-      b.addEventListener("click", function () { acceptNpcQuest(b.getAttribute("data-qid")); });
-    });
-    body.querySelectorAll(".lw-complete-quest").forEach(function (b) {
-      b.addEventListener("click", function () { completeNpcQuest(b.getAttribute("data-qid")); });
-    });
+    wireModalEvents();
+  }
 
-    var talkBtn = el("btn-lw-talk-npc");
-    if (talkBtn) talkBtn.addEventListener("click", talkToDistrictNpc);
-    var castBtn = el("btn-lw-cast");
-    if (castBtn) castBtn.addEventListener("click", function () { castFishingLine(false); });
-    var reelBtn = el("btn-lw-reel");
-    if (reelBtn) reelBtn.addEventListener("click", reelFishingLine);
-    var searchBtn = el("btn-lw-search-ground");
-    if (searchBtn) searchBtn.addEventListener("click", searchGroundForItems);
-    var workBtn = el("btn-lw-work");
-    if (workBtn) workBtn.addEventListener("click", doProfessionWork);
-    var restBtn = el("btn-lw-rest");
-    if (restBtn) restBtn.addEventListener("click", restAtTemple);
+  function wireModalEvents() {
+    if (!modalEl) return;
+    var closeBtn = modalEl.querySelector("#lw-close-btn");
+    if (closeBtn) closeBtn.onclick = closeWorld;
+
+    modalEl.querySelectorAll("[data-lw-tab]").forEach(function (btn) {
+      btn.onclick = function () { state.activeTab = btn.getAttribute("data-lw-tab"); renderModal(); };
+    });
+    modalEl.querySelectorAll("[data-lw-move]").forEach(function (btn) {
+      btn.onclick = function () { moveStep(btn.getAttribute("data-lw-move")); };
+    });
+    modalEl.querySelectorAll("[data-lw-track]").forEach(function (btn) {
+      btn.onclick = function () { trackTarget("landmark", btn.getAttribute("data-lw-track")); state.activeTab = "map"; renderModal(); };
+    });
+    modalEl.querySelectorAll("[data-lw-defend]").forEach(function (btn) {
+      btn.onclick = function () { defendSupply(btn.getAttribute("data-lw-defend")); };
+    });
+    modalEl.querySelectorAll("[data-lw-buy]").forEach(function (btn) {
+      btn.onclick = function () { buyItem(btn.getAttribute("data-lw-buy"), 1); };
+    });
+    modalEl.querySelectorAll("[data-lw-sell]").forEach(function (btn) {
+      btn.onclick = function () { sellItem(btn.getAttribute("data-lw-sell"), 1); };
+    });
+    modalEl.querySelectorAll("[data-lw-use]").forEach(function (btn) {
+      btn.onclick = function () { useConsumable(btn.getAttribute("data-lw-use")); };
+    });
+    modalEl.querySelectorAll("[data-lw-craft]").forEach(function (btn) {
+      btn.onclick = function () { craftRecipe(btn.getAttribute("data-lw-craft")); };
+    });
+    modalEl.querySelectorAll("[data-lw-pet]").forEach(function (btn) {
+      btn.onclick = function () { adoptPet(btn.getAttribute("data-lw-pet")); };
+    });
+    modalEl.querySelectorAll("[data-lw-vehicle]").forEach(function (btn) {
+      btn.onclick = function () { buyOrEquipVehicle(btn.getAttribute("data-lw-vehicle")); };
+    });
+    modalEl.querySelectorAll("[data-lw-city]").forEach(function (btn) {
+      btn.onclick = function () { travelToCity(btn.getAttribute("data-lw-city")); };
+    });
+    modalEl.querySelectorAll("[data-lw-era]").forEach(function (btn) {
+      btn.onclick = function () { selectEra(btn.getAttribute("data-lw-era")); };
+    });
+    modalEl.querySelectorAll("[data-lw-class]").forEach(function (btn) {
+      btn.onclick = function () { selectClass(btn.getAttribute("data-lw-class")); };
+    });
+    modalEl.querySelectorAll("[data-lw-accept-quest]").forEach(function (btn) {
+      btn.onclick = function () { acceptNpcQuest(btn.getAttribute("data-lw-accept-quest")); };
+    });
+    modalEl.querySelectorAll("[data-lw-complete-quest]").forEach(function (btn) {
+      btn.onclick = function () { completeNpcQuest(btn.getAttribute("data-lw-complete-quest")); };
+    });
+    modalEl.querySelectorAll("[data-lw-action]").forEach(function (btn) {
+      btn.onclick = function () {
+        var act = btn.getAttribute("data-lw-action");
+        if (act === "interact_here") interactHere();
+        else if (act === "enter_building") enterBuilding();
+        else if (act === "exit_building") exitBuilding();
+        else if (act === "cycle_stride") cycleStrideMode();
+        else if (act === "radar") scanRadar();
+        else if (act === "track_nearest") { trackTarget("nearest_item"); state.activeTab = "map"; renderModal(); }
+        else if (act === "auto_step") stepTowardTarget();
+        else if (act === "read_pos") readPosition();
+        else if (act === "log_prev") reviewLog(-1);
+        else if (act === "toggle_smooth") toggleSmoothMode();
+        else if (act === "claim_festival") claimFestivalGift();
+        else if (act === "search_ground") searchGroundForItems();
+        else if (act === "pickup_here") pickUpGroundItem();
+        else if (act === "fish_cast") castFishingLine(false);
+        else if (act === "fish_reel") reelFishingLine();
+        else if (act === "fish_tension_up") adjustFishingTension(15);
+        else if (act === "fish_tension_down") adjustFishingTension(-18);
+        else if (act === "fish_status") getFishingStatus();
+        else if (act === "talk_npc") talkToDistrictNpc();
+        else if (act === "do_work") doProfessionWork();
+        else if (act === "rest_temple") restAtTemple();
+        else if (act === "make_merit") makeMeritAtTemple();
+        else if (act === "draw_fortune") drawFortuneStick();
+        else if (act === "feed_pet") feedPet();
+        else if (act === "pet_forage") petForage();
+        else if (act === "explore_ruins") exploreRuins();
+        else if (act === "open_chest") openMysteryChest();
+      };
+    });
   }
 
   function openWorld() {
-    lastTriggerEl = document.activeElement;
-    var modal = ensureModal();
-    modal.classList.remove("hidden");
-    modal.removeAttribute("hidden");
-    renderUI();
-    var title = el("lw-title");
-    if (title) setTimeout(function () { try { title.focus(); } catch (_) {} }, 30);
-    speak("เปิดโลกมีชีวิตและวิถีไทยข้ามยุคแล้วครับ ตอนนี้อยู่ที่ " + getCity().name + " บริเวณ " + getDistrict().name, "assertive");
+    ensureModal();
+    if (!modalEl) return;
+    modalEl.style.display = "block";
+    renderModal();
+    var heading = modalEl.querySelector("#lw-title");
+    if (heading && typeof heading.focus === "function") {
+      try { heading.focus(); } catch (_) {}
+    }
+    var c = getCity();
+    announce("เปิดโลกมีชีวิต รุ่น 16.0.0 เมือง" + c.name + " ขนาด " + c.mapSize + "x" + c.mapSize + " ก้าว กดลูกศรเดินจริง, F9 ปรับความเร็ว, S เรดาร์เสียง, R เช็กพิกัด, H สถานะ, Shift+N เดินตามเข็มทิศ", "polite");
   }
 
   function closeWorld() {
-    clearFishingTimers();
-    var modal = el("th-living-world-modal");
-    if (modal) {
-      modal.classList.add("hidden");
-      modal.setAttribute("hidden", "");
-    }
-    if (lastTriggerEl && typeof lastTriggerEl.focus === "function") {
-      try { lastTriggerEl.focus(); } catch (_) {}
-    }
-    speak("ปิดหน้าต่างโลกมีชีวิตกลับสู่หน้าหลักแล้วครับ", "polite");
+    cancelFishing();
+    if (modalEl) modalEl.style.display = "none";
+    announce("ปิดหน้าต่างโลกมีชีวิตแล้ว", "polite");
   }
 
-  function injectEntryButtons() {
-    // 1. Add prominent button in #main-menu-root / quick play bar
-    var hub = el("btn-quick-homestead");
-    if (hub && hub.parentNode && !el("btn-open-living-world")) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.id = "btn-open-living-world";
-      b.className = "btn btn-primary";
-      b.style.cssText = "min-height:46px;font-weight:700;";
-      b.textContent = "โลกมีชีวิต: เดินเมือง ตกปลา อาชีพ พาหนะ ภารกิจจริง (Alt+J)";
-      b.addEventListener("click", openWorld);
-      hub.parentNode.insertBefore(b, hub.parentNode.firstChild);
+  function handleKeydown(ev) {
+    if (!ev) return;
+    if (ev.altKey && !ev.ctrlKey && !ev.metaKey && String(ev.key || "").toLowerCase() === "j") {
+      ev.preventDefault();
+      if (modalEl && modalEl.style.display === "block") closeWorld();
+      else openWorld();
+      return;
     }
-    // 2. Also add to #th-a11y-quick-bar so players can launch it right away from anywhere
-    var qbar = el("th-a11y-quick-bar");
-    if (qbar && !el("btn-quick-living-world")) {
-      var qb = document.createElement("button");
-      qb.type = "button";
-      qb.id = "btn-quick-living-world";
-      qb.className = "btn btn-primary";
-      qb.style.cssText = "min-height:44px;font-weight:700;";
-      qb.textContent = "โลกมีชีวิตข้ามยุค (Alt+J)";
-      qb.addEventListener("click", openWorld);
-      qbar.insertBefore(qb, qbar.firstChild);
+    if (!modalEl || modalEl.style.display !== "block") return;
+    var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+    if (ev.key === "Escape") { ev.preventDefault(); closeWorld(); return; }
+    if (ev.key === "Backspace" && state.indoorRoom) { ev.preventDefault(); exitBuilding(); return; }
+
+    var k = String(ev.key || "").toLowerCase();
+
+    if (state.defense.active) {
+      if (ev.key === "ArrowLeft") { ev.preventDefault(); defendSupply("left"); return; }
+      if (ev.key === "ArrowUp") { ev.preventDefault(); defendSupply("center"); return; }
+      if (ev.key === "ArrowRight") { ev.preventDefault(); defendSupply("right"); return; }
+      return;
     }
+
+    if (state.fishing.phase === "battling") {
+      if (k === "r") { ev.preventDefault(); reelFishingLine(); return; }
+      if (ev.key === "ArrowUp") { ev.preventDefault(); adjustFishingTension(15); return; }
+      if (ev.key === "ArrowDown") { ev.preventDefault(); adjustFishingTension(-18); return; }
+      if (k === "s") { ev.preventDefault(); getFishingStatus(); return; }
+      return;
+    }
+
+    if (ev.key === "F9") { ev.preventDefault(); cycleStrideMode(); return; }
+    if (ev.shiftKey && k === "l") { ev.preventDefault(); toggleSmoothMode(); return; }
+    if (ev.shiftKey && k === "a") { ev.preventDefault(); trackTarget("nearest_item"); return; }
+    if (ev.shiftKey && k === "n") { ev.preventDefault(); stepTowardTarget(); return; }
+    if (k === "[") { ev.preventDefault(); reviewLog(-1); return; }
+    if (k === "]") { ev.preventDefault(); reviewLog(1); return; }
+    if (k === "h") { ev.preventDefault(); readQuickStatus(); return; }
+    if (k === "r") { ev.preventDefault(); readPosition(); return; }
+    if (k === "n" && !ev.shiftKey) { ev.preventDefault(); state.activeTab = "nav"; renderModal(); announce("เปิดหน้านำทางและล็อกเป้าเข็มทิศ", "polite"); return; }
+
+    if (state.activeTab === "map") {
+      if (ev.key === "ArrowUp") { ev.preventDefault(); moveStep("north"); return; }
+      if (ev.key === "ArrowDown") { ev.preventDefault(); moveStep("south"); return; }
+      if (ev.key === "ArrowLeft") { ev.preventDefault(); moveStep("west"); return; }
+      if (ev.key === "ArrowRight") { ev.preventDefault(); moveStep("east"); return; }
+      if ((ev.key === " " || ev.key === "Enter") && tag !== "BUTTON") { ev.preventDefault(); interactHere(); return; }
+      if (k === "s") { ev.preventDefault(); scanRadar(); return; }
+    }
+  }
+
+  function injectEntryButton() {
+    if (typeof document === "undefined") return;
+    if (document.getElementById("btn-open-living-world")) return;
+    var target = document.getElementById("hub-quick-action-bar") || document.getElementById("main-menu-root") || document.body;
+    if (!target) return;
+    var btn = document.createElement("button");
+    btn.id = "btn-open-living-world";
+    btn.type = "button";
+    btn.className = "btn";
+    btn.setAttribute("aria-label", "เปิดโลกมีชีวิต เมืองขนาดจริง 100 ถึง 400 ก้าว 8 ยุค 32 เมือง คีย์ลัด Alt+J");
+    btn.textContent = "โลกมีชีวิต 8 ยุค เมืองขนาดจริง (Alt+J)";
+    btn.onclick = openWorld;
+    target.appendChild(btn);
   }
 
   function initLivingWorld() {
     loadState();
-    injectEntryButtons();
-    setTimeout(injectEntryButtons, 600);
-    document.addEventListener("keydown", function (ev) {
-      if (!ev || !ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-      var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (String(ev.key || "").toLowerCase() === "j") {
-        ev.preventDefault();
-        openWorld();
-      }
-    });
+    if (typeof document !== "undefined") {
+      injectEntryButton();
+      document.addEventListener("keydown", handleKeydown);
+    }
   }
 
   var api = {
@@ -1183,28 +2590,65 @@
     STORAGE_KEY: STORAGE_KEY,
     ERAS: ERAS,
     DISTRICTS: DISTRICTS,
+    FESTIVALS: FESTIVALS,
+    STRIDE_MODES: STRIDE_MODES,
     CLASSES: CLASSES,
     ITEMS: ITEMS,
+    FISH_SPECIES: FISH_SPECIES,
+    RELIC_IDS: RELIC_IDS,
+    RECIPES: RECIPES,
+    FORTUNES: FORTUNES,
+    PETS: PETS,
     VEHICLES: VEHICLES,
     QUEST_DEFS: QUEST_DEFS,
     getState: function () { return JSON.parse(JSON.stringify(state)); },
+    getCurrentMapSize: getCurrentMapSize,
+    getCityLandmarks: getCityLandmarks,
+    getStrideStepCount: getStrideStepCount,
+    getActiveFestival: getActiveFestival,
     selectEra: selectEra,
     selectClass: selectClass,
+    cycleStrideMode: cycleStrideMode,
+    toggleSmoothMode: toggleSmoothMode,
+    readPosition: readPosition,
+    readQuickStatus: readQuickStatus,
+    reviewLog: reviewLog,
+    moveStep: moveStep,
+    enterBuilding: enterBuilding,
+    exitBuilding: exitBuilding,
+    trackTarget: trackTarget,
+    stepTowardTarget: stepTowardTarget,
+    scanRadar: scanRadar,
+    interactHere: interactHere,
     walkToDistrict: walkToDistrict,
+    claimFestivalGift: claimFestivalGift,
     buyOrEquipVehicle: buyOrEquipVehicle,
     travelToCity: travelToCity,
+    defendSupply: defendSupply,
     buyItem: buyItem,
     sellItem: sellItem,
     useConsumable: useConsumable,
+    craftRecipe: craftRecipe,
     restAtTemple: restAtTemple,
+    makeMeritAtTemple: makeMeritAtTemple,
+    drawFortuneStick: drawFortuneStick,
+    adoptPet: adoptPet,
+    feedPet: feedPet,
+    petForage: petForage,
+    exploreRuins: exploreRuins,
+    openMysteryChest: openMysteryChest,
     doProfessionWork: doProfessionWork,
     castFishingLine: castFishingLine,
+    triggerFishBiteNow: triggerFishBiteNow,
+    adjustFishingTension: adjustFishingTension,
+    getFishingStatus: getFishingStatus,
     reelFishingLine: reelFishingLine,
     searchGroundForItems: searchGroundForItems,
     pickUpGroundItem: pickUpGroundItem,
     talkToDistrictNpc: talkToDistrictNpc,
     acceptNpcQuest: acceptNpcQuest,
     completeNpcQuest: completeNpcQuest,
+    getEncyclopediaSummary: getEncyclopediaSummary,
     openWorld: openWorld,
     closeWorld: closeWorld
   };

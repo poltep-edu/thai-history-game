@@ -1,0 +1,476 @@
+/**
+ * THAI HISTORY - LIFE THROUGH TIME
+ * Real Foley, Layered Surface Audio Engine & Opt-In Motion Controls (v16.0.0)
+ * 100% Original Code — Plays verified CC0/Public-Domain MP3 recordings from sounds/real/
+ * with Cache Storage preloading, Stereo Panning, Multi-Layer Ambience, and safe Web Audio fallback.
+ */
+(function () {
+  "use strict";
+
+  var VERSION = "16.0.0";
+  var CACHE_NAME = "thg-real-audio-v15-7";
+  var BASE_PATH = "sounds/real/";
+  var SETTINGS_KEY = "th_real_audio_settings_v15_7";
+
+  var SOUND_MANIFEST = {
+    // Surface Footsteps
+    footstep_dirt: "footstep_dirt.mp3",
+    footstep_grass: "footstep_grass.mp3",
+    footstep_wood: "footstep_wood.mp3",
+    footstep_stone: "footstep_stone.mp3",
+    footstep_water: "footstep_water.mp3",
+    // Real Foley One-Shots
+    door_open: "sfx_door_open.mp3",
+    door_close: "sfx_door_close.mp3",
+    creak: "sfx_creak.mp3",
+    cloth: "sfx_cloth.mp3",
+    coins: "sfx_coins.mp3",
+    book: "sfx_book.mp3",
+    chop: "sfx_chop.mp3",
+    sword_draw: "sfx_sword_draw.mp3",
+    sword_slash: "sfx_sword_slash.mp3",
+    bell_temple: "sfx_bell_temple.mp3",
+    forge_hit: "sfx_forge_hit.mp3",
+    drum_hit: "sfx_drum_hit.mp3",
+    thunder: "sfx_thunder.mp3",
+    // Looping Ambient Layers
+    amb_river: "amb_river.mp3",
+    amb_fire: "amb_fire.mp3",
+    amb_wind: "amb_wind.mp3",
+    amb_rain: "amb_rain.mp3"
+  };
+
+  var settings = {
+    enabled: true,
+    masterVolume: 0.78,
+    ambienceVolume: 0.35,
+    motionEnabled: false
+  };
+
+  function loadSettings() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        var raw = localStorage.getItem(SETTINGS_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            if (typeof parsed.enabled === "boolean") settings.enabled = parsed.enabled;
+            if (typeof parsed.masterVolume === "number") settings.masterVolume = Math.max(0, Math.min(1, parsed.masterVolume));
+            if (typeof parsed.ambienceVolume === "number") settings.ambienceVolume = Math.max(0, Math.min(1, parsed.ambienceVolume));
+            if (typeof parsed.motionEnabled === "boolean") settings.motionEnabled = parsed.motionEnabled;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  function saveSettings() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      }
+    } catch (e) {}
+  }
+
+  loadSettings();
+
+  var audioCtx = null;
+  var bufferCache = {};
+  var inflightLoads = {};
+  var activeAmbience = {}; // key -> { source, gain, panner }
+  var preloaded = false;
+
+  function ensureContext() {
+    if (typeof window === "undefined") return null;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      try {
+        audioCtx = new AC();
+      } catch (e) {
+        return null;
+      }
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      try { audioCtx.resume(); } catch (e2) {}
+    }
+    return audioCtx;
+  }
+
+  function fetchArrayBufferWithCache(url) {
+    if (typeof fetch === "undefined") {
+      return Promise.reject(new Error("fetch unavailable"));
+    }
+    if (typeof caches !== "undefined" && caches && typeof caches.open === "function") {
+      return caches.open(CACHE_NAME).then(function (cache) {
+        return cache.match(url).then(function (cached) {
+          if (cached) return cached.arrayBuffer();
+          return fetch(url).then(function (resp) {
+            if (!resp || !resp.ok) throw new Error("HTTP " + (resp ? resp.status : 0));
+            try { cache.put(url, resp.clone()); } catch (e) {}
+            return resp.arrayBuffer();
+          });
+        });
+      }).catch(function () {
+        return fetch(url).then(function (resp) {
+          if (!resp || !resp.ok) throw new Error("HTTP " + (resp ? resp.status : 0));
+          return resp.arrayBuffer();
+        });
+      });
+    }
+    return fetch(url).then(function (resp) {
+      if (!resp || !resp.ok) throw new Error("HTTP " + (resp ? resp.status : 0));
+      return resp.arrayBuffer();
+    });
+  }
+
+  function loadBuffer(id) {
+    if (!SOUND_MANIFEST[id]) return Promise.reject(new Error("Unknown sound: " + id));
+    if (bufferCache[id]) return Promise.resolve(bufferCache[id]);
+    if (inflightLoads[id]) return inflightLoads[id];
+
+    var ctx = ensureContext();
+    if (!ctx) return Promise.reject(new Error("AudioContext unavailable"));
+
+    var url = BASE_PATH + SOUND_MANIFEST[id];
+    var p = fetchArrayBufferWithCache(url).then(function (arrBuf) {
+      return new Promise(function (resolve, reject) {
+        try {
+          var copy = arrBuf.slice(0);
+          var dec = ctx.decodeAudioData(copy, function (decoded) {
+            bufferCache[id] = decoded;
+            delete inflightLoads[id];
+            resolve(decoded);
+          }, function (err) {
+            delete inflightLoads[id];
+            reject(err || new Error("decode failed"));
+          });
+          if (dec && typeof dec.then === "function") {
+            dec.then(function (decoded) {
+              bufferCache[id] = decoded;
+              delete inflightLoads[id];
+              resolve(decoded);
+            }).catch(function (err) {
+              delete inflightLoads[id];
+              reject(err);
+            });
+          }
+        } catch (e) {
+          delete inflightLoads[id];
+          reject(e);
+        }
+      });
+    }).catch(function (err) {
+      delete inflightLoads[id];
+      throw err;
+    });
+
+    inflightLoads[id] = p;
+    return p;
+  }
+
+  function preloadCoreBank() {
+    if (preloaded || typeof fetch === "undefined") return;
+    preloaded = true;
+    var coreIds = [
+      "footstep_dirt", "footstep_wood", "footstep_stone", "footstep_water", "footstep_grass",
+      "door_open", "door_close", "cloth", "coins", "bell_temple", "drum_hit", "forge_hit"
+    ];
+    for (var i = 0; i < coreIds.length; i++) {
+      (function (sid) {
+        try { loadBuffer(sid).catch(function () {}); } catch (e) {}
+      })(coreIds[i]);
+    }
+  }
+
+  function playSynthFallback(id, pan) {
+    var ctx = ensureContext();
+    if (!ctx || !settings.enabled) return;
+    try {
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      var now = ctx.currentTime;
+      var freq = 220;
+      var dur = 0.08;
+      if (id.indexOf("footstep_") === 0) {
+        freq = id === "footstep_wood" ? 150 : id === "footstep_water" ? 310 : id === "footstep_stone" ? 260 : 120;
+        dur = 0.06;
+      } else if (id === "coins") { freq = 1480; dur = 0.12; }
+      else if (id === "bell_temple") { freq = 440; dur = 0.45; }
+      else if (id === "drum_hit") { freq = 95; dur = 0.16; }
+      else if (id === "forge_hit") { freq = 880; dur = 0.18; }
+      else if (id === "thunder") { freq = 65; dur = 0.5; }
+      osc.type = (id === "drum_hit" || id === "thunder") ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16 * settings.masterVolume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+      if (typeof ctx.createStereoPanner === "function") {
+        var panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan || 0)), now);
+        osc.connect(panner);
+        panner.connect(gain);
+      } else {
+        osc.connect(gain);
+      }
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    } catch (e) {}
+  }
+
+  function playRealSfx(id, pan, vol, pitchJitter) {
+    if (!settings.enabled) return false;
+    var ctx = ensureContext();
+    if (!ctx) return false;
+
+    var finalPan = typeof pan === "number" ? Math.max(-1, Math.min(1, pan)) : 0;
+    var finalVol = (typeof vol === "number" ? vol : 0.85) * settings.masterVolume;
+
+    if (bufferCache[id]) {
+      try {
+        var src = ctx.createBufferSource();
+        src.buffer = bufferCache[id];
+        if (pitchJitter) {
+          src.playbackRate.value = 1 + ((Math.random() * 2 - 1) * pitchJitter);
+        }
+        var gain = ctx.createGain();
+        gain.gain.setValueAtTime(Math.max(0.01, Math.min(1.2, finalVol)), ctx.currentTime);
+        if (typeof ctx.createStereoPanner === "function") {
+          var panner = ctx.createStereoPanner();
+          panner.pan.setValueAtTime(finalPan, ctx.currentTime);
+          src.connect(panner);
+          panner.connect(gain);
+        } else {
+          src.connect(gain);
+        }
+        gain.connect(ctx.destination);
+        src.start(0);
+        return true;
+      } catch (e) {
+        playSynthFallback(id, finalPan);
+        return false;
+      }
+    }
+
+    // Trigger async load for next time, and play clean fallback right away so there is zero latency
+    loadBuffer(id).then(function () {}).catch(function () {});
+    playSynthFallback(id, finalPan);
+    return true;
+  }
+
+  function inferSurface(contextInfo) {
+    if (!contextInfo) return "dirt";
+    if (typeof contextInfo === "string") {
+      var s = contextInfo.toLowerCase();
+      if (s.indexOf("water") >= 0 || s.indexOf("river") >= 0 || s.indexOf("น้ำ") >= 0 || s.indexOf("ท่า") >= 0 || s.indexOf("คลอง") >= 0) return "water";
+      if (s.indexOf("wood") >= 0 || s.indexOf("เรือน") >= 0 || s.indexOf("บ้าน") >= 0 || s.indexOf("ศาลา") >= 0 || s.indexOf("อาคาร") >= 0) return "wood";
+      if (s.indexOf("stone") >= 0 || s.indexOf("วัด") >= 0 || s.indexOf("วัง") >= 0 || s.indexOf("ตลาด") >= 0 || s.indexOf("ถนน") >= 0) return "stone";
+      if (s.indexOf("grass") >= 0 || s.indexOf("ทุ่ง") >= 0 || s.indexOf("ป่า") >= 0 || s.indexOf("สวน") >= 0 || s.indexOf("นา") >= 0) return "grass";
+      return "dirt";
+    }
+    if (contextInfo.indoor || contextInfo.inHouse) return "wood";
+    if (contextInfo.nearWater || contextInfo.flood) return "water";
+    if (contextInfo.landmarkType) return inferSurface(contextInfo.landmarkType);
+    if (contextInfo.terrain) return inferSurface(contextInfo.terrain);
+    return "dirt";
+  }
+
+  function playSurfaceStep(surfaceOrCtx, pan) {
+    var surface = inferSurface(surfaceOrCtx);
+    var id = "footstep_" + surface;
+    if (!SOUND_MANIFEST[id]) id = "footstep_dirt";
+    return playRealSfx(id, pan || 0, 0.85, 0.07);
+  }
+
+  function setAmbienceLayer(ambKey, targetVol, pan) {
+    var id = "amb_" + ambKey;
+    if (!SOUND_MANIFEST[id]) return false;
+    var ctx = ensureContext();
+    if (!ctx) return false;
+
+    var scaledVol = settings.enabled ? Math.max(0, Math.min(0.8, (targetVol || 0) * settings.ambienceVolume * settings.masterVolume)) : 0;
+
+    if (scaledVol <= 0.005) {
+      if (activeAmbience[id]) {
+        try {
+          activeAmbience[id].gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+          var oldSrc = activeAmbience[id].source;
+          setTimeout(function () { try { oldSrc.stop(); } catch (e) {} }, 420);
+        } catch (e) {}
+        delete activeAmbience[id];
+      }
+      return true;
+    }
+
+    if (activeAmbience[id]) {
+      try {
+        activeAmbience[id].gain.gain.linearRampToValueAtTime(scaledVol, ctx.currentTime + 0.35);
+        if (activeAmbience[id].panner && typeof pan === "number") {
+          activeAmbience[id].panner.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, pan)), ctx.currentTime + 0.35);
+        }
+      } catch (e) {}
+      return true;
+    }
+
+    loadBuffer(id).then(function (buf) {
+      if (!settings.enabled || activeAmbience[id]) return;
+      var c = ensureContext();
+      if (!c) return;
+      var src = c.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      var gain = c.createGain();
+      gain.gain.setValueAtTime(0.001, c.currentTime);
+      gain.gain.linearRampToValueAtTime(scaledVol, c.currentTime + 0.5);
+      var panner = null;
+      if (typeof c.createStereoPanner === "function") {
+        panner = c.createStereoPanner();
+        panner.pan.setValueAtTime(typeof pan === "number" ? Math.max(-1, Math.min(1, pan)) : 0, c.currentTime);
+        src.connect(panner);
+        panner.connect(gain);
+      } else {
+        src.connect(gain);
+      }
+      gain.connect(c.destination);
+      src.start(0);
+      activeAmbience[id] = { source: src, gain: gain, panner: panner };
+    }).catch(function () {});
+
+    return true;
+  }
+
+  function stopAllAmbience() {
+    var keys = Object.keys(activeAmbience);
+    for (var i = 0; i < keys.length; i++) {
+      try { activeAmbience[keys[i]].source.stop(); } catch (e) {}
+      delete activeAmbience[keys[i]];
+    }
+  }
+
+  function updateEnvironmentAmbience(env) {
+    if (!env) return;
+    // Layer real recorded river, campfire, rain, and wind simultaneously with spatial pan
+    setAmbienceLayer("rain", env.weather === "rain" ? 0.85 : 0, 0);
+    setAmbienceLayer("wind", env.weather === "cold_wind" ? 0.75 : (env.weather === "storm" ? 0.9 : 0), -0.2);
+    setAmbienceLayer("fire", env.campfireLit ? 0.7 : 0, 0.35);
+    setAmbienceLayer("river", env.nearWater ? 0.65 : 0, -0.45);
+  }
+
+  // ===== OPT-IN MOBILE SHAKE / MOTION CONTROLLER (OFF BY DEFAULT FOR VOICEOVER SAFETY) =====
+  var motionListenerAttached = false;
+  var lastShakeTs = 0;
+  var shakeCallbacks = [];
+
+  function handleDeviceMotion(ev) {
+    if (!settings.motionEnabled) return;
+    var acc = ev && (ev.accelerationIncludingGravity || ev.acceleration);
+    if (!acc) return;
+    var mag = Math.sqrt((acc.x || 0) * (acc.x || 0) + (acc.y || 0) * (acc.y || 0) + (acc.z || 0) * (acc.z || 0));
+    var now = Date.now();
+    if (mag > 22 && (now - lastShakeTs) > 1400) {
+      lastShakeTs = now;
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        try { navigator.vibrate([40, 30, 50]); } catch (e) {}
+      }
+      for (var i = 0; i < shakeCallbacks.length; i++) {
+        try { shakeCallbacks[i]({ magnitude: mag, ts: now }); } catch (e2) {}
+      }
+    }
+  }
+
+  function setMotionEnabled(enable, onStatus) {
+    var want = !!enable;
+    if (!want) {
+      settings.motionEnabled = false;
+      saveSettings();
+      if (motionListenerAttached && typeof window !== "undefined") {
+        window.removeEventListener("devicemotion", handleDeviceMotion);
+        motionListenerAttached = false;
+      }
+      if (onStatus) onStatus("ปิดการเขย่ามือถือแล้ว ปลอดภัยต่อการใช้งาน VoiceOver และ TalkBack");
+      return Promise.resolve(false);
+    }
+
+    if (typeof window === "undefined" || typeof window.DeviceMotionEvent === "undefined") {
+      settings.motionEnabled = false;
+      saveSettings();
+      if (onStatus) onStatus("อุปกรณ์นี้ไม่รองรับเซ็นเซอร์เขย่ามือถือ สามารถกดปุ่มแทนได้ครบทุกคำสั่ง");
+      return Promise.resolve(false);
+    }
+
+    var finishEnable = function () {
+      settings.motionEnabled = true;
+      saveSettings();
+      if (!motionListenerAttached) {
+        window.addEventListener("devicemotion", handleDeviceMotion, { passive: true });
+        motionListenerAttached = true;
+      }
+      if (onStatus) onStatus("เปิดการเขย่ามือถือแล้ว เขย่าเบาๆ เพื่อเหวี่ยงเบ็ดตกปลา เขย่าเซียมซี หรือพัดกองไฟ");
+      return true;
+    };
+
+    if (typeof window.DeviceMotionEvent.requestPermission === "function") {
+      return window.DeviceMotionEvent.requestPermission().then(function (state) {
+        if (state === "granted") return finishEnable();
+        settings.motionEnabled = false;
+        saveSettings();
+        if (onStatus) onStatus("ยังไม่ได้รับอนุญาตใช้เซ็นเซอร์ตรวจจับการเคลื่อนไหวบน iOS สามารถใช้ปุ่มกดได้ตามปกติ");
+        return false;
+      }).catch(function () {
+        settings.motionEnabled = false;
+        saveSettings();
+        if (onStatus) onStatus("ไม่สามารถเปิดเซ็นเซอร์เขย่ามือถือได้ ใช้ปุ่มกดแทนได้ตามปกติ");
+        return false;
+      });
+    }
+    return Promise.resolve(finishEnable());
+  }
+
+  function onShake(fn) {
+    if (typeof fn === "function" && shakeCallbacks.indexOf(fn) < 0) {
+      shakeCallbacks.push(fn);
+    }
+  }
+
+  // Unlock & preload gracefully on first user gesture
+  if (typeof window !== "undefined") {
+    var firstUnlock = function () {
+      ensureContext();
+      preloadCoreBank();
+      window.removeEventListener("pointerdown", firstUnlock);
+      window.removeEventListener("keydown", firstUnlock);
+    };
+    window.addEventListener("pointerdown", firstUnlock, { passive: true });
+    window.addEventListener("keydown", firstUnlock, { passive: true });
+  }
+
+  window.THRealAudio = {
+    VERSION: VERSION,
+    SOUND_MANIFEST: SOUND_MANIFEST,
+    getSettings: function () { return Object.assign({}, settings); },
+    setEnabled: function (v) { settings.enabled = !!v; if (!settings.enabled) stopAllAmbience(); saveSettings(); },
+    setMasterVolume: function (v) { settings.masterVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
+    setAmbienceVolume: function (v) { settings.ambienceVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
+    preloadCoreBank: preloadCoreBank,
+    inferSurface: inferSurface,
+    playSurfaceStep: playSurfaceStep,
+    playRealSfx: playRealSfx,
+    setAmbienceLayer: setAmbienceLayer,
+    stopAllAmbience: stopAllAmbience,
+    updateEnvironmentAmbience: updateEnvironmentAmbience,
+    motion: {
+      isEnabled: function () { return !!settings.motionEnabled; },
+      setEnabled: setMotionEnabled,
+      onShake: onShake,
+      simulateShake: function () {
+        if (!settings.motionEnabled) return false;
+        for (var i = 0; i < shakeCallbacks.length; i++) {
+          try { shakeCallbacks[i]({ magnitude: 26, ts: Date.now(), simulated: true }); } catch (e) {}
+        }
+        return true;
+      }
+    }
+  };
+})();

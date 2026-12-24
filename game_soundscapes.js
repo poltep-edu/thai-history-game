@@ -246,7 +246,7 @@
   }
 
   window.ThaiHistorySoundscapes = {
-    version: "15.3.0",
+    version: "16.0.0",
     eras: ERAS,
     playEra: playEra,
     stopAll: stopAll,

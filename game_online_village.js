@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.3.0 Real-Time Online Village & Presence System)
+/* THAI HISTORY – LIFE THROUGH TIME (v16.0.0 Real-Time Online Village & Presence System)
  * Blind-First Live Community Engine running 100% on FREE Firebase RTDB (Spark Plan)
  * Zero Firebase Rules Changes Required: Uses existing /presence, /free_table, /community_stats (Rules v14.11)
  * Features: Live Join/Leave Alerts (Sound + Screen Reader), Online Friends Roster + Activity,
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var VILLAGE_VERSION = "15.3.0";
+  var VILLAGE_VERSION = "16.0.0";
   var PREF_KEY = "th_village_social_prefs_v14_19";
   var ONLINE_TIMEOUT_MS = 65000;
   var HEARTBEAT_MS = 15000;
@@ -573,19 +573,36 @@
       return Promise.resolve(false);
     }
 
-    var payload = {
-      alias: getMyAlias(),
-      text: cleanTxt,
-      ts: Date.now()
-    };
-    if (state.myUid) payload.uid = state.myUid;
+    var resolveId = (typeof core.resolveAuthIdentity === "function")
+      ? core.resolveAuthIdentity()
+      : (typeof core.ensureAnonAuth === "function"
+          ? core.ensureAnonAuth().then(function (s) { return { token: s && s.idToken ? s.idToken : "", uid: s && s.localId ? String(s.localId) : (state.myUid || "") }; })
+          : Promise.resolve({ token: "", uid: state.myUid || "" }));
 
-    return core.fbPost("free_table", payload).then(function () {
+    return resolveId.then(function (authInfo) {
+      var activeUid = (authInfo && authInfo.uid) ? String(authInfo.uid) : (state.myUid || "");
+      if (activeUid) state.myUid = activeUid;
+      var payload = {
+        alias: String(getMyAlias() || "นักเดินทาง").slice(0, 40),
+        text: String(cleanTxt).slice(0, 240),
+        ts: Date.now(),
+        uid: activeUid
+      };
+      return core.fbPost("free_table", payload, authInfo && authInfo.token ? authInfo.token : undefined);
+    }).then(function () {
       if (inp && customText == null) inp.value = "";
       if (!silentConfirm) announce("ส่งข้อความขึ้นลานหมู่บ้านเรียบร้อยแล้วครับ");
       return pollVillageChat().then(function () { return true; });
-    }).catch(function () {
-      announce("ส่งข้อความไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ครับ");
+    }).catch(function (err) {
+      var isOffline = (typeof navigator !== "undefined" && navigator.onLine === false);
+      var msgText = (err && err.message) ? String(err.message) : "";
+      if (isOffline) {
+        announce("ส่งข้อความไม่สำเร็จ ไม่พบสัญญาณอินเทอร์เน็ตในขณะนี้ครับ");
+      } else if (msgText.indexOf("401") >= 0 || msgText.indexOf("403") >= 0) {
+        announce("ส่งข้อความไม่สำเร็จ เซิร์ฟเวอร์ปฏิเสธสิทธิ์ (รหัส " + msgText + ") อาจเกิดจากสิทธิ์บัญชีหมดอายุหรือถูกปิดแชท กรุณารีเฟรชหน้าแล้วลองใหม่ครับ");
+      } else {
+        announce("ส่งข้อความไม่สำเร็จ (" + (msgText || "ระบบขัดข้องชั่วคราว") + ") กรุณาลองส่งใหม่อีกครั้งครับ");
+      }
       return false;
     });
   }
