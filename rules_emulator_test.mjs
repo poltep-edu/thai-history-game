@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THAI HISTORY – LIFE THROUGH TIME (v15.1.0 Firebase Realtime Database Rules Emulator Test Suite)
+ * THAI HISTORY – LIFE THROUGH TIME (v15.2.0 Firebase Realtime Database Rules Emulator Test Suite)
  * Runs locally against Firebase Local Emulator Suite (never writes to Production).
  *
  * Usage:
@@ -271,7 +271,7 @@ async function main() {
       }));
     });
 
-    // === Group H: v15.1.0 Private UID Saves, Accounts & Inbox Ownership ===
+    // === Group H: v15.2.0 Private UID Saves, Accounts & Inbox Ownership ===
     await runCase("H.Account", "Owner A reads/writes own player_saves; Stranger B denied both", async () => {
       await assertSucceeds(set(ref(dbAs(HOST_UID), `player_saves/${HOST_UID}`), {
         accountName: "PlayerA", revision: 1, updatedAt: Date.now(), schemaVersion: 2, snapshot: {}
@@ -297,7 +297,7 @@ async function main() {
       await assertSucceeds(remove(ref(dbAs(HOST_UID), `player_inbox/${HOST_UID}/gift1`)));
     });
 
-    // === Group I: v15.1.0 Market, PvP & World Boss Integrity ===
+    // === Group I: v15.2.0 Market, PvP & World Boss Integrity ===
     await runCase("I.Market", "Seller creates open listing; non-owner cannot edit/delete; buyer can purchase open -> sold", async () => {
       const listing = {
         sellerAlias: "SellerA", sellerUid: HOST_UID, sellerAcctKey: HOST_UID,

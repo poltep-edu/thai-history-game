@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.1.0 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.2.0 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.1.0";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.2.0";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -1440,9 +1440,19 @@
     });
   }
 
+  function getFirebaseAuthSync() {
+    try {
+      if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+        return window.firebase.auth();
+      }
+    } catch (_) {}
+    return null;
+  }
+
   function ensureFirebaseAuthReady(apiKey) {
-    if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
-      return Promise.resolve(window.firebase.auth());
+    var readySync = getFirebaseAuthSync();
+    if (readySync) {
+      return Promise.resolve(readySync);
     }
     if (!fbAuthSdkPromise) {
       fbAuthSdkPromise = loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js")
@@ -3325,7 +3335,7 @@
       var on = chk ? chk.checked : false;
       adminPushPlatformMeta({ maintenanceMode: on, maintenanceMsg: "กำลังปรับปรุงระบบชั่วคราว" }, on ? "เปิดโหมดปิดปรับปรุงชั่วคราวแล้ว" : "ปิดโหมดปรับปรุง เปิดให้ผู้เล่นเข้าใช้งานปกติแล้ว");
     });
-    // v15.1.0: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
+    // v15.2.0: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
 
 
 
@@ -3749,12 +3759,19 @@
     }
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initStartAliasBar); } else { initStartAliasBar(); }
+  // Preload Firebase Auth SDK in background so iOS Safari / Mobile Google Sign-In can invoke signInWithPopup synchronously on user tap
+  if (typeof setTimeout === "function" && typeof document !== "undefined") {
+    setTimeout(function () {
+      try { ensureFirebaseAuthReady(DEFAULT_PUBLIC_WEB_API_KEY).catch(function () {}); } catch (_) {}
+    }, 250);
+  }
 
 
   window.ThaiHistoryOnline = {
     ensureFirebaseAuthReady: ensureFirebaseAuthReady,
+    getFirebaseAuthSync: getFirebaseAuthSync,
     getPublicWebApiKey: function () { return DEFAULT_PUBLIC_WEB_API_KEY; },
-    securityHardened: "15.1.0",
+    securityHardened: "15.2.0",
     genGroupRoomCode: genGroupRoomCode,
     isValidNewGroupCode: isValidNewGroupCode,
     isMemberSpectator: isMemberSpectator,

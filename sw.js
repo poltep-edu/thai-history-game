@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.1.0 Service Worker)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.2.0 Service Worker)
  * Scoped strictly to caches prefixed with "thai-history-life-through-time-"
  * so other sites hosted on the same GitHub Pages origin (poltep-edu.github.io)
  * are never touched, even if they also start with "thai-history-".
@@ -13,39 +13,40 @@
 "use strict";
 
 var CACHE_PREFIX = "thai-history-life-through-time-";
-var CACHE_VERSION = CACHE_PREFIX + "v15.1.0";
+var CACHE_VERSION = CACHE_PREFIX + "v15.2.0";
 
 var MANDATORY_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.svg",
-  "./game_errlog.js?v=15.1.0",
-  "./game_admin_dashboard.js?v=15.1.0",
-  "./game_start_auth.js?v=15.1.0",
-  "./game_audio.js?v=15.1.0",
-  "./game_data.js?v=15.1.0",
-  "./game_content_lore.js?v=15.1.0",
-  "./game_content_world.js?v=15.1.0",
-  "./game_engine.js?v=15.1.0",
-  "./game_online.js?v=15.1.0",
-  "./game_social5.js?v=15.1.0",
-  "./game_thai_lang.js?v=15.1.0",
-  "./game_story_npc.js?v=15.1.0",
-  "./game_ui_shell.js?v=15.1.0",
-  "./game_nav_menu.js?v=15.1.0",
-  "./game_soundscapes.js?v=15.1.0",
-  "./game_detective_sources.js?v=15.1.0",
-  "./game_war_combat_sfx.js?v=15.1.0",
-  "./game_bot_ai.js?v=15.1.0",
-  "./game_smart_ai.js?v=15.1.0",
-  "./game_war_strategy.js?v=15.1.0",
-  "./game_farming_sim.js?v=15.1.0",
-  "./game_player_hub.js?v=15.1.0",
-  "./game_homestead_life.js?v=15.1.0",
-  "./game_online_village.js?v=15.1.0",
-  "./game_online_account.js?v=15.1.0",
-  "./game_online_world.js?v=15.1.0"
+  "./game_errlog.js?v=15.2.0",
+  "./game_admin_dashboard.js?v=15.2.0",
+  "./game_start_auth.js?v=15.2.0",
+  "./game_audio.js?v=15.2.0",
+  "./game_data.js?v=15.2.0",
+  "./game_content_lore.js?v=15.2.0",
+  "./game_content_world.js?v=15.2.0",
+  "./game_engine.js?v=15.2.0",
+  "./game_online.js?v=15.2.0",
+  "./game_social5.js?v=15.2.0",
+  "./game_thai_lang.js?v=15.2.0",
+  "./game_story_npc.js?v=15.2.0",
+  "./game_ui_shell.js?v=15.2.0",
+  "./game_nav_menu.js?v=15.2.0",
+  "./game_soundscapes.js?v=15.2.0",
+  "./game_detective_sources.js?v=15.2.0",
+  "./game_war_combat_sfx.js?v=15.2.0",
+  "./game_bot_ai.js?v=15.2.0",
+  "./game_smart_ai.js?v=15.2.0",
+  "./game_war_strategy.js?v=15.2.0",
+  "./game_farming_sim.js?v=15.2.0",
+  "./game_player_hub.js?v=15.2.0",
+  "./game_homestead_life.js?v=15.2.0",
+  "./game_online_village.js?v=15.2.0",
+  "./game_online_account.js?v=15.2.0",
+  "./game_online_world.js?v=15.2.0",
+  "./game_a11y_suite.js?v=15.2.0"
 ];
 
 var OPTIONAL_ASSETS = [

@@ -457,7 +457,7 @@
   }
 
   window.ThaiHistoryNav = {
-    version: "15.1.0",
+    version: "15.2.0",
     openScreen: openScreen,
     openHubSubPanel: openHubSubPanel,
     closeHubSubPanel: closeHubSubPanel,

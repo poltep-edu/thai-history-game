@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v15.1.0 Unified Start Screen Login)
+/* THAI HISTORY - LIFE THROUGH TIME (v15.2.0 Unified Start Screen Login)
  * Lets players either:
  *   1. Sign in or create an account right on #screen-start using Name + 4-6 digit PIN
  *      (syncs across phone & PC via existing game_online_account.js)
@@ -21,7 +21,14 @@
     var pinEl = el("start-player-pin");
     var btn = el("btn-start-pin-login");
     var name = nameEl ? String(nameEl.value || "").trim() : "";
-    var pin = pinEl ? String(pinEl.value || "").trim() : "";
+    var rawPin = pinEl ? String(pinEl.value || "").trim() : "";
+    var thaiDigitMap = {
+      "๐": "0", "๑": "1", "๒": "2", "๓": "3", "๔": "4",
+      "๕": "5", "๖": "6", "๗": "7", "๘": "8", "๙": "9",
+      "０": "0", "１": "1", "２": "2", "３": "3", "４": "4",
+      "５": "5", "６": "6", "７": "7", "８": "8", "９": "9"
+    };
+    var pin = rawPin.replace(/[๐-๙０-９]/g, function (c) { return thaiDigitMap[c] || c; }).replace(/\s+/g, "");
 
     if (!name) {
       setStatus("กรุณากรอกชื่อบัญชีหรือชื่อเล่นก่อนครับ", "assertive");
@@ -122,6 +129,8 @@
           : "เข้าสู่ระบบด้วย Google (" + res.name + ") สำเร็จแล้ว กำลังเข้าสู่เมนูหลักครับ";
         setStatus(msg, "polite");
         enterHubWithName(res.name);
+      } else if (res && res.reason === "sdk_warming") {
+        setStatus("ระบบ Google เตรียมพร้อมเรียบร้อยแล้วครับ กรุณากดปุ่มเข้าสู่ระบบด้วย Google อีกครั้งได้เลย", "assertive");
       } else if (res && res.reason === "redirecting") {
         setStatus("กำลังพาไปยังหน้าเข้าสู่ระบบ Google...", "polite");
       } else if (res && res.reason === "busy") {
@@ -160,7 +169,11 @@
 
   window.TH_START_AUTH = { handlePinLoginClick: handlePinLoginClick, handleGoogleLoginClick: handleGoogleLoginClick };
 
-  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
-    document.addEventListener("DOMContentLoaded", bindStartAuth);
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bindStartAuth);
+    } else {
+      bindStartAuth();
+    }
   }
 })();

@@ -12,7 +12,7 @@
 (function () {
   "use strict";
 
-  var BOT_VERSION = "15.1.0";
+  var BOT_VERSION = "15.2.0";
   var BOT_STATS_KEY = "th_bot_arena_stats_v14";
 
   var BOT_PROFILES = {

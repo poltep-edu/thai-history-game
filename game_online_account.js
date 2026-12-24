@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.1.0 Online Account & Auto Cloud Sync Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.2.0 Online Account & Auto Cloud Sync Engine)
  * 100% Online Persistent Account on FREE Firebase RTDB (Spark Plan)
  * Cross-device Login with Account Name + 4-6 Digit PIN (Hashed Client-Side, Zero Plaintext Password)
  * Auto-syncs Player Hub (Gold/Honor/Armory/Bosses), Farming Sim, Homestead Life, and War Progress
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var ACCOUNT_VERSION = "15.1.0";
+  var ACCOUNT_VERSION = "15.2.0";
   var SESSION_STORAGE_KEY = "th_online_account_session_v15_0";
   var SYNC_DEBOUNCE_MS = 2500;
   var AUTO_SYNC_INTERVAL_MS = 25000;
@@ -118,8 +118,27 @@
   }
 
   
+  function normalizePinDigits(raw) {
+    var s = String(raw || "").trim();
+    var map = {
+      "๐": "0", "๑": "1", "๒": "2", "๓": "3", "๔": "4",
+      "๕": "5", "๖": "6", "๗": "7", "๘": "8", "๙": "9",
+      "０": "0", "１": "1", "２": "2", "３": "3", "４": "4",
+      "５": "5", "６": "6", "７": "7", "８": "8", "９": "9"
+    };
+    return s.replace(/[๐-๙０-９]/g, function (ch) { return map[ch] || ch; }).replace(/\s+/g, "");
+  }
+
+  function playA11yCue(kind) {
+    try {
+      if (window.TH_A11Y_SUITE && typeof window.TH_A11Y_SUITE.playSystemCue === "function") {
+        window.TH_A11Y_SUITE.playSystemCue(kind);
+      }
+    } catch (_) {}
+  }
+
   function buildPinHashV2Async(acctKey, pin) {
-    var cleanPin = String(pin || "").trim();
+    var cleanPin = normalizePinDigits(pin);
     var seed = "TH_PIN_V15_09_SHA256::" + acctKey + "::" + cleanPin;
     try {
       var subtle = (typeof crypto !== "undefined" && crypto && crypto.subtle) ? crypto.subtle : null;
@@ -163,7 +182,7 @@
   }
 
   function buildPinHash(acctKey, pin) {
-    var cleanPin = String(pin || "").trim();
+    var cleanPin = normalizePinDigits(pin);
     if (!acctKey || cleanPin.length < 4 || cleanPin.length > 8) return "";
     return dualFnvHash16("TH_PIN_V15::" + acctKey + "::" + cleanPin);
   }
@@ -376,6 +395,7 @@
       state.lastSyncedAt = Date.now();
       saveSessionLocal();
       renderAccountUI();
+      playA11yCue("sync_ok");
       if (!silent) announce("เซิร์ฟเวอร์ยืนยันการซิงก์ข้อมูลชุดที่ " + state.revision + " เรียบร้อยแล้วครับ", "polite");
       return true;
     }).catch(function (err) {
@@ -390,6 +410,7 @@
         state.syncStatus = "ซิงก์ขึ้นเซิร์ฟเวอร์ไม่สำเร็จ (" + (msg || "network") + ") ข้อมูลยังอยู่ในเครื่องนี้";
         if (!silent) announce(state.syncStatus, "assertive");
       }
+      playA11yCue("sync_fail");
       renderAccountUI();
       return false;
     }).finally(function () {
@@ -419,7 +440,7 @@
       return Promise.resolve({ ok: false, reason: "no_core" });
     }
     var name = String(nameRaw || "").trim().slice(0, 32);
-    var pin = String(pinRaw || "").trim();
+    var pin = normalizePinDigits(pinRaw);
     if (name.length < 2) {
       announce("กรุณากรอกชื่อบัญชีอย่างน้อย 2 ตัวอักษรครับ", "assertive");
       return Promise.resolve({ ok: false, reason: "short_name" });
@@ -748,24 +769,53 @@
     if (!core || typeof core.ensureFirebaseAuthReady !== "function") {
       return Promise.resolve({ ok: false, reason: "no_core" });
     }
-    state.loginBusy = true;
-    announce("กำลังเปิดหน้าต่างเข้าสู่ระบบด้วยบัญชี Google...", "polite");
-    return core.ensureFirebaseAuthReady().then(function (auth) {
-      var provider = new window.firebase.auth.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
-      return auth.signInWithPopup(provider).catch(function (err) {
-        if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
-          try { sessionStorage.setItem("th_player_google_pending_redirect", "1"); } catch (_) {}
-          announce("เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กำลังเปลี่ยนไปหน้าเข้าสู่ระบบ Google แบบเต็มจอครับ", "polite");
-          return auth.signInWithRedirect(provider).then(function () { return null; });
-        }
-        throw err;
+
+    // CRITICAL iOS Safari / Mobile WebKit fix:
+    // signInWithPopup MUST be invoked synchronously inside the user tap event without any prior await/.then().
+    var authSync = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : null;
+    if (!authSync) {
+      state.loginBusy = true;
+      announce("กำลังเตรียมระบบเข้าสู่ระบบด้วย Google สักครู่ครับ...", "polite");
+      return core.ensureFirebaseAuthReady().then(function () {
+        state.loginBusy = false;
+        announce("ระบบ Google พร้อมใช้งานแล้วครับ กรุณากดปุ่มเข้าสู่ระบบด้วย Google อีกครั้งได้เลย", "assertive");
+        return { ok: false, reason: "sdk_warming" };
+      }).catch(function (err) {
+        state.loginBusy = false;
+        return { ok: false, reason: "google_error", code: (err && err.code) || "", detail: String((err && err.message) || "sdk_load_failed") };
       });
+    }
+
+    state.loginBusy = true;
+    announce("กำลังเปิดหน้าต่างเลือกบัญชี Google...", "polite");
+    var provider = new window.firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    return authSync.signInWithPopup(provider).catch(function (err) {
+      var msg = String((err && err.message) || "");
+      // Handle Safari / iPadOS IndexedDB "Database is closing/hidden" race after popup returns
+      if (msg.indexOf("Database is closing") !== -1 || msg.indexOf("hidden") !== -1) {
+        return new Promise(function (resolve) {
+          setTimeout(function () {
+            resolve(authSync.currentUser ? { user: authSync.currentUser } : null);
+          }, 450);
+        });
+      }
+      if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+        try { sessionStorage.setItem("th_player_google_pending_redirect", "1"); } catch (_) {}
+        announce("เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กำลังเปลี่ยนไปหน้าเข้าสู่ระบบ Google แบบเต็มจอครับ", "polite");
+        return authSync.signInWithRedirect(provider).then(function () { return null; });
+      }
+      throw err;
     }).then(function (result) {
-      if (!result || !result.user) {
+      var user = (result && result.user) ? result.user : (authSync.currentUser && !authSync.currentUser.isAnonymous ? authSync.currentUser : null);
+      if (!user) {
         return { ok: false, reason: "redirecting" };
       }
-      return completeGoogleSignIn(result.user);
+      return completeGoogleSignIn(user).then(function (done) {
+        if (done && done.ok) playA11yCue("login_ok");
+        return done;
+      });
     }).catch(function (err) {
       var code = (err && err.code) || "";
       return { ok: false, reason: "google_error", code: code, detail: String((err && err.message) || "unknown") };

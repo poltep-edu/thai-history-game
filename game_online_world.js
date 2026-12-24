@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var WORLD_VERSION = "15.1.0";
+  var WORLD_VERSION = "15.2.0";
   var WORLD_POLL_MS = 6000;
 
   var WORLD_BOSSES = [
@@ -92,6 +92,14 @@
     if (typeof window !== "undefined" && window.ThaiHistoryCombatSFX && typeof window.ThaiHistoryCombatSFX[methodName] === "function") {
       try { window.ThaiHistoryCombatSFX[methodName](); } catch (_) {}
     }
+  }
+
+  function playWorldCue(kind) {
+    try {
+      if (window.TH_A11Y_SUITE && typeof window.TH_A11Y_SUITE.playSystemCue === "function") {
+        window.TH_A11Y_SUITE.playSystemCue(kind);
+      }
+    } catch (_) {}
   }
 
   function getOnlineCore() {
