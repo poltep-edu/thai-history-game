@@ -75,9 +75,6 @@
           if (!trackPath || failedTracks[trackPath]) return false;
           if (typeof Audio !== "function") return false;
           try {
-            if (typeof isOfflineOnlyEnabled === "function" && isOfflineOnlyEnabled()) return false;
-          } catch (e) {}
-          try {
             if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
           } catch (e) {}
           return true;

@@ -12,7 +12,7 @@
 (function () {
   "use strict";
 
-  var LIFE_VERSION = "15.0.5";
+  var LIFE_VERSION = "15.0.13";
   var STORAGE_KEY = "th_homestead_life_v14";
 
   var ANIMALS = {

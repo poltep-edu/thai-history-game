@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Online Account & Auto Cloud Sync Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.13 Online Account & Auto Cloud Sync Engine)
  * 100% Online Persistent Account on FREE Firebase RTDB (Spark Plan)
  * Cross-device Login with Account Name + 4-6 Digit PIN (Hashed Client-Side, Zero Plaintext Password)
  * Auto-syncs Player Hub (Gold/Honor/Armory/Bosses), Farming Sim, Homestead Life, and War Progress
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var ACCOUNT_VERSION = "15.0.5";
+  var ACCOUNT_VERSION = "15.0.13";
   var SESSION_STORAGE_KEY = "th_online_account_session_v15_0";
   var SYNC_DEBOUNCE_MS = 2500;
   var AUTO_SYNC_INTERVAL_MS = 25000;
@@ -26,6 +26,10 @@
     accountName: "",
     acctKey: "",
     pinHash: "",
+    hashVer: 2,
+    authProvider: "pin",
+    googleIdToken: "",
+    loginBusy: false,
     lastSyncedAt: 0,
     syncStatus: "ยังไม่ได้ผูกบัญชีออนไลน์ (ล็อกอินด้วยชื่อ+รหัส 4-6 หลัก เพื่อให้ข้อมูลตามไปทุกเครื่อง)",
     inboxItems: [],
@@ -91,7 +95,7 @@
       }
       var enc = new TextEncoder();
       var data = enc.encode(seed);
-      var rounds = 5000;
+      var rounds = 1000;
       // Iterative SHA-256 stretching in small async batches to keep UI responsive
       function runBatch(buf, remaining) {
         var batch = Math.min(remaining, 250);
@@ -109,9 +113,17 @@
           return { hash: hex, hashVer: 2 };
         });
       }
-      return runBatch(data.buffer, rounds).catch(function () {
-        return { hash: buildPinHash(acctKey, cleanPin), hashVer: 1 };
+      var fallbackPromise = new Promise(function (resolve) {
+        setTimeout(function () {
+          resolve({ hash: buildPinHash(acctKey, cleanPin), hashVer: 1 });
+        }, 3000);
       });
+      return Promise.race([
+        runBatch(data.buffer, rounds).catch(function () {
+          return { hash: buildPinHash(acctKey, cleanPin), hashVer: 1 };
+        }),
+        fallbackPromise
+      ]);
     } catch (_) {
       return Promise.resolve({ hash: buildPinHash(acctKey, cleanPin), hashVer: 1 });
     }
@@ -157,7 +169,9 @@
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
           accountName: state.accountName,
           acctKey: state.acctKey,
-          pinHash: state.pinHash
+          pinHash: state.pinHash,
+          hashVer: state.hashVer === 1 ? 1 : 2,
+          authProvider: state.authProvider === "google" ? "google" : "pin"
         }));
       } else {
         localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -175,6 +189,9 @@
         state.accountName = s.accountName;
         state.acctKey = s.acctKey;
         state.pinHash = s.pinHash;
+        // Preserve legacy hashVer: 1 if missing in older saved sessions to prevent lockout
+        state.hashVer = (s.hashVer === 2) ? 2 : 1;
+        state.authProvider = (s.authProvider === "google") ? "google" : "pin";
         return true;
       }
     } catch (_) {}
@@ -234,12 +251,11 @@
     if (!state.loggedIn || !state.acctKey || !state.pinHash) return Promise.resolve(false);
     var core = getOnlineCore();
     if (!core || typeof core.fbPut !== "function") return Promise.resolve(false);
-    if (typeof core.isOffline === "function" && core.isOffline()) return Promise.resolve(false);
 
     var payload = {
       accountName: state.accountName,
       pinHash: state.pinHash,
-      hashVer: state.hashVer || 2,
+      hashVer: (state.hashVer === 1) ? 1 : 2,
       updatedAt: Date.now(),
       version: ACCOUNT_VERSION,
       snapshot: collectFullGameSnapshot()
@@ -273,6 +289,9 @@
   }
 
   function loginOrRegisterAccount(nameRaw, pinRaw) {
+    if (state.loginBusy) {
+      return Promise.resolve({ ok: false, reason: "busy", detail: "กำลังดำเนินการอยู่" });
+    }
     var core = getOnlineCore();
     if (!core || typeof core.fbGet !== "function" || typeof core.fbPut !== "function") {
       announce("ระบบออนไลน์ยังไม่พร้อม กรุณาตรวจสอบอินเทอร์เน็ตครับ", "assertive");
@@ -290,13 +309,12 @@
     }
 
     try {
-      localStorage.setItem("th_history_online_consent_v1", "1");
-      localStorage.setItem("th_history_offline_mode_v1", "0");
       localStorage.setItem("th_online_alias_v1", name);
     } catch (_) {}
 
     var acctKey = buildAccountKey(name);
     var legacyHash = buildPinHash(acctKey, pin);
+    state.loginBusy = true;
 
     return Promise.all([buildPinHashV2Async(acctKey, pin), core.ensureAnonAuth()]).then(function (arr) {
       var v2 = arr[0];
@@ -331,18 +349,31 @@
         return { ok: true, mode: "login", restoredCount: count };
       }
 
-      // Brand-new online account: upload current progress immediately
+      // Brand-new online account: commit local session ONLY after server write succeeds
+      var prev = {
+        loggedIn: state.loggedIn,
+        accountName: state.accountName,
+        acctKey: state.acctKey,
+        pinHash: state.pinHash,
+        hashVer: state.hashVer
+      };
       state.loggedIn = true;
       state.accountName = name;
       state.acctKey = acctKey;
       state.pinHash = pinHash;
       state.hashVer = v2.hashVer;
-      saveSessionLocal();
       return pushCloudSaveNow(true).then(function (saved) {
         if (!saved) {
-          announce("บันทึกบัญชีไว้ในเครื่องแล้ว แต่คลาวด์ยังรอวางกฎ Firebase Rules v15.0 ใน Firebase Console ครับ", "assertive");
-          return { ok: false, reason: "rules_needed" };
+          state.loggedIn = prev.loggedIn;
+          state.accountName = prev.accountName;
+          state.acctKey = prev.acctKey;
+          state.pinHash = prev.pinHash;
+          state.hashVer = prev.hashVer;
+          renderAccountUI();
+          announce("ไม่สามารถสร้างบัญชีบนเซิร์ฟเวอร์ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ", "assertive");
+          return { ok: false, reason: "rules_needed", detail: state.syncStatus || "write_failed" };
         }
+        saveSessionLocal();
         refreshInbox();
         announce("สมัครและผูกบัญชีออนไลน์ " + name + " สำเร็จแล้ว! ข้อมูลทุกอย่างจะซิงก์อัตโนมัติบนเซิร์ฟเวอร์ ย้ายเครื่องเล่นต่อได้ทันทีครับ", "assertive");
         if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
@@ -350,9 +381,11 @@
         }
         return { ok: true, mode: "register" };
       });
-    }).catch(function () {
+    }).catch(function (err) {
       announce("ไม่สามารถเชื่อมต่อบัญชีออนไลน์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0 ครับ", "assertive");
-      return { ok: false, reason: "network_or_rules" };
+      return { ok: false, reason: "network_or_rules", detail: String((err && err.message) || "unknown") };
+    }).finally(function () {
+      state.loginBusy = false;
     });
   }
 
@@ -444,17 +477,168 @@
       state.loggedIn = false;
       state.accountName = "";
       state.acctKey = "";
+      var wasGoogle = state.authProvider === "google";
       state.pinHash = "";
+      state.hashVer = 2;
+      state.authProvider = "pin";
+      state.googleIdToken = "";
       state.inboxItems = [];
+      if (wasGoogle) {
+        try {
+          if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+            window.firebase.auth().signOut().catch(function () {});
+          }
+        } catch (_) {}
+      }
       saveSessionLocal();
       renderAccountUI();
       announce("ออกจากบัญชีออนไลน์เรียบร้อยแล้วครับ ข้อมูลล่าสุดถูกซิงก์เก็บไว้บนคลาวด์แล้ว", "polite");
     });
   }
 
+  function deriveGoogleAccount(user) {
+    var uid = String((user && user.uid) || "").replace(/[^A-Za-z0-9_-]/g, "");
+    var rawName = String((user && user.displayName) || "").trim();
+    if (!rawName && user && user.email) {
+      rawName = String(user.email).split("@")[0];
+    }
+    var displayName = (rawName || "ผู้เล่น Google").slice(0, 32);
+    return {
+      acctKey: "gacct_" + uid.slice(0, 28),
+      pinHash: dualFnvHash16("TH_GOOGLE_UID_V15::" + uid),
+      accountName: displayName
+    };
+  }
+
+  function completeGoogleSignIn(user) {
+    if (!user || !user.uid) return Promise.resolve({ ok: false, reason: "no_user" });
+    var core = getOnlineCore();
+    if (!core || typeof core.fbGet !== "function" || typeof core.fbPut !== "function") {
+      return Promise.resolve({ ok: false, reason: "no_core" });
+    }
+    var gAcct = deriveGoogleAccount(user);
+    return user.getIdToken().then(function (idToken) {
+      state.googleIdToken = idToken || "";
+      try { localStorage.setItem("th_online_alias_v1", gAcct.accountName); } catch (_) {}
+      return core.fbGet("player_accounts/" + gAcct.acctKey, idToken).then(function (existing) {
+        if (existing && typeof existing === "object" && existing.pinHash) {
+          state.loggedIn = true;
+          state.accountName = existing.accountName || gAcct.accountName;
+          state.acctKey = gAcct.acctKey;
+          state.pinHash = existing.pinHash;
+          state.hashVer = 2;
+          state.authProvider = "google";
+          state.lastSyncedAt = existing.updatedAt || Date.now();
+          saveSessionLocal();
+          var count = applyFullGameSnapshot(existing.snapshot);
+          renderAccountUI();
+          refreshInbox();
+          announce("เข้าสู่ระบบด้วยบัญชี Google สำเร็จแล้ว ชื่อ " + state.accountName + " ดึงข้อมูลเซฟ " + count + " หมวดเรียบร้อยครับ", "assertive");
+          if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
+            window.ThaiHistoryOnlineVillage.onPlayerLogin();
+          }
+          try {
+            if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+              window.dispatchEvent(new CustomEvent("th-google-login-complete", { detail: { ok: true, mode: "login", name: state.accountName } }));
+            }
+          } catch (_) {}
+          return { ok: true, mode: "login", name: state.accountName, restoredCount: count };
+        }
+
+        // New Google account: write to server first before committing local session
+        var prev = {
+          loggedIn: state.loggedIn, accountName: state.accountName,
+          acctKey: state.acctKey, pinHash: state.pinHash,
+          hashVer: state.hashVer, authProvider: state.authProvider
+        };
+        state.loggedIn = true;
+        state.accountName = gAcct.accountName;
+        state.acctKey = gAcct.acctKey;
+        state.pinHash = gAcct.pinHash;
+        state.hashVer = 2;
+        state.authProvider = "google";
+        return pushCloudSaveNow(true).then(function (saved) {
+          if (!saved) {
+            state.loggedIn = prev.loggedIn; state.accountName = prev.accountName;
+            state.acctKey = prev.acctKey; state.pinHash = prev.pinHash;
+            state.hashVer = prev.hashVer; state.authProvider = prev.authProvider;
+            renderAccountUI();
+            return { ok: false, reason: "rules_needed", detail: state.syncStatus || "write_failed" };
+          }
+          saveSessionLocal();
+          refreshInbox();
+          announce("สร้างและเชื่อมบัญชี Google " + state.accountName + " สำเร็จแล้ว เซฟของคุณจะซิงก์อัตโนมัติทุกเครื่องครับ", "assertive");
+          if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
+            window.ThaiHistoryOnlineVillage.onPlayerLogin();
+          }
+          try {
+            if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+              window.dispatchEvent(new CustomEvent("th-google-login-complete", { detail: { ok: true, mode: "register", name: state.accountName } }));
+            }
+          } catch (_) {}
+          return { ok: true, mode: "register", name: state.accountName };
+        });
+      });
+    }).catch(function (err) {
+      return { ok: false, reason: "google_error", code: (err && err.code) || "", detail: String((err && err.message) || "unknown") };
+    });
+  }
+
+  function loginWithGoogle() {
+    if (state.loginBusy) return Promise.resolve({ ok: false, reason: "busy" });
+    var core = getOnlineCore();
+    if (!core || typeof core.ensureFirebaseAuthReady !== "function") {
+      return Promise.resolve({ ok: false, reason: "no_core" });
+    }
+    state.loginBusy = true;
+    announce("กำลังเปิดหน้าต่างเข้าสู่ระบบด้วยบัญชี Google...", "polite");
+    return core.ensureFirebaseAuthReady().then(function (auth) {
+      var provider = new window.firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      return auth.signInWithPopup(provider).catch(function (err) {
+        if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+          try { sessionStorage.setItem("th_player_google_pending_redirect", "1"); } catch (_) {}
+          announce("เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กำลังเปลี่ยนไปหน้าเข้าสู่ระบบ Google แบบเต็มจอครับ", "polite");
+          return auth.signInWithRedirect(provider).then(function () { return null; });
+        }
+        throw err;
+      });
+    }).then(function (result) {
+      if (!result || !result.user) {
+        return { ok: false, reason: "redirecting" };
+      }
+      return completeGoogleSignIn(result.user);
+    }).catch(function (err) {
+      var code = (err && err.code) || "";
+      return { ok: false, reason: "google_error", code: code, detail: String((err && err.message) || "unknown") };
+    }).finally(function () {
+      state.loginBusy = false;
+    });
+  }
+
+  function checkGoogleRedirectResult() {
+    var pending = false;
+    try { pending = sessionStorage.getItem("th_player_google_pending_redirect") === "1"; } catch (_) {}
+    if (!pending) return Promise.resolve(null);
+    try { sessionStorage.removeItem("th_player_google_pending_redirect"); } catch (_) {}
+    var core = getOnlineCore();
+    if (!core || typeof core.ensureFirebaseAuthReady !== "function") return Promise.resolve(null);
+    return core.ensureFirebaseAuthReady().then(function (auth) {
+      return auth.getRedirectResult();
+    }).then(function (result) {
+      if (result && result.user) {
+        return completeGoogleSignIn(result.user);
+      }
+      return null;
+    }).catch(function () {
+      return null;
+    });
+  }
+
   function bindUI() {
     var hadSession = loadSessionLocal();
     renderAccountUI();
+    setTimeout(function () { checkGoogleRedirectResult(); }, 250);
 
     if (hadSession) {
       // Silently verify & sync on startup
@@ -556,6 +740,11 @@
     collectFullGameSnapshot: collectFullGameSnapshot,
     applyFullGameSnapshot: applyFullGameSnapshot,
     loginOrRegisterAccount: loginOrRegisterAccount,
+    loginWithGoogle: loginWithGoogle,
+    checkGoogleRedirectResult: checkGoogleRedirectResult,
+    completeGoogleSignIn: completeGoogleSignIn,
+    getGoogleIdToken: function () { return state.googleIdToken || ""; },
+    getAuthProvider: function () { return state.authProvider || "pin"; },
     buildPinHashV2Async: buildPinHashV2Async,
     pushCloudSaveNow: pushCloudSaveNow,
     scheduleAutoSync: scheduleAutoSync,

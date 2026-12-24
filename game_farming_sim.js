@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var FARM_VERSION = "14.18";
+  var FARM_VERSION = "15.0.13";
   var FARM_SAVE_KEY = "th_farming_sim_v14";
 
   var CROPS = {

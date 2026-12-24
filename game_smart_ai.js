@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var AI_VERSION = "15.0.5";
+  var AI_VERSION = "15.0.13";
   var PATTERN_KEY = "th_smart_ai_pattern_v14";
   var BYOK_KEY = "th_smart_ai_optional_key_v14";
 

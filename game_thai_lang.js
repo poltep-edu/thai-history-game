@@ -537,7 +537,7 @@
   }
 
   window.ThaiHistoryThaiLang = {
-    version: "11.3",
+    version: "15.0.13",
     init: initThaiLang,
     getScores: function () { return tlScores; }
   };

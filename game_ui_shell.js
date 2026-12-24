@@ -1,7 +1,7 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.6 UI & Accessibility Shell)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.13 UI & Accessibility Shell)
  * Provides the Central Announcement Dispatcher API (polite, assertive, result, modal),
  * focus management, and safe Service Worker registration without creating duplicate live regions.
- * Note: No in-page UI currently posts SKIP_WAITING; SW updates activate naturally after older tabs close.
+ * Includes accessible one-tap Service Worker update banner (supports iPhone Home Screen PWA).
  */
 (function () {
   "use strict";
@@ -121,22 +121,107 @@
     return true;
   }
 
+  var __swRegistration = null;
+  var __swReloading = false;
+
+  function showSwUpdateBanner(waitingWorker) {
+    try {
+      if (!waitingWorker || typeof document === "undefined" || !document.body) return;
+      var existing = document.getElementById("th-sw-update-banner");
+      if (existing) {
+        existing.hidden = false;
+        existing.classList.remove("hidden");
+        return;
+      }
+      var bar = document.createElement("div");
+      bar.id = "th-sw-update-banner";
+      bar.setAttribute("role", "region");
+      bar.setAttribute("aria-label", "แจ้งเตือนเวอร์ชันใหม่ของเกม");
+      bar.style.cssText = "position:fixed;bottom:12px;left:12px;right:12px;z-index:9999;background:#1e3a5f;color:#fff;padding:12px 16px;border-radius:10px;border:2px solid #f5d07a;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 4px 16px rgba(0,0,0,0.4);";
+
+      var msg = document.createElement("span");
+      msg.textContent = "พบเวอร์ชันใหม่ของเกมพร้อมใช้งานแล้ว กดอัปเดตเพื่อให้ระบบทำงานล่าสุดทันที";
+      msg.style.cssText = "font-size:0.95rem;line-height:1.4;";
+
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "btn-sw-apply-update";
+      btn.textContent = "อัปเดตเป็นเวอร์ชันล่าสุด";
+      btn.style.cssText = "background:#f5d07a;color:#1b1f23;border:none;border-radius:8px;padding:10px 16px;font-weight:bold;cursor:pointer;min-height:44px;";
+      btn.addEventListener("click", function () {
+        btn.disabled = true;
+        btn.textContent = "กำลังอัปเดต...";
+        try { waitingWorker.postMessage({ type: "SKIP_WAITING" }); } catch (_) { window.location.reload(); }
+      });
+
+      var closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.textContent = "ไว้ทีหลัง";
+      closeBtn.style.cssText = "background:transparent;color:#fff;border:1px solid #fff;border-radius:8px;padding:8px 12px;cursor:pointer;min-height:44px;";
+      closeBtn.addEventListener("click", function () {
+        bar.hidden = true;
+        bar.classList.add("hidden");
+      });
+
+      var actions = document.createElement("div");
+      actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+      actions.appendChild(btn);
+      actions.appendChild(closeBtn);
+
+      bar.appendChild(msg);
+      bar.appendChild(actions);
+      document.body.appendChild(bar);
+      dispatchAnnouncement("พบเวอร์ชันใหม่ของเกมพร้อมใช้งานแล้ว มีปุ่มอัปเดตเป็นเวอร์ชันล่าสุดอยู่ด้านล่างหน้าจอครับ", "polite", 0);
+    } catch (_) {}
+  }
+
   function registerServiceWorker() {
     try {
       if (!("serviceWorker" in navigator)) return;
       if (window.location.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") return;
+
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (__swReloading) return;
+        __swReloading = true;
+        window.location.reload();
+      });
+
       window.addEventListener("load", function () {
-        navigator.serviceWorker.register("./sw.js").catch(function (err) {
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function (reg) {
+          __swRegistration = reg;
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            showSwUpdateBanner(reg.waiting);
+          }
+          reg.addEventListener("updatefound", function () {
+            var nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener("statechange", function () {
+              if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                showSwUpdateBanner(reg.waiting || nw);
+              }
+            });
+          });
+        }).catch(function (err) {
           console.warn("[ThaiHistoryUIShell] Service worker registration failed:", err);
         });
       });
+
+      window.ThaiHistorySW = {
+        checkForUpdate: function () {
+          if (!__swRegistration || typeof __swRegistration.update !== "function") return Promise.resolve(false);
+          return __swRegistration.update().then(function () {
+            if (__swRegistration.waiting) showSwUpdateBanner(__swRegistration.waiting);
+            return true;
+          }).catch(function () { return false; });
+        }
+      };
     } catch (err) {
       console.warn("[ThaiHistoryUIShell] Service worker setup error:", err);
     }
   }
 
   window.ThaiHistoryAnnouncer = {
-    version: "14.18",
+    version: "15.0.13",
     channels: ["polite", "assertive", "result", "modal"],
     announce: function (message, priority, minGapMs) {
       return dispatchAnnouncement(message, priority || "polite", minGapMs);
@@ -171,14 +256,14 @@
   }
 
   window.ThaiHistoryUI = {
-    version: "14.18",
+    version: "15.0.13",
     announce: dispatchAnnouncement,
     repeatLastAnnouncement: repeatLastAnnouncement,
     getLastAnnouncement: function () { return lastSpokenMessage; }
   };
 
   window.ThaiHistoryUIShell = {
-    version: "14.18",
+    version: "15.0.13",
     announce: dispatchAnnouncement,
     announceOnce: announceOnce,
     focusElement: focusElement,

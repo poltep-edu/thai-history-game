@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.9 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.13 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.0.9";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.0.13";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -181,6 +181,24 @@
       .catch(function () { return ""; });
   }
 
+  function fetchWithTimeout(url, options, timeoutMs) {
+    var ms = typeof timeoutMs === "number" ? timeoutMs : 10000;
+    var opts = Object.assign({}, options || {});
+    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+    var timer = null;
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, ms);
+    }
+    return fetch(url, opts).then(function (r) {
+      if (timer) clearTimeout(timer);
+      return r;
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+  }
+
   function ensureAnonAuth() {
     var cur = loadAnonSession();
     if (cur && cur.expiresAt && Date.now() < cur.expiresAt - 60000) {
@@ -190,7 +208,7 @@
     __anonAuthPromise = resolvePublicWebApiKey().then(function (apiKey) {
       if (!apiKey) return null;
       if (cur && cur.refreshToken) {
-        return fetch("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(apiKey), {
+        return fetchWithTimeout("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(apiKey), {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },
           body: "grant_type=refresh_token&refresh_token=" + encodeURIComponent(cur.refreshToken)
@@ -211,7 +229,7 @@
           })
           .catch(function () { return null; });
       }
-      return fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(apiKey), {
+      return fetchWithTimeout("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + encodeURIComponent(apiKey), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ returnSecureToken: true })
@@ -270,6 +288,12 @@
   function resolveAuthToken(explicitToken) {
     if (explicitToken) return Promise.resolve(explicitToken);
     if (adminAuthToken) return Promise.resolve(adminAuthToken);
+    try {
+      if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getGoogleIdToken === "function") {
+        var gTok = window.ThaiHistoryOnlineAccount.getGoogleIdToken();
+        if (gTok) return Promise.resolve(gTok);
+      }
+    } catch (_) {}
     return ensureAnonAuth().then(function (s) { return (s && s.idToken) ? s.idToken : ""; });
   }
 
@@ -280,7 +304,7 @@
       var timer = null;
       if (ctrl) {
         opts.signal = ctrl.signal;
-        timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 4000);
+        timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 10000);
       }
       var qs = "?t=" + Date.now() + (tok ? ("&auth=" + encodeURIComponent(tok)) : "");
       return fetch(FB_BASE + "/" + path + ".json" + qs, opts)
@@ -314,7 +338,7 @@
   function fbPut(path, data, authToken) {
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
-      return fetch(url, {
+      return fetchWithTimeout(url, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
@@ -328,7 +352,7 @@
   function fbPatch(path, data, authToken) {
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
-      return fetch(url, {
+      return fetchWithTimeout(url, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
@@ -342,7 +366,7 @@
   function fbPost(path, data, authToken) {
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
-      return fetch(url, {
+      return fetchWithTimeout(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data)
@@ -356,7 +380,7 @@
   function fbDelete(path, authToken) {
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
-      return fetch(url, { method: "DELETE" })
+      return fetchWithTimeout(url, { method: "DELETE" })
         .then(function (r) {
           if (!r.ok) throw new Error("HTTP " + r.status);
           return r.json();
@@ -370,7 +394,7 @@
       if (queryStr) parts.push(queryStr);
       parts.push("t=" + Date.now());
       if (tok) parts.push("auth=" + encodeURIComponent(tok));
-      return fetch(FB_BASE + "/" + path + ".json?" + parts.join("&"))
+      return fetchWithTimeout(FB_BASE + "/" + path + ".json?" + parts.join("&"))
         .then(function (r) {
           if (!r.ok) throw new Error("HTTP " + r.status);
           return r.json();
@@ -693,7 +717,7 @@
       });
       listEl.innerHTML = html;
     }).catch(function () {
-      listEl.innerHTML = "<li>ไม่สามารถโหลดคะแนนสำนักได้ในโหมดออฟไลน์</li>";
+      listEl.innerHTML = "<li>ไม่สามารถโหลดคะแนนสำนักจากเซิร์ฟเวอร์ได้ในขณะนี้ กรุณากดรีเฟรชอีกครั้งครับ</li>";
     });
   }
 
@@ -762,7 +786,7 @@
         return "<li><strong>" + escapeHtml(r.alias) + ":</strong> " + escapeHtml(r.text) + "</li>";
       }).join("");
     }).catch(function () {
-      ul.innerHTML = "<li>ไม่สามารถโหลดโต๊ะสนทนาเสรีได้ในโหมดออฟไลน์</li>";
+      ul.innerHTML = "<li>ไม่สามารถโหลดโต๊ะสนทนาเสรีจากเซิร์ฟเวอร์ได้ในขณะนี้ กรุณากดรีเฟรชอีกครั้งครับ</li>";
     });
   }
 
@@ -3213,7 +3237,7 @@
         if (st) st.textContent = "ส่งรายงานข้อความไม่เหมาะสมให้ผู้ดูแลระบบตรวจสอบเรียบร้อยแล้วครับ";
         announceSR("ส่งรายงานข้อความไม่เหมาะสมเรียบร้อยแล้ว");
       }).catch(function () {
-        if (st) st.textContent = "ไม่สามารถส่งรายงานได้ในโหมดออฟไลน์ กรุณาใช้ปุ่มซ่อนข้อความบนเครื่องแทนครับ";
+        if (st) st.textContent = "ไม่สามารถส่งรายงานไปยังเซิร์ฟเวอร์ได้ในขณะนี้ กรุณาลองอีกครั้งหรือใช้ปุ่มซ่อนข้อความบนเครื่องครับ";
       });
     });
     bindClick("btn-online-tab-social", function () { switchOnlineTab("online-panel-social"); });
@@ -3298,7 +3322,7 @@
       var on = chk ? chk.checked : false;
       adminPushPlatformMeta({ maintenanceMode: on, maintenanceMsg: "กำลังปรับปรุงระบบชั่วคราว" }, on ? "เปิดโหมดปิดปรับปรุงชั่วคราวแล้ว" : "ปิดโหมดปรับปรุง เปิดให้ผู้เล่นเข้าใช้งานปกติแล้ว");
     });
-    // v15.0.9: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
+    // v15.0.13: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
 
 
 
@@ -3725,7 +3749,9 @@
 
 
   window.ThaiHistoryOnline = {
-    securityHardened: "14.11",
+    ensureFirebaseAuthReady: ensureFirebaseAuthReady,
+    getPublicWebApiKey: function () { return DEFAULT_PUBLIC_WEB_API_KEY; },
+    securityHardened: "15.0.13",
     genGroupRoomCode: genGroupRoomCode,
     isValidNewGroupCode: isValidNewGroupCode,
     isMemberSpectator: isMemberSpectator,

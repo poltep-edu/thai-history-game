@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.9 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.13 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -488,7 +488,7 @@
           try { JSON.parse(raw); return true; } catch (e) { return false; }
         }
         function exportBundle(alias) {
-          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.18", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
+          var bundle = { version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "15.0.13", alias: alias || "นักเดินทางนิรนาม", ts: Date.now(), modulesIncluded: [] };
           REGISTRY.forEach(function (spec) {
             var val = "";
             try { val = localStorage.getItem(spec.key) || ""; } catch (e) {}
@@ -4622,7 +4622,7 @@
       });
 
       window.ThaiHistoryRouter = {
-        version: "14.18",
+        version: "15.0.13",
         inspectAutoSaveState: inspectAutoSaveState,
         checkAutoSaveBanner: checkAutoSaveBanner,
         safeStartNewGame: safeStartNewGame,
@@ -6486,7 +6486,7 @@
       });
 
       // =========================================================================
-      // v15.0.9 PRIVACY-SAFE LOCAL USAGE STATS ENGINE (Zero external trackers)
+      // v15.0.13 PRIVACY-SAFE LOCAL USAGE STATS ENGINE (Zero external trackers)
       // =========================================================================
       var ANALYTICS_LOCAL_KEY = "th_history_analytics_local_v1";
 
@@ -6531,7 +6531,7 @@
       function buildAdminStatsText() {
         var st = loadLocalStats();
         return [
-          "สถิติการใช้งานบนเครื่องนี้ (v15.0.9):",
+          "สถิติการใช้งานบนเครื่องนี้ (v15.0.13):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง"
@@ -6618,7 +6618,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "ระบบโหลดเร็ว v15.0.9 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "ระบบโหลดเร็ว v15.0.13 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -6925,7 +6925,7 @@
       // 3. 4TH MINI-GAME (WORLD MYSTERY DASH) + RANK TITLES + PLAY EVENT ROULETTE
       // =========================================================================
 
-      var V10_APP_VERSION = "15.0.9";
+      var V10_APP_VERSION = "15.0.13";
       var countdownTimerId = null;
 
       function showGlobalBroadcast(message, showCancelBtn) {
@@ -8303,7 +8303,7 @@
         }
         if (btnGuardCopy) {
           btnGuardCopy.addEventListener("click", function () {
-            var reportText = "THAI HISTORY v15.0.9 Diagnostic Log:\n" + errorLogs.map(function (e) {
+            var reportText = "THAI HISTORY v15.0.13 Diagnostic Log:\n" + errorLogs.map(function (e) {
               return "[" + e.ts + "] " + e.source + ": " + e.detail;
             }).join("\n");
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -8777,15 +8777,7 @@
               type: "quick_feedback",
               ts: Date.now()
             };
-            var canSendOnline = (function () {
-              try { return localStorage.getItem("th_history_online_consent_v1") === "1"; } catch (_) { return false; }
-            })();
-            if (!canSendOnline) {
-              var cMsg = "กรุณากดยินยอมเปิดใช้งานระบบออนไลน์ที่หน้าแรกก่อนส่งความคิดเห็นออนไลน์ครับ";
-              if (fbStatus) fbStatus.textContent = window.thApplyPoliteParticle(cMsg);
-              announce(cMsg, "assertive");
-              return;
-            }
+            // Online-only v15.0.13: allow authenticated anonymous feedback directly
             if (fbStatus) fbStatus.textContent = "กำลังส่งความคิดเห็น...";
             var authP = (window.ThaiHistoryFirebaseAuth && typeof window.ThaiHistoryFirebaseAuth.ensureAnonAuth === "function")
               ? window.ThaiHistoryFirebaseAuth.ensureAnonAuth()
@@ -9067,7 +9059,7 @@
               screenId: screenId,
               reason: why,
               ts: Date.now(),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.0.9",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.0.13",
               gameplay: gameplaySnap,
               rpg: rpgSnap
             };
