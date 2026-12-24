@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v15.2.0 Live Admin Dashboard)
+/* THAI HISTORY - LIFE THROUGH TIME (v15.3.0 Live Admin Dashboard)
  * Replaces confusing external external analytics setup with direct Firebase RTDB live stats.
  * Reads only existing public/admin nodes allowed by firebase_rules_v15_0.json (Spark 0 THB).
  * Also loads admin-only /bug_reports and /moderation_reports with explicit Google Admin token.

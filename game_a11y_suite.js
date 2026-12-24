@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v15.2.0 Universal Accessibility Suite)
+/* THAI HISTORY - LIFE THROUGH TIME (v15.3.0 Universal Accessibility Suite)
  * Cross-platform accessibility enhancements inspired by global blind-accessible gaming standards:
  *   1. Dynamic time-of-day + era greeting & honest platform accessibility status
  *   2. Event-driven system earcons + Learn Sounds preview menu + separate audio/TTS/Braille-quiet controls
@@ -11,7 +11,7 @@
 (function () {
   "use strict";
 
-  var SUITE_VERSION = "15.2.0";
+  var SUITE_VERSION = "15.3.0";
   var PREFS_KEY = "th_a11y_suite_prefs_v1";
   var MAX_HISTORY = 100;
 
@@ -326,7 +326,7 @@
 
   function buildDiagnosticsText() {
     var lines = [];
-    lines.push("รายงานตรวจสุขภาพระบบ THAI HISTORY - LIFE THROUGH TIME รุ่น 15.2.0");
+    lines.push("รายงานตรวจสุขภาพระบบ THAI HISTORY - LIFE THROUGH TIME รุ่น 15.3.0");
     lines.push("เวลาตรวจ: " + new Date().toLocaleString("th-TH"));
     lines.push("เบราว์เซอร์ / อุปกรณ์: " + (navigator.userAgent || "ไม่ทราบ"));
     var isStandalone = (window.navigator && window.navigator.standalone) ||
@@ -467,6 +467,7 @@
       '    <li>Alt + E: ให้เกมบรรยายบรรยากาศรอบตัวของยุคประวัติศาสตร์ปัจจุบัน</li>',
       '    <li>Alt + A: ฟังสถานะบัญชีออนไลน์และการซิงก์เซฟล่าสุด</li>',
       '    <li>Alt + W: เปิดหน้าโลกออนไลน์ (บอสโลก ตลาดกลาง ดวลสด PvP)</li>',
+      '    <li>Alt + J: เปิดโลกมีชีวิตและวิถีไทยข้ามยุค (เดินเมือง ตกปลาจริง พาหนะตามยุค ภารกิจ NPC)</li>',
       '    <li>Esc: ปิดหน้าต่างป๊อปอัปและคืนโฟกัสกลับปุ่มเดิม</li>',
       '    <li>คำแนะนำเมื่อใช้ปุ่มลูกศร: หากโปรแกรมอ่านหน้าจอจับปุ่มลูกศรไว้ในโหมดอ่านเอกสาร สามารถกด Insert+Space (NVDA) เพื่อสลับเป็นโหมดโฟกัส หรือใช้ปุ่มกดมาตรฐานในหน้าจอแทนได้ทุกจุดครับ</li>',
       '  </ul>',
