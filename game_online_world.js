@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var WORLD_VERSION = "15.0.13";
+  var WORLD_VERSION = "15.1.0";
   var WORLD_POLL_MS = 6000;
 
   var WORLD_BOSSES = [
@@ -110,6 +110,17 @@
     return "นักเดินทางนิรนาม";
   }
 
+  function getMyUid() {
+    if (typeof window !== "undefined" && window.ThaiHistoryFirebaseAuth && typeof window.ThaiHistoryFirebaseAuth.getUid === "function") {
+      return String(window.ThaiHistoryFirebaseAuth.getUid() || "");
+    }
+    return "";
+  }
+
+  function isOnlineConnected() {
+    return typeof navigator === "undefined" || navigator.onLine !== false;
+  }
+
   function getMyAcctKey() {
     var acct = getAccountCore();
     if (acct && acct.isLoggedIn()) return acct.getAccountKey();
@@ -146,19 +157,22 @@
   function applyWorldBossHit(bossObj, attackerAlias, isUltimate, atkBonus) {
     var b = bossObj && typeof bossObj === "object" ? Object.assign({}, bossObj) : createFreshBoss(0);
     var base = isUltimate ? 210 : 95;
-    var dmg = Math.max(40, base + (Number(atkBonus) || 0) * 6);
+    var dmg = Math.min(250, Math.max(40, base + (Number(atkBonus) || 0) * 6));
     var nextHp = Math.max(0, Number(b.hp || 0) - dmg);
     var defeated = nextHp <= 0;
 
     if (defeated) {
       var nextBoss = createFreshBoss((Number(b.bossIndex) || 0) + 1);
       nextBoss.defeatedCount = (Number(b.defeatedCount) || 0) + 1;
+      nextBoss.updatedAt = Math.max(Date.now(), (Number(b.updatedAt) || 0) + 1);
+      nextBoss.lastAttackerUid = getMyUid() || "anon";
       nextBoss.lastLog = attackerAlias + " ปิดฉาก " + b.name + " สำเร็จด้วยดาเมจ " + dmg + "! บอสตัวใหม่ " + nextBoss.name + " ปรากฏตัวแล้ว";
       return { boss: nextBoss, dmg: dmg, defeated: true, defeatedName: b.name, rewardGold: b.rewardGold || 180, rewardHonor: b.rewardHonor || 60 };
     }
 
     b.hp = nextHp;
-    b.updatedAt = Date.now();
+    b.updatedAt = Math.max(Date.now(), (Number(b.updatedAt) || 0) + 1);
+    b.lastAttackerUid = getMyUid() || "anon";
     b.lastLog = attackerAlias + (isUltimate ? " ใช้ท่าไม้ตายรวมพลังโจมตี " : " โจมตี ") + b.name + " " + dmg + " ดาเมจ (เหลือ HP " + nextHp + "/" + b.maxHp + ")";
     return { boss: b, dmg: dmg, defeated: false, defeatedName: "", rewardGold: 12, rewardHonor: 4 };
   }
@@ -199,31 +213,46 @@
     var alias = getMyAlias();
     var atkBonus = getPlayerAtkBonus();
 
-    return core.ensureAnonAuth().then(function () {
-      return core.fbGet("world_boss");
-    }).then(function (cur) {
-      var res = applyWorldBossHit(cur, alias, isUltimate, atkBonus);
-      return core.fbPut("world_boss", res.boss).then(function () {
-        state.boss = res.boss;
-        playSfx(res.defeated ? "playVictoryFanfare" : (isUltimate ? "playCriticalHit" : "playSwordClash"));
-        if (window.ThaiHistoryPlayerHub && typeof window.ThaiHistoryPlayerHub.awardReward === "function") {
-          window.ThaiHistoryPlayerHub.awardReward(res.rewardGold, res.rewardHonor, res.defeated ? "โค่นบอสโลกออนไลน์" : "ช่วยเพื่อนตีบอสโลก");
-        }
-        var acct = getAccountCore();
-        if (acct && typeof acct.scheduleAutoSync === "function") acct.scheduleAutoSync();
-        renderWorldScreen();
-        announce(
-          res.defeated
-            ? ("ชัยชนะทั้งเซิร์ฟเวอร์! คุณปิดฉาก " + res.defeatedName + " สำเร็จ รับ " + res.rewardGold + " เบี้ยทอง และ " + res.rewardHonor + " เกียรติยศ!")
-            : ("โจมตีบอสโลกเข้า " + res.dmg + " ดาเมจ! บอสเหลือพลัง " + res.boss.hp + " จาก " + res.boss.maxHp + " (คุณได้รับ " + res.rewardGold + " เบี้ยทอง)"),
-          "assertive"
-        );
-        return true;
+    if (!isOnlineConnected()) {
+      announce("ขณะนี้ขาดการเชื่อมต่ออินเทอร์เน็ต ไม่สามารถโจมตีบอสโลกออนไลน์ได้ครับ", "assertive");
+      return Promise.resolve(false);
+    }
+    var lastHitResult = null;
+    var doCommit = function () {
+      if (typeof core.fbConditionalUpdate === "function") {
+        return core.fbConditionalUpdate("world_boss", function (cur) {
+          lastHitResult = applyWorldBossHit(cur, alias, isUltimate, atkBonus);
+          return lastHitResult.boss;
+        }, { maxRetries: 6 });
+      }
+      return core.fbGet("world_boss").then(function (cur) {
+        lastHitResult = applyWorldBossHit(cur, alias, isUltimate, atkBonus);
+        return core.fbPut("world_boss", lastHitResult.boss).then(function () { return { ok: true, value: lastHitResult.boss }; });
       });
+    };
+
+    return core.ensureAnonAuth().then(doCommit).then(function (tx) {
+      if (!tx || !tx.ok || !lastHitResult) return false;
+      var res = lastHitResult;
+      state.boss = res.boss;
+      playSfx(res.defeated ? "playVictoryFanfare" : (isUltimate ? "playCriticalHit" : "playSwordClash"));
+      if (window.ThaiHistoryPlayerHub && typeof window.ThaiHistoryPlayerHub.awardReward === "function") {
+        window.ThaiHistoryPlayerHub.awardReward(res.rewardGold, res.rewardHonor, res.defeated ? "โค่นบอสโลกออนไลน์" : "ช่วยเพื่อนตีบอสโลก");
+      }
+      var acct = getAccountCore();
+      if (acct && typeof acct.scheduleAutoSync === "function") acct.scheduleAutoSync();
+      renderWorldScreen();
+      announce(
+        res.defeated
+          ? ("ชัยชนะทั้งเซิร์ฟเวอร์! คุณปิดฉาก " + res.defeatedName + " สำเร็จ รับ " + res.rewardGold + " เบี้ยทอง และ " + res.rewardHonor + " เกียรติยศ!")
+          : ("โจมตีบอสโลกเข้า " + res.dmg + " ดาเมจ! บอสเหลือพลัง " + res.boss.hp + " จาก " + res.boss.maxHp + " (คุณได้รับ " + res.rewardGold + " เบี้ยทอง)"),
+        "assertive"
+      );
+      return true;
     }).catch(function () {
       state.rulesBlocked = true;
       renderWorldScreen();
-      announce("ไม่สามารถตีบอสโลกได้ กรุณาตรวจสอบว่าวางกฎ Firebase Rules v15.0.5 ใน Firebase Console แล้วครับ", "assertive");
+      announce("ไม่สามารถตีบอสโลกได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0 ครับ", "assertive");
       return false;
     });
   }
@@ -232,9 +261,14 @@
   // 2. ONLINE PLAYER-TO-PLAYER MARKET & DIRECT FRIEND GIFT
   // =========================================================================
   function pollMarket() {
+    if (state.marketPollBusy || !isOnlineConnected()) return Promise.resolve();
     var core = getOnlineCore();
     if (!core || typeof core.fbGet !== "function") return Promise.resolve();
-    return core.fbGet("online_market").then(function (data) {
+    state.marketPollBusy = true;
+    var req = (typeof core.fbGetQuery === "function")
+      ? core.fbGetQuery("online_market", 'orderBy="ts"&limitToLast=30').catch(function () { return core.fbGet("online_market"); })
+      : core.fbGet("online_market");
+    return req.then(function (data) {
       var rows = [];
       if (data && typeof data === "object") {
         Object.keys(data).forEach(function (id) {
@@ -247,7 +281,7 @@
       rows.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
       state.marketListings = rows.slice(0, 25);
       renderWorldScreen();
-    }).catch(function () {});
+    }).catch(function () {}).finally(function () { state.marketPollBusy = false; });
   }
 
   function createMarketListing(itemId, priceVal) {
@@ -261,6 +295,7 @@
     var price = Math.max(5, Math.min(5000, Math.round(Number(priceVal) || item.defaultPrice)));
     var payload = {
       sellerAlias: getMyAlias(),
+      sellerUid: getMyUid() || "anon",
       sellerAcctKey: getMyAcctKey(),
       itemId: item.id,
       itemName: item.name,
@@ -294,7 +329,17 @@
       return Promise.resolve(false);
     }
 
-    // Check buyer gold via ThaiHistoryPlayerHub if available
+    if (!isOnlineConnected()) {
+      announce("ขาดการเชื่อมต่ออินเทอร์เน็ต ไม่สามารถซื้อขายบนตลาดกลางได้ครับ", "assertive");
+      return Promise.resolve(false);
+    }
+    var myUid = getMyUid();
+    if (item.sellerUid && myUid && item.sellerUid === myUid) {
+      announce("คุณไม่สามารถซื้อสินค้าที่ตัวเองลงขายได้ครับ", "assertive");
+      return Promise.resolve(false);
+    }
+
+    // Pre-check buyer gold ONLY (NEVER deduct before server confirms transaction!)
     var hub = (typeof window !== "undefined" && window.ThaiHistoryPlayerHub) ? window.ThaiHistoryPlayerHub : null;
     if (hub && typeof hub.getProfile === "function") {
       var prof = hub.getProfile();
@@ -302,18 +347,40 @@
         announce("เบี้ยทองของคุณไม่พอครับ ต้องใช้ " + item.price + " เบี้ยทอง แต่คุณมี " + prof.gold + " เบี้ยทอง", "assertive");
         return Promise.resolve(false);
       }
-      if (typeof hub.spendGold === "function") {
-        hub.spendGold(item.price, "ซื้อ " + item.itemName + " จากตลาดกลาง");
-      }
     }
 
-    var closedPayload = Object.assign({}, item, { status: "sold", buyerAlias: getMyAlias(), soldAt: Date.now() });
-    delete closedPayload.id;
+    var commitPurchase = function () {
+      var buyerUid = getMyUid() || "anon";
+      var buyerAlias = getMyAlias();
+      if (typeof core.fbConditionalUpdate === "function") {
+        return core.fbConditionalUpdate("online_market/" + listingId, function (cur) {
+          if (!cur || cur.status !== "open") return { __abort: true, reason: "already_sold" };
+          if (cur.sellerUid && cur.sellerUid === buyerUid) return { __abort: true, reason: "self_buy" };
+          return Object.assign({}, cur, {
+            status: "sold",
+            buyerUid: buyerUid,
+            buyerAlias: buyerAlias,
+            soldAt: Date.now()
+          });
+        }, { maxRetries: 4 });
+      }
+      var closedPayload = Object.assign({}, item, { status: "sold", buyerUid: buyerUid, buyerAlias: buyerAlias, soldAt: Date.now() });
+      delete closedPayload.id;
+      return core.fbPut("online_market/" + listingId, closedPayload).then(function () { return { ok: true }; });
+    };
 
-    return core.fbPut("online_market/" + listingId, closedPayload).then(function () {
-      // Credit seller inbox directly!
+    return core.ensureAnonAuth().then(commitPurchase).then(function (tx) {
+      if (!tx || !tx.ok) {
+        announce(tx && tx.reason === "self_buy" ? "คุณไม่สามารถซื้อสินค้าที่ตัวเองลงขายได้ครับ" : "สินค้านี้ถูกเพื่อนคนอื่นซื้อไปแล้วครับ ระบบไม่ได้หักเบี้ยทองของคุณ", "assertive");
+        return pollMarket().then(function () { return false; });
+      }
+      if (hub && typeof hub.spendGold === "function") {
+        hub.spendGold(item.price, "ซื้อ " + item.itemName + " จากตลาดกลาง");
+      }
       if (acct && typeof acct.sendGiftToAccount === "function") {
-        acct.sendGiftToAccount(item.sellerAlias, {
+        var target = item.sellerUid || item.sellerAcctKey || item.sellerAlias;
+        acct.sendGiftToAccount(target, {
+          targetIsUid: !!item.sellerUid,
           kind: "gold",
           amount: item.price,
           note: "ขาย " + item.itemName + " ให้คุณ " + getMyAlias() + " บนตลาดกลาง"
@@ -327,7 +394,7 @@
       announce("ซื้อ " + item.itemName + " จากคุณ " + item.sellerAlias + " สำเร็จแล้ว! ระบบส่งเบี้ยทองเข้ากล่องของขวัญให้ผู้ขายเรียบร้อยครับ", "assertive");
       return pollMarket().then(function () { return true; });
     }).catch(function () {
-      announce("การซื้อขายไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ", "assertive");
+      announce("การซื้อขายไม่สำเร็จ ระบบไม่ได้หักเบี้ยทองของคุณ กรุณาลองใหม่อีกครั้งครับ", "assertive");
       return false;
     });
   }
@@ -380,9 +447,14 @@
   }
 
   function pollPvpDuels() {
+    if (state.pvpPollBusy || !isOnlineConnected()) return Promise.resolve();
     var core = getOnlineCore();
     if (!core || typeof core.fbGet !== "function") return Promise.resolve();
-    return core.fbGet("pvp_duels").then(function (data) {
+    state.pvpPollBusy = true;
+    var req = (typeof core.fbGetQuery === "function")
+      ? core.fbGetQuery("pvp_duels", 'orderBy="updatedAt"&limitToLast=20').catch(function () { return core.fbGet("pvp_duels"); })
+      : core.fbGet("pvp_duels");
+    return req.then(function (data) {
       var list = [];
       if (data && typeof data === "object") {
         Object.keys(data).forEach(function (id) {
@@ -395,27 +467,35 @@
       list.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
       state.pvpRooms = list.slice(0, 10);
       renderWorldScreen();
-    }).catch(function () {});
+    }).catch(function () {}).finally(function () { state.pvpPollBusy = false; });
   }
 
   function createPvpMatch() {
     var core = getOnlineCore();
     if (!core || typeof core.fbPut !== "function") return Promise.resolve(false);
     var id = "pvp_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+    if (!isOnlineConnected()) {
+      announce("ขาดการเชื่อมต่ออินเทอร์เน็ต ไม่สามารถสร้างห้องดวลสดได้ครับ", "assertive");
+      return Promise.resolve(false);
+    }
     var me = getMyAlias();
-    var payload = {
-      id: id,
-      hostAlias: me,
-      guestAlias: "",
-      hostHp: 120,
-      guestHp: 120,
-      turnAlias: me,
-      status: "waiting",
-      winnerAlias: "",
-      lastLog: me + " เปิดโต๊ะท้าดวลสดออนไลน์แล้ว ใครพร้อมกดเข้าร่วมได้เลย!",
-      updatedAt: Date.now()
-    };
     return core.ensureAnonAuth().then(function () {
+      var myUid = getMyUid() || "anon";
+      var payload = {
+        id: id,
+        hostAlias: me,
+        hostUid: myUid,
+        guestAlias: "",
+        guestUid: "",
+        hostHp: 120,
+        guestHp: 120,
+        turnAlias: me,
+        turnUid: myUid,
+        status: "waiting",
+        winnerAlias: "",
+        lastLog: me + " เปิดโต๊ะท้าดวลสดออนไลน์แล้ว ใครพร้อมกดเข้าร่วมได้เลย!",
+        updatedAt: Date.now()
+      };
       return core.fbPut("pvp_duels/" + id, payload);
     }).then(function () {
       state.activeDuelId = id;
@@ -431,30 +511,52 @@
   function joinPvpMatch(duelId) {
     var core = getOnlineCore();
     if (!core || typeof core.fbGet !== "function" || typeof core.fbPut !== "function") return Promise.resolve(false);
+    if (!isOnlineConnected()) {
+      announce("ขาดการเชื่อมต่ออินเทอร์เน็ต ไม่สามารถเข้าร่วมห้องดวลได้ครับ", "assertive");
+      return Promise.resolve(false);
+    }
     var me = getMyAlias();
     return core.ensureAnonAuth().then(function () {
-      return core.fbGet("pvp_duels/" + duelId);
-    }).then(function (d) {
-      if (!d || d.status !== "waiting") {
+      var myUid = getMyUid() || "anon";
+      if (typeof core.fbConditionalUpdate === "function") {
+        return core.fbConditionalUpdate("pvp_duels/" + duelId, function (cur) {
+          if (!cur || cur.status !== "waiting") return { __abort: true, reason: "not_waiting" };
+          if ((cur.hostUid && cur.hostUid === myUid) || cur.hostAlias === me) return { __abort: true, reason: "is_host" };
+          return Object.assign({}, cur, {
+            guestAlias: me,
+            guestUid: myUid,
+            status: "active",
+            turnUid: cur.hostUid || cur.turnUid || "",
+            updatedAt: Math.max(Date.now(), (Number(cur.updatedAt) || 0) + 1),
+            lastLog: me + " รับคำท้าของ " + cur.hostAlias + " แล้ว! เริ่มการประลอง ตาของ " + cur.turnAlias
+          });
+        }, { maxRetries: 4 });
+      }
+      return core.fbGet("pvp_duels/" + duelId).then(function (d) {
+        if (!d || d.status !== "waiting") return { ok: false, reason: "not_waiting" };
+        if ((d.hostUid && d.hostUid === myUid) || d.hostAlias === me) return { ok: false, reason: "is_host" };
+        d.guestAlias = me;
+        d.guestUid = myUid;
+        d.status = "active";
+        d.updatedAt = Math.max(Date.now(), (Number(d.updatedAt) || 0) + 1);
+        d.lastLog = me + " รับคำท้าของ " + d.hostAlias + " แล้ว! เริ่มการประลอง ตาของ " + d.turnAlias;
+        return core.fbPut("pvp_duels/" + duelId, d).then(function () { return { ok: true, value: d }; });
+      });
+    }).then(function (tx) {
+      if (!tx || !tx.ok) {
+        if (tx && tx.reason === "is_host") {
+          state.activeDuelId = duelId;
+          announce("คุณคือเจ้าของห้องดวลนี้ รอเพื่อนอีกคนกดเข้าร่วมครับ", "polite");
+          renderWorldScreen();
+          return true;
+        }
         announce("ห้องดวลนี้มีคนเข้าแข่งไปแล้วหรือปิดไปแล้วครับ", "assertive");
         return false;
       }
-      if (d.hostAlias === me) {
-        state.activeDuelId = duelId;
-        announce("คุณคือเจ้าของห้องดวลนี้ รอเพื่อนอีกคนกดเข้าร่วมครับ", "polite");
-        renderWorldScreen();
-        return true;
-      }
-      d.guestAlias = me;
-      d.status = "active";
-      d.updatedAt = Date.now();
-      d.lastLog = me + " รับคำท้าของ " + d.hostAlias + " แล้ว! เริ่มการประลอง ตาของ " + d.turnAlias;
-      return core.fbPut("pvp_duels/" + duelId, d).then(function () {
-        state.activeDuelId = duelId;
-        playSfx("playWarDrum");
-        announce(d.lastLog, "assertive");
-        return pollPvpDuels().then(function () { return true; });
-      });
+      state.activeDuelId = duelId;
+      playSfx("playWarDrum");
+      announce((tx.value && tx.value.lastLog) || "เข้าร่วมห้องดวลสดสำเร็จแล้วครับ", "assertive");
+      return pollPvpDuels().then(function () { return true; });
     }).catch(function () {
       announce("เข้าร่วมห้องดวลไม่สำเร็จครับ", "assertive");
       return false;
@@ -468,22 +570,50 @@
     }
     var core = getOnlineCore();
     if (!core || typeof core.fbGet !== "function" || typeof core.fbPut !== "function") return Promise.resolve(false);
+    if (!isOnlineConnected()) {
+      announce("ขาดการเชื่อมต่ออินเทอร์เน็ต ไม่สามารถออกคำสั่งในห้องดวลได้ครับ", "assertive");
+      return Promise.resolve(false);
+    }
     var me = getMyAlias();
-    return core.fbGet("pvp_duels/" + state.activeDuelId).then(function (d) {
-      if (!d) return false;
-      var res = resolvePvpMove(d, me, moveType);
-      if (res.duel.updatedAt === d.updatedAt) {
-        announce(res.text, "assertive");
+    var lastTurnRes = null;
+    return core.ensureAnonAuth().then(function () {
+      var myUid = getMyUid() || "anon";
+      var computeTurn = function (d) {
+        if (!d || d.status !== "active") return { __abort: true, reason: "not_active" };
+        if (d.turnUid && d.turnUid !== myUid) return { __abort: true, reason: "not_your_turn" };
+        var res = resolvePvpMove(d, me, moveType);
+        if (res.duel.updatedAt === d.updatedAt) {
+          lastTurnRes = res;
+          return { __abort: true, reason: "invalid_turn" };
+        }
+        res.duel.updatedAt = Math.max(Date.now(), (Number(d.updatedAt) || 0) + 1);
+        if (d.hostUid && d.guestUid) {
+          res.duel.turnUid = (res.duel.turnAlias === d.hostAlias) ? d.hostUid : d.guestUid;
+        }
+        lastTurnRes = res;
+        return res.duel;
+      };
+      if (typeof core.fbConditionalUpdate === "function") {
+        return core.fbConditionalUpdate("pvp_duels/" + state.activeDuelId, computeTurn, { maxRetries: 4 });
+      }
+      return core.fbGet("pvp_duels/" + state.activeDuelId).then(function (d) {
+        var next = computeTurn(d);
+        if (next && next.__abort) return { ok: false, reason: next.reason };
+        return core.fbPut("pvp_duels/" + state.activeDuelId, next).then(function () { return { ok: true, value: next }; });
+      });
+    }).then(function (tx) {
+      if (!tx || !tx.ok || !lastTurnRes) {
+        if (tx && tx.reason === "not_your_turn") announce("ยังไม่ถึงตาของคุณครับ กรุณารอฝ่ายตรงข้ามออกคำสั่ง", "assertive");
+        else if (lastTurnRes && lastTurnRes.text) announce(lastTurnRes.text, "assertive");
         return false;
       }
-      return core.fbPut("pvp_duels/" + state.activeDuelId, res.duel).then(function () {
-        playSfx(res.duel.status === "finished" ? "playVictoryFanfare" : "playSwordClash");
-        if (res.duel.status === "finished" && res.duel.winnerAlias === me && window.ThaiHistoryPlayerHub) {
-          window.ThaiHistoryPlayerHub.awardReward(80, 30, "ชนะการดวลสด PvP ออนไลน์");
-        }
-        announce(res.text, "assertive");
-        return pollPvpDuels().then(function () { return true; });
-      });
+      var res = lastTurnRes;
+      playSfx(res.duel.status === "finished" ? "playVictoryFanfare" : "playSwordClash");
+      if (res.duel.status === "finished" && res.duel.winnerAlias === me && window.ThaiHistoryPlayerHub) {
+        window.ThaiHistoryPlayerHub.awardReward(80, 30, "ชนะการดวลสด PvP ออนไลน์");
+      }
+      announce(res.text, "assertive");
+      return pollPvpDuels().then(function () { return true; });
     }).catch(function () { return false; });
   }
 
@@ -666,6 +796,8 @@
     openOnlineWorldScreen: openOnlineWorldScreen,
     attackWorldBoss: attackWorldBoss,
     createMarketListing: createMarketListing,
+    pollMarket: pollMarket,
+    pollPvpDuels: pollPvpDuels,
     buyMarketListing: buyMarketListing,
     createPvpMatch: createPvpMatch,
     joinPvpMatch: joinPvpMatch,

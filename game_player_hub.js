@@ -1,6 +1,6 @@
 /* ============================================================================
  * THAI HISTORY – LIFE THROUGH TIME
- * Module: game_player_hub.js (v15.0.13)
+ * Module: game_player_hub.js (v15.1.0)
  * Role:
  *   - Unified Shared Economy (Gold, Honor, Consumables) across War, Bot Arena, Farming
  *   - Armory & Forge Upgrade System (Weapon / Armor / Mount Lv 1–5)
@@ -12,7 +12,7 @@
 (function () {
   "use strict";
 
-  var HUB_VERSION = "15.0.13";
+  var HUB_VERSION = "15.1.0";
   var STORAGE_KEY = "th_player_hub_v14";
 
   function safeGetJSON(key, fallback) {
@@ -49,6 +49,7 @@
   function createDefaultProfile() {
     return {
       version: HUB_VERSION,
+    STORAGE_KEY: STORAGE_KEY,
       gold: 300,
       honor: 0,
       weaponLv: 1,

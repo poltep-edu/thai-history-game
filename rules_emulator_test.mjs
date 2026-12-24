@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * THAI HISTORY – LIFE THROUGH TIME (v14.11 Firebase Realtime Database Rules Emulator Test Suite)
+ * THAI HISTORY – LIFE THROUGH TIME (v15.1.0 Firebase Realtime Database Rules Emulator Test Suite)
  * Runs locally against Firebase Local Emulator Suite (never writes to Production).
  *
  * Usage:
@@ -14,7 +14,7 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebas
 import { ref, get, set, update, remove } from "firebase/database";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const RULES_PATH = path.join(__dirname, "firebase_rules_v14_11.json");
+const RULES_PATH = path.join(__dirname, "firebase_rules_v15_0.json");
 const ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
 const HOST_UID = "uid_host_001";
 const MEMBER_UID = "uid_member_002";
@@ -269,6 +269,96 @@ async function main() {
       await assertFails(set(ref(dbAs(HOST_UID), `duels/${VALID_KEY_39}/events/ev3`), {
         type: "sync_ping", uid: HOST_UID, sender: "Host", ts: Date.now(), extraInjected: true
       }));
+    });
+
+    // === Group H: v15.1.0 Private UID Saves, Accounts & Inbox Ownership ===
+    await runCase("H.Account", "Owner A reads/writes own player_saves; Stranger B denied both", async () => {
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `player_saves/${HOST_UID}`), {
+        accountName: "PlayerA", revision: 1, updatedAt: Date.now(), schemaVersion: 2, snapshot: {}
+      }));
+      await assertSucceeds(get(ref(dbAs(HOST_UID), `player_saves/${HOST_UID}`)));
+      await assertFails(get(ref(dbAs(STRANGER_UID), `player_saves/${HOST_UID}`)));
+      await assertFails(set(ref(dbAs(STRANGER_UID), `player_saves/${HOST_UID}`), {
+        accountName: "Hijack", revision: 2, updatedAt: Date.now(), snapshot: {}
+      }));
+      // Revision rollback denied
+      await assertFails(set(ref(dbAs(HOST_UID), `player_saves/${HOST_UID}`), {
+        accountName: "PlayerA", revision: 0, updatedAt: Date.now(), snapshot: {}
+      }));
+    });
+
+    await runCase("H.Inbox", "Stranger can send gift with own fromUid, cannot read or delete owner inbox", async () => {
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/gift1`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "gold", amount: 25, ts: Date.now()
+      }));
+      await assertFails(get(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}`)));
+      await assertFails(remove(ref(dbAs(STRANGER_UID), `player_inbox/${HOST_UID}/gift1`)));
+      await assertSucceeds(get(ref(dbAs(HOST_UID), `player_inbox/${HOST_UID}`)));
+      await assertSucceeds(remove(ref(dbAs(HOST_UID), `player_inbox/${HOST_UID}/gift1`)));
+    });
+
+    // === Group I: v15.1.0 Market, PvP & World Boss Integrity ===
+    await runCase("I.Market", "Seller creates open listing; non-owner cannot edit/delete; buyer can purchase open -> sold", async () => {
+      const listing = {
+        sellerAlias: "SellerA", sellerUid: HOST_UID, sellerAcctKey: HOST_UID,
+        itemId: "rice", itemName: "ข้าวหอมมะลิ", price: 50, status: "open", ts: Date.now()
+      };
+      await assertSucceeds(set(ref(dbAs(HOST_UID), "online_market/list1"), listing));
+      // Non-owner cannot tamper with price or delete
+      await assertFails(set(ref(dbAs(STRANGER_UID), "online_market/list1"), { ...listing, price: 5 }));
+      await assertFails(remove(ref(dbAs(STRANGER_UID), "online_market/list1")));
+      // Buyer purchases open -> sold with unchanged price/seller
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), "online_market/list1"), {
+        ...listing, status: "sold", buyerUid: MEMBER_UID, buyerAlias: "BuyerB", soldAt: Date.now()
+      }));
+      // Second buyer cannot re-buy sold listing
+      await assertFails(set(ref(dbAs(STRANGER_UID), "online_market/list1"), {
+        ...listing, status: "sold", buyerUid: STRANGER_UID, buyerAlias: "BuyerC", soldAt: Date.now()
+      }));
+    });
+
+    await runCase("I.PvP", "Host creates duel, Guest joins, non-participant and out-of-turn writes denied", async () => {
+      const now = Date.now();
+      const duel = {
+        id: "pvp_1", hostAlias: "HostA", hostUid: HOST_UID, guestAlias: "", guestUid: "",
+        hostHp: 120, guestHp: 120, turnAlias: "HostA", turnUid: HOST_UID,
+        status: "waiting", winnerAlias: "", updatedAt: now
+      };
+      await assertSucceeds(set(ref(dbAs(HOST_UID), "pvp_duels/pvp_1"), duel));
+      const activeDuel = { ...duel, guestAlias: "GuestB", guestUid: MEMBER_UID, status: "active", updatedAt: now + 10 };
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), "pvp_duels/pvp_1"), activeDuel));
+      // Stranger cannot modify duel
+      await assertFails(set(ref(dbAs(STRANGER_UID), "pvp_duels/pvp_1"), { ...activeDuel, hostHp: 0, status: "finished", updatedAt: now + 20 }));
+      // Guest cannot play during Host's turn
+      await assertFails(set(ref(dbAs(MEMBER_UID), "pvp_duels/pvp_1"), { ...activeDuel, hostHp: 90, turnUid: HOST_UID, updatedAt: now + 20 }));
+      // Host plays valid turn and hands turnUid to Guest
+      await assertSucceeds(set(ref(dbAs(HOST_UID), "pvp_duels/pvp_1"), { ...activeDuel, guestHp: 95, turnAlias: "GuestB", turnUid: MEMBER_UID, updatedAt: now + 25 }));
+    });
+
+    await runCase("I.WorldBoss", "Bounded hit <=250 succeeds; arbitrary instant-kill overwrite denied", async () => {
+      const now = Date.now();
+      await assertSucceeds(set(ref(dbAs(HOST_UID), "world_boss"), {
+        bossIndex: 0, name: "Boss1", hp: 1000, maxHp: 1000, updatedAt: now, lastAttackerUid: HOST_UID
+      }));
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), "world_boss"), {
+        bossIndex: 0, name: "Boss1", hp: 920, maxHp: 1000, updatedAt: now + 50, lastAttackerUid: MEMBER_UID
+      }));
+      await assertFails(set(ref(dbAs(STRANGER_UID), "world_boss"), {
+        bossIndex: 0, name: "Boss1", hp: 0, maxHp: 1000, updatedAt: now + 100, lastAttackerUid: STRANGER_UID
+      }));
+    });
+
+    await runCase("I.Chat", "free_table requires matching auth.uid; chat_rate_limit enforces 2s cooldown", async () => {
+      const now = Date.now();
+      await assertSucceeds(set(ref(dbAs(HOST_UID), "free_table/m1"), {
+        alias: "HostA", text: "สวัสดี", ts: now, uid: HOST_UID
+      }));
+      await assertFails(set(ref(dbAs(HOST_UID), "free_table/m2"), {
+        alias: "HostA", text: "ปลอม UID", ts: now, uid: STRANGER_UID
+      }));
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `chat_rate_limit/${HOST_UID}`), now));
+      await assertFails(set(ref(dbAs(HOST_UID), `chat_rate_limit/${HOST_UID}`), now + 500));
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `chat_rate_limit/${HOST_UID}`), now + 2500));
     });
   } finally {
     await testEnv.cleanup();

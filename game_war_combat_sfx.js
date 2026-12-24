@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var SFX_VERSION = "15.0.13";
+  var SFX_VERSION = "15.1.0";
   var audioCtx = null;
   var enabled = true;
 

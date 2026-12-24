@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.13 Online Account & Auto Cloud Sync Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.1.0 Online Account & Auto Cloud Sync Engine)
  * 100% Online Persistent Account on FREE Firebase RTDB (Spark Plan)
  * Cross-device Login with Account Name + 4-6 Digit PIN (Hashed Client-Side, Zero Plaintext Password)
  * Auto-syncs Player Hub (Gold/Honor/Armory/Bosses), Farming Sim, Homestead Life, and War Progress
@@ -8,18 +8,46 @@
 (function () {
   "use strict";
 
-  var ACCOUNT_VERSION = "15.0.13";
+  var ACCOUNT_VERSION = "15.1.0";
   var SESSION_STORAGE_KEY = "th_online_account_session_v15_0";
   var SYNC_DEBOUNCE_MS = 2500;
   var AUTO_SYNC_INTERVAL_MS = 25000;
 
-  var SYNCED_LOCAL_KEYS = [
-    "th_player_hub_v14_17",
-    "th_farming_sim_v14_16",
-    "th_homestead_life_v14_18",
-    "th_war_strategy_v14_15",
+  var SCHEMA_VERSION = 2;
+  var DEFAULT_SYNCED_LOCAL_KEYS = [
+    "th_player_hub_v14",
+    "th_farming_sim_v14",
+    "th_homestead_life_v14",
+    "th_war_strategy_records_v14",
+    "th_bot_arena_stats_v14",
     "th_online_alias_v1"
   ];
+  var LEGACY_KEY_MAP = {
+    "th_player_hub_v14_17": "th_player_hub_v14",
+    "th_farming_sim_v14_16": "th_farming_sim_v14",
+    "th_homestead_life_v14_18": "th_homestead_life_v14",
+    "th_war_strategy_v14_15": "th_war_strategy_records_v14"
+  };
+
+  function getSyncedLocalKeys() {
+    var keys = DEFAULT_SYNCED_LOCAL_KEYS.slice();
+    if (typeof window !== "undefined") {
+      var mods = [
+        window.ThaiHistoryPlayerHub,
+        window.ThaiHistoryFarmingSim,
+        window.ThaiHistoryHomestead,
+        window.ThaiHistoryWarStrategy,
+        window.ThaiHistoryBotAI
+      ];
+      mods.forEach(function (m) {
+        if (m && typeof m.STORAGE_KEY === "string" && keys.indexOf(m.STORAGE_KEY) === -1) {
+          keys.push(m.STORAGE_KEY);
+        }
+      });
+    }
+    return keys;
+  }
+  var SYNCED_LOCAL_KEYS = DEFAULT_SYNCED_LOCAL_KEYS;
 
   var state = {
     loggedIn: false,
@@ -28,7 +56,12 @@
     pinHash: "",
     hashVer: 2,
     authProvider: "pin",
+    ownerUid: "",
     googleIdToken: "",
+    revision: 0,
+    syncInFlight: false,
+    syncQueued: false,
+    pendingForceLogoutAt: 0,
     loginBusy: false,
     lastSyncedAt: 0,
     syncStatus: "ยังไม่ได้ผูกบัญชีออนไลน์ (ล็อกอินด้วยชื่อ+รหัส 4-6 หลัก เพื่อให้ข้อมูลตามไปทุกเครื่อง)",
@@ -135,10 +168,16 @@
     return dualFnvHash16("TH_PIN_V15::" + acctKey + "::" + cleanPin);
   }
 
+  function isMeaningfulSaveValue(val) {
+    if (typeof val !== "string") return false;
+    var t = val.trim();
+    return t.length > 0 && t !== "{}" && t !== "null";
+  }
+
   function collectFullGameSnapshot() {
     var snap = {};
     if (typeof localStorage === "undefined") return snap;
-    SYNCED_LOCAL_KEYS.forEach(function (k) {
+    getSyncedLocalKeys().forEach(function (k) {
       try {
         var v = localStorage.getItem(k);
         if (v !== null && v.length <= 45000) {
@@ -152,11 +191,24 @@
   function applyFullGameSnapshot(snap) {
     if (!snap || typeof snap !== "object" || typeof localStorage === "undefined") return 0;
     var restored = 0;
-    SYNCED_LOCAL_KEYS.forEach(function (k) {
-      if (typeof snap[k] === "string" && snap[k].length <= 45000) {
+    var keys = getSyncedLocalKeys();
+    keys.forEach(function (k) {
+      if (typeof snap[k] === "string" && snap[k].length <= 45000 && isMeaningfulSaveValue(snap[k])) {
         try {
           localStorage.setItem(k, snap[k]);
           restored++;
+        } catch (_) {}
+      }
+    });
+    Object.keys(LEGACY_KEY_MAP).forEach(function (oldKey) {
+      var targetKey = LEGACY_KEY_MAP[oldKey];
+      if (!snap[targetKey] && typeof snap[oldKey] === "string" && snap[oldKey].length <= 45000 && isMeaningfulSaveValue(snap[oldKey])) {
+        try {
+          var existingLocal = localStorage.getItem(targetKey);
+          if (!isMeaningfulSaveValue(existingLocal)) {
+            localStorage.setItem(targetKey, snap[oldKey]);
+            restored++;
+          }
         } catch (_) {}
       }
     });
@@ -171,7 +223,9 @@
           acctKey: state.acctKey,
           pinHash: state.pinHash,
           hashVer: state.hashVer === 1 ? 1 : 2,
-          authProvider: state.authProvider === "google" ? "google" : "pin"
+          authProvider: state.authProvider === "google" ? "google" : "pin",
+          ownerUid: state.ownerUid || "",
+          revision: Number(state.revision) || 0
         }));
       } else {
         localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -192,6 +246,8 @@
         // Preserve legacy hashVer: 1 if missing in older saved sessions to prevent lockout
         state.hashVer = (s.hashVer === 2) ? 2 : 1;
         state.authProvider = (s.authProvider === "google") ? "google" : "pin";
+        state.ownerUid = typeof s.ownerUid === "string" ? s.ownerUid : "";
+        state.revision = Number(s.revision) || 0;
         return true;
       }
     } catch (_) {}
@@ -247,36 +303,101 @@
     }
   }
 
+  function getCurrentUidSafe() {
+    if (state.ownerUid) return state.ownerUid;
+    if (typeof window !== "undefined" && window.ThaiHistoryFirebaseAuth && typeof window.ThaiHistoryFirebaseAuth.getUid === "function") {
+      return String(window.ThaiHistoryFirebaseAuth.getUid() || "");
+    }
+    return "";
+  }
+
+  function getCloudSavePath() {
+    if (state.authProvider === "google" && state.ownerUid) {
+      return "player_saves/" + state.ownerUid;
+    }
+    return "player_accounts/" + state.acctKey;
+  }
+
+  function getInboxTargetKey() {
+    if (state.authProvider === "google" && state.ownerUid) return state.ownerUid;
+    return state.acctKey;
+  }
+
   function pushCloudSaveNow(silent) {
     if (!state.loggedIn || !state.acctKey || !state.pinHash) return Promise.resolve(false);
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      state.syncStatus = "ขาดการเชื่อมต่ออินเทอร์เน็ต ยังไม่ได้บันทึกขึ้นเซิร์ฟเวอร์";
+      renderAccountUI();
+      if (!silent) announce(state.syncStatus, "assertive");
+      return Promise.resolve(false);
+    }
     var core = getOnlineCore();
     if (!core || typeof core.fbPut !== "function") return Promise.resolve(false);
 
+    if (state.syncInFlight) {
+      state.syncQueued = true;
+      return Promise.resolve(false);
+    }
+    state.syncInFlight = true;
+
+    var snap = collectFullGameSnapshot();
+    var nextRev = (Number(state.revision) || 0) + 1;
+    var savePath = getCloudSavePath();
+    var uid = getCurrentUidSafe();
     var payload = {
       accountName: state.accountName,
       pinHash: state.pinHash,
       hashVer: (state.hashVer === 1) ? 1 : 2,
+      schemaVersion: SCHEMA_VERSION,
+      revision: nextRev,
       updatedAt: Date.now(),
       version: ACCOUNT_VERSION,
-      snapshot: collectFullGameSnapshot()
+      snapshot: snap
     };
+    if (uid) payload.ownerUid = uid;
 
-    return core.fbPut("player_accounts/" + state.acctKey, payload).then(function () {
+    var tokenArg = (state.authProvider === "google" && state.googleIdToken) ? state.googleIdToken : undefined;
+    var writeOp;
+    if (typeof core.fbGet === "function" && Object.keys(snap).length === 0) {
+      writeOp = core.fbGet(savePath, tokenArg).then(function (remote) {
+        if (remote && remote.snapshot && Object.keys(remote.snapshot).length > 0) {
+          state.revision = Math.max(Number(remote.revision) || 1, state.revision);
+          applyFullGameSnapshot(remote.snapshot);
+          return true;
+        }
+        return core.fbPut(savePath, payload, tokenArg).then(function () { return true; });
+      });
+    } else {
+      writeOp = core.fbPut(savePath, payload, tokenArg).then(function () { return true; });
+    }
+
+    return writeOp.then(function () {
+      state.revision = nextRev;
       state.lastSyncedAt = Date.now();
+      saveSessionLocal();
       renderAccountUI();
-      if (!silent) announce("ซิงก์ข้อมูลทั้งหมดขึ้นบัญชีออนไลน์เรียบร้อยแล้วครับ", "polite");
+      if (!silent) announce("เซิร์ฟเวอร์ยืนยันการซิงก์ข้อมูลชุดที่ " + state.revision + " เรียบร้อยแล้วครับ", "polite");
       return true;
     }).catch(function (err) {
       var msg = String((err && err.message) || "");
       if (msg.indexOf("401") !== -1 || msg.indexOf("403") !== -1) {
-        state.syncStatus = "รออัปเดตกฎ Firebase Rules v15.0 ใน Firebase Console เพื่อเปิดซิงก์บัญชีออนไลน์ 100%";
+        state.syncStatus = "เซิร์ฟเวอร์ปฏิเสธการเขียน (" + msg + ") กรุณาตรวจสอบกฎ Firebase Rules v15.0 ครับ";
         if (!state.rulesMissingWarned) {
           state.rulesMissingWarned = true;
-          if (!silent) announce(state.syncStatus, "polite");
+          if (!silent) announce(state.syncStatus, "assertive");
         }
-        renderAccountUI();
+      } else {
+        state.syncStatus = "ซิงก์ขึ้นเซิร์ฟเวอร์ไม่สำเร็จ (" + (msg || "network") + ") ข้อมูลยังอยู่ในเครื่องนี้";
+        if (!silent) announce(state.syncStatus, "assertive");
       }
+      renderAccountUI();
       return false;
+    }).finally(function () {
+      state.syncInFlight = false;
+      if (state.syncQueued) {
+        state.syncQueued = false;
+        setTimeout(function () { pushCloudSaveNow(true); }, 300);
+      }
     });
   }
 
@@ -318,8 +439,10 @@
 
     return Promise.all([buildPinHashV2Async(acctKey, pin), core.ensureAnonAuth()]).then(function (arr) {
       var v2 = arr[0];
+      var authSess = arr[1] || {};
+      if (authSess.localId) state.ownerUid = authSess.localId;
       return core.fbGet("player_accounts/" + acctKey).then(function (existing) {
-        return { existing: existing, v2: v2 };
+        return { existing: existing, v2: v2, uid: authSess.localId || "" };
       });
     }).then(function (bundle) {
       var existing = bundle.existing;
@@ -397,7 +520,7 @@
     }
     var core = getOnlineCore();
     if (!core || typeof core.fbGet !== "function") return Promise.resolve([]);
-    return core.fbGet("player_inbox/" + state.acctKey).then(function (data) {
+    return core.fbGet("player_inbox/" + getInboxTargetKey()).then(function (data) {
       var list = [];
       if (data && typeof data === "object") {
         Object.keys(data).forEach(function (id) {
@@ -434,7 +557,7 @@
     if (!core || typeof core.fbPut !== "function") return Promise.resolve(false);
 
     // Mark claimed on Firebase first to prevent double claim
-    return core.fbPut("player_inbox/" + state.acctKey + "/" + giftId, null).then(function () {
+    return core.fbPut("player_inbox/" + getInboxTargetKey() + "/" + giftId, null).then(function () {
       if (found.kind === "gold") {
         if (window.ThaiHistoryPlayerHub && typeof window.ThaiHistoryPlayerHub.awardReward === "function") {
           window.ThaiHistoryPlayerHub.awardReward(Math.max(1, found.amount), 2, "รับเบี้ยทองจากกล่องของขวัญออนไลน์");
@@ -460,39 +583,66 @@
     });
   }
 
-  function sendGiftToAccount(targetAccountName, payload) {
+  function sendGiftToAccount(targetAccountNameOrKey, payload) {
     var core = getOnlineCore();
     if (!core || typeof core.fbPost !== "function") return Promise.resolve(false);
-    var targetKey = buildAccountKey(targetAccountName);
+    var raw = String(targetAccountNameOrKey || "").trim();
+    var targetKey = (raw.indexOf("acct_") === 0 || raw.indexOf("gacct_") === 0 || (payload && payload.targetIsUid))
+      ? raw
+      : buildAccountKey(raw);
     if (!targetKey) return Promise.resolve(false);
+    var myUid = getCurrentUidSafe();
     var entry = Object.assign({
       fromAlias: state.loggedIn ? state.accountName : (core.getPlayerAlias ? core.getPlayerAlias() : "เพื่อนในเกม"),
+      fromUid: myUid || "anon",
       ts: Date.now()
     }, payload || {});
+    delete entry.targetIsUid;
     return core.fbPost("player_inbox/" + targetKey, entry).then(function () { return true; }).catch(function () { return false; });
   }
 
-  function logoutAccount() {
-    pushCloudSaveNow(true).finally(function () {
-      state.loggedIn = false;
-      state.accountName = "";
-      state.acctKey = "";
-      var wasGoogle = state.authProvider === "google";
-      state.pinHash = "";
-      state.hashVer = 2;
-      state.authProvider = "pin";
-      state.googleIdToken = "";
-      state.inboxItems = [];
-      if (wasGoogle) {
-        try {
-          if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
-            window.firebase.auth().signOut().catch(function () {});
-          }
-        } catch (_) {}
+  function finalizeLogout(syncedOk) {
+    var wasGoogle = state.authProvider === "google";
+    state.loggedIn = false;
+    state.accountName = "";
+    state.acctKey = "";
+    state.pinHash = "";
+    state.hashVer = 2;
+    state.authProvider = "pin";
+    state.ownerUid = "";
+    state.googleIdToken = "";
+    state.revision = 0;
+    state.pendingForceLogoutAt = 0;
+    state.inboxItems = [];
+    if (wasGoogle) {
+      try {
+        if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+          window.firebase.auth().signOut().catch(function () {});
+        }
+      } catch (_) {}
+    }
+    saveSessionLocal();
+    renderAccountUI();
+    announce(
+      syncedOk
+        ? "เซิร์ฟเวอร์ยืนยันการซิงก์ข้อมูลล่าสุดและออกจากบัญชีออนไลน์เรียบร้อยแล้วครับ"
+        : "ออกจากบัญชีออนไลน์แล้ว (หมายเหตุ: ข้อมูลรอบล่าสุดยังไม่ถูกส่งขึ้นเซิร์ฟเวอร์)",
+      "assertive"
+    );
+    return { ok: true, synced: !!syncedOk };
+  }
+
+  function logoutAccount(forceWithoutSync) {
+    if (forceWithoutSync || (state.pendingForceLogoutAt && (Date.now() - state.pendingForceLogoutAt < 15000))) {
+      return Promise.resolve(finalizeLogout(false));
+    }
+    return pushCloudSaveNow(true).then(function (saved) {
+      if (saved) {
+        return finalizeLogout(true);
       }
-      saveSessionLocal();
-      renderAccountUI();
-      announce("ออกจากบัญชีออนไลน์เรียบร้อยแล้วครับ ข้อมูลล่าสุดถูกซิงก์เก็บไว้บนคลาวด์แล้ว", "polite");
+      state.pendingForceLogoutAt = Date.now();
+      announce("ซิงก์ข้อมูลขึ้นเซิร์ฟเวอร์ไม่สำเร็จ จึงยังไม่ได้ออกจากระบบเพื่อกันเซฟหาย หากต้องการออกโดยไม่ซิงก์ให้กดปุ่มออกจากระบบซ้ำอีกครั้งภายใน 15 วินาทีครับ", "assertive");
+      return { ok: false, reason: "sync_failed_confirm_needed" };
     });
   }
 
@@ -519,15 +669,21 @@
     var gAcct = deriveGoogleAccount(user);
     return user.getIdToken().then(function (idToken) {
       state.googleIdToken = idToken || "";
+      state.ownerUid = user.uid;
       try { localStorage.setItem("th_online_alias_v1", gAcct.accountName); } catch (_) {}
-      return core.fbGet("player_accounts/" + gAcct.acctKey, idToken).then(function (existing) {
-        if (existing && typeof existing === "object" && existing.pinHash) {
+      return core.fbGet("player_saves/" + user.uid, idToken).catch(function () { return null; }).then(function (privSave) {
+        if (privSave && typeof privSave === "object") return privSave;
+        return core.fbGet("player_accounts/" + gAcct.acctKey, idToken).catch(function () { return null; });
+      }).then(function (existing) {
+        if (existing && typeof existing === "object" && (existing.snapshot || existing.pinHash)) {
           state.loggedIn = true;
           state.accountName = existing.accountName || gAcct.accountName;
           state.acctKey = gAcct.acctKey;
-          state.pinHash = existing.pinHash;
+          state.pinHash = existing.pinHash || gAcct.pinHash;
           state.hashVer = 2;
           state.authProvider = "google";
+          state.ownerUid = user.uid;
+          state.revision = Number(existing.revision) || 1;
           state.lastSyncedAt = existing.updatedAt || Date.now();
           saveSessionLocal();
           var count = applyFullGameSnapshot(existing.snapshot);
@@ -557,6 +713,8 @@
         state.pinHash = gAcct.pinHash;
         state.hashVer = 2;
         state.authProvider = "google";
+        state.ownerUid = user.uid;
+        state.revision = 0;
         return pushCloudSaveNow(true).then(function (saved) {
           if (!saved) {
             state.loggedIn = prev.loggedIn; state.accountName = prev.accountName;
@@ -735,6 +893,10 @@
 
   var api = {
     version: ACCOUNT_VERSION,
+    SYNCED_LOCAL_KEYS: DEFAULT_SYNCED_LOCAL_KEYS,
+    getSyncedLocalKeys: getSyncedLocalKeys,
+    logoutAccount: logoutAccount,
+    getRevision: function () { return state.revision; },
     buildAccountKey: buildAccountKey,
     buildPinHash: buildPinHash,
     collectFullGameSnapshot: collectFullGameSnapshot,

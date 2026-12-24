@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v15.0.13 Unified Start Screen Login)
+/* THAI HISTORY - LIFE THROUGH TIME (v15.1.0 Unified Start Screen Login)
  * Lets players either:
  *   1. Sign in or create an account right on #screen-start using Name + 4-6 digit PIN
  *      (syncs across phone & PC via existing game_online_account.js)

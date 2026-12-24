@@ -11,7 +11,7 @@
 (function () {
   "use strict";
 
-  var WAR_VERSION = "15.0.13";
+  var WAR_VERSION = "15.1.0";
   var WAR_RECORDS_KEY = "th_war_strategy_records_v14";
 
   var WEAPONS_BY_ERA = {
@@ -1088,6 +1088,7 @@
 
   var api = {
     version: WAR_VERSION,
+    STORAGE_KEY: WAR_RECORDS_KEY,
     WAR_CAMPAIGNS: WAR_CAMPAIGNS,
     WEAPONS_BY_ERA: WEAPONS_BY_ERA,
     MOUNTS_BY_ERA: MOUNTS_BY_ERA,

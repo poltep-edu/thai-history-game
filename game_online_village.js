@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.13 Real-Time Online Village & Presence System)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.1.0 Real-Time Online Village & Presence System)
  * Blind-First Live Community Engine running 100% on FREE Firebase RTDB (Spark Plan)
  * Zero Firebase Rules Changes Required: Uses existing /presence, /free_table, /community_stats (Rules v14.11)
  * Features: Live Join/Leave Alerts (Sound + Screen Reader), Online Friends Roster + Activity,
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var VILLAGE_VERSION = "15.0.13";
+  var VILLAGE_VERSION = "15.1.0";
   var PREF_KEY = "th_village_social_prefs_v14_19";
   var ONLINE_TIMEOUT_MS = 65000;
   var HEARTBEAT_MS = 15000;
@@ -288,6 +288,55 @@
     }
   }
 
+  var BLOCKED_STORAGE_KEY = "th_blocked_chat_uids_v1";
+
+  function loadBlockedMap() {
+    try {
+      var raw = localStorage.getItem(BLOCKED_STORAGE_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return (parsed && typeof parsed === "object") ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
+  function saveBlockedMap(map) {
+    try { localStorage.setItem(BLOCKED_STORAGE_KEY, JSON.stringify(map || {})); } catch (_) {}
+  }
+
+  function isSenderBlocked(uid, alias) {
+    var m = loadBlockedMap();
+    return !!((uid && m["u:" + uid]) || (alias && m["a:" + alias]));
+  }
+
+  function blockSender(uid, alias) {
+    var m = loadBlockedMap();
+    if (uid) m["u:" + uid] = true;
+    if (alias) m["a:" + alias] = true;
+    saveBlockedMap(m);
+    state.lastChatRenderSig = "";
+    state.latestMessages = state.latestMessages.filter(function (msg) { return !isSenderBlocked(msg.uid, msg.alias); });
+    renderVillageScreen();
+    announce("ซ่อนและบล็อกข้อความจาก " + (alias || "ผู้เล่นนี้") + " เรียบร้อยแล้ว ข้อความจะไม่กลับมาแสดงอีกแม้รีเฟรชหน้าครับ", "assertive");
+  }
+
+  function reportVillageMessage(msgId, alias, text) {
+    var core = getOnlineCore();
+    if (!core || typeof core.fbPost !== "function") {
+      announce("ไม่สามารถส่งรายงานได้ในขณะนี้ครับ", "assertive");
+      return;
+    }
+    core.fbPost("moderation_reports", {
+      roomCode: "free_table",
+      reportedSender: String(alias || "นักเดินทาง").slice(0, 40),
+      reportedText: String(text || "").slice(0, 280),
+      reporter: getMyAlias().slice(0, 40),
+      ts: Date.now()
+    }).then(function () {
+      announce("ส่งรายงานข้อความของ " + (alias || "ผู้เล่นนี้") + " ให้ผู้ดูแลระบบตรวจสอบแล้วครับ", "assertive");
+    }).catch(function () {
+      announce("ส่งรายงานไม่สำเร็จในขณะนี้ คุณสามารถกดปุ่มบล็อกเพื่อซ่อนข้อความบนเครื่องได้ทันทีครับ", "assertive");
+    });
+  }
+
   function renderVillageScreen() {
     renderMainSocialStrip();
 
@@ -351,15 +400,25 @@
     }
 
     if (chatEl) {
-      if (!isOnlineReady()) {
-        chatEl.innerHTML = "<li>กำลังรอสัญญาณอินเทอร์เน็ตเพื่อโหลดแชตลานหมู่บ้าน</li>";
-      } else if (state.latestMessages.length === 0) {
-        chatEl.innerHTML = "<li>ลานหมู่บ้านเงียบสงบ ลองกดปุ่มทักทายด่วนหรือพิมพ์คุยกับเพื่อนได้เลย!</li>";
-      } else {
-        chatEl.innerHTML = state.latestMessages.slice(0, 20).map(function (m) {
-          var tStr = formatThaiTime(m.ts);
-          return "<li><strong>" + escapeHtml(m.alias) + "</strong> (" + escapeHtml(tStr) + "): " + escapeHtml(m.text) + "</li>";
-        }).join("");
+      var visibleMsgs = state.latestMessages.filter(function (m) { return !isSenderBlocked(m.uid, m.alias); }).slice(0, 20);
+      var sig = (!isOnlineReady() ? "OFF" : (visibleMsgs.length === 0 ? "EMPTY" : visibleMsgs.map(function (m) { return m.id + ":" + m.ts; }).join("|")));
+      if (sig !== state.lastChatRenderSig) {
+        state.lastChatRenderSig = sig;
+        if (!isOnlineReady()) {
+          chatEl.innerHTML = "<li>กำลังรอสัญญาณอินเทอร์เน็ตเพื่อโหลดแชตลานหมู่บ้าน</li>";
+        } else if (visibleMsgs.length === 0) {
+          chatEl.innerHTML = "<li>ลานหมู่บ้านเงียบสงบ ลองกดปุ่มทักทายด่วนหรือพิมพ์คุยกับเพื่อนได้เลย!</li>";
+        } else {
+          chatEl.innerHTML = visibleMsgs.map(function (m) {
+            var tStr = formatThaiTime(m.ts);
+            var isMine = state.myUid && m.uid === state.myUid;
+            var tools = isMine ? "" : (
+              " <button type=\"button\" class=\"btn btn-village-report\" data-msg-id=\"" + escapeHtml(m.id) + "\" data-msg-alias=\"" + escapeHtml(m.alias) + "\" data-msg-text=\"" + escapeHtml(m.text) + "\">รายงาน</button>" +
+              " <button type=\"button\" class=\"btn btn-village-block\" data-block-uid=\"" + escapeHtml(m.uid) + "\" data-block-alias=\"" + escapeHtml(m.alias) + "\">ซ่อน/บล็อก</button>"
+            );
+            return "<li><strong>" + escapeHtml(m.alias) + "</strong> (" + escapeHtml(tStr) + "): " + escapeHtml(m.text) + tools + "</li>";
+          }).join("");
+        }
       }
     }
 
@@ -417,9 +476,14 @@
   }
 
   function pollVillageChat() {
+    if (state.chatPollBusy) return Promise.resolve();
     var core = getOnlineCore();
     if (!core || typeof core.fbGet !== "function" || !isOnlineReady()) return Promise.resolve();
-    return core.fbGet("free_table").then(function (data) {
+    state.chatPollBusy = true;
+    var req = (typeof core.fbGetQuery === "function")
+      ? core.fbGetQuery("free_table", 'orderBy="ts"&limitToLast=30').catch(function () { return core.fbGet("free_table"); })
+      : core.fbGet("free_table");
+    return req.then(function (data) {
       if (!data || typeof data !== "object") {
         state.latestMessages = [];
         state.chatBaselineReady = true;
@@ -435,7 +499,7 @@
           ts: Number(o.ts) || 0,
           uid: String(o.uid || "")
         };
-      }).filter(function (r) { return r.text.length > 0; });
+      }).filter(function (r) { return r.text.length > 0 && !isSenderBlocked(r.uid, r.alias); });
 
       rows.sort(function (a, b) { return b.ts - a.ts; });
       var top20 = rows.slice(0, 20);
@@ -469,7 +533,7 @@
 
       state.latestMessages = top20;
       renderVillageScreen();
-    }).catch(function () {});
+    }).catch(function () {}).finally(function () { state.chatPollBusy = false; });
   }
 
   function pollCoopStats() {
@@ -662,6 +726,20 @@
     }
 
     bind("btn-quick-village", openVillageScreen);
+    var chatListEl = getEl("village-chat-list");
+    if (chatListEl) {
+      chatListEl.addEventListener("click", function (ev) {
+        var blk = ev.target && ev.target.closest ? ev.target.closest(".btn-village-block") : null;
+        if (blk) {
+          blockSender(blk.getAttribute("data-block-uid") || "", blk.getAttribute("data-block-alias") || "");
+          return;
+        }
+        var rep = ev.target && ev.target.closest ? ev.target.closest(".btn-village-report") : null;
+        if (rep) {
+          reportVillageMessage(rep.getAttribute("data-msg-id") || "", rep.getAttribute("data-msg-alias") || "", rep.getAttribute("data-msg-text") || "");
+        }
+      });
+    }
     bind("btn-open-village-square", openVillageScreen);
     bind("btn-strip-open-village", openVillageScreen);
     bind("btn-strip-read-online", announceOnlineRosterNow);

@@ -12,7 +12,7 @@
 (function () {
   "use strict";
 
-  var LIFE_VERSION = "15.0.13";
+  var LIFE_VERSION = "15.1.0";
   var STORAGE_KEY = "th_homestead_life_v14";
 
   var ANIMALS = {
@@ -144,6 +144,7 @@
     var now = Date.now();
     return {
       version: LIFE_VERSION,
+    STORAGE_KEY: STORAGE_KEY,
       lastTickMs: now,
       animals: {
         chicken: { owned: 1, favFed: false, readyCount: 1 },
