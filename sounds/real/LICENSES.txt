@@ -1,0 +1,25 @@
+THAI HISTORY - LIFE THROUGH TIME v15.7.0 Real Audio Pack Licenses
+All audio files in sounds/real/ are verified CC0 / Public Domain / CC-BY open-licensed recordings.
+
+- footstep_dirt.mp3 (3806 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/footstep00.ogg
+- footstep_grass.mp3 (10076 bytes): Kenney Impact Sounds (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/impact-sounds/footstep_grass_000.ogg
+- footstep_wood.mp3 (4120 bytes): Kenney Impact Sounds (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/impact-sounds/footstep_wood_000.ogg
+- footstep_stone.mp3 (1925 bytes): Kenney Impact Sounds (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/impact-sounds/footstep_concrete_000.ogg
+- sfx_door_open.mp3 (11956 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/doorOpen_1.ogg
+- sfx_door_close.mp3 (8822 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/doorClose_1.ogg
+- sfx_creak.mp3 (8822 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/creak1.ogg
+- sfx_cloth.mp3 (8822 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/cloth1.ogg
+- sfx_coins.mp3 (11016 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/handleCoins.ogg
+- sfx_book.mp3 (10076 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/bookFlip1.ogg
+- sfx_chop.mp3 (3806 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/chop.ogg
+- sfx_sword_draw.mp3 (5687 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/drawKnife1.ogg
+- sfx_sword_slash.mp3 (7881 bytes): Kenney RPG Audio (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/rpg-audio/knifeSlice.ogg
+- sfx_bell_temple.mp3 (18539 bytes): Kenney Impact Sounds (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/impact-sounds/impactBell_heavy_000.ogg
+- sfx_forge_hit.mp3 (6627 bytes): Kenney Impact Sounds (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/impact-sounds/impactBell_heavy_002.ogg
+- sfx_drum_hit.mp3 (4433 bytes): Kenney Impact Sounds (CC0 1.0) | Source: https://raw.githubusercontent.com/Mcamento8/open-game-sfx-index/main/audio/impact-sounds/impactGeneric_light_002.ogg
+- footstep_water.mp3 (7568 bytes): Wikimedia Commons File:Emptying syringe in water slow.ogg (Public domain) | Source: https://upload.wikimedia.org/wikipedia/commons/c/c9/Emptying_syringe_in_water_slow.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original
+- amb_river.mp3 (96907 bytes): Wikimedia Commons File:Welling rivulet in the woods.ogg (Public domain) | Source: https://upload.wikimedia.org/wikipedia/commons/a/a4/Welling_rivulet_in_the_woods.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original
+- amb_wind.mp3 (72769 bytes): Wikimedia Commons File:Windy breath.ogg (Public domain) | Source: https://upload.wikimedia.org/wikipedia/commons/b/bc/Windy_breath.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original
+- amb_rain.mp3 (96907 bytes): Wikimedia Commons File:Rain and thunder (01).ogg (CC BY-SA 3.0 au) | Source: https://upload.wikimedia.org/wikipedia/commons/a/ab/Rain_and_thunder_%2801%29.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original
+- sfx_thunder.mp3 (54902 bytes): Wikimedia Commons File:Thunder.ogg (CC BY 3.0) | Source: https://upload.wikimedia.org/wikipedia/commons/9/93/Thunder.ogg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original
+- amb_fire.mp3 (96907 bytes): Wikimedia Commons File:Bones breaking wood fire ice crackling.ogg (Public domain)
