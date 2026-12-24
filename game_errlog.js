@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.0.0 Client Diagnostic Logger)
+/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Client Diagnostic Logger)
  * Original lightweight ring-buffer for unexpected runtime errors & promise rejections.
  * Strictly privacy-safe: never stores PINs, emails, tokens, or player chat content.
  * Runs silently in the background (never spams popup banners at players).
@@ -9,7 +9,7 @@
 
   var STORAGE_KEY = "th_history_errlog_v15";
   var MAX_ENTRIES = 30;
-  var APP_VER = "16.0.0";
+  var APP_VER = "16.1.0";
   var seenSignatures = {};
 
   function safeRead() {

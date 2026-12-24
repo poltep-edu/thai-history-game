@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v16.0.0 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v16.1.0 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "16.0.0";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "16.1.0";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -3382,7 +3382,7 @@
       var on = chk ? chk.checked : false;
       adminPushPlatformMeta({ maintenanceMode: on, maintenanceMsg: "กำลังปรับปรุงระบบชั่วคราว" }, on ? "เปิดโหมดปิดปรับปรุงชั่วคราวแล้ว" : "ปิดโหมดปรับปรุง เปิดให้ผู้เล่นเข้าใช้งานปกติแล้ว");
     });
-    // v16.0.0: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
+    // v16.1.0: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
 
 
 
@@ -3821,7 +3821,7 @@
     ensureFirebaseAuthReady: ensureFirebaseAuthReady,
     getFirebaseAuthSync: getFirebaseAuthSync,
     getPublicWebApiKey: function () { return DEFAULT_PUBLIC_WEB_API_KEY; },
-    securityHardened: "16.0.0",
+    securityHardened: "16.1.0",
     genGroupRoomCode: genGroupRoomCode,
     isValidNewGroupCode: isValidNewGroupCode,
     isMemberSpectator: isMemberSpectator,

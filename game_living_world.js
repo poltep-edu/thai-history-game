@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.0.0 Real-Scale Living Historical World & Interactive RPG)
+/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Real-Scale Living Historical World & Interactive RPG)
  * Proportional real-scale city maps (100x100 up to 400x400 across 8 eras / 32 historical cities),
  * closed indoor buildings with real doors (enter/exit), stride speed & vehicle speed multiplier with smart snap-stop,
  * target tracker & compass auto-walk, instant position (R) & status (H), reviewable log history ([ / ]),
@@ -15,7 +15,7 @@
 (function () {
   "use strict";
 
-  var MODULE_VERSION = "16.0.0";
+  var MODULE_VERSION = "16.1.0";
   var STORAGE_KEY = "th_living_world_v15_3";
 
   // 8 Historical Eras & 32 Cities with real-world proportional mapSize (100x100 up to 400x400)
@@ -2382,16 +2382,25 @@
       '<span><strong>เทศกาลประจำฤดู:</strong> ' + escHtml(fest.name) + '</span>' +
       '<button type="button" data-lw-action="claim_festival" style="min-height:40px;padding:4px 12px;border-radius:6px;background:' + (festClaimed ? "#475569" : "#f59e0b") + ';color:' + (festClaimed ? "#e2e8f0" : "#0f172a") + ';border:none;font-weight:700;cursor:pointer;">' + (festClaimed ? "รับของขวัญวันนี้แล้ว" : "รับของขวัญเทศกาลฟรี") + '</button></div>';
 
+    var activeEl = (typeof document !== "undefined") ? document.activeElement : null;
+    var keepStageFocus = Boolean(activeEl && activeEl.id === "lw-walk-stage");
+    var keepMoveDir = (activeEl && activeEl.getAttribute && activeEl.getAttribute("data-lw-move")) || "";
+
     modalEl.innerHTML = [
       '<div style="max-width:780px;margin:0 auto;background:#0f172a;border:2px solid #334155;border-radius:14px;padding:14px;">',
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">',
-      '  <h2 id="lw-title" tabindex="-1" style="margin:0;font-size:1.2rem;">โลกมีชีวิตและวิถีไทยข้ามยุค (รุ่น 16.0.0)</h2>',
+      '  <h2 id="lw-title" tabindex="-1" style="margin:0;font-size:1.2rem;">โลกมีชีวิตและวิถีไทยข้ามยุค (รุ่น 16.1.0)</h2>',
       '  <button type="button" id="lw-close-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:700;cursor:pointer;">ปิดหน้าต่าง (Esc)</button>',
       '</div>',
       '<p style="margin:6px 0;font-size:0.95rem;color:#e2e8f0;">' + escHtml(era.name) + ' | ' + escHtml(city.name) + ' (' + sz + 'x' + sz + ' ก้าว) | พาหนะ: ' + escHtml(veh.name) + '</p>',
       '<p style="margin:4px 0 8px 0;font-size:0.95rem;color:#fbbf24;">เลเวล ' + state.level + ' | เหรียญ ' + state.gold + ' | แรง ' + state.energy + '/' + state.maxEnergy + ' | อิ่ม ' + state.hunger + '% | พรโชค ' + state.luckCharges + '</p>',
       festBanner,
       '<div id="lw-live-region" role="status" aria-live="polite" style="padding:10px;background:#1e293b;border-left:4px solid #38bdf8;border-radius:6px;margin-bottom:10px;font-size:0.95rem;">' + escHtml(state.lastLog) + '</div>',
+      '<div id="lw-walk-stage" tabindex="0" role="application" aria-roledescription="พื้นที่เดินเล่นสด" aria-label="พื้นที่เดินเล่นในเมือง' + escHtml(city.name) + ' พิกัด ' + state.posX + ' คอมม่า ' + state.posY + ' กดลูกศรขึ้น ลง ซ้าย ขวา หรือปุ่ม W A S D เพื่อเดินได้ทันที กด Space โต้ตอบ กด S สแกนเรดาร์ กด R เช็กพิกัด กด H เช็กสถานะ" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:10px;font-size:0.95rem;color:#bbf7d0;outline:none;"><strong>โหมดเดินสดพร้อมใช้งาน (Focus Mode):</strong> กดปุ่มลูกศร ขึ้น ลง ซ้าย ขวา (หรือ W A S D) เพื่อเดินได้ทันที | Space โต้ตอบ | S เรดาร์ | R เช็กพิกัด | H สถานะ</div>',
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' +
+        '<button type="button" data-lw-action="open_char_ops" style="min-height:40px;padding:4px 10px;border-radius:8px;background:#0284c7;color:#fff;border:none;font-weight:700;cursor:pointer;">ตัวละครและแอดมิน (Alt+O)</button>' +
+        '<button type="button" data-lw-action="open_dh_systems" style="min-height:40px;padding:4px 10px;border-radius:8px;background:#7c3aed;color:#fff;border:none;font-weight:700;cursor:pointer;">GPS พระคลัง และอีเวนต์ (Alt+D)</button>' +
+      '</div>',
       '<nav aria-label="แถบเมนูโลกมีชีวิต" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">',
       tabBtn("map", "แผนที่เดินจริง"),
       tabBtn("nav", "นำทาง/ล็อกเป้า"),
@@ -2405,6 +2414,17 @@
     ].join("");
 
     wireModalEvents();
+    if (keepStageFocus) {
+      var stg = modalEl.querySelector("#lw-walk-stage");
+      if (stg && typeof stg.focus === "function") {
+        try { stg.focus({ preventScroll: true }); } catch (_) { try { stg.focus(); } catch (__) {} }
+      }
+    } else if (keepMoveDir) {
+      var mvBtn = modalEl.querySelector('[data-lw-move="' + keepMoveDir + '"]');
+      if (mvBtn && typeof mvBtn.focus === "function") {
+        try { mvBtn.focus({ preventScroll: true }); } catch (_) {}
+      }
+    }
   }
 
   function wireModalEvents() {
@@ -2487,27 +2507,91 @@
         else if (act === "pet_forage") petForage();
         else if (act === "explore_ruins") exploreRuins();
         else if (act === "open_chest") openMysteryChest();
+        else if (act === "open_char_ops") { if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.openSystemOpsModal === "function") window.ThaiHistoryCharAndOps.openSystemOpsModal(); }
+        else if (act === "open_dh_systems") { if (window.ThaiHistoryDHSystems && typeof window.ThaiHistoryDHSystems.openDHModal === "function") window.ThaiHistoryDHSystems.openDHModal(); }
       };
     });
+  }
+
+
+  function setBackgroundInert(isOpen) {
+    if (typeof document === "undefined" || !document.body) return;
+    var children = Array.prototype.slice.call(document.body.children || []);
+    for (var i = 0; i < children.length; i++) {
+      var node = children[i];
+      if (!node || node === modalEl) continue;
+      if (node.id === "th-char-creator-modal" || node.id === "th-sys-ops-modal" || node.id === "th-dh-modal") continue;
+      if (node.getAttribute && (node.getAttribute("aria-live") || node.id === "sr-live-region" || node.id === "a11y-live-polite" || node.id === "a11y-live-assertive")) continue;
+      if (isOpen) {
+        if (node.getAttribute("aria-hidden") !== "true") {
+          node.setAttribute("data-lw-bg-hidden", "1");
+          node.setAttribute("aria-hidden", "true");
+        }
+        try { node.inert = true; } catch (_) {}
+      } else {
+        if (node.getAttribute("data-lw-bg-hidden") === "1") {
+          node.removeAttribute("aria-hidden");
+          node.removeAttribute("data-lw-bg-hidden");
+        }
+        try { node.inert = false; } catch (_) {}
+      }
+    }
+  }
+
+  function setStartingEraCity(eraId, cityId, bonusGold, bonusItem, bonusQty) {
+    var targetEra = ERAS.find(function (e) { return e.id === eraId; }) || ERAS[0];
+    var targetCity = targetEra.cities.find(function (c) { return c.id === cityId; }) || targetEra.cities[0];
+    state.eraId = targetEra.id;
+    state.cityId = targetCity.id;
+    var mid = Math.floor((targetCity.mapSize || 140) / 2);
+    state.posX = mid;
+    state.posY = mid;
+    state.indoorRoom = null;
+    state.activeTab = "map";
+    state.defense.active = false;
+    if (typeof bonusGold === "number" && isFinite(bonusGold) && bonusGold > 0) {
+      state.gold = (Number(state.gold) || 120) + bonusGold;
+    }
+    if (bonusItem && bonusQty > 0) {
+      if (!state.inventory || typeof state.inventory !== "object") state.inventory = {};
+      state.inventory[bonusItem] = (Number(state.inventory[bonusItem]) || 0) + Number(bonusQty);
+    }
+    state.lastLog = "เริ่มต้นการเดินทางใน" + targetCity.name + " (" + targetEra.name + ") พิกัด (" + state.posX + ", " + state.posY + ") กดลูกศรขึ้น ลง ซ้าย ขวา เพื่อออกเดินได้ทันทีครับ";
+    saveState();
+    if (modalEl && modalEl.style.display === "block") renderModal();
+    return { ok: true, eraId: state.eraId, cityId: state.cityId, posX: state.posX, posY: state.posY, gold: state.gold };
+  }
+
+  function reloadState() {
+    loadState();
+    if (modalEl && modalEl.style.display === "block") renderModal();
+    return state;
   }
 
   function openWorld() {
     ensureModal();
     if (!modalEl) return;
+    state.activeTab = "map";
     modalEl.style.display = "block";
+    setBackgroundInert(true);
     renderModal();
-    var heading = modalEl.querySelector("#lw-title");
-    if (heading && typeof heading.focus === "function") {
-      try { heading.focus(); } catch (_) {}
+    var stage = modalEl.querySelector("#lw-walk-stage") || modalEl.querySelector("#lw-title");
+    if (stage && typeof stage.focus === "function") {
+      try { stage.focus(); } catch (_) {}
     }
     var c = getCity();
-    announce("เปิดโลกมีชีวิต รุ่น 16.0.0 เมือง" + c.name + " ขนาด " + c.mapSize + "x" + c.mapSize + " ก้าว กดลูกศรเดินจริง, F9 ปรับความเร็ว, S เรดาร์เสียง, R เช็กพิกัด, H สถานะ, Shift+N เดินตามเข็มทิศ", "polite");
+    announce("เข้าสู่โลกเดินเล่น เมือง" + c.name + " พิกัด (" + state.posX + ", " + state.posY + ") พร้อมเดินแล้วครับ กดปุ่มลูกศร ขึ้น ลง ซ้าย ขวา เพื่อเดินได้ทันที กด Space เพื่อโต้ตอบ กด S สแกนเรดาร์ หรือกด Esc เพื่อกลับหน้าเมนูหลัก", "assertive");
   }
 
   function closeWorld() {
     cancelFishing();
     if (modalEl) modalEl.style.display = "none";
-    announce("ปิดหน้าต่างโลกมีชีวิตแล้ว", "polite");
+    setBackgroundInert(false);
+    var hubHeading = (typeof document !== "undefined") ? document.getElementById("post-login-heading") : null;
+    if (hubHeading && typeof hubHeading.focus === "function") {
+      try { hubHeading.focus(); } catch (_) {}
+    }
+    announce("ปิดหน้าต่างโลกเดินเล่นและกลับมาหน้าเมนูหลักแล้วครับ", "polite");
   }
 
   function handleKeydown(ev) {
@@ -2552,11 +2636,11 @@
     if (k === "r") { ev.preventDefault(); readPosition(); return; }
     if (k === "n" && !ev.shiftKey) { ev.preventDefault(); state.activeTab = "nav"; renderModal(); announce("เปิดหน้านำทางและล็อกเป้าเข็มทิศ", "polite"); return; }
 
+    if (ev.key === "ArrowUp" || k === "w") { ev.preventDefault(); state.activeTab = "map"; moveStep("north"); return; }
+    if (ev.key === "ArrowDown") { ev.preventDefault(); state.activeTab = "map"; moveStep("south"); return; }
+    if (ev.key === "ArrowLeft" || k === "a") { ev.preventDefault(); state.activeTab = "map"; moveStep("west"); return; }
+    if (ev.key === "ArrowRight" || k === "d") { ev.preventDefault(); state.activeTab = "map"; moveStep("east"); return; }
     if (state.activeTab === "map") {
-      if (ev.key === "ArrowUp") { ev.preventDefault(); moveStep("north"); return; }
-      if (ev.key === "ArrowDown") { ev.preventDefault(); moveStep("south"); return; }
-      if (ev.key === "ArrowLeft") { ev.preventDefault(); moveStep("west"); return; }
-      if (ev.key === "ArrowRight") { ev.preventDefault(); moveStep("east"); return; }
       if ((ev.key === " " || ev.key === "Enter") && tag !== "BUTTON") { ev.preventDefault(); interactHere(); return; }
       if (k === "s") { ev.preventDefault(); scanRadar(); return; }
     }
@@ -2649,6 +2733,8 @@
     acceptNpcQuest: acceptNpcQuest,
     completeNpcQuest: completeNpcQuest,
     getEncyclopediaSummary: getEncyclopediaSummary,
+    setStartingEraCity: setStartingEraCity,
+    reloadState: reloadState,
     openWorld: openWorld,
     closeWorld: closeWorld
   };

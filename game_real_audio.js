@@ -1,13 +1,13 @@
 /**
  * THAI HISTORY - LIFE THROUGH TIME
- * Real Foley, Layered Surface Audio Engine & Opt-In Motion Controls (v16.0.0)
+ * Real Foley, Layered Surface Audio Engine & Opt-In Motion Controls (v16.1.0)
  * 100% Original Code — Plays verified CC0/Public-Domain MP3 recordings from sounds/real/
  * with Cache Storage preloading, Stereo Panning, Multi-Layer Ambience, and safe Web Audio fallback.
  */
 (function () {
   "use strict";
 
-  var VERSION = "16.0.0";
+  var VERSION = "16.1.0";
   var CACHE_NAME = "thg-real-audio-v15-7";
   var BASE_PATH = "sounds/real/";
   var SETTINGS_KEY = "th_real_audio_settings_v15_7";

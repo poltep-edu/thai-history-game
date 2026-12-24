@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.0.0 Character Creation, Direct-to-Walk Login & System Operations)
+/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Character Creation, Direct-to-Walk Login & System Operations)
  * 100% original blind-first accessible module.
  * Features:
  *   1. Blind-friendly 1-step Character Creation (Name, 8 Starting Eras, 4 Historical Social Classes, 4 Innate Talents)
@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "16.0.0";
+  var VERSION = "16.1.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var SUPER_ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
 
@@ -308,26 +308,32 @@
   function applyCharacterToWorld(profile, isFirstCreation) {
     var era = getEraMeta(profile.eraId);
     var cls = getClassMeta(profile.socialClass);
+    var appliedLive = false;
     try {
-      var raw = safeGetStorage(WORLD_KEY);
-      var w = parseJsonSafe(raw) || {};
-      if (isFirstCreation && !profile.starterApplied) {
-        w.eraId = era.id;
-        w.cityId = era.cityId;
-        w.coins = (typeof w.coins === "number" && isFinite(w.coins) ? w.coins : 100) + cls.bonusCoins;
-        if (!w.inv || typeof w.inv !== "object") w.inv = {};
-        if (cls.bonusItem && cls.bonusQty > 0) {
-          w.inv[cls.bonusItem] = (Number(w.inv[cls.bonusItem]) || 0) + cls.bonusQty;
-        }
-        safeSetStorage(WORLD_KEY, JSON.stringify(w));
-        profile.starterApplied = true;
-        saveCharacterProfile(profile);
+      if (isFirstCreation && !profile.starterApplied && typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.setStartingEraCity === "function") {
+        window.ThaiHistoryLivingWorld.setStartingEraCity(era.id, era.cityId, cls.bonusCoins, cls.bonusItem, cls.bonusQty);
+        appliedLive = true;
       }
     } catch (_) {}
 
     try {
-      if (typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.travelToCity === "function" && isFirstCreation) {
-        window.ThaiHistoryLivingWorld.travelToCity(era.cityId);
+      var raw = safeGetStorage(WORLD_KEY);
+      var w = parseJsonSafe(raw) || {};
+      if (isFirstCreation && !profile.starterApplied) {
+        if (!appliedLive) {
+          w.eraId = era.id;
+          w.cityId = era.cityId;
+          var baseGold = (typeof w.gold === "number" && isFinite(w.gold)) ? w.gold : ((typeof w.coins === "number" && isFinite(w.coins)) ? w.coins : 100);
+          w.gold = baseGold + cls.bonusCoins;
+          w.coins = w.gold;
+          if (!w.inventory || typeof w.inventory !== "object") w.inventory = {};
+          if (cls.bonusItem && cls.bonusQty > 0) {
+            w.inventory[cls.bonusItem] = (Number(w.inventory[cls.bonusItem]) || 0) + cls.bonusQty;
+          }
+          safeSetStorage(WORLD_KEY, JSON.stringify(w));
+        }
+        profile.starterApplied = true;
+        saveCharacterProfile(profile);
       }
     } catch (_) {}
   }
@@ -445,7 +451,7 @@
     if (typeof caches !== "undefined" && typeof caches.keys === "function") {
       cachePromise = caches.keys().then(function (names) {
         var oldCaches = names.filter(function (n) {
-          return n.indexOf("16.0.0") === -1 && n.indexOf("v15-9") === -1 && n.indexOf("thg-real-audio") === -1;
+          return n.indexOf("16.1.0") === -1 && n.indexOf("v15-9") === -1 && n.indexOf("thg-real-audio") === -1;
         });
         return Promise.all(oldCaches.map(function (n) { return caches.delete(n); })).then(function () {
           return oldCaches.length;
@@ -822,15 +828,19 @@
     submitBtn.textContent = "ยืนยันสร้างตัวละครและเดินเข้าสู่เมืองทันที";
     submitBtn.style.cssText = "flex:1;min-width:220px;padding:12px 16px;border-radius:10px;border:none;background:#16a34a;color:#ffffff;font-weight:700;font-size:1.05rem;cursor:pointer;";
     submitBtn.addEventListener("click", function () {
-      var res = createOrUpdateCharacter({
-        name: nameInp.value,
-        eraId: eraSel.value,
-        socialClass: clsSel.value,
-        talent: talSel.value,
+      var chosenName = nameInp.value;
+      var chosenEra = eraSel.value;
+      var chosenClass = clsSel.value;
+      var chosenTalent = talSel.value;
+      closeModalById("th-char-creator-modal");
+      createOrUpdateCharacter({
+        name: chosenName,
+        eraId: chosenEra,
+        socialClass: chosenClass,
+        talent: chosenTalent,
         autoEnterWalkWorld: true,
         enterWorldNow: true
       });
-      if (res && res.ok) closeModalById("th-char-creator-modal");
     });
     btnRow.appendChild(submitBtn);
 

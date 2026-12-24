@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.0.0 Dark Horizon Deep-Adapted Blind-First Systems)
+/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Dark Horizon Deep-Adapted Blind-First Systems)
  * 100% original code adapted conceptually for Thai History education & accessibility.
  * Zero gambling mechanics; focused on blind-first navigation, economy, crafting, cultural events,
  * social party/PM/ignore/emotes, palace quests, rebirth, multi-tab guard, and Admin Master Ops.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "16.0.0";
+  var VERSION = "16.1.0";
   var STORAGE_KEY = "th_dh_systems_v16_0";
   var WORLD_KEY = "th_living_world_v15_3";
   var TAB_LOCK_KEY = "th_active_tab_lock_v16";
@@ -121,7 +121,7 @@
   function readWorldCoins() {
     try {
       var w = JSON.parse(safeGet(WORLD_KEY) || "{}");
-      return typeof w.coins === "number" && isFinite(w.coins) ? w.coins : 100;
+      return (typeof w.gold === "number" && isFinite(w.gold)) ? w.gold : ((typeof w.coins === "number" && isFinite(w.coins)) ? w.coins : 100);
     } catch (_) {
       return 100;
     }
@@ -130,10 +130,12 @@
   function adjustWorldCoins(delta) {
     try {
       var w = JSON.parse(safeGet(WORLD_KEY) || "{}");
-      var cur = typeof w.coins === "number" && isFinite(w.coins) ? w.coins : 100;
+      var cur = (typeof w.gold === "number" && isFinite(w.gold)) ? w.gold : ((typeof w.coins === "number" && isFinite(w.coins)) ? w.coins : 100);
       var next = Math.max(0, cur + Number(delta || 0));
+      w.gold = next;
       w.coins = next;
       safeSet(WORLD_KEY, JSON.stringify(w));
+      try { if (typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.reloadState === "function") window.ThaiHistoryLivingWorld.reloadState(); } catch (_) {}
       return next;
     } catch (_) {
       return 0;
@@ -207,7 +209,7 @@
     var st = loadState();
     var w = {};
     try { w = JSON.parse(safeGet(WORLD_KEY) || "{}"); } catch (_) {}
-    var res = getGpsGuidance(w.x || 70, w.y || 70, districtId, w.mapSize || 140);
+    var res = getGpsGuidance(typeof w.posX === "number" ? w.posX : (w.x || 70), typeof w.posY === "number" ? w.posY : (w.y || 70), districtId, w.mapSize || 140);
     if (!res.ok) return res;
     st.gpsTarget = districtId;
     st.gpsPausedForCombat = false;

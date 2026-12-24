@@ -466,5 +466,5 @@
     initSocial5();
   }
 
-  window.ThaiHistorySocial5 = { version: "16.0.0" };
+  window.ThaiHistorySocial5 = { version: "16.1.0" };
 })();
