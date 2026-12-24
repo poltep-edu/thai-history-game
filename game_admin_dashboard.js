@@ -1,0 +1,291 @@
+/* THAI HISTORY - LIFE THROUGH TIME (v15.0.9 Live Admin Dashboard)
+ * Replaces confusing external external analytics setup with direct Firebase RTDB live stats.
+ * Reads only existing public/admin nodes allowed by firebase_rules_v15_0.json (Spark 0 THB).
+ * Also loads admin-only /bug_reports and /moderation_reports with explicit Google Admin token.
+ */
+(function () {
+  "use strict";
+
+  var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+  function el(id) { return document.getElementById(id); }
+
+  function announce(msg, prio) {
+    if (typeof window.announce === "function") window.announce(msg, prio || "polite");
+  }
+
+  function getAdminToken() {
+    try {
+      if (typeof window.ThaiHistoryGetAdminToken === "function") {
+        return window.ThaiHistoryGetAdminToken() || "";
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function fbFetch(path, useAuth) {
+    var qs = "?t=" + Date.now();
+    var tok = useAuth ? getAdminToken() : "";
+    if (tok) qs += "&auth=" + encodeURIComponent(tok);
+    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000) : null;
+    return fetch(FB_BASE + "/" + path + ".json" + qs, ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) {
+        if (timer) clearTimeout(timer);
+        if (!r.ok) {
+          var err = new Error("HTTP " + r.status);
+          err.status = r.status;
+          throw err;
+        }
+        return r.json();
+      })
+      .catch(function (e) {
+        if (timer) clearTimeout(timer);
+        throw e;
+      });
+  }
+
+  function countKeys(obj) {
+    return (obj && typeof obj === "object") ? Object.keys(obj).length : 0;
+  }
+
+  function formatTime(ts) {
+    if (!ts) return "-";
+    try {
+      var d = new Date(Number(ts));
+      if (isNaN(d.getTime())) return String(ts);
+      return d.toLocaleString("th-TH", { dateStyle: "short", timeStyle: "short" });
+    } catch (_) {
+      return String(ts);
+    }
+  }
+
+  function buildOnlineListLines(presenceObj) {
+    if (!presenceObj || typeof presenceObj !== "object") {
+      return { onlineCount: 0, totalSeen: 0, names: [] };
+    }
+    var now = Date.now();
+    var keys = Object.keys(presenceObj);
+    var online = [];
+    for (var i = 0; i < keys.length; i++) {
+      var rec = presenceObj[keys[i]];
+      if (!rec || typeof rec !== "object") continue;
+      var lastTs = Number(rec.ts || rec.lastSeen || rec.updatedAt || 0);
+      var isRecent = lastTs > 0 && (now - lastTs) < 5 * 60 * 1000;
+      if (isRecent) {
+        online.push(String(rec.name || rec.alias || rec.displayName || "ผู้เล่นนิรนาม").slice(0, 32));
+      }
+    }
+    return {
+      onlineCount: online.length,
+      totalSeen: keys.length,
+      names: online.slice(0, 12)
+    };
+  }
+
+  function buildLeaderboardTop(lbObj) {
+    if (!lbObj || typeof lbObj !== "object") return { count: 0, topLines: [] };
+    var rows = [];
+    Object.keys(lbObj).forEach(function (k) {
+      var r = lbObj[k];
+      if (!r || typeof r !== "object") return;
+      var score = Number(r.score || r.points || r.xp || 0);
+      var name = String(r.name || r.alias || "ผู้เล่น").slice(0, 30);
+      rows.push({ name: name, score: score });
+    });
+    rows.sort(function (a, b) { return b.score - a.score; });
+    var lines = rows.slice(0, 5).map(function (r, idx) {
+      return (idx + 1) + ". " + r.name + " (" + r.score + " คะแนน)";
+    });
+    return { count: rows.length, topLines: lines };
+  }
+
+  function renderTextList(ulEl, lines, emptyMsg) {
+    if (!ulEl) return;
+    ulEl.innerHTML = "";
+    if (!lines || !lines.length) {
+      var liEmpty = document.createElement("li");
+      liEmpty.textContent = emptyMsg;
+      ulEl.appendChild(liEmpty);
+      return;
+    }
+    for (var i = 0; i < lines.length; i++) {
+      var li = document.createElement("li");
+      li.textContent = lines[i];
+      ulEl.appendChild(li);
+    }
+  }
+
+  function loadLiveStats() {
+    var statusEl = el("admin-live-stats-status");
+    var listEl = el("admin-live-stats-list");
+    if (statusEl) statusEl.textContent = "กำลังดึงข้อมูลผู้เล่นสดจากเซิร์ฟเวอร์ Firebase...";
+    announce("กำลังโหลดสถิติผู้เล่นสดจากเซิร์ฟเวอร์", "polite");
+
+    var hasAdminToken = !!getAdminToken();
+    var reqs = {
+      presence: fbFetch("presence", false).catch(function () { return null; }),
+      leaderboard: fbFetch("leaderboard", false).catch(function () { return null; }),
+      guilds: fbFetch("guilds", false).catch(function () { return null; }),
+      public_rooms: fbFetch("public_rooms", false).catch(function () { return null; }),
+      world_boss: fbFetch("world_boss", false).catch(function () { return null; }),
+      online_market: fbFetch("online_market", false).catch(function () { return null; }),
+      historical_wall: fbFetch("historical_wall", false).catch(function () { return null; }),
+      speedruns: fbFetch("speedruns", false).catch(function () { return null; }),
+      community_stats: fbFetch("community_stats", false).catch(function () { return null; }),
+      bug_reports: hasAdminToken ? fbFetch("bug_reports", true).catch(function () { return null; }) : Promise.resolve(null),
+      moderation_reports: hasAdminToken ? fbFetch("moderation_reports", true).catch(function () { return null; }) : Promise.resolve(null)
+    };
+
+    var keys = Object.keys(reqs);
+    Promise.all(keys.map(function (k) { return reqs[k]; })).then(function (vals) {
+      var d = {};
+      for (var i = 0; i < keys.length; i++) d[keys[i]] = vals[i];
+
+      var pInfo = buildOnlineListLines(d.presence);
+      var lbInfo = buildLeaderboardTop(d.leaderboard);
+      var bossHp = (d.world_boss && typeof d.world_boss === "object" && d.world_boss.hp != null)
+        ? Number(d.world_boss.hp) + " / " + Number(d.world_boss.maxHp || d.world_boss.hp)
+        : "ยังไม่มีบอสโลกที่เปิดใช้งาน";
+
+      var summaryLines = [
+        "ผู้เล่นออนไลน์ใน 5 นาทีล่าสุด: " + pInfo.onlineCount + " คน (จากประวัติการเข้าล่าสุด " + pInfo.totalSeen + " รายการ)",
+        pInfo.names.length ? ("รายชื่อที่กำลังออนไลน์: " + pInfo.names.join(", ")) : "รายชื่อที่กำลังออนไลน์: ยังไม่มีผู้เล่นออนไลน์ในช่วง 5 นาทีนี้",
+        "จำนวนผู้เล่นที่มีชื่อบนตารางอันดับ: " + lbInfo.count + " คน",
+        "จำนวนสำนัก (Guilds): " + countKeys(d.guilds) + " สำนัก",
+        "ห้องเล่นร่วมกันที่เปิดอยู่: " + countKeys(d.public_rooms) + " ห้อง",
+        "รายการสินค้าในตลาดกลาง: " + countKeys(d.online_market) + " รายการ",
+        "โพสต์บนกำแพงประวัติศาสตร์: " + countKeys(d.historical_wall) + " โพสต์",
+        "สถิติจับเวลา (Speedrun): " + countKeys(d.speedruns) + " รายการ",
+        "สถานะบอสโลก: " + bossHp
+      ];
+
+      if (hasAdminToken) {
+        summaryLines.push("รายงานบั๊กจากผู้เล่น (สิทธิ์ผู้ดูแล): " + countKeys(d.bug_reports) + " รายการ");
+        summaryLines.push("รายงานแจ้งพฤติกรรมผู้เล่น (สิทธิ์ผู้ดูแล): " + countKeys(d.moderation_reports) + " รายการ");
+      } else {
+        summaryLines.push("รายงานบั๊กและรายงานพฤติกรรม: กรุณากดเข้าสู่ระบบด้วยบัญชี Google ด้านบนก่อนจึงจะดูจำนวนได้");
+      }
+
+      if (lbInfo.topLines.length) {
+        summaryLines.push("5 อันดับคะแนนสูงสุด: " + lbInfo.topLines.join(" | "));
+      }
+
+      renderTextList(listEl, summaryLines, "ยังไม่มีข้อมูลสถิติจากเซิร์ฟเวอร์");
+      var stamp = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      if (statusEl) statusEl.textContent = "อัปเดตสถิติสดจาก Firebase แล้วเมื่อเวลา " + stamp + " น.";
+      window.__thLastLiveStatsText = summaryLines.join("\n");
+      announce("โหลดสถิติผู้เล่นสดเสร็จแล้ว ตอนนี้ออนไลน์ " + pInfo.onlineCount + " คน และมีผู้เล่นบนตารางอันดับ " + lbInfo.count + " คน", "polite");
+    }).catch(function () {
+      if (statusEl) statusEl.textContent = "ดึงข้อมูลจาก Firebase ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง";
+      announce("โหลดสถิติผู้เล่นสดไม่สำเร็จ", "assertive");
+    });
+  }
+
+  function loadModerationReports() {
+    var ul = el("admin-mod-report-list");
+    var st = el("admin-reports-status");
+    if (!getAdminToken()) {
+      renderTextList(ul, [], "กรุณากดปุ่มเข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ด้านบนก่อนดูรายงานพฤติกรรมผู้เล่นครับ");
+      if (st) st.textContent = "ยังไม่ได้เข้าสู่ระบบบัญชี Google ผู้ดูแล";
+      announce("กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลก่อนดูรายงานพฤติกรรมผู้เล่น", "assertive");
+      return;
+    }
+    if (st) st.textContent = "กำลังโหลดรายงานพฤติกรรมผู้เล่น...";
+    fbFetch("moderation_reports", true).then(function (data) {
+      if (!data || typeof data !== "object") {
+        renderTextList(ul, [], "ยังไม่มีรายงานแจ้งพฤติกรรมผู้เล่น");
+        if (st) st.textContent = "โหลดรายงานพฤติกรรมเสร็จแล้ว (0 รายการ)";
+        return;
+      }
+      var rows = Object.keys(data).map(function (k) { return data[k]; }).filter(Boolean);
+      rows.sort(function (a, b) { return Number(b.ts || 0) - Number(a.ts || 0); });
+      var lines = rows.slice(0, 15).map(function (r) {
+        return "[" + formatTime(r.ts) + "] ผู้แจ้ง: " + String(r.reporter || r.by || "ไม่ระบุ") + " | เรื่อง: " + String(r.reason || r.msg || "-");
+      });
+      renderTextList(ul, lines, "ยังไม่มีรายงานแจ้งพฤติกรรมผู้เล่น");
+      if (st) st.textContent = "โหลดรายงานพฤติกรรมเสร็จแล้ว (" + rows.length + " รายการ)";
+      announce("พบรายงานพฤติกรรมผู้เล่น " + rows.length + " รายการ", "polite");
+    }).catch(function (err) {
+      var msg = (err && err.status === 401)
+        ? "ไม่มีสิทธิ์อ่านข้อมูล กรุณาล็อกอินบัญชี Google ของผู้ดูแลใหม่อีกครั้ง"
+        : "โหลดรายงานพฤติกรรมไม่สำเร็จ";
+      renderTextList(ul, [], msg);
+      if (st) st.textContent = msg;
+      announce(msg, "assertive");
+    });
+  }
+
+  function loadCloudBugReportsSafe() {
+    var ul = el("admin-bug-inbox-list");
+    var st = el("admin-reports-status");
+    if (!getAdminToken()) {
+      renderTextList(ul, [], "กรุณากดปุ่มเข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ด้านบนก่อนดูรายงานบั๊กจากเครื่องผู้เล่นครับ");
+      if (st) st.textContent = "ยังไม่ได้เข้าสู่ระบบบัญชี Google ผู้ดูแล";
+      announce("กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลก่อนดูรายงานบั๊ก", "assertive");
+      return;
+    }
+    if (st) st.textContent = "กำลังโหลดรายงานบั๊กจากเครื่องผู้เล่น...";
+    fbFetch("bug_reports", true).then(function (data) {
+      if (!data || typeof data !== "object") {
+        renderTextList(ul, [], "ยังไม่มีรายงานบั๊กจากเครื่องผู้เล่น");
+        if (st) st.textContent = "โหลดรายงานบั๊กเสร็จแล้ว (0 รายการ)";
+        return;
+      }
+      var rows = Object.keys(data).map(function (k) { return data[k]; }).filter(Boolean);
+      rows.sort(function (a, b) { return Number(b.ts || 0) - Number(a.ts || 0); });
+      var lines = rows.slice(0, 15).map(function (r) {
+        return "[" + formatTime(r.ts) + "] " + String(r.msg || "-") + " (" + String(r.src || "-") + ":" + Number(r.line || 0) + ")";
+      });
+      renderTextList(ul, lines, "ยังไม่มีรายงานบั๊กจากเครื่องผู้เล่น");
+      if (st) st.textContent = "โหลดรายงานบั๊กเสร็จแล้ว (" + rows.length + " รายการ)";
+      announce("พบรายงานบั๊กจากเครื่องผู้เล่น " + rows.length + " รายการ", "polite");
+    }).catch(function (err) {
+      var msg = (err && err.status === 401)
+        ? "ไม่มีสิทธิ์อ่านข้อมูล กรุณาล็อกอินบัญชี Google ของผู้ดูแลใหม่อีกครั้ง"
+        : "โหลดรายงานบั๊กจากผู้เล่นไม่สำเร็จ";
+      renderTextList(ul, [], msg);
+      if (st) st.textContent = msg;
+      announce(msg, "assertive");
+    });
+  }
+
+  function bindEvents() {
+    var bStats = el("btn-admin-load-live-stats");
+    if (bStats) bStats.addEventListener("click", loadLiveStats);
+
+    var bCopyStats = el("btn-admin-copy-live-stats");
+    if (bCopyStats) {
+      bCopyStats.addEventListener("click", function () {
+        var txt = window.__thLastLiveStatsText || "";
+        if (!txt) {
+          announce("กรุณากดปุ่มโหลดสถิติผู้เล่นสดก่อนคัดลอกครับ", "polite");
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            announce("คัดลอกสรุปสถิติผู้เล่นสดเรียบร้อยแล้ว", "polite");
+          }).catch(function () {
+            announce("คัดลอกไม่สำเร็จ กรุณาอ่านจากรายการบนหน้าจอครับ", "polite");
+          });
+        }
+      });
+    }
+
+    var bMod = el("btn-admin-load-mod-reports");
+    if (bMod) bMod.addEventListener("click", loadModerationReports);
+
+    var bCloudBugs = el("btn-admin-load-bugs-v2");
+    if (bCloudBugs) bCloudBugs.addEventListener("click", loadCloudBugReportsSafe);
+  }
+
+  window.TH_ADMIN_DASHBOARD = {
+    loadLiveStats: loadLiveStats,
+    loadModerationReports: loadModerationReports,
+    loadCloudBugReports: loadCloudBugReportsSafe
+  };
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("DOMContentLoaded", bindEvents);
+  }
+})();

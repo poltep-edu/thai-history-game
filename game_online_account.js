@@ -80,6 +80,43 @@
     return "acct_" + dualFnvHash16("TH_ACCT_V15::" + clean);
   }
 
+  
+  function buildPinHashV2Async(acctKey, pin) {
+    var cleanPin = String(pin || "").trim();
+    var seed = "TH_PIN_V15_09_SHA256::" + acctKey + "::" + cleanPin;
+    try {
+      var subtle = (typeof crypto !== "undefined" && crypto && crypto.subtle) ? crypto.subtle : null;
+      if (!subtle || typeof TextEncoder === "undefined") {
+        return Promise.resolve({ hash: buildPinHash(acctKey, cleanPin), hashVer: 1 });
+      }
+      var enc = new TextEncoder();
+      var data = enc.encode(seed);
+      var rounds = 5000;
+      // Iterative SHA-256 stretching in small async batches to keep UI responsive
+      function runBatch(buf, remaining) {
+        var batch = Math.min(remaining, 250);
+        var p = Promise.resolve(buf);
+        for (var i = 0; i < batch; i++) {
+          p = p.then(function (b) { return subtle.digest("SHA-256", b); });
+        }
+        return p.then(function (out) {
+          if (remaining - batch > 0) return runBatch(out, remaining - batch);
+          var bytes = new Uint8Array(out);
+          var hex = "";
+          for (var j = 0; j < 8; j++) {
+            hex += ("0" + bytes[j].toString(16)).slice(-2);
+          }
+          return { hash: hex, hashVer: 2 };
+        });
+      }
+      return runBatch(data.buffer, rounds).catch(function () {
+        return { hash: buildPinHash(acctKey, cleanPin), hashVer: 1 };
+      });
+    } catch (_) {
+      return Promise.resolve({ hash: buildPinHash(acctKey, cleanPin), hashVer: 1 });
+    }
+  }
+
   function buildPinHash(acctKey, pin) {
     var cleanPin = String(pin || "").trim();
     if (!acctKey || cleanPin.length < 4 || cleanPin.length > 8) return "";
@@ -202,6 +239,7 @@
     var payload = {
       accountName: state.accountName,
       pinHash: state.pinHash,
+      hashVer: state.hashVer || 2,
       updatedAt: Date.now(),
       version: ACCOUNT_VERSION,
       snapshot: collectFullGameSnapshot()
@@ -215,7 +253,7 @@
     }).catch(function (err) {
       var msg = String((err && err.message) || "");
       if (msg.indexOf("401") !== -1 || msg.indexOf("403") !== -1) {
-        state.syncStatus = "รออัปเดตกฎ Firebase Rules v15.0.5 ใน Firebase Console เพื่อเปิดซิงก์บัญชีออนไลน์ 100%";
+        state.syncStatus = "รออัปเดตกฎ Firebase Rules v15.0 ใน Firebase Console เพื่อเปิดซิงก์บัญชีออนไลน์ 100%";
         if (!state.rulesMissingWarned) {
           state.rulesMissingWarned = true;
           if (!silent) announce(state.syncStatus, "polite");
@@ -258,13 +296,20 @@
     } catch (_) {}
 
     var acctKey = buildAccountKey(name);
-    var pinHash = buildPinHash(acctKey, pin);
+    var legacyHash = buildPinHash(acctKey, pin);
 
-    return core.ensureAnonAuth().then(function () {
-      return core.fbGet("player_accounts/" + acctKey);
-    }).then(function (existing) {
+    return Promise.all([buildPinHashV2Async(acctKey, pin), core.ensureAnonAuth()]).then(function (arr) {
+      var v2 = arr[0];
+      return core.fbGet("player_accounts/" + acctKey).then(function (existing) {
+        return { existing: existing, v2: v2 };
+      });
+    }).then(function (bundle) {
+      var existing = bundle.existing;
+      var v2 = bundle.v2;
+      var pinHash = v2.hash;
       if (existing && typeof existing === "object" && existing.pinHash) {
-        if (existing.pinHash !== pinHash) {
+        var expectedHash = (existing.hashVer === 2) ? v2.hash : legacyHash;
+        if (existing.pinHash !== expectedHash) {
           announce("ชื่อบัญชีนี้มีผู้ใช้งานแล้ว และรหัส PIN ไม่ตรงกันครับ กรุณาลองรหัสเดิมหรือตั้งชื่อบัญชีใหม่", "assertive");
           return { ok: false, reason: "wrong_pin" };
         }
@@ -272,7 +317,8 @@
         state.loggedIn = true;
         state.accountName = existing.accountName || name;
         state.acctKey = acctKey;
-        state.pinHash = pinHash;
+        state.pinHash = expectedHash;
+        state.hashVer = existing.hashVer || 1;
         state.lastSyncedAt = existing.updatedAt || Date.now();
         saveSessionLocal();
         var count = applyFullGameSnapshot(existing.snapshot);
@@ -290,10 +336,11 @@
       state.accountName = name;
       state.acctKey = acctKey;
       state.pinHash = pinHash;
+      state.hashVer = v2.hashVer;
       saveSessionLocal();
       return pushCloudSaveNow(true).then(function (saved) {
         if (!saved) {
-          announce("บันทึกบัญชีไว้ในเครื่องแล้ว แต่คลาวด์ยังรอวางกฎ Firebase Rules v15.0.5 ใน Firebase Console ครับ", "assertive");
+          announce("บันทึกบัญชีไว้ในเครื่องแล้ว แต่คลาวด์ยังรอวางกฎ Firebase Rules v15.0 ใน Firebase Console ครับ", "assertive");
           return { ok: false, reason: "rules_needed" };
         }
         refreshInbox();
@@ -304,7 +351,7 @@
         return { ok: true, mode: "register" };
       });
     }).catch(function () {
-      announce("ไม่สามารถเชื่อมต่อบัญชีออนไลน์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0.5 ครับ", "assertive");
+      announce("ไม่สามารถเชื่อมต่อบัญชีออนไลน์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0 ครับ", "assertive");
       return { ok: false, reason: "network_or_rules" };
     });
   }
@@ -509,6 +556,7 @@
     collectFullGameSnapshot: collectFullGameSnapshot,
     applyFullGameSnapshot: applyFullGameSnapshot,
     loginOrRegisterAccount: loginOrRegisterAccount,
+    buildPinHashV2Async: buildPinHashV2Async,
     pushCloudSaveNow: pushCloudSaveNow,
     scheduleAutoSync: scheduleAutoSync,
     refreshInbox: refreshInbox,

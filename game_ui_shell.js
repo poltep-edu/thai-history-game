@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v14.18 UI & Accessibility Shell)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.6 UI & Accessibility Shell)
  * Provides the Central Announcement Dispatcher API (polite, assertive, result, modal),
  * focus management, and safe Service Worker registration without creating duplicate live regions.
  * Note: No in-page UI currently posts SKIP_WAITING; SW updates activate naturally after older tabs close.
@@ -188,4 +188,68 @@
   };
 
   registerServiceWorker();
+})();
+
+/* v15.0.6 Manual Reduce Motion Preference + Last Announcement Mirror */
+(function () {
+  "use strict";
+  var RM_KEY = "th_reduce_motion_v15";
+
+  function applyReduceMotion(enabled) {
+    try {
+      if (enabled) document.body.classList.add("reduce-motion");
+      else document.body.classList.remove("reduce-motion");
+      var btn = document.getElementById("btn-toggle-reduce-motion");
+      if (btn) {
+        btn.setAttribute("aria-pressed", enabled ? "true" : "false");
+        btn.textContent = enabled
+          ? "โหมดลดการเคลื่อนไหวหน้าจอ: เปิดอยู่ (กดเพื่อปิด)"
+          : "โหมดลดการเคลื่อนไหวหน้าจอ: ปิดอยู่ (กดเพื่อเปิด)";
+      }
+    } catch (_) {}
+  }
+
+  function updateLastMessageMirror(text) {
+    try {
+      var el = document.getElementById("ui-last-message");
+      if (el && text) el.textContent = "ข้อความล่าสุดจากระบบเสียง: " + String(text).slice(0, 220);
+    } catch (_) {}
+  }
+
+  window.TH_A11Y_PREFS = {
+    isReduceMotion: function () {
+      try { return localStorage.getItem(RM_KEY) === "1"; } catch (_) { return false; }
+    },
+    setReduceMotion: function (enabled) {
+      try { localStorage.setItem(RM_KEY, enabled ? "1" : "0"); } catch (_) {}
+      applyReduceMotion(!!enabled);
+    },
+    mirrorLastMessage: updateLastMessageMirror
+  };
+
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("DOMContentLoaded", function () {
+    applyReduceMotion(window.TH_A11Y_PREFS.isReduceMotion());
+    var btn = document.getElementById("btn-toggle-reduce-motion");
+    if (btn) {
+      btn.addEventListener("click", function () {
+        var next = !window.TH_A11Y_PREFS.isReduceMotion();
+        window.TH_A11Y_PREFS.setReduceMotion(next);
+        if (typeof window.announce === "function") {
+          window.announce(next ? "เปิดโหมดลดการเคลื่อนไหวหน้าจอแล้ว" : "ปิดโหมดลดการเคลื่อนไหวหน้าจอแล้ว", "polite");
+        }
+      });
+    }
+    var srLive = document.getElementById("sr-live");
+    var srAssert = document.getElementById("sr-live-assertive");
+    if (typeof MutationObserver === "function") {
+      var obs = new MutationObserver(function (muts) {
+        for (var i = 0; i < muts.length; i++) {
+          var t = (muts[i].target && muts[i].target.textContent || "").trim();
+          if (t) updateLastMessageMirror(t);
+        }
+      });
+      if (srLive) obs.observe(srLive, { childList: true, characterData: true, subtree: true });
+      if (srAssert) obs.observe(srAssert, { childList: true, characterData: true, subtree: true });
+    }
+  });
 })();

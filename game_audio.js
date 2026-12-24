@@ -897,3 +897,67 @@
       document.addEventListener("keydown", function () { window.AudioEngine.ensureContext(); }, { once: true });
 
 })();
+
+/* v15.0.6 Spatial Audio Cue Helper (Original Web Audio StereoPannerNode wrapper)
+ * Lets battle, fishing, and exploration cues pan left/right (-1..1) and scale volume by distance (0..100).
+ */
+(function () {
+  "use strict";
+  function clampNum(v, lo, hi) {
+    v = Number(v);
+    if (!isFinite(v)) return lo;
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+  function distanceToGain(distance) {
+    var d = clampNum(distance, 0, 100);
+    return 1.0 - (d / 100) * 0.55;
+  }
+  function playSpatialTone(opts) {
+    opts = opts || {};
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      if (window.AudioEngine && typeof window.AudioEngine.ensureContext === "function") {
+        window.AudioEngine.ensureContext();
+      }
+      var ctx = window.__thSpatialCtx || new AudioCtx();
+      window.__thSpatialCtx = ctx;
+      if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+        ctx.resume().catch(function () {});
+      }
+      var now = ctx.currentTime;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      var pan = clampNum(opts.pan || 0, -1, 1);
+      var distGain = distanceToGain(opts.distance == null ? 20 : opts.distance);
+      var vol = clampNum(opts.volume == null ? 0.12 : opts.volume, 0.01, 0.4) * distGain;
+      var dur = clampNum(opts.duration == null ? 0.14 : opts.duration, 0.04, 0.6);
+
+      osc.type = opts.type || "sine";
+      osc.frequency.setValueAtTime(clampNum(opts.freq || 520, 120, 2200), now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      if (typeof ctx.createStereoPanner === "function") {
+        var panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(pan, now);
+        osc.connect(gain);
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+      }
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  window.TH_SPATIAL = {
+    distanceToGain: distanceToGain,
+    playSpatialTone: playSpatialTone
+  };
+})();

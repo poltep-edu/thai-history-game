@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="THAI HISTORY">
+  <rect width="512" height="512" rx="96" fill="#0b0e14"/>
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#ffd84d" stroke-width="10" stroke-opacity="0.7"/>
+  <!-- Golden Thai stupa silhouette -->
+  <path d="M256 76 L270 156 L296 188 L286 218 L322 254 L310 278 L348 314 L348 334 L164 334 L164 314 L202 278 L190 254 L226 218 L216 188 L242 156 Z" fill="#ffd84d"/>
+  <rect x="136" y="344" width="240" height="26" rx="6" fill="#d9a441"/>
+  <rect x="116" y="378" width="280" height="22" rx="6" fill="#a87928"/>
+  <text x="256" y="446" text-anchor="middle" font-family="sans-serif" font-size="38" font-weight="700" fill="#ffffff" letter-spacing="4">THAI</text>
+</svg>

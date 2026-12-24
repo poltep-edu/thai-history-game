@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Modular Core Engine + Firebase Realtime) */
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.9 Modular Core Engine + Firebase Realtime) */
     (function () {
       "use strict";
 
@@ -601,7 +601,7 @@
             portalLink.textContent = "กลับสู่ชุมชน";
           }
         }
-        var compactBtn = document.getElementById("btn-toggle-compact-portal");
+        var compactBtn = null;
         function applyCompactPortal(on) {
           if (document.body) document.body.classList.toggle("th-simple-menu", !!on);
           var strip = document.getElementById("online-status-strip");
@@ -5536,8 +5536,8 @@
       });
 
       // === Global Stability & Silent Auto-Recovery Guard (v9.0) ===
-      var guardBanner = document.getElementById("runtime-guard-banner");
-      var guardMsg = document.getElementById("guard-message");
+      var guardBanner = null;
+      var guardMsg = null;
       var lastGuardTime = 0;
       var guardErrorLog = [];
 
@@ -5570,14 +5570,14 @@
         } catch (e) {}
       }
 
-      safeBind("btn-guard-recover", "click", function () {
+      safeBind("__disabled_guard__", "click", function () {
         sanitizeGameState();
         if (guardBanner) { guardBanner.hidden = true; guardBanner.classList.add("hidden"); }
         showScreen("screen-start", "start-heading");
         announce("กู้คืนและกลับสู่หน้าหลักเรียบร้อยแล้ว");
       });
 
-      safeBind("btn-guard-dismiss", "click", function () {
+      safeBind("__disabled_guard__", "click", function () {
         if (guardBanner) { guardBanner.hidden = true; guardBanner.classList.add("hidden"); }
         announce("ปิดข้อความแจ้งเตือนแล้ว");
       });
@@ -5668,7 +5668,7 @@
       });
 
       function closeHeaderDrawer() {
-        var dr = document.getElementById("header-menu-drawer");
+        var dr = null;
         if (dr && typeof dr.removeAttribute === "function") dr.removeAttribute("open");
       }
       safeBind("btn-glossary", "click", closeHeaderDrawer);
@@ -6486,35 +6486,9 @@
       });
 
       // =========================================================================
-      // v9.0 ULTRA-STABILITY & PRIVACY-SAFE ANALYTICS ENGINE (GOATCOUNTER READY)
+      // v15.0.9 PRIVACY-SAFE LOCAL USAGE STATS ENGINE (Zero external trackers)
       // =========================================================================
-
-      // v14.3 Privacy-First: ปิด GoatCounter เป็นค่าเริ่มต้น (ต้องตั้งรหัสโดยผู้ดูแล และผู้เล่นต้องยินยอมออนไลน์และไม่อยู่ในโหมดออฟไลน์เท่านั้น)
-      var GOATCOUNTER_SITE_CODE = "";
       var ANALYTICS_LOCAL_KEY = "th_history_analytics_local_v1";
-      var GC_SITE_STORAGE_KEY = "th_history_gc_site_v1";
-
-      function getActiveGoatCounterCode() {
-        if (GOATCOUNTER_SITE_CODE && GOATCOUNTER_SITE_CODE.trim()) return GOATCOUNTER_SITE_CODE.trim();
-        try {
-          var saved = localStorage.getItem(GC_SITE_STORAGE_KEY);
-          if (saved && saved.trim()) return saved.trim();
-        } catch (e) {}
-        return "";
-      }
-
-      function isGoatCounterAllowed() {
-        var code = sanitizeSiteCode(getActiveGoatCounterCode());
-        if (!code) return false;
-        try {
-          if (localStorage.getItem("th_history_online_consent_v1") !== "1") return false;
-        } catch (e) { return false; }
-        return true;
-      }
-
-      function sanitizeSiteCode(raw) {
-        return String(raw || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\.goatcounter\.com.*$/, "").replace(/[^a-z0-9-]/g, "");
-      }
 
       function loadLocalStats() {
         var base = {
@@ -6545,128 +6519,51 @@
         try { localStorage.setItem(ANALYTICS_LOCAL_KEY, JSON.stringify(obj)); } catch (e) {}
       }
 
-      var __gcScriptLoaded = false;
-      function injectGoatCounterIfConfigured() {
-        if (!isGoatCounterAllowed() || __gcScriptLoaded) return false;
-        var code = sanitizeSiteCode(getActiveGoatCounterCode());
-        if (!code) return false;
-        if (typeof document === "undefined" || !document.head) return false;
-        try {
-          __gcScriptLoaded = true;
-          var s = document.createElement("script");
-          s.setAttribute("data-goatcounter", "https://" + code + ".goatcounter.com/count");
-          s.async = true;
-          s.src = "https://gc.zgo.at/count.js";
-          document.head.appendChild(s);
-          return true;
-        } catch (e) { return false; }
-      }
-
-      function trackEvent(eventName, eventTitle) {
+      function trackEvent(eventName) {
         var stats = loadLocalStats();
         if (typeof stats[eventName] === "number") {
           stats[eventName] += 1;
           saveLocalStats(stats);
         }
         renderAdminAnalyticsUI();
-        try {
-          if (isGoatCounterAllowed() && typeof window !== "undefined" && window.goatcounter && typeof window.goatcounter.count === "function") {
-            window.goatcounter.count({
-              path: "event/" + eventName,
-              title: eventTitle || eventName,
-              event: true
-            });
-          }
-        } catch (e) {}
       }
 
       function buildAdminStatsText() {
         var st = loadLocalStats();
-        var code = sanitizeSiteCode(getActiveGoatCounterCode());
-        var allowed = isGoatCounterAllowed();
-        var gcStatus = !code
-          ? "ปิดอยู่โดยค่าเริ่มต้น (นับเฉพาะบนเครื่องนี้)"
-          : (allowed ? ("เชื่อมต่อแล้ว (" + code + ".goatcounter.com)") : ("ผูกโค้ด " + code + " แล้ว แต่พักการส่งข้อมูลเพราะอยู่โหมดออฟไลน์หรือยังไม่ยินยอมออนไลน์"));
         return [
-          "สถิติการใช้งานบนอุปกรณ์นี้ (v14.18):",
+          "สถิติการใช้งานบนเครื่องนี้ (v15.0.9):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
-          "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง",
-          "GoatCounter: " + gcStatus
+          "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง"
         ].join("\n");
       }
 
       function renderAdminAnalyticsUI() {
         var sumEl = document.getElementById("admin-stats-summary");
-        var gcEl = document.getElementById("admin-gc-status");
-        var inpEl = document.getElementById("input-admin-gc-code");
-        var code = sanitizeSiteCode(getActiveGoatCounterCode());
-        var allowed = isGoatCounterAllowed();
         if (sumEl) sumEl.textContent = buildAdminStatsText().replace(/\n/g, " | ");
-        if (gcEl) {
-          gcEl.textContent = !code
-            ? "สถานะ GoatCounter: ปิดใช้งานโดยค่าเริ่มต้นเพื่อความเป็นส่วนตัว (นับสถิติเฉพาะบนเครื่องนี้)"
-            : (allowed
-              ? ("สถานะ GoatCounter: เชื่อมต่อแล้วที่ https://" + code + ".goatcounter.com (นับยอดแบบไม่เก็บข้อมูลส่วนบุคคล)")
-              : ("สถานะ GoatCounter: บันทึกรหัส " + code + " แล้ว แต่จะส่งข้อมูลเฉพาะเมื่อผู้เล่นยินยอมโหมดออนไลน์และไม่อยู่ในโหมดออฟไลน์"));
-        }
-        if (inpEl && !inpEl.value && code) inpEl.value = code;
       }
 
       window.ThaiHistoryAnalytics = {
         track: trackEvent,
-        getLocalStats: loadLocalStats,
-        getSiteCode: getActiveGoatCounterCode,
-        isAllowed: isGoatCounterAllowed,
-        injectIfAllowed: injectGoatCounterIfConfigured
+        getLocalStats: loadLocalStats
       };
 
-      // Record initial visit & load GoatCounter if configured
       setTimeout(function () {
-        trackEvent("page_visit", "เปิดหน้าเกมประวัติศาสตร์ไทย");
-        injectGoatCounterIfConfigured();
+        trackEvent("page_visit");
       }, 150);
 
-      // Bind analytics hooks to key buttons
-      safeBind("btn-quick-play", "click", function () { trackEvent("play_quick", "เริ่มเล่นทันที"); });
-      safeBind("btn-start-life", "click", function () { trackEvent("play_custom", "เริ่มเล่นแบบตั้งค่าเอง"); });
-      safeBind("btn-open-teacher-mode", "click", function () { trackEvent("open_teacher_mode", "เปิดโหมดครูสังคมศึกษา"); });
-      safeBind("btn-open-teacher-drawer", "click", function () { trackEvent("open_teacher_mode", "เปิดโหมดครูสังคมศึกษา"); });
-      safeBind("btn-history-hint", "click", function () { trackEvent("use_hint", "กดขอคำใบ้มือใหม่"); });
-      safeBind("btn-read-aloud", "click", function () { trackEvent("use_tts", "กดอ่านเนื้อเรื่องออกเสียง"); });
-      safeBind("btn-copy-obec-aar", "click", function () { trackEvent("copy_obec_aar", "คัดลอกใบประเมิน OBEC Rubric"); });
+      safeBind("btn-quick-play", "click", function () { trackEvent("play_quick"); });
+      safeBind("btn-start-life", "click", function () { trackEvent("play_custom"); });
+      safeBind("btn-open-teacher-mode", "click", function () { trackEvent("open_teacher_mode"); });
+      safeBind("btn-history-hint", "click", function () { trackEvent("use_hint"); });
+      safeBind("btn-read-aloud", "click", function () { trackEvent("use_tts"); });
+      safeBind("btn-copy-obec-aar", "click", function () { trackEvent("copy_obec_aar"); });
 
-      // Hook summary completion into finish_game metric
       var __origUpdateSummaryV716 = window.__updateSummaryV716;
       window.__updateSummaryV716 = function (ctxObj, totalScore, endingTitle) {
         if (typeof __origUpdateSummaryV716 === "function") __origUpdateSummaryV716(ctxObj, totalScore, endingTitle);
-        trackEvent("finish_game", "เล่นจบเกมถึงหน้าสรุปผล");
+        trackEvent("finish_game");
       };
-
-      // Admin Analytics Controls
-      safeBind("btn-admin-save-gc", "click", function () {
-        var inp = document.getElementById("input-admin-gc-code");
-        var code = sanitizeSiteCode(inp ? inp.value : "");
-        try {
-          if (code) localStorage.setItem(GC_SITE_STORAGE_KEY, code);
-          else localStorage.removeItem(GC_SITE_STORAGE_KEY);
-        } catch (e) {}
-        if (inp) inp.value = code;
-        __gcScriptLoaded = false;
-        injectGoatCounterIfConfigured();
-        renderAdminAnalyticsUI();
-        announce(code ? ("บันทึกรหัส GoatCounter เป็น " + code + " เรียบร้อยแล้ว") : "ล้างรหัส GoatCounter บนเครื่องนี้แล้ว");
-      });
-
-      safeBind("btn-admin-open-gc", "click", function () {
-        var code = sanitizeSiteCode(getActiveGoatCounterCode());
-        if (!code) {
-          announce("ยังไม่ได้ใส่รหัสเว็บ GoatCounter ครับ กรุณาสมัครฟรีที่ goatcounter.com แล้วนำชื่อรหัสเว็บมาใส่ก่อนครับ");
-          return;
-        }
-        try { window.open("https://" + code + ".goatcounter.com", "_blank", "noopener"); } catch (e) {}
-        announce("เปิดหน้าแดชบอร์ด GoatCounter ของ " + code + " ในแท็บใหม่แล้ว");
-      });
 
       safeBind("btn-admin-copy-stats", "click", function () {
         var txt = buildAdminStatsText();
@@ -6721,7 +6618,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "ระบบโหลดเร็ว v15.0.5 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "ระบบโหลดเร็ว v15.0.9 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -7028,7 +6925,7 @@
       // 3. 4TH MINI-GAME (WORLD MYSTERY DASH) + RANK TITLES + PLAY EVENT ROULETTE
       // =========================================================================
 
-      var V10_APP_VERSION = "10.1";
+      var V10_APP_VERSION = "15.0.9";
       var countdownTimerId = null;
 
       function showGlobalBroadcast(message, showCancelBtn) {
@@ -7586,7 +7483,7 @@
       }
 
       function getServerAdminKey() {
-        var inp = document.getElementById("input-admin-server-key");
+        var inp = null;
         if (inp && inp.value.trim()) {
           safeStorageSet(SERVER_KEY_STORAGE, inp.value.trim());
           return inp.value.trim();
@@ -7595,7 +7492,7 @@
       }
 
       (function restoreServerKeyInput() {
-        var inp = document.getElementById("input-admin-server-key");
+        var inp = null;
         var saved = safeStorageGet(SERVER_KEY_STORAGE, "");
         if (inp && saved) inp.value = saved;
       })();
@@ -7994,7 +7891,7 @@
                   state.stats.reputation = Math.min(100, (state.stats.reputation || 50) + 10);
                   state.stats.wealth = Math.min(100, (state.stats.wealth || 50) + 10);
                 }
-                var outBox = document.getElementById("outcome-box");
+                var outBox = null;
                 var outText = document.getElementById("outcome-text");
                 if (outBox && outText) {
                   outBox.classList.remove("hidden");
@@ -8349,11 +8246,11 @@
 
         // 4. Global Runtime Error Guard & Self-Recovery
         var errorLogs = [];
-        var guardBanner = document.getElementById("runtime-guard-banner");
-        var guardMsg = document.getElementById("guard-message");
-        var btnGuardRecover = document.getElementById("btn-guard-recover");
-        var btnGuardCopy = document.getElementById("btn-guard-copy");
-        var btnGuardDismiss = document.getElementById("btn-guard-dismiss");
+        var guardBanner = null;
+        var guardMsg = null;
+        var btnGuardRecover = null;
+        var btnGuardCopy = null;
+        var btnGuardDismiss = null;
 
         function recordRuntimeError(source, detail, silentOnly) {
           var entry = {
@@ -8406,7 +8303,7 @@
         }
         if (btnGuardCopy) {
           btnGuardCopy.addEventListener("click", function () {
-            var reportText = "THAI HISTORY v15.0.5 Diagnostic Log:\n" + errorLogs.map(function (e) {
+            var reportText = "THAI HISTORY v15.0.9 Diagnostic Log:\n" + errorLogs.map(function (e) {
               return "[" + e.ts + "] " + e.source + ": " + e.detail;
             }).join("\n");
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -9170,7 +9067,7 @@
               screenId: screenId,
               reason: why,
               ts: Date.now(),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.18",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.0.9",
               gameplay: gameplaySnap,
               rpg: rpgSnap
             };
@@ -9210,7 +9107,7 @@
             if (snap.screenId === "screen-play" && typeof renderScene === "function") {
               try { renderScene(); } catch (_) {}
             }
-            var banner = document.getElementById("runtime-guard-banner");
+            var banner = null;
             if (banner) { banner.classList.add("hidden"); banner.hidden = true; }
             window.ThaiHistoryHaptics.success();
             announce("กู้คืนจุดเล่นและสถานะล่าสุดกลับมาเรียบร้อยแล้วครับ", "assertive");
@@ -9231,11 +9128,11 @@
           }
         }, true);
 
-        var btnRestoreCp = document.getElementById("btn-guard-restore-checkpoint");
+        var btnRestoreCp = null;
         if (btnRestoreCp) {
           btnRestoreCp.addEventListener("click", function () {
             if (!restoreLastCheckpoint()) {
-              var rec = document.getElementById("btn-guard-recover");
+              var rec = null;
               if (rec) rec.click();
             }
           });

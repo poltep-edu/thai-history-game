@@ -92,7 +92,7 @@
 
   function hasUnsavedWorkOnScreen(screenId) {
     if (screenId === "screen-feedback") {
-      var fbInput = document.getElementById("feedback-text") || document.querySelector("#screen-feedback textarea");
+      var fbInput = document.querySelector("#screen-feedback textarea");
       if (fbInput && String(fbInput.value || "").trim().length > 0) {
         return {
           dirty: true,

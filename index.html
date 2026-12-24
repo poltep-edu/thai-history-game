@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 15.0.5)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 15.0.9)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -44,9 +44,11 @@
   <meta name="apple-mobile-web-app-title" content="ประวัติศาสตร์ไทย">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
   <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://thai-history-game.goatcounter.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://thai-history-game.goatcounter.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v15.0.5) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com https://thai-history-game.Firebase ของโครงการ.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://thai-history-game.Firebase ของโครงการ.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <title>THAI HISTORY – LIFE THROUGH TIME (v15.0.9) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -693,7 +695,7 @@
     body.a11y-theme-hc .btn { background: #000000 !important; color: #fde047 !important; border: 2px solid #fde047 !important; }
     body.a11y-theme-hc .btn-primary { background: #fde047 !important; color: #000000 !important; border: 2px solid #ffffff !important; font-weight: 800 !important; }
 
-/* === v12.4 Dual-Interface Visual + Text/Audio Map, Inclusive Co-op & Evidence Metadata === */
+/* === v15.0.9 Dual-Interface Visual + Text/Audio Map, Inclusive Co-op & Evidence Metadata === */
 .dual-map-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(48px, 1fr));
@@ -752,7 +754,7 @@
   font-size: 0.92rem;
 }
   
-    /* === v12.4 Stability, Simple Menu, Mobile Quick Pad & Accessible Dialog === */
+    /* === v15.0.9 Stability, Simple Menu, Mobile Quick Pad & Accessible Dialog === */
     body.th-simple-menu .th-advanced-menu-item { display: none !important; }
     .th-quick-pad {
       display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
@@ -795,6 +797,23 @@
       outline: 3px solid #00e5ff !important;
       outline-offset: 2px !important;
     }
+  
+    /* === v15.0.9 Accessibility Polish: Manual Reduce Motion & Clear Focus Ring === */
+    body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+    :focus-visible {
+      outline: 3px solid #ffd84d !important;
+      outline-offset: 2px !important;
+    }
+    html[data-theme="high-contrast"] :focus-visible {
+      outline: 3px solid #ffff00 !important;
+      outline-offset: 2px !important;
+    }
+
   </style>
 </head>
 <body>
@@ -812,7 +831,7 @@
           </nav>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 15.0.5) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 15.0.9) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
     </header>
 
@@ -831,13 +850,23 @@
         <div id="quick-player-name-box" class="scene-box" role="region" aria-labelledby="start-heading">
           <h2 id="start-heading" tabindex="-1" style="margin-top:0;">สวัสดีครับ! ยินดีต้อนรับสู่เกมประวัติศาสตร์ไทย</h2>
           <p id="greeting-time-line" style="font-weight:700; margin:0 0 6px 0;">THAI HISTORY – LIFE THROUGH TIME</p>
-          <p style="margin:0 0 12px 0;">เกมประวัติศาสตร์ไทยที่เล่นได้ทั้งคนตาบอดและคนตาดี ไม่ต้องสมัครสมาชิกหรือจำรหัสผ่าน แค่พิมพ์ชื่อเล่นแล้วกดบันทึกเพื่อเข้าสู่เกมครับ</p>
-          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-            <label for="start-player-alias" style="font-weight:700;">ชื่อเล่นของคุณ:</label>
-            <input id="start-player-alias" type="text" maxlength="24" autocomplete="nickname" placeholder="เช่น ปลื้ม หรือ นักเดินทางไทย" style="flex:1; min-width:180px; max-width:300px; padding:8px;" />
-            <button id="btn-start-save-alias" type="button" class="btn btn-primary">บันทึก</button>
+          <p style="margin:0 0 12px 0;">เข้าสู่ระบบหรือสร้างบัญชีด้วยชื่อและรหัส PIN 4 ถึง 6 หลัก เพื่อป้องกันคนอื่นใช้ชื่อซ้ำและซิงก์เซฟข้ามมือถือกับคอมพิวเตอร์อัตโนมัติครับ (หากแค่อยากลองเล่นเร็ว ๆ กดปุ่มทดลองเล่นด่วนได้)</p>
+          <div style="display:flex; flex-direction:column; gap:10px; max-width:460px;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <label for="start-player-alias" style="font-weight:700; min-width:110px;">ชื่อบัญชี / ชื่อเล่น:</label>
+              <input id="start-player-alias" type="text" maxlength="24" autocomplete="username" placeholder="เช่น ปลื้ม หรือ นักเดินทางไทย" style="flex:1; min-width:180px; padding:8px;" />
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <label for="start-player-pin" style="font-weight:700; min-width:110px;">รหัส PIN (4-6 หลัก):</label>
+              <input id="start-player-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="ตั้งรหัสเฉพาะเกมนี้ (ห้ามใช้รหัสธนาคาร/อีเมล)" style="flex:1; min-width:180px; padding:8px;" />
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:4px;">
+              <button id="btn-start-pin-login" type="button" class="btn btn-primary">เข้าสู่ระบบ / สร้างบัญชี (แนะนำ)</button>
+              <button id="btn-start-save-alias" type="button" class="btn">ทดลองเล่นด่วน (เฉพาะเครื่องนี้)</button>
+            </div>
           </div>
-          <p id="start-alias-status" role="status" aria-live="polite" class="muted" style="margin:8px 0 0 0; font-size:0.95rem;"></p>
+          <p class="muted" style="margin:8px 0 0 0; font-size:0.88rem;">หมายเหตุด้านความปลอดภัย: รหัส PIN ใช้สำหรับเกมเพื่อการศึกษาแผนฟรีเพื่อกันการสวมชื่อทั่วไป กรุณาตั้งรหัสเฉพาะสำหรับเกมนี้เท่านั้นครับ</p>
+          <p id="start-alias-status" role="status" aria-live="polite" class="muted" style="margin:6px 0 0 0; font-size:0.95rem;"></p>
         </div>
 
         <div id="post-login-hub" class="hidden" hidden>
@@ -877,7 +906,9 @@
               </div>
             </div>
 
-                        <div id="hub-quick-action-bar" class="mission-box" role="region" aria-label="ทางลัดเข้าเล่นด่วนยอดนิยม" style="margin-bottom:12px;">
+                        <details id="hub-quick-action-details" class="category-accordion" style="margin-bottom:12px;">
+              <summary>ทางลัดเข้าเล่นด่วน (7 โหมดยอดนิยม)</summary>
+              <div id="hub-quick-action-bar" class="mission-box" role="region" aria-label="ทางลัดเข้าเล่นด่วนยอดนิยม" style="margin-bottom:12px;">
               <h3 style="margin:0 0 6px 0;">เข้าเล่นด่วน (กดทีเดียวลุยเลย)</h3>
               <p id="hub-quick-status-line" style="margin:0 0 8px 0; font-weight:700;">คลังกลาง: 300 เบี้ยทอง | เกียรติยศ 0 | อาวุธ Lv.1 เกราะ Lv.1 พาหนะ Lv.1</p>
               <div class="btn-group">
@@ -890,6 +921,7 @@
                 <button id="btn-quick-homestead" type="button" class="btn">เรือนไทย ตกปลา ครัวไทย</button>
               </div>
             </div>
+            </details>
 
             <nav aria-label="รายการเมนูหลัก 7 หมวด" class="mission-box" style="border-color: var(--accent);">
               <button id="btn-quick-play" type="button" class="btn btn-primary th-main-menu-btn">1. เริ่มการเดินทางใหม่</button>
@@ -1178,6 +1210,10 @@
                 <button id="btn-a11y-reset" type="button" class="btn">คืนค่าการแสดงผล</button>
               </div>
               <p id="a11y-tools-status" class="muted" style="margin:6px 0 0 0; font-weight:700;"></p>
+              <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <button id="btn-toggle-reduce-motion" type="button" class="btn" aria-pressed="false">โหมดลดการเคลื่อนไหวหน้าจอ: ปิดอยู่ (กดเพื่อเปิด)</button>
+              </div>
+              <p id="ui-last-message" class="muted" style="margin:6px 0 0 0; font-size:0.9rem;">ข้อความล่าสุดจากระบบเสียง: ยังไม่มีข้อความใหม่</p>
               <div style="margin-top:8px;">
                 <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
                   <input id="chk-exit-confirm" type="checkbox" checked aria-label="เตือนก่อนปิดหน้าเว็บเมื่อกำลังเล่นค้างหรืออยู่ในห้องกลุ่ม" />
@@ -1219,8 +1255,7 @@
               <div class="btn-group" style="flex-direction:column; align-items:stretch;">
                 <button id="btn-help" type="button" class="btn btn-block">คู่มือการเล่นและคีย์ลัด</button>
                 <button id="btn-quick-status-read" type="button" class="btn btn-block">อ่านสรุปสถานะเกม (Alt+I)</button>
-                <button id="btn-open-pdpa" type="button" class="btn btn-block">นโยบายความเป็นส่วนตัวและลิขสิทธิ์</button>
-                <button id="btn-view-governance" type="button" class="btn btn-block">ความปลอดภัยและการล้างข้อมูล</button>
+                <button id="btn-view-governance" type="button" class="btn btn-block">ความเป็นส่วนตัว (PDPA) ความปลอดภัย และลิขสิทธิ์</button>
                 <button id="btn-quick-clear-cache" type="button" class="btn btn-block">ล้างแคชและรีเฟรช</button>
                 <a id="link-games4all-portal" href="https://tabgroup.tab.or.th/games4all/" class="btn btn-block" aria-label="กลับสู่ชุมชน">กลับสู่ชุมชน</a>
               </div>
@@ -1241,7 +1276,6 @@
               <p class="muted" style="margin-top:0;">ส่วนนี้แยกไว้สำหรับครูผู้สอนและผู้ดูแลระบบ เพื่อไม่ให้รบกวนหน้าเล่นเกมของผู้เล่นทั่วไป</p>
               <div class="btn-group" style="flex-direction:column; align-items:stretch;">
                 <button id="btn-open-teacher-mode" type="button" class="btn btn-primary btn-block">โหมดครูผู้สอน (แผนสอน 50 นาที)</button>
-                <button id="btn-open-teacher-drawer" type="button" class="btn btn-block hidden" hidden>โหมดครูผู้สอน</button>
                 <button id="btn-open-admin" type="button" class="btn btn-block">เข้าสู่ระบบผู้ดูแล (ใช้รหัส PIN)</button>
               </div>
             </div>
@@ -1366,11 +1400,11 @@
 
           <h3 style="margin-top:16px;">เข้าร่วมห้องเพื่อนด้วยรหัสห้อง</h3>
           <div class="form-row">
-            <label for="input-group-room-join-code">กรอกรหัสเชิญห้องรุ่น 15.0.5 (35 ตัวอักษร ขึ้นต้นด้วย GRP ความสุ่ม 128 บิต):</label>
+            <label for="input-group-room-join-code">กรอกรหัสเชิญห้องรุ่น 15.0.9 (35 ตัวอักษร ขึ้นต้นด้วย GRP ความสุ่ม 128 บิต):</label>
             <input id="input-group-room-join-code" type="text" maxlength="40" placeholder="วางรหัสเชิญ 35 ตัวอักษรที่เพื่อนส่งให้ เช่น GRP9F3A..." />
           </div>
           <div class="form-row">
-            <label for="input-group-room-join-pass">รหัสผ่านห้องรุ่นเดิม (ไม่ใช้กับห้องรุ่น 15.0.5 — ห้องส่วนตัวรุ่นเก่าเปิดอ่านได้เฉพาะหัวหน้าห้องและสมาชิกเดิม):</label>
+            <label for="input-group-room-join-pass">รหัสผ่านห้องรุ่นเดิม (ไม่ใช้กับห้องรุ่น 15.0.9 — ห้องส่วนตัวรุ่นเก่าเปิดอ่านได้เฉพาะหัวหน้าห้องและสมาชิกเดิม):</label>
             <input id="input-group-room-join-pass" type="text" maxlength="12" placeholder="เว้นว่างสำหรับห้องออนไลน์รุ่นปัจจุบัน" />
           </div>
           <div class="btn-group">
@@ -2371,7 +2405,7 @@
         <button id="btn-close-glossary" type="button" class="btn btn-primary">ย้อนกลับ</button>
       </section>
 
-      <!-- Screen: AI Bot Arena (v15.0.5) -->
+      <!-- Screen: AI Bot Arena (v15.0.9) -->
       <section id="screen-bot-arena" class="card screen hidden" aria-labelledby="bot-arena-heading" hidden aria-hidden="true">
         <h2 id="bot-arena-heading" tabindex="-1">สนามแข่งกับบอทคู่แข่ง (ไม่ต้องรอเพื่อนออนไลน์)</h2>
         <p class="muted">บอททุกตัวเล่นตามกติกาเดียวกัน ไม่โกงคะแนน และไม่แอบรู้คำตอบของคุณ เล่นออนไลน์ 100% และซิงก์สถิติขึ้นเซิร์ฟเวอร์อัตโนมัติ</p>
@@ -2443,7 +2477,7 @@
         </div>
       </section>
 
-      <!-- Screen: Turn-Based Historical War Strategy (v15.0.5) -->
+      <!-- Screen: Turn-Based Historical War Strategy (v15.0.9) -->
       <section id="screen-war-strategy" class="card screen hidden" aria-labelledby="war-strategy-heading" hidden aria-hidden="true">
         <h2 id="war-strategy-heading" tabindex="-1">ยุทธศาสตร์สงครามประวัติศาสตร์แบบผลัดตา (สุโขทัย ถึง พ.ศ. 2569)</h2>
         <p class="muted">บัญชาการจริงครบ 5 ช่วง เตรียมการ การทูตและข่าวกรอง ยุทธการผลัดตากับแม่ทัพบอท สรุปผลแพ้ชนะ และฟื้นฟูบ้านเมือง พร้อมเมือง อาวุธ สัตว์พาหนะ และยานพาหนะจริงตามยุค</p>
@@ -2483,7 +2517,7 @@
         </div>
       </section>
 
-      <!-- Screen: Realistic Thai Farming Simulator (v15.0.5) -->
+      <!-- Screen: Realistic Thai Farming Simulator (v15.0.9) -->
       <section id="screen-farming-sim" class="card screen hidden" aria-labelledby="farming-sim-heading" hidden aria-hidden="true">
         <h2 id="farming-sim-heading" tabindex="-1">ไร่นาและระบบเพาะปลูกสมจริง</h2>
         <p class="muted">ซื้อเมล็ดพันธุ์ลงปลูก เช็กความหิวน้ำ ความอุดมสมบูรณ์ของดิน และสุขภาพต้นไม้ทีละแปลง รดน้ำ ใส่ปุ๋ย ถอนหญ้า ไล่แมลง แล้วเก็บเกี่ยวขายตามเกรดผลผลิต</p>
@@ -2526,7 +2560,7 @@
         <div id="farm-plots-container"></div>
       </section>
 
-      <!-- Screen: Smart In-Game AI Advisor (v15.0.5) -->
+      <!-- Screen: Smart In-Game AI Advisor (v15.0.9) -->
       <section id="screen-smart-ai" class="card screen hidden" aria-labelledby="smart-ai-heading" hidden aria-hidden="true">
         <h2 id="smart-ai-heading" tabindex="-1">ที่ปรึกษา AI อัจฉริยะประจำเกม</h2>
         <p class="muted">ถามได้ทันทีทั้งวิธีเอาชนะแม่ทัพบอท วิธีจับจังหวะสวนกลับ เกร็ดประวัติศาสตร์ 14 สมรภูมิ และวิธีดูแลต้นไม้ในไร่นา ใช้งานออนไลน์ฟรีได้ทันที</p>
@@ -2563,7 +2597,7 @@
       
       
       <section id="screen-village-square" class="card screen hidden" aria-labelledby="village-heading" hidden aria-hidden="true">
-        <h2 id="village-heading" tabindex="-1">ลานหมู่บ้านออนไลน์และเพื่อนในเกม (v15.0.5)</h2>
+        <h2 id="village-heading" tabindex="-1">ลานหมู่บ้านออนไลน์และเพื่อนในเกม (v15.0.9)</h2>
         <div class="btn-group" style="margin-bottom:10px;">
           <button type="button" class="btn btn-standard-back">ย้อนกลับหน้าหลัก</button>
           <button id="btn-village-refresh" type="button" class="btn">รีเฟรชรายชื่อเพื่อนและแชต</button>
@@ -2622,7 +2656,7 @@
         </div>
 
         <div id="world-rules-warning" class="scene-box hidden" hidden role="alert" style="margin-bottom:12px; border-left:4px solid #c62828;">
-          <p style="margin:0; font-weight:700;">แจ้งเตือนผู้ดูแลระบบ: ระบบกำลังรอการอัปเดต Firebase Rules รุ่น 15.0.5 (firebase_rules_v15_0.json) ใน Firebase Console เพื่อให้บัญชีออนไลน์ บอสโลก ตลาดกลาง และดวลสด PvP บันทึกขึ้นเซิร์ฟเวอร์ได้เต็มรูปแบบ</p>
+          <p style="margin:0; font-weight:700;">แจ้งเตือนผู้ดูแลระบบ: ระบบกำลังรอการอัปเดต Firebase Rules รุ่น 15.0.9 (firebase_rules_v15_0.json) ใน Firebase Console เพื่อให้บัญชีออนไลน์ บอสโลก ตลาดกลาง และดวลสด PvP บันทึกขึ้นเซิร์ฟเวอร์ได้เต็มรูปแบบ</p>
         </div>
 
         <div class="mission-box" style="margin-bottom:12px;">
@@ -2879,7 +2913,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading" hidden>
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v15.0.5)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v15.0.9)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -3183,6 +3217,7 @@
             <button id="btn-download-json-backup" type="button" class="btn btn-primary">ดาวน์โหลดไฟล์สำรองเซฟเกมเก็บไว้ในเครื่อง</button>
             <button id="btn-wipe-all-data" type="button" class="btn">ลบข้อมูลเกมทั้งหมดออกจากเครื่องนี้ถาวร (ต้องกดยืนยัน 2 ครั้ง)</button>
           </div>
+          <p class="muted"><strong>ความเป็นส่วนตัว (PDPA) และลิขสิทธิ์:</strong> เกมนี้พัฒนาเพื่อการศึกษาโดยไม่เก็บข้อมูลอ่อนไหว ไม่ขายข้อมูล และใช้โค้ดต้นฉบับที่พัฒนาขึ้นสำหรับโครงการนี้โดยเฉพาะ ผู้เล่นสามารถล้างข้อมูลในเครื่องได้ทุกเมื่อครับ</p>
           <p id="governance-data-status" class="muted" style="margin-top:8px;"></p>
         </div>
 
@@ -3440,35 +3475,7 @@
       </section>
 
       <!-- Screen: PDPA Privacy, External APIs & Audio Copyright Transparency (v13.0) -->
-      <section id="screen-pdpa-license" class="card screen hidden" aria-labelledby="pdpa-heading" hidden>
-        <div class="toolbar">
-          <div>
-            <h2 id="pdpa-heading" tabindex="-1">นโยบายความเป็นส่วนตัว (PDPA) การเชื่อมต่อข้อมูล และลิขสิทธิ์เสียง</h2>
-            <p class="muted">เอกสารชี้แจงความโปร่งใสสำหรับผู้เรียน ครูผู้สอน ผู้ปกครอง และองค์กรที่นำเกมไปเผยแพร่เพื่อการศึกษา</p>
-          </div>
-          <div class="btn-group">
-            <button id="btn-pdpa-back" type="button" class="btn btn-primary">ย้อนกลับ</button>
-          </div>
-        </div>
-
-        <div class="scene-box">
-          <h3>1. การคุ้มครองข้อมูลส่วนบุคคล (PDPA Compliance)</h3>
-          <p>เกมนี้ทำงานแบบออนไลน์ 100% เชื่อมต่อฐานข้อมูลเซิร์ฟเวอร์กลาง Google Firebase (สิงคโปร์) เพื่อซิงก์เซฟข้ามเครื่อง ลดการเก็บข้อมูลหนักไว้ในโทรศัพท์ และเปิดให้เล่นร่วมกับเพื่อนได้เต็มรูปแบบ โดยส่งเฉพาะชื่อบัญชีที่ตั้งเอง รหัส PIN ที่เข้ารหัสแล้ว ข้อความแชต คะแนน และความก้าวหน้าในเกม ไม่เก็บชื่อ-นามสกุลจริง เบอร์โทรศัพท์ อีเมล หรือคุกกี้ติดตามตัวข้ามเว็บไซต์ครับ</p>
-          <p>ระบบนับยอดผู้เข้าชมแบบไม่ระบุตัวตน (GoatCounter) ถูกปิดเป็นค่าเริ่มต้นเพื่อความเป็นส่วนตัวสูงสุด และจะทำงานเฉพาะเมื่อผู้ดูแลระบบตั้งรหัสเปิดใช้งานเท่านั้น โดยไม่มีการฝังคุกกี้ติดตามตัว ไม่เก็บชื่อจริง และไม่ติดตามข้ามเว็บไซต์ตามมาตรฐาน PDPA
-          </p>
-          <p>สำหรับการใช้งานในห้องเรียน ระบบใบประเมิน OBEC Rubric กำหนดให้ใช้รหัสผู้เรียนแบบไม่ระบุชื่อจริง (เช่น รหัส 01 หรือ กลุ่ม A) แทนชื่อ-นามสกุลจริง เพื่อคุ้มครองความเป็นส่วนตัวของนักเรียนอย่างเคร่งครัด</p>
-        </div>
-
-        <div class="scene-box" style="margin-top:12px;">
-          <h3>2. การเชื่อมต่อแหล่งข้อมูลสาธารณะภายนอก (External Public APIs)</h3>
-          <p>เมื่อผู้เล่นกดปุ่มค้นหาข้อมูลอ้างอิงเพิ่มเติมด้วยตนเอง เกมอาจเรียกข้อมูลแบบอ่านอย่างเดียวจากแหล่งเปิดสาธารณะ 6 แห่ง ได้แก่ OpenAlex, Crossref, Open Library, Wikipedia, Wikidata และ World Bank โดยไม่มีการแนบข้อมูลส่วนบุคคลของผู้เล่น และหากไม่มีอินเทอร์เน็ต เกมยังคงเล่นเนื้อเรื่องหลักและระบบเสียงทั้งหมดได้ตามปกติ</p>
-        </div>
-
-        <div class="scene-box" style="margin-top:12px;">
-          <h3>3. ลิขสิทธิ์ไฟล์เสียงและทรัพย์สินทางปัญญา</h3>
-          <p>ไฟล์เสียง MP3 จำนวน 24 ไฟล์ในโฟลเดอร์ sounds/ (เสียงบรรยากาศ 8 ไฟล์ และเสียงเอฟเฟกต์ 16 ไฟล์) เป็นเสียงสังเคราะห์ที่สร้างขึ้นเฉพาะสำหรับเกมนี้เพื่อการใช้งานทางการศึกษาและการเข้าถึงของผู้พิการทางการเห็น ไม่มีการนำเพลงหรือไฟล์เสียงที่มีลิขสิทธิ์เชิงพาณิชย์ของผู้อื่นมาใช้โดยไม่ได้รับอนุญาต</p>
-        </div>
-      </section>
+      
 
       <!-- Screen: Admin & Smart Diagnostics Panel (v13.0) -->
       <!-- Screen: VoiceOver-Friendly Admin PIN Unlock (v13.0) -->
@@ -3571,8 +3578,8 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading" hidden>
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v15.0.5)</h2>
-            <p class="muted">ใช้เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google เพื่อสั่งอัปเดตและรีสตาร์ทเกมทุกเครื่อง ตรวจสุขภาพเสียง และดูบันทึกปัญหาได้ทันที</p>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v15.0.9)</h2>
+            <p class="muted">รวมข้อมูลผู้เล่นสดจาก Firebase การประกาศด่วน สั่งอัปเดตทุกเครื่อง และกล่องตรวจปัญหาไว้ในที่เดียว</p>
           </div>
           <div class="btn-group">
             <button id="btn-admin-back" type="button" class="btn btn-primary">ย้อนกลับ</button>
@@ -3581,8 +3588,8 @@
         </div>
 
         <div class="mission-box" style="margin-top:12px; margin-bottom:12px; border-color: var(--accent);">
-          <h3 style="margin-top:0;">ขั้นตอนสำคัญ: เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google (กดปุ่มเดียว)</h3>
-          <p class="muted">ระบบใส่รหัสเชื่อมโปรเจกต์ให้เรียบร้อยแล้วครับ แค่กดปุ่มด้านล่าง 1 ครั้งแล้วเลือกบัญชี Google ของปลื้ม เพื่อเปิดสิทธิ์ส่งประกาศและสั่งอัปเดตข้ามเครื่องไปยังผู้เล่นทุกคน</p>
+          <h3 style="margin-top:0;">ขั้นที่ 1: เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google (กดปุ่มเดียว)</h3>
+          <p class="muted">กดปุ่มนี้ 1 ครั้งแล้วเลือกบัญชี Google ของปลื้ม เพื่อเปิดสิทธิ์ส่งประกาศ สั่งอัปเดตทุกเครื่อง และดูรายงานบั๊กหรือรายงานพฤติกรรมผู้เล่นครับ</p>
           <div class="btn-group" style="margin-top:8px;">
             <button id="btn-admin-google-signin" type="button" class="btn btn-primary">เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google (กดปุ่มเดียว)</button>
             <button id="btn-admin-auth-signout" type="button" class="btn">ออกจากระบบบัญชี Google</button>
@@ -3590,12 +3597,9 @@
           <p id="admin-auth-status" aria-live="polite" style="font-weight:700; margin-top:8px;">สถานะบัญชี Google ผู้ดูแล: ยังไม่ได้เข้าสู่ระบบ</p>
 
           <details id="details-admin-email-fallback" class="category-accordion" style="margin-top:10px;">
-            <summary>ตั้งค่าขั้นสูงหรือเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน (ปกติไม่ต้องใช้)</summary>
+            <summary>เข้าสู่ระบบสำรองด้วยอีเมลและรหัสผ่าน (ปกติไม่ต้องใช้)</summary>
             <div class="accordion-body">
-              <div class="form-row">
-                <label for="input-admin-auth-apikey">รหัสเชื่อมโปรเจกต์ Firebase (ระบบใส่ให้อัตโนมัติแล้ว):</label>
-                <input id="input-admin-auth-apikey" type="text" autocomplete="off" placeholder="ระบบตั้งค่าอัตโนมัติให้แล้ว" />
-              </div>
+              <input id="input-admin-auth-apikey" type="hidden" value="" />
               <div class="form-row">
                 <label for="input-admin-auth-email">อีเมลผู้ดูแลระบบ:</label>
                 <input id="input-admin-auth-email" type="email" autocomplete="off" placeholder="admin@example.com" />
@@ -3611,42 +3615,48 @@
           </details>
         </div>
 
-        <div class="scene-box">
-          <h3>1. ตรวจสุขภาพระบบอัตโนมัติ (Self-Health Check)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v15.0.5...</p>
-          <div class="btn-group">
-            <button id="btn-admin-health" type="button" class="btn btn-primary">เริ่มตรวจสุขภาพเกม (เสียง 24 ไฟล์ + การเชื่อมต่อ + ความจำเครื่อง)</button>
-            <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ MP3</button>
-            <button id="btn-admin-test-sfx" type="button" class="btn">ทดสอบเสียงเอฟเฟกต์ MP3</button>
-          </div>
-          <div id="admin-health-output" class="api-box" style="margin-top:10px;">กดปุ่ม "เริ่มตรวจสุขภาพเกม" เพื่อตรวจสอบสถานะไฟล์เสียงและการเชื่อมต่อทั้งหมดครับ</div>
-        </div>
-
-        <div class="scene-box">
-          <h3>2. รายงานบั๊กอัจฉริยะ (บอกสาเหตุ เลขบรรทัด และโค้ด พร้อมก๊อปปี้ส่งให้ผู้ช่วย AI)</h3>
-          <div class="btn-group">
-            <button id="btn-admin-refresh-report" type="button" class="btn">อัปเดตรายงานล่าสุด</button>
-            <button id="btn-admin-copy-report" type="button" class="btn btn-primary">คัดลอกรายงานบั๊กและสุขภาพระบบส่งให้ผู้ช่วย AI</button>
-            <button id="btn-admin-clear-logs" type="button" class="btn">ล้างบันทึกบั๊กเก่า</button>
-          </div>
-          <label for="admin-report-text" style="display:block; margin-top:10px;">ข้อความรายงานสำหรับอ่านหรือก๊อปปี้ (กด Ctrl+A แล้ว Ctrl+C ได้เช่นกัน):</label>
-          <textarea id="admin-report-text" class="admin-report-area" readonly></textarea>
-        </div>
-
-        <div class="scene-box">
-          <h3>3. ควบคุมระบบเกม (นับถอยหลังแจ้งเตือน รีสตาร์ท ล้างแคช รีเซ็ต และ PIN)</h3>
+        <div class="scene-box" style="margin-top:12px;">
+          <h3>1. สถิติผู้เล่นสดจากเซิร์ฟเวอร์ Firebase (ไม่ต้องตั้งรหัสเสริม)</h3>
           <p id="admin-firebase-status" style="font-weight:700;">สถานะเซิร์ฟเวอร์กลาง Firebase: กำลังเชื่อมต่อ...</p>
-          <p class="muted">ตอนนี้เชื่อมต่อเซิร์ฟเวอร์กลาง Google Firebase (สิงคโปร์) แล้ว! คุณสามารถส่งประกาศ รีสตาร์ท และล้างแคชข้ามเครื่องไปยังมือถือผู้เล่นทุกคนพร้อมกันได้ทันที ส่วนปุ่มรีเซ็ตข้อมูลทั้งหมดยังคงลบเฉพาะเครื่องที่กด เพื่อความปลอดภัยของเซฟผู้เล่นครับ</p>
+          <p id="admin-live-stats-status" aria-live="polite" class="muted">กดปุ่มด้านล่างเพื่อดึงจำนวนผู้เล่นออนไลน์ อันดับคะแนน สำนัก ห้องเล่น และสถานะบอสโลกทันที</p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-admin-load-live-stats" type="button" class="btn btn-primary">โหลดสถิติผู้เล่นสดจาก Firebase</button>
+            <button id="btn-admin-copy-live-stats" type="button" class="btn">คัดลอกสรุปสถิติสด</button>
+          </div>
+          <ul id="admin-live-stats-list" style="margin-top:10px; line-height:1.7;">
+            <li>กดปุ่ม "โหลดสถิติผู้เล่นสดจาก Firebase" เพื่อดูข้อมูลล่าสุดครับ</li>
+          </ul>
+          <p id="admin-stats-summary" class="muted" style="margin-top:8px;">กำลังโหลดสถิติการใช้งานบนเครื่องนี้...</p>
+          <div class="btn-group" style="margin-top:6px;">
+            <button id="btn-admin-copy-stats" type="button" class="btn">คัดลอกสถิติเครื่องนี้</button>
+            <button id="btn-admin-reset-stats" type="button" class="btn">ล้างสถิติบนเครื่องนี้</button>
+          </div>
+        </div>
+
+        <div class="scene-box" style="margin-top:12px;">
+          <h3>2. ประกาศด่วน ควบคุมเซิร์ฟเวอร์ และเปลี่ยนรหัส PIN</h3>
+          <p class="muted">คำสั่งประกาศ อีเวนต์ และการสั่งอัปเดตจะส่งไปยังผู้เล่นทุกคนที่เปิดเกมอยู่ ส่วนปุ่มรีเซ็ตข้อมูลทั้งหมดจะลบเฉพาะเครื่องที่คุณกดเท่านั้น เพื่อความปลอดภัยของเซฟผู้เล่นครับ</p>
           <div class="form-row" style="margin-top:8px;">
-            <label for="input-admin-broadcast-msg">ข้อความประกาศด่วนถึงผู้เล่นทุกคนที่กำลังเปิดเกมอยู่:</label>
+            <label for="input-admin-broadcast-msg">ข้อความประกาศด่วนถึงผู้เล่นทุกคน:</label>
             <input id="input-admin-broadcast-msg" type="text" maxlength="200" placeholder="เช่น อีก 1 นาทีจะอัปเดตด่านใหม่ เตรียมตัวนะครับ" />
           </div>
           <div class="btn-group" style="margin-top:6px;">
             <button id="btn-admin-send-broadcast" type="button" class="btn btn-primary">ส่งประกาศถึงผู้เล่นทุกคนทันที</button>
             <button id="btn-admin-clear-broadcast" type="button" class="btn">ปิดประกาศกลางบนทุกเครื่อง</button>
           </div>
-          <div class="form-row" style="margin-top:8px;">
-            <label for="select-admin-countdown">ตั้งเวลานับถอยหลังแจ้งเตือนก่อนรีสตาร์ทหรือล้างแคช:</label>
+          <div class="form-row" style="margin-top:10px;">
+            <label for="input-admin-breaking-event">ข่าวด่วนหรืออีเวนต์พิเศษขึ้นหน้าแรกทุกเครื่อง:</label>
+            <input id="input-admin-breaking-event" type="text" placeholder="เช่น อีเวนต์พิเศษสัปดาห์นี้ คูณ 2 คะแนนสำนัก!" style="width:100%; padding:8px; margin-top:4px;" />
+          </div>
+          <div class="btn-group" style="margin-top:6px;">
+            <button id="btn-admin-push-breaking" type="button" class="btn btn-primary">ยิงข่าวด่วนขึ้นทุกเครื่อง</button>
+            <label style="display:inline-flex; align-items:center; gap:6px; margin-left:8px;"><input id="chk-admin-maintenance" type="checkbox" /> เปิดโหมดปิดปรับปรุงชั่วคราว</label>
+            <button id="btn-admin-toggle-maint" type="button" class="btn">บันทึกสถานะปิดปรับปรุง</button>
+          </div>
+          <p id="admin-liveops-status" style="font-weight:700; margin-top:6px;"></p>
+
+          <div class="form-row" style="margin-top:10px;">
+            <label for="select-admin-countdown">เวลานับถอยหลังก่อนรีสตาร์ทหรือล้างแคช:</label>
             <select id="select-admin-countdown">
               <option value="3">3 วินาที</option>
               <option value="5">5 วินาที</option>
@@ -3654,37 +3664,53 @@
             </select>
           </div>
           <div class="btn-group" style="margin-top:8px;">
-            <button id="btn-admin-force-update-all" type="button" class="btn btn-primary">สั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องทันที (ดึงรุ่นล่าสุดจากเซิร์ฟเวอร์)</button>
-            <button id="btn-admin-restart-game" type="button" class="btn btn-primary">รีสตาร์ทเกมพร้อมนับถอยหลังแจ้งเตือน</button>
-            <button id="btn-admin-clear-junk" type="button" class="btn">ล้างแคชและขยะระบบพร้อมแจ้งเตือน</button>
-            <button id="btn-admin-factory-reset" type="button" class="btn">รีเซ็ตข้อมูลทั้งหมดเฉพาะเครื่องนี้ (กดยืนยัน 2 ครั้ง)</button>
+            <button id="btn-admin-force-update-all" type="button" class="btn btn-primary">สั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องทันที</button>
+            <button id="btn-admin-restart-game" type="button" class="btn">รีสตาร์ทพร้อมนับถอยหลัง</button>
+            <button id="btn-admin-clear-junk" type="button" class="btn">ล้างแคชและขยะระบบ</button>
+            <button id="btn-admin-factory-reset" type="button" class="btn">รีเซ็ตข้อมูลเฉพาะเครื่องนี้ (ยืนยัน 2 ครั้ง)</button>
           </div>
-          <p class="muted" style="margin-top:6px;">อธิบายปุ่มรีเซ็ต: คือการล้างเซฟเกม คะแนนมินิเกม สมุดพาสปอร์ต 12 ประเทศ และสถิติทั้งหมดบนเครื่องที่คุณกดอยู่ให้เหมือนเพิ่งเข้าเกมครั้งแรก ไม่มีผลกับเครื่องของเพื่อนหรือผู้เล่นคนอื่นครับ</p>
           <div class="form-row" style="margin-top:10px;">
-            <label for="input-admin-new-pin">เปลี่ยนรหัส PIN ผู้ดูแลระบบเฉพาะเครื่องนี้ (ตัวเลข 4 หลัก ระบบเก็บแบบเข้ารหัสแฮช)</label>
+            <label for="input-admin-new-pin">เปลี่ยนรหัส PIN เข้าหน้าแอดมินเฉพาะเครื่องนี้ (ตัวเลข 4 หลัก)</label>
             <input id="input-admin-new-pin" type="password" inputmode="numeric" maxlength="4" placeholder="ใส่เลข 4 หลักใหม่" class="pin-input" />
           </div>
           <div class="btn-group">
             <button id="btn-admin-save-pin" type="button" class="btn">บันทึกรหัส PIN ใหม่</button>
           </div>
           <p id="admin-ops-status" class="muted" style="margin-top:8px;"></p>
-          <div class="mission-box" style="margin-top:14px;">
-            <h3>ศูนย์ควบคุมเซิร์ฟเวอร์ (เฉพาะผู้ดูแลระบบ)</h3>
-            <label for="input-admin-breaking-event">ส่งข่าวด่วนประวัติศาสตร์หรืออีเวนต์พิเศษขึ้นหน้าแรกทุกเครื่อง:</label>
-            <input id="input-admin-breaking-event" type="text" placeholder="เช่น อีเวนต์พิเศษสัปดาห์นี้ คูณ 2 คะแนนสำนัก!" style="width:100%; padding:8px; margin-top:4px;" />
-            <button id="btn-admin-push-breaking" type="button" class="btn btn-primary" style="margin-top:6px;">ยิงข่าวด่วนขึ้นทุกเครื่อง</button>
+        </div>
 
-            <div style="margin-top:10px;">
-              <label><input id="chk-admin-maintenance" type="checkbox" /> เปิดโหมดปิดปรับปรุงระบบชั่วคราว</label>
-              <button id="btn-admin-toggle-maint" type="button" class="btn" style="margin-left:8px;">บันทึกสถานะปิดปรับปรุง</button>
-            </div>
-
-            <div style="margin-top:10px;">
-              <button id="btn-admin-load-bugs" type="button" class="btn">ตรวจกล่องรายงาน Error อัตโนมัติจากเครื่องผู้เล่น</button>
-              <ul id="admin-bug-inbox-list" style="margin-top:6px;"></ul>
-            </div>
-            <p id="admin-liveops-status" style="font-weight:700;"></p>
+        <div class="scene-box" style="margin-top:12px;">
+          <h3>3. ตรวจสุขภาพระบบ รายงานบั๊ก และแจ้งพฤติกรรมผู้เล่น (รวมในกล่องเดียว)</h3>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v15.0.9...</p>
+          <div class="btn-group">
+            <button id="btn-admin-health" type="button" class="btn btn-primary">ตรวจสุขภาพเกม (เสียง + การเชื่อมต่อ + ความจำ)</button>
+            <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ</button>
+            <button id="btn-admin-test-sfx" type="button" class="btn">ทดสอบเสียงเอฟเฟกต์</button>
           </div>
+          <div id="admin-health-output" class="api-box" style="margin-top:10px;">กดปุ่ม "ตรวจสุขภาพเกม" เพื่อตรวจสอบสถานะไฟล์เสียงและการเชื่อมต่อครับ</div>
+
+          <h4 style="margin-top:14px;">รายงานจากเครื่องผู้เล่นอื่น (ต้องเข้าสู่ระบบ Google ผู้ดูแลด้านบน)</h4>
+          <p id="admin-reports-status" aria-live="polite" class="muted">เลือกกดปุ่มเพื่อดึงรายงานบั๊กหรือรายงานพฤติกรรมผู้เล่น</p>
+          <div class="btn-group" style="margin-top:6px;">
+            <button id="btn-admin-load-bugs-v2" type="button" class="btn btn-primary">ดึงรายงานบั๊กจากเครื่องผู้เล่น</button>
+            <button id="btn-admin-load-mod-reports" type="button" class="btn">ดึงรายงานพฤติกรรมผู้เล่น / แจ้งแบน</button>
+          </div>
+          <ul id="admin-bug-inbox-list" style="margin-top:8px;"></ul>
+          <ul id="admin-mod-report-list" style="margin-top:8px;"></ul>
+
+          <h4 style="margin-top:14px;">รายงานวินิจฉัยในเครื่องนี้ (ไม่เก็บ PIN หรืออีเมล)</h4>
+          <p id="admin-errlog-status" class="muted">บันทึกข้อผิดพลาดในเครื่องนี้: กำลังตรวจสอบ</p>
+          <div class="btn-group" style="margin-top:6px;">
+            <button id="btn-admin-refresh-report" type="button" class="btn">อัปเดตรายงานสุขภาพและบั๊ก</button>
+            <button id="btn-admin-copy-report" type="button" class="btn btn-primary">คัดลอกรายงานส่งให้ผู้ช่วย AI</button>
+            <button id="btn-admin-clear-logs" type="button" class="btn">ล้างบันทึกบั๊กเก่า</button>
+            <button id="btn-admin-errlog-view" type="button" class="btn">ดูบันทึก error ในเครื่อง</button>
+            <button id="btn-admin-errlog-copy" type="button" class="btn">คัดลอก error ในเครื่อง</button>
+            <button id="btn-admin-errlog-clear" type="button" class="btn">ล้าง error ในเครื่อง</button>
+          </div>
+          <label for="admin-report-text" style="display:block; margin-top:8px;">ข้อความรายงานสุขภาพและบั๊ก:</label>
+          <textarea id="admin-report-text" class="admin-report-area" readonly></textarea>
+          <textarea id="admin-errlog-output" rows="5" readonly hidden aria-label="ข้อความบันทึกวินิจฉัยข้อผิดพลาด" style="width:100%; margin-top:8px;"></textarea>
         </div>
 
         <div class="scene-box" style="margin-top:12px;">
@@ -3697,22 +3723,6 @@
             <button id="btn-admin-jump-era" type="button" class="btn btn-primary">กระโดดเข้าเล่นยุคที่เลือกทันที</button>
             <button id="btn-admin-demo-boost" type="button" class="btn">เติมพลังเต็ม 100 (โหมดสาธิต)</button>
             <button id="btn-admin-ar-demo" type="button" class="btn btn-primary">โหมดสาธิตนำเสนออาจารย์ AR Demo (1 คลิกพร้อมพรีเซนต์)</button>
-          </div>
-        </div>
-
-        <div class="scene-box" style="margin-top:12px;">
-          <h3>5. สถิติผู้เล่นและจำนวนคลิก (Local และ GoatCounter)</h3>
-          <p id="admin-stats-summary" style="font-weight:700;">กำลังโหลดสถิติการใช้งานบนเครื่องนี้...</p>
-          <p id="admin-gc-status" class="muted">สถานะ GoatCounter (นับยอดรวมทุกคนทั่วโลก): ยังไม่ได้ใส่รหัสเว็บ</p>
-          <div class="form-row" style="margin-top:8px;">
-            <label for="input-admin-gc-code">รหัสเว็บ GoatCounter สำหรับทดสอบบนเครื่องนี้ (เช่น thai-history-game)</label>
-            <input id="input-admin-gc-code" type="text" maxlength="64" placeholder="เช่น thai-history-game (ไม่ต้องใส่ https://)" />
-          </div>
-          <div class="btn-group" style="margin-top:8px;">
-            <button id="btn-admin-save-gc" type="button" class="btn btn-primary">บันทึกรหัส GoatCounter</button>
-            <button id="btn-admin-open-gc" type="button" class="btn">เปิดหน้าแดชบอร์ดดูยอดรวมทุกคน</button>
-            <button id="btn-admin-copy-stats" type="button" class="btn">คัดลอกสรุปสถิติ</button>
-            <button id="btn-admin-reset-stats" type="button" class="btn">ล้างสถิติบนเครื่องนี้</button>
           </div>
         </div>
       </section>
@@ -3789,29 +3799,32 @@
   <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="sr-live-result" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "15.0.5", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 15.0.5)" };</script>
-  <script defer src="game_audio.js?v=15.0.5"></script>
-  <script defer src="game_data.js?v=15.0.5"></script>
-  <script defer src="game_content_lore.js?v=15.0.5"></script>
-  <script defer src="game_content_world.js?v=15.0.5"></script>
-  <script defer src="game_engine.js?v=15.0.5"></script>
-  <script defer src="game_online.js?v=15.0.5"></script>
-  <script defer src="game_social5.js?v=15.0.5"></script>
-  <script defer src="game_thai_lang.js?v=15.0.5"></script>
-  <script defer src="game_story_npc.js?v=15.0.5"></script>
-  <script defer src="game_ui_shell.js?v=15.0.5"></script>
-  <script defer src="game_nav_menu.js?v=15.0.5"></script>
-  <script defer src="game_soundscapes.js?v=15.0.5"></script>
-  <script defer src="game_detective_sources.js?v=15.0.5"></script>
-  <script defer src="game_war_combat_sfx.js?v=15.0.5"></script>
-  <script defer src="game_bot_ai.js?v=15.0.5"></script>
-  <script defer src="game_smart_ai.js?v=15.0.5"></script>
-  <script defer src="game_war_strategy.js?v=15.0.5"></script>
-  <script defer src="game_farming_sim.js?v=15.0.5"></script>
-  <script defer src="game_player_hub.js?v=15.0.5"></script>
-  <script defer src="game_homestead_life.js?v=15.0.5"></script>
-  <script defer src="game_online_village.js?v=15.0.5"></script>
-  <script defer src="game_online_account.js?v=15.0.5"></script>
-  <script defer src="game_online_world.js?v=15.0.5"></script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "15.0.9", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 15.0.9)" };</script>
+  <script defer src="game_errlog.js?v=15.0.9"></script>
+  <script defer src="game_admin_dashboard.js?v=15.0.9"></script>
+  <script defer src="game_start_auth.js?v=15.0.9"></script>
+  <script defer src="game_audio.js?v=15.0.9"></script>
+  <script defer src="game_data.js?v=15.0.9"></script>
+  <script defer src="game_content_lore.js?v=15.0.9"></script>
+  <script defer src="game_content_world.js?v=15.0.9"></script>
+  <script defer src="game_engine.js?v=15.0.9"></script>
+  <script defer src="game_online.js?v=15.0.9"></script>
+  <script defer src="game_social5.js?v=15.0.9"></script>
+  <script defer src="game_thai_lang.js?v=15.0.9"></script>
+  <script defer src="game_story_npc.js?v=15.0.9"></script>
+  <script defer src="game_ui_shell.js?v=15.0.9"></script>
+  <script defer src="game_nav_menu.js?v=15.0.9"></script>
+  <script defer src="game_soundscapes.js?v=15.0.9"></script>
+  <script defer src="game_detective_sources.js?v=15.0.9"></script>
+  <script defer src="game_war_combat_sfx.js?v=15.0.9"></script>
+  <script defer src="game_bot_ai.js?v=15.0.9"></script>
+  <script defer src="game_smart_ai.js?v=15.0.9"></script>
+  <script defer src="game_war_strategy.js?v=15.0.9"></script>
+  <script defer src="game_farming_sim.js?v=15.0.9"></script>
+  <script defer src="game_player_hub.js?v=15.0.9"></script>
+  <script defer src="game_homestead_life.js?v=15.0.9"></script>
+  <script defer src="game_online_village.js?v=15.0.9"></script>
+  <script defer src="game_online_account.js?v=15.0.9"></script>
+  <script defer src="game_online_world.js?v=15.0.9"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v15.0.5 Modular Online Platform Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v15.0.9 Modular Online Platform Engine)
  * On-Demand Firebase Realtime Database Engine (32 Online Systems)
  * Roles: Player Hub | Teacher Classroom Suite | Admin LiveOps
  * Accessibility First: VoiceOver / TalkBack / NVDA Linear Output
@@ -56,7 +56,7 @@
 
 
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "14.11";
+  var CURRENT_APP_VERSION = (typeof window !== "undefined" && window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) ? window.THAI_HISTORY_VERSION.devVersion : "15.0.9";
   var BAD_WORDS = ["ควย", "เย็ด", "เหี้ย", "สัส", "มึง", "กู", "fuck", "shit", "bitch"];
 
   function getEl(id) { return document.getElementById(id); }
@@ -95,13 +95,13 @@
   }
 
   function getAdminKey() {
-    var inp = getEl("input-admin-server-key");
+    var inp = null;
     if (inp && inp.value.trim()) return inp.value.trim();
     try { return sessionStorage.getItem("th_admin_server_key_v1") || ""; } catch (e) { return ""; }
   }
 
   function getPlayerAlias() {
-    var inp = getEl("online-player-alias") || getEl("input-leaderboard-alias");
+    var inp = getEl("online-player-alias");
     if (inp && inp.value.trim()) {
       var v = cleanText(inp.value, 24);
       try { localStorage.setItem("th_online_alias_v1", v); } catch (e) {}
@@ -3298,7 +3298,7 @@
       var on = chk ? chk.checked : false;
       adminPushPlatformMeta({ maintenanceMode: on, maintenanceMsg: "กำลังปรับปรุงระบบชั่วคราว" }, on ? "เปิดโหมดปิดปรับปรุงชั่วคราวแล้ว" : "ปิดโหมดปรับปรุง เปิดให้ผู้เล่นเข้าใช้งานปกติแล้ว");
     });
-    bindClick("btn-admin-load-bugs", adminLoadBugInbox);
+    // v15.0.9: cloud bug reports handled by game_admin_dashboard.js with explicit Admin auth token
 
 
 
@@ -3620,7 +3620,7 @@
     var postHub = getEl("post-login-hub");
     var postHeading = getEl("post-login-heading");
     var postUserLine = getEl("post-login-user-line");
-    var headerDrawer = getEl("header-menu-drawer");
+    var headerDrawer = null;
     var logoutBtn = getEl("btn-logout-to-welcome");
     if (!startInp) return;
 
