@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Universal Accessibility Suite)
+/* THAI HISTORY - LIFE THROUGH TIME (v17.2.0 Universal Accessibility Suite)
  * Cross-platform accessibility enhancements inspired by global blind-accessible gaming standards:
  *   1. Dynamic time-of-day + era greeting & honest platform accessibility status
  *   2. Event-driven system earcons + Learn Sounds preview menu + separate audio/TTS/Braille-quiet controls
@@ -11,7 +11,7 @@
 (function () {
   "use strict";
 
-  var SUITE_VERSION = "16.1.0";
+  var SUITE_VERSION = "17.2.0";
   var PREFS_KEY = "th_a11y_suite_prefs_v1";
   var MAX_HISTORY = 100;
 
@@ -326,7 +326,7 @@
 
   function buildDiagnosticsText() {
     var lines = [];
-    lines.push("รายงานตรวจสุขภาพระบบ THAI HISTORY - LIFE THROUGH TIME รุ่น 16.1.0");
+    lines.push("รายงานตรวจสุขภาพระบบ THAI HISTORY - LIFE THROUGH TIME รุ่น 17.2.0");
     lines.push("เวลาตรวจ: " + new Date().toLocaleString("th-TH"));
     lines.push("เบราว์เซอร์ / อุปกรณ์: " + (navigator.userAgent || "ไม่ทราบ"));
     var isStandalone = (window.navigator && window.navigator.standalone) ||

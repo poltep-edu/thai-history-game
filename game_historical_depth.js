@@ -1,6 +1,6 @@
 /**
  * THAI HISTORY - LIFE THROUGH TIME
- * Historical Depth Expansion (v16.1.0) — Shortcut: Alt+M
+ * Historical Depth Expansion (v17.2.0) — Shortcut: Alt+M
  * 100% Original Code — Zero copied code from external repositories.
  *
  * Includes:
@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "16.1.0";
+  var VERSION = "17.2.0";
   var STORAGE_KEY = "th_historical_depth_v15_7";
 
   // ===== 1. ERA-ACCURATE THAI CURRENCY SYSTEM =====

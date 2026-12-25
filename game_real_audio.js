@@ -1,13 +1,13 @@
 /**
  * THAI HISTORY - LIFE THROUGH TIME
- * Real Foley, Layered Surface Audio Engine & Opt-In Motion Controls (v16.1.0)
+ * Real Foley, Layered Surface Audio Engine & Opt-In Motion Controls (v17.2.0)
  * 100% Original Code — Plays verified CC0/Public-Domain MP3 recordings from sounds/real/
  * with Cache Storage preloading, Stereo Panning, Multi-Layer Ambience, and safe Web Audio fallback.
  */
 (function () {
   "use strict";
 
-  var VERSION = "16.1.0";
+  var VERSION = "17.2.0";
   var CACHE_NAME = "thg-real-audio-v15-7";
   var BASE_PATH = "sounds/real/";
   var SETTINGS_KEY = "th_real_audio_settings_v15_7";
@@ -174,7 +174,8 @@
     preloaded = true;
     var coreIds = [
       "footstep_dirt", "footstep_wood", "footstep_stone", "footstep_water", "footstep_grass",
-      "door_open", "door_close", "cloth", "coins", "bell_temple", "drum_hit", "forge_hit"
+      "door_open", "door_close", "cloth", "coins", "bell_temple", "drum_hit", "forge_hit",
+      "amb_wind", "amb_river"
     ];
     for (var i = 0; i < coreIds.length; i++) {
       (function (sid) {
@@ -225,6 +226,12 @@
     var ctx = ensureContext();
     if (!ctx) return false;
 
+    if (pan && typeof pan === "object") {
+      var opts = pan;
+      pan = typeof opts.pan === "number" ? opts.pan : 0;
+      vol = typeof opts.volume === "number" ? opts.volume : (typeof opts.vol === "number" ? opts.vol : 0.85);
+      pitchJitter = typeof opts.pitchJitter === "number" ? opts.pitchJitter : pitchJitter;
+    }
     var finalPan = typeof pan === "number" ? Math.max(-1, Math.min(1, pan)) : 0;
     var finalVol = (typeof vol === "number" ? vol : 0.85) * settings.masterVolume;
 
@@ -281,11 +288,18 @@
     var surface = inferSurface(surfaceOrCtx);
     var id = "footstep_" + surface;
     if (!SOUND_MANIFEST[id]) id = "footstep_dirt";
+    if (pan && typeof pan === "object") {
+      var pVal = typeof pan.pan === "number" ? pan.pan : 0;
+      var vVal = typeof pan.volume === "number" ? pan.volume : (typeof pan.vol === "number" ? pan.vol : 0.85);
+      var jVal = typeof pan.pitchJitter === "number" ? pan.pitchJitter : 0.07;
+      return playRealSfx(id, pVal, vVal, jVal);
+    }
     return playRealSfx(id, pan || 0, 0.85, 0.07);
   }
 
   function setAmbienceLayer(ambKey, targetVol, pan) {
-    var id = "amb_" + ambKey;
+    var rawKey = String(ambKey || "");
+    var id = rawKey.indexOf("amb_") === 0 ? rawKey : ("amb_" + rawKey);
     if (!SOUND_MANIFEST[id]) return false;
     var ctx = ensureContext();
     if (!ctx) return false;

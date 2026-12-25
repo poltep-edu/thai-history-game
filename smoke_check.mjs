@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* THAI HISTORY – LIFE THROUGH TIME (v16.1.0 Automated Smoke & Integrity Check)
+/* THAI HISTORY – LIFE THROUGH TIME (v17.2.0 Automated Smoke & Integrity Check)
  * Run anytime before uploading to GitHub Pages:
  *   node smoke_check.mjs
  * Note: This is a Node VM unit-test and static-check harness
@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
-const EXPECTED_DEV_VERSION = "16.1.0";
+const EXPECTED_DEV_VERSION = "17.2.0";
 const EXPECTED_PUBLIC_VERSION = "1.0";
 const EXPECTED_CACHE_PREFIX = "thai-history-life-through-time-";
 const ORIGIN_BASE = "https://poltep-edu.github.io/thai-history-game/";
@@ -153,20 +153,20 @@ if (fs.existsSync(htmlPath)) {
     const buttons = [...before.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map(m => m[1].replace(/<[^>]+>/g, "").trim());
     const inputs = [...before.matchAll(/<input[^>]*id="([^"]+)"/g)].map(m => m[1]);
     const details = [...before.matchAll(/<details[^>]*>/g)];
-    check("v16.1.0 Welcome gate has Google + Email/Password + Forgot Password (no visible Guest)", buttons.some(t => t.includes("Google / Gmail")) && buttons.some(t => t.includes("เข้าสู่ระบบด้วยอีเมล")) && buttons.some(t => t.includes("สมัครสมาชิกใหม่ด้วยอีเมล")) && buttons.some(t => t.includes("ลืมรหัสผ่าน")) && !buttons.some(t => t.includes("Guest")), JSON.stringify(buttons));
-    check("v16.1.0 Welcome gate has Email + Password + Remember Me + Reset Email inputs", inputs.includes("start-player-email") && inputs.includes("start-player-password") && inputs.includes("start-remember-me") && inputs.includes("reset-email-input"), JSON.stringify(inputs));
+    check("v17.2.0 Welcome gate has Google + Email/Password + Forgot Password (no visible Guest)", buttons.some(t => t.includes("Google / Gmail")) && buttons.some(t => t.includes("เข้าสู่ระบบด้วยอีเมล")) && buttons.some(t => t.includes("สมัครสมาชิกใหม่ด้วยอีเมล")) && buttons.some(t => t.includes("ลืมรหัสผ่าน")) && !buttons.some(t => t.includes("Guest")), JSON.stringify(buttons));
+    check("v17.2.0 Welcome gate has Email + Password + Remember Me + Reset Email inputs", inputs.includes("start-player-email") && inputs.includes("start-player-password") && inputs.includes("start-remember-me") && inputs.includes("reset-email-input"), JSON.stringify(inputs));
     check("Welcome gate has 0 accordions", details.length === 0, `found ${details.length}`);
   }
   check("#top-quick-nav starts hidden before login", html.includes('id="top-quick-nav" class="hidden" hidden'));
-check("v16.1.0 removes CSS 'แตะเพื่อพับเก็บ' and 'แตะเพื่อเปิด'", !html.includes('content: "แตะเพื่อพับเก็บ"') && !html.includes('content: "แตะเพื่อเปิด"'));
-check("v16.1.0 uses concise 'กลับสู่ชุมชน' on #btn-community-home", html.includes('id="btn-community-home" href="https://tabgroup.tab.or.th/games4all/" class="btn" aria-label="กลับสู่ชุมชน">กลับสู่ชุมชน</a>'));
-check("v16.1.0 has flat 7-item main menu (#main-menu-root)", html.includes('id="main-menu-root"') && html.includes('id="btn-menu-modes"') && html.includes('id="btn-menu-learning"') && html.includes('id="btn-menu-archives"') && html.includes('id="btn-menu-settings"') && html.includes('id="btn-menu-staff"'));
-check("v16.1.0 fixes UTF-8 typo เลือกยุค", !html.includes("ลือกยุค") || html.includes("(เลือกยุคและตั้งรหัสห้องได้)"));
+check("v17.2.0 removes CSS 'แตะเพื่อพับเก็บ' and 'แตะเพื่อเปิด'", !html.includes('content: "แตะเพื่อพับเก็บ"') && !html.includes('content: "แตะเพื่อเปิด"'));
+check("v17.2.0 uses concise 'กลับสู่ชุมชน' on #btn-community-home", html.includes('id="btn-community-home" href="https://tabgroup.tab.or.th/games4all/" class="btn" aria-label="กลับสู่ชุมชน">กลับสู่ชุมชน</a>'));
+check("v17.2.0 has flat 7-item main menu (#main-menu-root)", html.includes('id="main-menu-root"') && html.includes('id="btn-menu-modes"') && html.includes('id="btn-menu-learning"') && html.includes('id="btn-menu-archives"') && html.includes('id="btn-menu-settings"') && html.includes('id="btn-menu-staff"'));
+check("v17.2.0 fixes UTF-8 typo เลือกยุค", !html.includes("ลือกยุค") || html.includes("(เลือกยุคและตั้งรหัสห้องได้)"));
 } else {
   check("File exists: index.html", false);
 }
 
-// 4. v16.1.0 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
+// 4. v17.2.0 Simulated Service Worker Event Tests with real URL normalization (relative <-> absolute)
 class FakeResponse {
   constructor(body, init = {}) {
     this.body = body;
@@ -259,7 +259,7 @@ function createSwHarness({ failAddAll = false, failPut = false, initialCaches = 
 const h0 = createSwHarness();
 check(`sw.js uses tightened prefix ${EXPECTED_CACHE_PREFIX}`, h0.swSandbox.CACHE_PREFIX === EXPECTED_CACHE_PREFIX);
 check("sw.js isOwnOldCache deletes old v14.9", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v14.9`) === true);
-check("sw.js isOwnOldCache keeps current v16.1.0", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v16.1.0`) === false);
+check("sw.js isOwnOldCache keeps current v17.2.0", h0.swSandbox.isOwnOldCache(`${EXPECTED_CACHE_PREFIX}v17.2.0`) === false);
 check("sw.js isOwnOldCache NEVER deletes 'thai-history-other-app-v1'", h0.swSandbox.isOwnOldCache("thai-history-other-app-v1") === false);
 check("sw.js scopes fetch lookups via caches.open(CACHE_VERSION)", !h0.swCode.includes("caches.match("));
 check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.clients.claim("));
@@ -326,7 +326,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   const h = createSwHarness({
     initialCaches: {
       [`${EXPECTED_CACHE_PREFIX}v14.9`]: {},
-      [`${EXPECTED_CACHE_PREFIX}v16.1.0`]: {},
+      [`${EXPECTED_CACHE_PREFIX}v17.2.0`]: {},
       "thai-history-other-project-v1": {},
       "unrelated-site-v2": {}
     }
@@ -337,7 +337,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
   check(
     "sw.js activate removes only own old cache and preserves others",
     !h.store.has(`${EXPECTED_CACHE_PREFIX}v14.9`) &&
-    h.store.has(`${EXPECTED_CACHE_PREFIX}v16.1.0`) &&
+    h.store.has(`${EXPECTED_CACHE_PREFIX}v17.2.0`) &&
     h.store.has("thai-history-other-project-v1") &&
     h.store.has("unrelated-site-v2")
   );
@@ -347,7 +347,7 @@ check("sw.js does NOT abruptly call clients.claim()", !h0.swCode.includes("self.
 {
   const docUrl = ORIGIN_BASE + "missions_50min.json";
   const hOfflineMiss = createSwHarness({
-    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v16.1.0`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
+    initialCaches: { [`${EXPECTED_CACHE_PREFIX}v17.2.0`]: { "./index.html": { url: ORIGIN_BASE + "index.html", status: 200, source: "html-fallback" } } },
     fetchImpl: async () => { throw new Error("Offline"); }
   });
   let missRespP = null;
@@ -436,7 +436,7 @@ const vRes = api.validateMissionsData({
 });
 check("Detective strictly rejects boolean/string/float/missing-stage phases & warns on minutes != 50", vRes.validMissions.length === 2 && vRes.warnings.some((w) => w.includes("50 นาที")) && vRes.warnings.some((w) => w.includes("จำนวนเต็มบวก")));
 
-// 6. game_online.js Unit & Security Checks (v16.1.0)
+// 6. game_online.js Unit & Security Checks (v17.2.0)
 const onlineCode = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 check("game_online.js removes Math.max(1, count) presence inflation", !onlineCode.includes("Math.max(1, count)"));
 check("game_online.js removes live_poll/opt_ PUT overwrite race", !onlineCode.includes('fbPut("live_poll/opt_"'));
@@ -467,7 +467,7 @@ const roomCode2 = onlineApi.genGroupRoomCode();
 check("game_online.js genGroupRoomCode generates 35-char 128-bit GRP+32 hex invite code", /^GRP[0-9A-F]{32}$/.test(roomCode1) && roomCode1.length === 35 && roomCode1 !== roomCode2, roomCode1);
 check("game_online.js safeCsvCell neutralizes spreadsheet formula injection", onlineApi.safeCsvCell("=CMD|' /C calc'!A0").startsWith(`"'=`));
 
-// v16.1.0 Live Poll merge + deduplication unit test
+// v17.2.0 Live Poll merge + deduplication unit test
 const mergedPollR1 = onlineApi.mergeLivePollVotes({
   votes: { u1: { choice: 0, ts: 1 }, u2: { choice: 1, ts: 2 } },
   rounds: { round_1: { votes: { u2: { choice: 2, ts: 3 }, u3: { choice: 1, ts: 4 } } }, round_2: { votes: { u4: { choice: 0, ts: 5 } } } }
@@ -479,23 +479,23 @@ const mergedPollR2 = onlineApi.mergeLivePollVotes({
 check("Live Poll round_1 merges legacy+round votes without loss or double count", Object.keys(mergedPollR1).length === 3 && mergedPollR1.u1.choice === 0 && mergedPollR1.u2.choice === 2 && mergedPollR1.u3.choice === 1);
 check("Live Poll round_2 isolates from legacy votes", Object.keys(mergedPollR2).length === 1 && mergedPollR2.u4.choice === 0 && !mergedPollR2.u1);
 
-// v16.1.0 Event whitelist & anti-spoofing unit test
+// v17.2.0 Event whitelist & anti-spoofing unit test
 const evGood = onlineApi.buildValidatedRoomEvent({ type: "sync_ping", note: "ready", uid: "FAKE", sender: "FAKE_HOST", ts: 1 }, "REAL_UID", "RealName");
 const evBad = onlineApi.buildValidatedRoomEvent({ type: "evil_cmd", note: "hack" }, "REAL_UID", "RealName");
 check("Games4All Event enforces whitelist & overrides spoofed uid/sender/ts", evGood.ok === true && evGood.event.uid === "REAL_UID" && evGood.event.sender === "RealName" && evGood.event.ts > 1000 && evBad.ok === false);
 
-// v16.1.0 Spectator & Host-by-UID unit test
+// v17.2.0 Spectator & Host-by-UID unit test
 const testRoom = { hostUid: "uid_host", spectators: { uid_spec: true }, members: { uid_fake: { uid: "uid_fake", isHost: true, spectator: false } } };
 check("Host badge trusts room.hostUid only & spectator checks spectators/$uid", onlineApi.isRoomHostByUid(testRoom, "uid_host") === true && onlineApi.isRoomHostByUid(testRoom, "uid_fake") === false && onlineApi.isMemberSpectator(testRoom, "uid_spec") === true);
 
-// v16.1.0 Central Announcement Dispatcher check (no duplicate th-ui-shell-live)
+// v17.2.0 Central Announcement Dispatcher check (no duplicate th-ui-shell-live)
 const uiShellCode = fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8");
 check("game_ui_shell.js provides 4-channel ThaiHistoryAnnouncer without th-ui-shell-live", uiShellCode.includes("window.ThaiHistoryAnnouncer") && !uiShellCode.includes("th-ui-shell-live"));
 check("game_online.js uses ETag/If-Match & duels_chat limitToLast(50)", onlineCode.includes("X-Firebase-ETag") && onlineCode.includes("If-Match") && onlineCode.includes("duels_chat/") && onlineCode.includes("limitToLast=50"));
 
 // 7. Header cleanliness & soundscape/ui-shell checks
-check("game_engine.js header comment updated to v16.1.0", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
-check("game_online.js header comment updated to v16.1.0", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
+check("game_engine.js header comment updated to v17.2.0", fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8").includes(`(v${EXPECTED_DEV_VERSION} Modular Core Engine`));
+check("game_online.js header comment updated to v17.2.0", onlineCode.includes(`(v${EXPECTED_DEV_VERSION} Modular Online Platform Engine)`));
 check("game_soundscapes.js tracks chime osc/gain in activeNodes", fs.readFileSync(path.join(ROOT, "game_soundscapes.js"), "utf8").includes("activeNodes.push(osc, gain)"));
 check("game_ui_shell.js logs SW registration errors via console.warn", uiShellCode.includes("console.warn"));
 
@@ -764,28 +764,28 @@ await (async function runPhase3BTests() {
 })();
 
 
-// === v16.1.0 Bot AI & 14-Campaign Historical War Strategy Tests ===
-console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strategy...");
+// === v17.2.0 Bot AI & 14-Campaign Historical War Strategy Tests ===
+console.log("\n[v17.2.0] Testing Fair Bot AI & 14-Campaign Historical War Strategy...");
 (() => {
   const html14 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  check("v16.1.0 HTML: #screen-bot-arena and #screen-war-strategy exist with tabindex=-1 headings",
+  check("v17.2.0 HTML: #screen-bot-arena and #screen-war-strategy exist with tabindex=-1 headings",
     html14.includes('id="screen-bot-arena"') &&
     html14.includes('id="bot-arena-heading" tabindex="-1"') &&
     html14.includes('id="screen-war-strategy"') &&
     html14.includes('id="war-strategy-heading" tabindex="-1"')
   );
-  check("v16.1.0 HTML: #screen-online-hub has direct Play-with-Bots entry button",
+  check("v17.2.0 HTML: #screen-online-hub has direct Play-with-Bots entry button",
     html14.includes('id="btn-online-play-with-bots"')
   );
-  check("v16.1.0 HTML: both Bot Arena and War Strategy have repeat-status buttons for screen readers",
+  check("v17.2.0 HTML: both Bot Arena and War Strategy have repeat-status buttons for screen readers",
     html14.includes('id="btn-bot-arena-repeat"') && html14.includes('id="btn-war-strategy-repeat"')
   );
 
   // Version parity in package.json & readme_tab_games4all.md
   const pkg14 = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
   const rd14 = fs.readFileSync(path.join(ROOT, "readme_tab_games4all.md"), "utf8");
-  check("v16.1.0 Docs Parity: package.json and readme_tab_games4all.md match 16.1.0",
-    String(pkg14.version).startsWith("16.1.0") && rd14.includes("16.1.0")
+  check("v17.2.0 Docs Parity: package.json and readme_tab_games4all.md match 17.2.0",
+    String(pkg14.version).startsWith("17.2.0") && rd14.includes("17.2.0")
   );
 
   // Load game_bot_ai.js and game_war_strategy.js in shared Node VM sandbox
@@ -816,10 +816,10 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   const botAI = sharedCtx.ThaiHistoryBotAI;
   const warSys = sharedCtx.ThaiHistoryWarStrategy;
 
-  check("v16.1.0 Bot AI: exposes 4 personalities and 3 difficulty levels",
+  check("v17.2.0 Bot AI: exposes 4 personalities and 3 difficulty levels",
     botAI && Object.keys(botAI.BOT_PROFILES).length === 4 && Object.keys(botAI.BOT_DIFFICULTIES).length === 3
   );
-  check("v16.1.0 Bot AI: QUIZ_BANK has >= 20 Thai history questions with valid answerIndex",
+  check("v17.2.0 Bot AI: QUIZ_BANK has >= 20 Thai history questions with valid answerIndex",
     Array.isArray(botAI.QUIZ_BANK) && botAI.QUIZ_BANK.length >= 20 &&
     botAI.QUIZ_BANK.every((q) => q.q && Array.isArray(q.choices) && q.choices.length === 4 && q.answerIndex >= 0 && q.answerIndex < 4 && q.explain)
   );
@@ -830,7 +830,7 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
     { player: { troops: 100, supply: 100, morale: 100, control: 50 }, bot: { troops: 100, supply: 100, morale: 100, control: 50 }, diplomacyLevel: 20 },
     warSys.TACTICAL_MOVES, "defender", "hard", fixedRng
   );
-  check("v16.1.0 Bot Fairness: chooseWarMove returns valid move with usedHiddenInfo === false",
+  check("v17.2.0 Bot Fairness: chooseWarMove returns valid move with usedHiddenInfo === false",
     mvRes && mvRes.usedHiddenInfo === false && typeof mvRes.moveType === "string" && mvRes.reasoningText.length > 10
   );
 
@@ -841,18 +841,18 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
     if (botAI.simulateBotQuizAnswer(botAI.QUIZ_BANK[0], "defender", "easy", () => r).isCorrect) easyCorrect++;
     if (botAI.simulateBotQuizAnswer(botAI.QUIZ_BANK[0], "defender", "hard", () => r).isCorrect) hardCorrect++;
   }
-  check("v16.1.0 Bot Quiz Calibration: Hard accuracy > Easy accuracy without cheating",
+  check("v17.2.0 Bot Quiz Calibration: Hard accuracy > Easy accuracy without cheating",
     hardCorrect > easyCorrect && easyCorrect >= 45 && hardCorrect <= 92
   );
 
   // 14 Historical War Campaigns completeness check
-  check("v16.1.0 War Strategy: 14 historical campaigns from Sukhothai to B.E. 2569 with cities, weapons, animals/vehicles",
+  check("v17.2.0 War Strategy: 14 historical campaigns from Sukhothai to B.E. 2569 with cities, weapons, animals/vehicles",
     warSys && Array.isArray(warSys.WAR_CAMPAIGNS) && warSys.WAR_CAMPAIGNS.length === 14 &&
     warSys.WAR_CAMPAIGNS.every((c) => c.id && c.title && c.cities && c.terrain && c.weapons && c.animalsAndVehicles && c.briefing && c.historicalLesson && botAI.BOT_PROFILES[c.botProfileId])
   );
 
   const c2569 = warSys.WAR_CAMPAIGNS.find((c) => c.id === "contemporary_2569");
-  check("v16.1.0 Contemporary 2569: separates localized clashes, cross-border impacts, and diplomacy",
+  check("v17.2.0 Contemporary 2569: separates localized clashes, cross-border impacts, and diplomacy",
     c2569 && c2569.isContemporaryDiplomacy === true && c2569.briefing.includes("ไม่ใช่สงครามใหญ่ต่อเนื่อง") && c2569.historicalLesson.includes("การทูต")
   );
 
@@ -866,12 +866,12 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
     safety++;
   }
   const stMil = warSys.getState();
-  check("v16.1.0 War 5-Phase Playthrough (Military): completes prep -> diplo -> battle -> outcome",
+  check("v17.2.0 War 5-Phase Playthrough (Military): completes prep -> diplo -> battle -> outcome",
     stMil.phase === "outcome" && ["victory", "diplomatic_victory", "stalemate", "defeat"].includes(stMil.outcomeType)
   );
   stMil.phase = "recovery";
   warSys.applyRecovery("rec_people");
-  check("v16.1.0 War Recovery & Save: transitions to done and persists campaign record",
+  check("v17.2.0 War Recovery & Save: transitions to done and persists campaign record",
     warSys.getState().phase === "done" && memStore["th_war_strategy_records_v14"] && JSON.parse(memStore["th_war_strategy_records_v14"]).completedIds.includes("nine_armies")
   );
 
@@ -884,14 +884,14 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
     warSys.resolveTacticalRound("diplomacy", fixedRng);
     safety2++;
   }
-  check("v16.1.0 War 5-Phase Playthrough (Diplomacy 2569): achieves diplomatic_victory cleanly",
+  check("v17.2.0 War 5-Phase Playthrough (Diplomacy 2569): achieves diplomatic_victory cleanly",
     warSys.getState().phase === "outcome" && warSys.getState().outcomeType === "diplomatic_victory"
   );
 
-  // v16.1.0 Action Combat, SFX, Weapon Loadout, Parry Counter, Ultimate & 1v1 Weapon Duel
+  // v17.2.0 Action Combat, SFX, Weapon Loadout, Parry Counter, Ultimate & 1v1 Weapon Duel
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_war_combat_sfx.js"), "utf8"), sharedCtx);
   const sfxMod = sharedCtx.ThaiHistoryCombatSFX;
-  check("v16.1.0 Combat SFX: exports stereo SFX & toggle API cleanly without AudioContext crash",
+  check("v17.2.0 Combat SFX: exports stereo SFX & toggle API cleanly without AudioContext crash",
     sfxMod && typeof sfxMod.playSwordClash === "function" && typeof sfxMod.playCannonOrGun === "function" &&
     typeof sfxMod.playMountCharge === "function" && typeof sfxMod.playCriticalHit === "function" &&
     sfxMod.setEnabled(false) === false && sfxMod.setEnabled(true) === true
@@ -899,7 +899,7 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   // Safe no-op in Node (no AudioContext)
   sfxMod.playWarDrum(); sfxMod.playSwordClash(0.3); sfxMod.playCannonOrGun(-0.3);
 
-  check("v16.1.0 HTML: includes weapon selector, 1v1 Combat Duel button, and War SFX toggle button",
+  check("v17.2.0 HTML: includes weapon selector, 1v1 Combat Duel button, and War SFX toggle button",
     html14.includes('id="bot-select-weapon"') &&
     html14.includes('id="btn-bot-start-combat"') &&
     html14.includes('id="btn-war-sfx-toggle"')
@@ -912,7 +912,7 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   const stC = warSys.getState();
   stC.bot.intent = "heavy"; // force heavy wind-up to test counter-parry
   const parryRes = warSys.resolveTacticalRound("defend", fixedRng);
-  check("v16.1.0 War Parry Counter: blocking enemy heavy wind-up triggers counter-critical hit",
+  check("v17.2.0 War Parry Counter: blocking enemy heavy wind-up triggers counter-critical hit",
     parryRes && parryRes.counterTriggered === true && stC.bot.hp < stC.bot.maxHp
   );
 
@@ -920,14 +920,14 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   stC.player.rage = 100;
   const hpBeforeUlt = stC.bot.hp;
   warSys.resolveTacticalRound("ultimate", fixedRng);
-  check("v16.1.0 War Ultimate Strike: consumes 100% rage & deals heavy armor-piercing damage",
+  check("v17.2.0 War Ultimate Strike: consumes 100% rage & deals heavy armor-piercing damage",
     stC.player.rage < 100 && (hpBeforeUlt - stC.bot.hp) >= 35
   );
 
   // Test 1v1 Weapon Combat Duel vs Bot in game_bot_ai.js
   botAI.startCombatDuel("musket", "decisive", "easy", () => 0.1); // triggers heavy intent
   const duelTurn1 = botAI.resolveCombatDuelTurn("parry", () => 0.2);
-  check("v16.1.0 1v1 Combat Duel: parry against heavy wind-up triggers counterHit",
+  check("v17.2.0 1v1 Combat Duel: parry against heavy wind-up triggers counterHit",
     duelTurn1 && duelTurn1.counterHit === true
   );
   let dGuard = 0, dRes = duelTurn1;
@@ -935,18 +935,18 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
     dRes = botAI.resolveCombatDuelTurn("strike", () => 0.1);
     dGuard++;
   }
-  check("v16.1.0 1v1 Combat Duel: finishes cleanly to victory or defeat",
+  check("v17.2.0 1v1 Combat Duel: finishes cleanly to victory or defeat",
     dRes && dRes.ended === true && typeof dRes.won === "boolean"
   );
 
-  // v16.1.0 Adaptive Smart AI & Realistic Farming Simulator Tests
+  // v17.2.0 Adaptive Smart AI & Realistic Farming Simulator Tests
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_smart_ai.js"), "utf8"), sharedCtx);
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_farming_sim.js"), "utf8"), sharedCtx);
 
   const smartAI = sharedCtx.ThaiHistorySmartAI;
   const farmSys = sharedCtx.ThaiHistoryFarming;
 
-  check("v16.1.0 HTML: includes #screen-farming-sim and #screen-smart-ai with tabindex=-1 headings",
+  check("v17.2.0 HTML: includes #screen-farming-sim and #screen-smart-ai with tabindex=-1 headings",
     html14.includes('id="screen-farming-sim"') &&
     html14.includes('id="farming-sim-heading" tabindex="-1"') &&
     html14.includes('id="screen-smart-ai"') &&
@@ -959,10 +959,10 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   smartAI.recordPlayerMove("attack");
   smartAI.recordPlayerMove("attack");
   const pat = smartAI.analyzePlayerPattern();
-  check("v16.1.0 Smart AI: detects repeated attack pattern and returns counter-tactic + Thai taunt",
+  check("v17.2.0 Smart AI: detects repeated attack pattern and returns counter-tactic + Thai taunt",
     pat && pat.dominantMove === "attack" && pat.counterMove === "defend" && pat.taunt.includes("อ่านทางออกแล้ว")
   );
-  check("v16.1.0 Smart AI Advisor: answers war & farming questions offline with zero hardcoded API keys",
+  check("v17.2.0 Smart AI Advisor: answers war & farming questions offline with zero hardcoded API keys",
     smartAI.answerLocally("วิธีรดน้ำใส่ปุ๋ยต้นไม้").includes("ความชุ่มชื้น") &&
     smartAI.answerLocally("วิธีชนะบอสสงคราม").includes("ยกโล่") &&
     !fs.readFileSync(path.join(ROOT, "game_smart_ai.js"), "utf8").includes("AIza")
@@ -973,7 +973,7 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   const buyRes = farmSys.buyItem("seed", "pepper");
   const plantRes = farmSys.plantSeed(0, "pepper");
   const detailBefore = farmSys.describePlotDetailed(0);
-  check("v16.1.0 Farming: buy seed, plant in plot 1, and inspect detailed water/fertility/health status",
+  check("v17.2.0 Farming: buy seed, plant in plot 1, and inspect detailed water/fertility/health status",
     buyRes.ok && plantRes.ok && detailBefore.includes("พริกไทยจันทบุรี") && detailBefore.includes("น้ำ:") && detailBefore.includes("ปุ๋ย/ดิน:")
   );
 
@@ -984,7 +984,7 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   p0.hasPests = true;
   farmSys.weedPlot(0);
   farmSys.treatPestsPlot(0);
-  check("v16.1.0 Farming: weeding & herbal pest treatment clear weeds/pests cleanly",
+  check("v17.2.0 Farming: weeding & herbal pest treatment clear weeds/pests cleanly",
     p0.hasWeeds === false && p0.hasPests === false
   );
 
@@ -996,11 +996,11 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   }
   const coinsBeforeHarvest = farmSys.getState().coins;
   const harv = farmSys.harvestPlot(0);
-  check("v16.1.0 Farming: full growth -> harvest awards graded payout and resets plot cleanly",
+  check("v17.2.0 Farming: full growth -> harvest awards graded payout and resets plot cleanly",
     harv && harv.ok && harv.payout >= 120 && farmSys.getState().coins > coinsBeforeHarvest && farmSys.getState().plots[0].cropId === null);
 })();
 
-// ===== v16.1.0 Unified Player Hub, Armory Forge, Secret Bosses & Stereo SFX Tests =====
+// ===== v17.2.0 Unified Player Hub, Armory Forge, Secret Bosses & Stereo SFX Tests =====
 (function testV1417PlayerHub() {
   const htmlSrc = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
@@ -1032,56 +1032,56 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   const hub = sandbox.window.ThaiHistoryPlayerHub;
   const ai = sandbox.window.ThaiHistorySmartAI;
 
-  check("v16.1.0 SFX exports playDirectionalWarning", !!(sfx && typeof sfx.playDirectionalWarning === "function"));
-  check("v16.1.0 SFX exports playForgeUpgrade", !!(sfx && typeof sfx.playForgeUpgrade === "function"));
-  check("v16.1.0 SFX exports playHealChime", !!(sfx && typeof sfx.playHealChime === "function"));
+  check("v17.2.0 SFX exports playDirectionalWarning", !!(sfx && typeof sfx.playDirectionalWarning === "function"));
+  check("v17.2.0 SFX exports playForgeUpgrade", !!(sfx && typeof sfx.playForgeUpgrade === "function"));
+  check("v17.2.0 SFX exports playHealChime", !!(sfx && typeof sfx.playHealChime === "function"));
 
-  check("v16.1.0 ThaiHistoryPlayerHub version is 16.1.0", !!(hub && hub.version === "16.1.0"));
-  check("v16.1.0 has 4 secret tactical bosses", !!(Array.isArray(hub.SECRET_BOSSES) && hub.SECRET_BOSSES.length === 4));
-  check("v16.1.0 secret bosses carry fictional-challenge disclaimer", hub.SECRET_BOSSES.every(b => /สมมติ/.test(b.disclaimer)));
+  check("v17.2.0 ThaiHistoryPlayerHub version is 17.2.0", !!(hub && hub.version === "17.2.0"));
+  check("v17.2.0 has 4 secret tactical bosses", !!(Array.isArray(hub.SECRET_BOSSES) && hub.SECRET_BOSSES.length === 4));
+  check("v17.2.0 secret bosses carry fictional-challenge disclaimer", hub.SECRET_BOSSES.every(b => /สมมติ/.test(b.disclaimer)));
 
   hub.resetProfile();
   const baseBonus = hub.getCombatBonuses();
-  check("v16.1.0 default Lv.1 bonuses start at 0", baseBonus.atkBonus === 0 && baseBonus.hpBonus === 0);
+  check("v17.2.0 default Lv.1 bonuses start at 0", baseBonus.atkBonus === 0 && baseBonus.hpBonus === 0);
 
   const upgW = hub.upgradeGear("weapon");
-  check("v16.1.0 weapon upgrade Lv.1 -> Lv.2 succeeds", !!(upgW.ok && upgW.level === 2));
-  check("v16.1.0 Lv.2 weapon grants +4 atkBonus", hub.getCombatBonuses().atkBonus === 4);
+  check("v17.2.0 weapon upgrade Lv.1 -> Lv.2 succeeds", !!(upgW.ok && upgW.level === 2));
+  check("v17.2.0 Lv.2 weapon grants +4 atkBonus", hub.getCombatBonuses().atkBonus === 4);
 
   const buyP = hub.buyShopItem("herb_potion");
-  check("v16.1.0 buying herb_potion increases inventory", !!(buyP.ok && buyP.qty === 3));
+  check("v17.2.0 buying herb_potion increases inventory", !!(buyP.ok && buyP.qty === 3));
 
-  check("v16.1.0 secret boss 1 locked before 1 win or boss_map", hub.isBossUnlocked("boss_northern_tiger") === false);
+  check("v17.2.0 secret boss 1 locked before 1 win or boss_map", hub.isBossUnlocked("boss_northern_tiger") === false);
   hub.addReward(300, 40, "battle");
-  check("v16.1.0 secret boss 1 unlocks after 1 win", hub.isBossUnlocked("boss_northern_tiger") === true);
+  check("v17.2.0 secret boss 1 unlocks after 1 win", hub.isBossUnlocked("boss_northern_tiger") === true);
 
   const startB = hub.startSecretBoss("boss_northern_tiger");
-  check("v16.1.0 secret boss fight starts cleanly", !!(startB.ok && hub.isBossFightActive() === true));
+  check("v17.2.0 secret boss fight starts cleanly", !!(startB.ok && hub.isBossFightActive() === true));
   const turn1 = hub.resolveBossAction("strike");
-  check("v16.1.0 secret boss strike turn resolves cleanly", !!turn1.ok);
+  check("v17.2.0 secret boss strike turn resolves cleanly", !!turn1.ok);
   const healRes = hub.resolveBossAction("heal");
-  check("v16.1.0 secret boss herb_potion heal resolves cleanly", !!healRes.ok);
+  check("v17.2.0 secret boss herb_potion heal resolves cleanly", !!healRes.ok);
   hub.abortBossFight();
-  check("v16.1.0 abortBossFight clears active flag", hub.isBossFightActive() === false);
+  check("v17.2.0 abortBossFight clears active flag", hub.isBossFightActive() === false);
 
   const daily = hub.claimDailyBonus();
-  check("v16.1.0 daily streak bonus claimable after 1 battle", !!daily.ok);
+  check("v17.2.0 daily streak bonus claimable after 1 battle", !!daily.ok);
   const dailyDup = hub.claimDailyBonus();
-  check("v16.1.0 daily streak bonus cannot be double-claimed same day", !dailyDup.ok);
+  check("v17.2.0 daily streak bonus cannot be double-claimed same day", !dailyDup.ok);
 
   const aiArmory = ai.answerLocally("ตีบวกอาวุธในโรงตีเหล็กยังไง");
-  check("v16.1.0 Smart AI answers Armory & Secret Boss questions", /โรงตีเหล็ก|ตีบวก/.test(aiArmory));
+  check("v17.2.0 Smart AI answers Armory & Secret Boss questions", /โรงตีเหล็ก|ตีบวก/.test(aiArmory));
   const aiHotkey = ai.answerLocally("คีย์ลัดมีอะไรบ้าง");
-  check("v16.1.0 Smart AI answers blind keyboard shortcut questions", /Alt\+S/.test(aiHotkey));
+  check("v17.2.0 Smart AI answers blind keyboard shortcut questions", /Alt\+S/.test(aiHotkey));
 
-  check("v16.1.0 index.html has Quick Play Bar", htmlSrc.includes('id="hub-quick-action-bar"'));
-  check("v16.1.0 index.html has #screen-armory-hub", htmlSrc.includes('id="screen-armory-hub"'));
-  check("v16.1.0 index.html loads game_player_hub.js", htmlSrc.includes('game_player_hub.js?v=16.1.0'));
-  check("v16.1.0 sw.js caches game_player_hub.js", swSrc.includes('game_player_hub.js?v=16.1.0'));
+  check("v17.2.0 index.html has Quick Play Bar", htmlSrc.includes('id="hub-quick-action-bar"'));
+  check("v17.2.0 index.html has #screen-armory-hub", htmlSrc.includes('id="screen-armory-hub"'));
+  check("v17.2.0 index.html loads game_player_hub.js", htmlSrc.includes('game_player_hub.js?v=17.2.0'));
+  check("v17.2.0 sw.js caches game_player_hub.js", swSrc.includes('game_player_hub.js?v=17.2.0'));
 })();
 
 
-// ===== v16.1.0 Homestead Life, Offline Idle Catch-Up, Fishing, Kitchen & Khun Panya AI =====
+// ===== v17.2.0 Homestead Life, Offline Idle Catch-Up, Fishing, Kitchen & Khun Panya AI =====
 (function testV1418Homestead() {
   const htmlSrc = fs.readFileSync(path.join(process.cwd(), "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(process.cwd(), "sw.js"), "utf8");
@@ -1109,37 +1109,37 @@ console.log("\n[v16.1.0] Testing Fair Bot AI & 14-Campaign Historical War Strate
   const sfx = sandbox.window.ThaiHistoryCombatSFX;
   const ai = sandbox.window.ThaiHistorySmartAI;
 
-  check("v16.1.0 SFX exports fishing/cooking/animal audio cues", !!(sfx.playFishCast && sfx.playFishBite && sfx.playCookingSizzle && sfx.playAnimalChime));
-  check("v16.1.0 Farming supports applyOfflineProgress & RARE_TRAITS", !!(typeof farm.applyOfflineProgress === "function" && Array.isArray(farm.RARE_TRAITS) && farm.RARE_TRAITS.length === 5));
-  check("v16.1.0 Homestead exports 4 Thai animals, 4 fish, 5 recipes, 5 garnishes", !!(life && Object.keys(life.ANIMALS).length === 4 && life.FISH_POOL.length === 4 && Object.keys(life.RECIPES).length === 5 && Object.keys(life.GARNISHES).length === 5));
+  check("v17.2.0 SFX exports fishing/cooking/animal audio cues", !!(sfx.playFishCast && sfx.playFishBite && sfx.playCookingSizzle && sfx.playAnimalChime));
+  check("v17.2.0 Farming supports applyOfflineProgress & RARE_TRAITS", !!(typeof farm.applyOfflineProgress === "function" && Array.isArray(farm.RARE_TRAITS) && farm.RARE_TRAITS.length === 5));
+  check("v17.2.0 Homestead exports 4 Thai animals, 4 fish, 5 recipes, 5 garnishes", !!(life && Object.keys(life.ANIMALS).length === 4 && life.FISH_POOL.length === 4 && Object.keys(life.RECIPES).length === 5 && Object.keys(life.GARNISHES).length === 5));
 
   life.resetState();
   const catchup = life.applyOfflineCatchUp(Date.now() + 20 * 60000);
-  check("v16.1.0 Homestead offline catch-up produces items after 20 min without death", catchup.elapsedMin >= 20 && life.getState().animals.chicken.readyCount > 1);
+  check("v17.2.0 Homestead offline catch-up produces items after 20 min without death", catchup.elapsedMin >= 20 && life.getState().animals.chicken.readyCount > 1);
 
   const feedRes = life.feedFavorite("chicken");
-  check("v16.1.0 Feeding favorite crop boosts animal production", !!feedRes.ok);
+  check("v17.2.0 Feeding favorite crop boosts animal production", !!feedRes.ok);
   const colRes = life.collectAnimal("chicken");
-  check("v16.1.0 Collecting animal product adds pantry & shared gold", !!(colRes.ok && colRes.qty > 0));
+  check("v17.2.0 Collecting animal product adds pantry & shared gold", !!(colRes.ok && colRes.qty > 0));
 
   life.castFishingLine(3);
   const pullRes = life.pullFishingLine(true);
-  check("v16.1.0 Fishing cast + timed pull catches river fish", !!(pullRes.ok && pullRes.fish && pullRes.fish.name));
+  check("v17.2.0 Fishing cast + timed pull catches river fish", !!(pullRes.ok && pullRes.fish && pullRes.fish.name));
 
   const goodDish = life.cookDishWithGarnishes("fish_curry", ["black_pepper", "kaffir_lime"]);
-  check("v16.1.0 Kitchen matching garnishes yield Royal quality", !!(goodDish.ok && goodDish.quality === "รสเลิศระดับชาววัง"));
+  check("v17.2.0 Kitchen matching garnishes yield Royal quality", !!(goodDish.ok && goodDish.quality === "รสเลิศระดับชาววัง"));
   const badDish = life.cookDishWithGarnishes("grilled_fish", ["coconut_milk"]);
-  check("v16.1.0 Kitchen mismatched garnishes trigger funny flavor warning", !!(badDish.ok && badDish.badMatches === 1));
+  check("v17.2.0 Kitchen mismatched garnishes trigger funny flavor warning", !!(badDish.ok && badDish.badMatches === 1));
 
   const trapSet = life.setOrCollectTrap();
   const trapCol = life.setOrCollectTrap();
-  check("v16.1.0 Forest passive trap sets and collects loot cleanly", !!(trapSet.ok && trapCol.ok && trapCol.loot >= 1));
+  check("v17.2.0 Forest passive trap sets and collects loot cleanly", !!(trapSet.ok && trapCol.ok && trapCol.loot >= 1));
 
   const kpReply = ai.answerLocally("@ขุนปัญญา สวัสดีครับ");
-  check("v16.1.0 Khun Panya AI greets player with honest AI verification note", /ขุนปัญญา/.test(kpReply) && /ตรวจทาน/.test(kpReply));
+  check("v17.2.0 Khun Panya AI greets player with honest AI verification note", /ขุนปัญญา/.test(kpReply) && /ตรวจทาน/.test(kpReply));
 
-  check("v16.1.0 index.html includes #screen-homestead-life & quick button", htmlSrc.includes('id="screen-homestead-life"') && htmlSrc.includes('id="btn-quick-homestead"'));
-  check("v16.1.0 sw.js caches game_homestead_life.js", swSrc.includes('game_homestead_life.js?v=16.1.0'));
+  check("v17.2.0 index.html includes #screen-homestead-life & quick button", htmlSrc.includes('id="screen-homestead-life"') && htmlSrc.includes('id="btn-quick-homestead"'));
+  check("v17.2.0 sw.js caches game_homestead_life.js", swSrc.includes('game_homestead_life.js?v=17.2.0'));
 })();
 
 console.log("\n=== TEST TIER STATUS ===");
@@ -1148,21 +1148,21 @@ console.log("- Firebase Rules Emulator Tests: run `npm run test:rules` (separate
 console.log("- Browser Integration & Real-Device Accessibility Tests: NOT RUN in Node");
 
 
-// === v16.1.0 Live Online Village Square & Real-Time Presence Tests ===
-console.log("\n[v16.1.0] Testing Live Online Village Square & Real-Time Presence...");
+// === v17.2.0 Live Online Village Square & Real-Time Presence Tests ===
+console.log("\n[v17.2.0] Testing Live Online Village Square & Real-Time Presence...");
 {
   const villagePath = path.join(ROOT, "game_online_village.js");
-  check("v16.1.0 game_online_village.js exists", fs.existsSync(villagePath));
+  check("v17.2.0 game_online_village.js exists", fs.existsSync(villagePath));
   const villageCode = fs.readFileSync(villagePath, "utf8");
-  check("v16.1.0 game_online_village.js syntax valid", (() => {
+  check("v17.2.0 game_online_village.js syntax valid", (() => {
     try { new Function(villageCode); return true; } catch (e) { console.error(e); return false; }
   })());
   const vCtx = { window: {}, module: { exports: {} }, console };
   vm.runInNewContext(villageCode, vCtx);
   const villageMod = vCtx.window.ThaiHistoryOnlineVillage || vCtx.module.exports;
-  check("v16.1.0 village module version is 16.1.0", villageMod && villageMod.version === "16.1.0");
-  check("v16.1.0 has 6 blind-friendly quick phrases", villageMod && Array.isArray(villageMod.QUICK_PHRASES) && villageMod.QUICK_PHRASES.length === 6);
-  check("v16.1.0 has computePresenceDiff function", villageMod && typeof villageMod.computePresenceDiff === "function");
+  check("v17.2.0 village module version is 17.2.0", villageMod && villageMod.version === "17.2.0");
+  check("v17.2.0 has 6 blind-friendly quick phrases", villageMod && Array.isArray(villageMod.QUICK_PHRASES) && villageMod.QUICK_PHRASES.length === 6);
+  check("v17.2.0 has computePresenceDiff function", villageMod && typeof villageMod.computePresenceDiff === "function");
 
   const now = 1000000;
   const prev = {
@@ -1176,38 +1176,38 @@ console.log("\n[v16.1.0] Testing Live Online Village Square & Real-Time Presence
     u_stale: { alias: "คนหลุด", ts: now - 90000, status: "online", activity: "หน้าหลัก" }
   };
   const diff = villageMod.computePresenceDiff(prev, rawIncoming, now, "u_self");
-  check("v16.1.0 detects newly joined player (น้องบี)", diff.joined.length === 1 && diff.joined[0].alias === "น้องบี");
-  check("v16.1.0 detects departed player (พี่เอ)", diff.left.length === 1 && diff.left[0].alias === "พี่เอ");
-  check("v16.1.0 filters out stale/offline players from active roster", Object.keys(diff.nextMap).length === 2 && !diff.nextMap.u_old && !diff.nextMap.u_stale);
-  check("v16.1.0 has pagehide offline keepalive hook", villageCode.includes("pagehide") && villageCode.includes("keepalive"));
-  check("v16.1.0 has Alt+L and Alt+V shortcuts", villageCode.includes('k === "l"') && villageCode.includes('k === "v"'));
+  check("v17.2.0 detects newly joined player (น้องบี)", diff.joined.length === 1 && diff.joined[0].alias === "น้องบี");
+  check("v17.2.0 detects departed player (พี่เอ)", diff.left.length === 1 && diff.left[0].alias === "พี่เอ");
+  check("v17.2.0 filters out stale/offline players from active roster", Object.keys(diff.nextMap).length === 2 && !diff.nextMap.u_old && !diff.nextMap.u_stale);
+  check("v17.2.0 has pagehide offline keepalive hook", villageCode.includes("pagehide") && villageCode.includes("keepalive"));
+  check("v17.2.0 has Alt+L and Alt+V shortcuts", villageCode.includes('k === "l"') && villageCode.includes('k === "v"'));
 
   const sfxCtx = { window: {}, module: { exports: {} }, console };
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_war_combat_sfx.js"), "utf8"), sfxCtx);
   const sfxMod = sfxCtx.window.ThaiHistoryCombatSFX || sfxCtx.module.exports;
-  check("v16.1.0 SFX has playPlayerJoinChime, playPlayerLeaveChime, playVillageChatPing",
+  check("v17.2.0 SFX has playPlayerJoinChime, playPlayerLeaveChime, playVillageChatPing",
     sfxMod &&
     typeof sfxMod.playPlayerJoinChime === "function" &&
     typeof sfxMod.playPlayerLeaveChime === "function" &&
     typeof sfxMod.playVillageChatPing === "function");
 
   const idxHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  check("v16.1.0 index.html keeps publicVersion 1.0 locked", idxHtml.includes('publicVersion: "1.0"'));
-  check("v16.1.0 index.html has devVersion 16.1.0", idxHtml.includes('devVersion: "16.1.0"'));
-  check("v16.1.0 index.html has #hub-live-social-strip and #screen-village-square",
+  check("v17.2.0 index.html keeps publicVersion 1.0 locked", idxHtml.includes('publicVersion: "1.0"'));
+  check("v17.2.0 index.html has devVersion 17.2.0", idxHtml.includes('devVersion: "17.2.0"'));
+  check("v17.2.0 index.html has #hub-live-social-strip and #screen-village-square",
     idxHtml.includes('id="hub-live-social-strip"') &&
     idxHtml.includes('id="screen-village-square"') &&
     idxHtml.includes('id="btn-quick-village"') &&
-    idxHtml.includes('game_online_village.js?v=16.1.0'));
+    idxHtml.includes('game_online_village.js?v=17.2.0'));
 
   const swCode19 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  check("v16.1.0 sw.js caches game_online_village.js?v=16.1.0 with v16.1.0 cache key",
+  check("v17.2.0 sw.js caches game_online_village.js?v=17.2.0 with v17.2.0 cache key",
     swCode19.includes("thai-history-life-through-time-") &&
-    swCode19.includes("v16.1.0") &&
-    swCode19.includes("./game_online_village.js?v=16.1.0"));
+    swCode19.includes("v17.2.0") &&
+    swCode19.includes("./game_online_village.js?v=17.2.0"));
 
   const onlineCode19 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
-  check("v16.1.0 game_online.js exposes fbPut, fbPost, ensureAnonAuth, getPlayerAlias",
+  check("v17.2.0 game_online.js exposes fbPut, fbPost, ensureAnonAuth, getPlayerAlias",
     onlineCode19.includes("fbPut: fbPut") &&
     onlineCode19.includes("fbPost: fbPost") &&
     onlineCode19.includes("ensureAnonAuth: ensureAnonAuth") &&
@@ -1215,18 +1215,18 @@ console.log("\n[v16.1.0] Testing Live Online Village Square & Real-Time Presence
 }
 
 
-// === v16.1.0 100% Online World (Account Sync, World Boss, Market, PvP & Rules v16.1.0) Tests ===
-console.log("\n[v16.1.0] Testing 100% Online Account, World Boss, Market, PvP & Firebase Rules v16.1.0...");
+// === v17.2.0 100% Online World (Account Sync, World Boss, Market, PvP & Rules v17.2.0) Tests ===
+console.log("\n[v17.2.0] Testing 100% Online Account, World Boss, Market, PvP & Firebase Rules v17.2.0...");
 {
   const rulesV15Path = path.join(ROOT, "firebase_rules_v15_0.json");
-  check("v16.1.0 firebase_rules_v15_0.json exists", fs.existsSync(rulesV15Path));
+  check("v17.2.0 firebase_rules_v15_0.json exists", fs.existsSync(rulesV15Path));
   const rulesV15 = JSON.parse(fs.readFileSync(rulesV15Path, "utf8"));
   const rootKeys = Object.keys(rulesV15.rules || {});
   const requiredV15Nodes = ["player_accounts", "player_inbox", "world_boss", "online_market", "pvp_duels"];
-  check("v16.1.0 firebase_rules_v15_0.json has all 5 new v16.1.0 nodes",
+  check("v17.2.0 firebase_rules_v15_0.json has all 5 new v17.2.0 nodes",
     requiredV15Nodes.every((k) => rootKeys.includes(k)),
     `missing: ${requiredV15Nodes.filter((k) => !rootKeys.includes(k)).join(",")}`);
-  check("v16.1.0 firebase_rules_v15_0.json preserves all 23 existing nodes (>=28 total)",
+  check("v17.2.0 firebase_rules_v15_0.json preserves all 23 existing nodes (>=28 total)",
     rootKeys.length >= 28,
     `got ${rootKeys.length} nodes`);
 
@@ -1252,7 +1252,7 @@ console.log("\n[v16.1.0] Testing 100% Online Account, World Boss, Market, PvP & 
   };
   vm.runInNewContext(acctCode, acctCtx);
   const acctMod = acctCtx.window.ThaiHistoryOnlineAccount || acctCtx.module.exports;
-  check("v16.1.0 game_online_account.js exports core API",
+  check("v17.2.0 game_online_account.js exports core API",
     acctMod &&
     typeof acctMod.buildAccountKey === "function" &&
     typeof acctMod.buildPinHash === "function" &&
@@ -1264,7 +1264,7 @@ console.log("\n[v16.1.0] Testing 100% Online Account, World Boss, Market, PvP & 
   const h1 = acctMod.buildPinHash(k1, "1234");
   const h2 = acctMod.buildPinHash(k1, "1234");
   const h3 = acctMod.buildPinHash(k1, "9999");
-  check("v16.1.0 Account key normalization & deterministic PIN hash (never plaintext)",
+  check("v17.2.0 Account key normalization & deterministic PIN hash (never plaintext)",
     k1 === k2 && h1 === h2 && h1 !== h3 && !h1.includes("1234"));
   // Dynamically extract REAL storage keys from each module source (no fake duplicated keys!)
   const realKeySpecs = [
@@ -1278,7 +1278,7 @@ console.log("\n[v16.1.0] Testing 100% Online Account, World Boss, Market, PvP & 
     const m = fs.readFileSync(path.join(ROOT, fn), "utf8").match(re);
     return m ? m[1] : null;
   });
-  check("v16.1.0 All 5 game modules expose real storage keys & SYNCED_LOCAL_KEYS matches every one",
+  check("v17.2.0 All 5 game modules expose real storage keys & SYNCED_LOCAL_KEYS matches every one",
     extractedKeys.every(Boolean) && Array.isArray(acctMod.SYNCED_LOCAL_KEYS) &&
     extractedKeys.every((k) => acctMod.SYNCED_LOCAL_KEYS.includes(k)),
     `extracted=${JSON.stringify(extractedKeys)} synced=${JSON.stringify(acctMod.SYNCED_LOCAL_KEYS)}`);
@@ -1288,32 +1288,32 @@ console.log("\n[v16.1.0] Testing 100% Online Account, World Boss, Market, PvP & 
   acctStore[realHubKey] = JSON.stringify({ gold: 777, honor: 55 });
   acctStore[realBotKey] = JSON.stringify({ wins: 9, matches: 12 });
   const snap = acctMod.collectFullGameSnapshot();
-  check("v16.1.0 collectFullGameSnapshot captures REAL player hub & bot keys",
+  check("v17.2.0 collectFullGameSnapshot captures REAL player hub & bot keys",
     snap && typeof snap[realHubKey] === "string" && JSON.parse(snap[realHubKey]).gold === 777 &&
     typeof snap[realBotKey] === "string" && JSON.parse(snap[realBotKey]).wins === 9);
   acctStore[realHubKey] = JSON.stringify({ gold: 10, honor: 0 });
   acctMod.applyFullGameSnapshot(snap);
-  check("v16.1.0 applyFullGameSnapshot restores REAL player hub key across devices",
+  check("v17.2.0 applyFullGameSnapshot restores REAL player hub key across devices",
     JSON.parse(acctStore[realHubKey]).gold === 777);
 
   // Legacy key migration test
   delete acctStore[realHubKey];
   acctMod.applyFullGameSnapshot({ th_player_hub_v14_17: JSON.stringify({ gold: 456, honor: 20 }) });
-  check("v16.1.0 applyFullGameSnapshot migrates legacy th_player_hub_v14_17 to real key",
+  check("v17.2.0 applyFullGameSnapshot migrates legacy th_player_hub_v14_17 to real key",
     acctStore[realHubKey] && JSON.parse(acctStore[realHubKey]).gold === 456);
 
   // firebase.json & rules_emulator_test.mjs parity check
   const fbJson = JSON.parse(fs.readFileSync(path.join(ROOT, "firebase.json"), "utf8"));
   const emuText = fs.readFileSync(path.join(ROOT, "rules_emulator_test.mjs"), "utf8");
-  check("v16.1.0 firebase.json & rules_emulator_test.mjs point to existing firebase_rules_v15_0.json",
+  check("v17.2.0 firebase.json & rules_emulator_test.mjs point to existing firebase_rules_v15_0.json",
     fbJson.database && (fbJson.database.rules === "firebase_rules_v15_8.json" || fbJson.database.rules === "firebase_rules_v15_0.json") &&
     emuText.includes("firebase_rules_v15_0.json") && !emuText.includes("firebase_rules_v14_11.json"));
 
   // VoiceOver live region check: #village-chat-list must NOT have aria-live="polite"
   const idxHtmlNow = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  check("v16.1.0 #village-chat-list removes aria-live=polite to prevent VoiceOver re-read spam",
+  check("v17.2.0 #village-chat-list removes aria-live=polite to prevent VoiceOver re-read spam",
     !/<ul[^>]+id=["']village-chat-list["'][^>]+aria-live=/i.test(idxHtmlNow));
-  check("v16.1.0 Account shortcut Alt+A wired", acctCode.includes('toLowerCase() === "a"'));
+  check("v17.2.0 Account shortcut Alt+A wired", acctCode.includes('toLowerCase() === "a"'));
 
   const worldCode = fs.readFileSync(path.join(ROOT, "game_online_world.js"), "utf8");
   const worldCtx = {
@@ -1330,14 +1330,14 @@ console.log("\n[v16.1.0] Testing 100% Online Account, World Boss, Market, PvP & 
   };
   vm.runInNewContext(worldCode, worldCtx);
   const worldMod = worldCtx.window.ThaiHistoryOnlineWorld || worldCtx.module.exports;
-  check("v16.1.0 game_online_world.js exposes 4 World Bosses and 6 Market items",
+  check("v17.2.0 game_online_world.js exposes 4 World Bosses and 6 Market items",
     worldMod &&
     Array.isArray(worldMod.WORLD_BOSSES) && worldMod.WORLD_BOSSES.length === 4 &&
     Array.isArray(worldMod.MARKET_CATALOG) && worldMod.MARKET_CATALOG.length === 6);
 
   const boss0 = worldMod.createFreshBoss(0);
   const hitRes = worldMod.applyWorldBossHit(boss0, "ปลื้ม", false, 8);
-  check("v16.1.0 applyWorldBossHit reduces shared HP and awards gold/honor",
+  check("v17.2.0 applyWorldBossHit reduces shared HP and awards gold/honor",
     hitRes && hitRes.dmg > 0 && hitRes.boss.hp < boss0.maxHp && hitRes.rewardGold > 0);
 
   const sampleDuel = {
@@ -1352,104 +1352,104 @@ console.log("\n[v16.1.0] Testing 100% Online Account, World Boss, Market, PvP & 
     lastLog: ""
   };
   const pvpRes = worldMod.resolvePvpMove(sampleDuel, "ปลื้ม", "quick");
-  check("v16.1.0 resolvePvpMove deals damage and passes turn to opponent",
+  check("v17.2.0 resolvePvpMove deals damage and passes turn to opponent",
     pvpRes && pvpRes.duel && pvpRes.duel.guestHp < 100 && pvpRes.duel.turnAlias === "เพื่อนเอ");
-  check("v16.1.0 World shortcut Alt+W wired", worldCode.includes('toLowerCase() === "w"'));
+  check("v17.2.0 World shortcut Alt+W wired", worldCode.includes('toLowerCase() === "w"'));
 
   const hubCode15 = fs.readFileSync(path.join(ROOT, "game_player_hub.js"), "utf8");
-  check("v16.1.0 game_player_hub.js exposes awardReward, spendGold, and scheduleAutoSync hook",
+  check("v17.2.0 game_player_hub.js exposes awardReward, spendGold, and scheduleAutoSync hook",
     hubCode15.includes("awardReward: addReward") &&
     hubCode15.includes("spendGold: spendGold") &&
     hubCode15.includes("scheduleAutoSync"));
 
   const idx15 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  check("v16.1.0 index.html has #screen-online-world, #hub-account-sync-line, and both v16.1.0 scripts",
+  check("v17.2.0 index.html has #screen-online-world, #hub-account-sync-line, and both v17.2.0 scripts",
     idx15.includes('id="screen-online-world"') &&
     idx15.includes('id="hub-account-sync-line"') &&
     idx15.includes('id="btn-quick-online-world"') &&
     idx15.includes('id="btn-open-online-world"') &&
-    idx15.includes('game_online_account.js?v=16.1.0') &&
-    idx15.includes('game_online_world.js?v=16.1.0'));
+    idx15.includes('game_online_account.js?v=17.2.0') &&
+    idx15.includes('game_online_world.js?v=17.2.0'));
 
   const sw15 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-  check("v16.1.0 sw.js caches game_online_account.js?v=16.1.0 and game_online_world.js?v=16.1.0",
-    sw15.includes("./game_online_account.js?v=16.1.0") &&
-    sw15.includes("./game_online_world.js?v=16.1.0"));
+  check("v17.2.0 sw.js caches game_online_account.js?v=17.2.0 and game_online_world.js?v=17.2.0",
+    sw15.includes("./game_online_account.js?v=17.2.0") &&
+    sw15.includes("./game_online_world.js?v=17.2.0"));
 }
 
 
-// === v16.1.0 100% Online Only & Admin Force-Update All Devices Tests ===
-console.log("\n[v16.1.0] Testing 100% Online Only Cleanup & Admin Force-Update All Devices...");
+// === v17.2.0 100% Online Only & Admin Force-Update All Devices Tests ===
+console.log("\n[v17.2.0] Testing 100% Online Only Cleanup & Admin Force-Update All Devices...");
 {
   const html1501 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  check("v16.1.0 index.html removes all offline toggle buttons",
+  check("v17.2.0 index.html removes all offline toggle buttons",
     !html1501.includes('id="btn-toggle-offline-mode"') &&
     !html1501.includes('id="btn-hub-toggle-offline"') &&
     !html1501.includes('id="btn-toggle-offline-only"'));
-  check("v16.1.0 index.html has zero remaining Thai 'ออฟไลน์' wording",
+  check("v17.2.0 index.html has zero remaining Thai 'ออฟไลน์' wording",
     !html1501.includes("ออฟไลน์"));
-  check("v16.1.0 index.html adds Admin 1-click Force-Update All button & Clear Local Cache button",
+  check("v17.2.0 index.html adds Admin 1-click Force-Update All button & Clear Local Cache button",
     html1501.includes('id="btn-admin-force-update-all"') &&
     html1501.includes('id="btn-acct-clear-local-cache"'));
 
   const eng1501 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
-  check("v16.1.0 game_engine.js handles remote force_update with cloud-save + cache clear + reload",
+  check("v17.2.0 game_engine.js handles remote force_update with cloud-save + cache clear + reload",
     eng1501.includes('action === "force_update"') &&
     eng1501.includes("forceUpdateAndReloadFromServer") &&
     eng1501.includes('rebindClean("btn-admin-force-update-all"'));
 
   const onl1502 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
-  check("v16.1.0 game_online.js completely deletes OFFLINE_MODE_KEY, ONLINE_CONSENT_KEY & toggleOfflineHandler",
+  check("v17.2.0 game_online.js completely deletes OFFLINE_MODE_KEY, ONLINE_CONSENT_KEY & toggleOfflineHandler",
     !onl1502.includes("OFFLINE_MODE_KEY") &&
     !onl1502.includes("ONLINE_CONSENT_KEY") &&
     !onl1502.includes("toggleOfflineHandler") &&
     !onl1502.includes("OFFLINE_MODE_ACTIVE") &&
     !onl1502.includes("ONLINE_CONSENT_REQUIRED"));
 
-  check("v16.1.0 game_engine.js completely deletes OFFLINE_ONLY_KEY, isOfflineOnlyEnabled & syncOfflineOnlyButton",
+  check("v17.2.0 game_engine.js completely deletes OFFLINE_ONLY_KEY, isOfflineOnlyEnabled & syncOfflineOnlyButton",
     !eng1501.includes("OFFLINE_ONLY_KEY") &&
     !eng1501.includes("isOfflineOnlyEnabled") &&
     !eng1501.includes("syncOfflineOnlyButton") &&
     !eng1501.includes("isOnlineConsentGrantedEngine"));
 
   const vil1502 = fs.readFileSync(path.join(ROOT, "game_online_village.js"), "utf8");
-  check("v16.1.0 game_online_village.js completely deletes enableOnlineFromStrip & btn-strip-enable-online",
+  check("v17.2.0 game_online_village.js completely deletes enableOnlineFromStrip & btn-strip-enable-online",
     !vil1502.includes("enableOnlineFromStrip") &&
     !vil1502.includes("btn-strip-enable-online"));
 
-  check("v16.1.0 index.html removes btn-accept-online-consent, btn-strip-enable-online & governance-offline-status",
+  check("v17.2.0 index.html removes btn-accept-online-consent, btn-strip-enable-online & governance-offline-status",
     !html1501.includes("btn-accept-online-consent") &&
     !html1501.includes("btn-strip-enable-online") &&
     !html1501.includes("governance-offline-status"));
 
   const acct1501 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
-  check("v16.1.0 game_online_account.js adds clearLocalTempCacheKeepCloud & pagehide cloud sync",
+  check("v17.2.0 game_online_account.js adds clearLocalTempCacheKeepCloud & pagehide cloud sync",
     acct1501.includes("clearLocalTempCacheKeepCloud") &&
     acct1501.includes('addEventListener("pagehide"'));
 }
 
 
-// === v16.1.0 Admin 1-Click Google Auth UX & Smart AI Co-Pilot Upgrade Tests ===
-console.log("\n[v16.1.0] Testing Admin 1-Click Google Auth UX & Smart AI Co-Pilot...");
+// === v17.2.0 Admin 1-Click Google Auth UX & Smart AI Co-Pilot Upgrade Tests ===
+console.log("\n[v17.2.0] Testing Admin 1-Click Google Auth UX & Smart AI Co-Pilot...");
 {
   const h1503 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  check("v16.1.0 index.html updates Admin heading to v16.1.0 and removes obsolete input-admin-server-key",
-    h1503.includes("ศูนย์ควบคุมผู้ดูแลระบบ (Admin v16.1.0)") &&
+  check("v17.2.0 index.html updates Admin heading to v17.2.0 and removes obsolete input-admin-server-key",
+    h1503.includes("ศูนย์ควบคุมผู้ดูแลระบบ (Admin v17.2.0)") &&
     !h1503.includes("Admin v12.4") &&
     !h1503.includes('id="input-admin-server-key"'));
-  check("v16.1.0 index.html adds 4 one-tap Smart AI quick buttons",
+  check("v17.2.0 index.html adds 4 one-tap Smart AI quick buttons",
     h1503.includes('id="btn-ai-q-plan"') &&
     h1503.includes('id="btn-ai-q-boss"') &&
     h1503.includes('id="btn-ai-q-farm"') &&
     h1503.includes('id="btn-ai-q-gold"'));
 
   const e1503 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
-  check("v16.1.0 game_engine.js guards Admin Force-Update when Google Admin token is missing",
+  check("v17.2.0 game_engine.js guards Admin Force-Update when Google Admin token is missing",
     e1503.includes("ensureAdminGoogleSignedInBeforeBroadcast") &&
     e1503.includes('getElementById("btn-admin-google-signin")'));
 
   const o1503 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
-  check("v16.1.0 game_online.js restores Google Admin redirect session on mobile",
+  check("v17.2.0 game_online.js restores Google Admin redirect session on mobile",
     o1503.includes("th_admin_google_pending_redirect") &&
     o1503.includes("getRedirectResult"));
 
@@ -1465,62 +1465,62 @@ console.log("\n[v16.1.0] Testing Admin 1-Click Google Auth UX & Smart AI Co-Pilo
   };
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_smart_ai.js"), "utf8"), aiCtx);
   const aiMod = aiCtx.window.ThaiHistorySmartAI || aiCtx.module.exports;
-  check("v16.1.0 Smart AI builds live personalized advice reading gold/weapon/account",
+  check("v17.2.0 Smart AI builds live personalized advice reading gold/weapon/account",
     aiMod && typeof aiMod.buildLivePlayerContextAdvice === "function" &&
     aiMod.buildLivePlayerContextAdvice().includes("250") &&
     aiMod.buildLivePlayerContextAdvice().includes("ปลื้ม"));
-  check("v16.1.0 Smart AI answers World Boss, Market & PvP tactical questions",
+  check("v17.2.0 Smart AI answers World Boss, Market & PvP tactical questions",
     aiMod.answerLocally("วิธีตีบอสโลก").includes("Alt+W") &&
     aiMod.answerLocally("วิธีหาเบี้ยทองเร็วที่สุด").includes("ตลาดกลาง") &&
     aiMod.answerLocally("เทคนิคดวลสด PvP").includes("ตั้งรับสวนกลับ"));
 }
 
 
-// === v16.1.0 Remove Annoying Legacy Popups & Silent Runtime Guard Tests ===
-console.log("\n[v16.1.0] Testing Legacy Banner Removal & Silent Background Error Logging...");
+// === v17.2.0 Remove Annoying Legacy Popups & Silent Runtime Guard Tests ===
+console.log("\n[v17.2.0] Testing Legacy Banner Removal & Silent Background Error Logging...");
 {
   const h1504 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  check("v16.1.0 index.html deletes legacy #smart-welcome-banner and #btn-welcome-dismiss",
+  check("v17.2.0 index.html deletes legacy #smart-welcome-banner and #btn-welcome-dismiss",
     !h1504.includes('id="smart-welcome-banner"') &&
     !h1504.includes('id="btn-welcome-dismiss"'));
-  check("v16.1.0 index.html starts #v8-boot-status and #network-status-banner hidden",
+  check("v17.2.0 index.html starts #v8-boot-status and #network-status-banner hidden",
     h1504.includes('id="v8-boot-status" class="v8-boot-banner hidden" hidden') &&
     h1504.includes('id="network-status-banner" class="scene-box hidden" hidden'));
 
   const o1504 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
-  check("v16.1.0 game_online.js deletes renderSmartWelcomeBanner & old v11.5 popup text",
+  check("v17.2.0 game_online.js deletes renderSmartWelcomeBanner & old v11.5 popup text",
     !o1504.includes("renderSmartWelcomeBanner") &&
     !o1504.includes("เวอร์ชัน 11.5"));
 
   const e1504 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
-  check("v16.1.0 game_engine.js logs background script/async errors silently without spamming popup banner",
+  check("v17.2.0 game_engine.js logs background script/async errors silently without spamming popup banner",
     e1504.includes('recordRuntimeError("async", reason, true)') &&
     e1504.includes('recordRuntimeError("script", ev.message, true)'));
 }
 
 
-// === v16.1.0 Master Forensic Cleanup (Zero Popups, Zero Stale Versions, Zero Dead Bindings) ===
-console.log("\n[v16.1.0] Testing Master Forensic Cleanup...");
+// === v17.2.0 Master Forensic Cleanup (Zero Popups, Zero Stale Versions, Zero Dead Bindings) ===
+console.log("\n[v17.2.0] Testing Master Forensic Cleanup...");
 {
   const h1505 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-  check("v16.1.0 index.html deletes #runtime-guard-banner and removes stale 14.11 / v12.4 strings",
+  check("v17.2.0 index.html deletes #runtime-guard-banner and removes stale 14.11 / v12.4 strings",
     !h1505.includes('id="runtime-guard-banner"') &&
     !h1505.includes("ห้องรุ่น 14.11") &&
     !h1505.includes("v12.4"));
 
   const e1505 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
-  check("v16.1.0 game_engine.js NEVER shows #runtime-guard-banner popup anywhere",
+  check("v17.2.0 game_engine.js NEVER shows #runtime-guard-banner popup anywhere",
     !e1505.includes("guardBanner.hidden = false") &&
     !e1505.includes('guardBanner.classList.remove("hidden")'));
 
   const o1505 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
-  check("v16.1.0 game_online.js deletes dead accordion bindings & stale 14.11 text",
+  check("v17.2.0 game_online.js deletes dead accordion bindings & stale 14.11 text",
     !o1505.includes("btn-expand-all-sections") &&
     !o1505.includes("btn-collapse-all-sections") &&
     !o1505.includes("ในรุ่น 14.11"));
 
   const s1505 = fs.readFileSync(path.join(ROOT, "game_smart_ai.js"), "utf8");
-  check("v16.1.0 game_smart_ai.js removes stale 14.18 strings and includes Alt+W / Alt+A / Alt+V / Alt+L shortcuts",
+  check("v17.2.0 game_smart_ai.js removes stale 14.18 strings and includes Alt+W / Alt+A / Alt+V / Alt+L shortcuts",
     !s1505.includes("14.18") &&
     s1505.includes("Alt+W") &&
     s1505.includes("Alt+A") &&
@@ -1529,8 +1529,8 @@ console.log("\n[v16.1.0] Testing Master Forensic Cleanup...");
 }
 
 
-// === v16.1.0 Real-Scale Historical World (100x100..400x400, Indoor Buildings, Stride, Compass Auto-Walk, Festivals & Full RPG) ===
-console.log("\n[v16.1.0] Testing Real-Scale Historical World (100x100 to 400x400)...");
+// === v17.2.0 Real-Scale Historical World (100x100..400x400, Indoor Buildings, Stride, Compass Auto-Walk, Festivals & Full RPG) ===
+console.log("\n[v17.2.0] Testing Real-Scale Historical World (100x100 to 400x400)...");
 {
   const lwStore = {};
   const lwCtx = {
@@ -1545,20 +1545,20 @@ console.log("\n[v16.1.0] Testing Real-Scale Historical World (100x100 to 400x400
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8"), lwCtx);
   const lw = lwCtx.window.ThaiHistoryLivingWorld;
 
-  check("v16.1.0 Living World version is 16.1.0 and keeps th_living_world_v15_3 cloud key",
-    lw.version === "16.1.0" && lw.STORAGE_KEY === "th_living_world_v15_3");
+  check("v17.2.0 Living World version is 17.2.0 and keeps th_living_world_v15_3 cloud key",
+    lw.version === "17.2.0" && lw.STORAGE_KEY === "th_living_world_v15_3");
 
   // Real-world proportional city sizes across eras (100x100 -> 400x400)
   const allCities = lw.ERAS.flatMap(e => e.cities);
-  check("v16.1.0 all 32 cities have mapSize between 100 and 400",
+  check("v17.2.0 all 32 cities have mapSize between 100 and 400",
     allCities.length === 32 && allCities.every(c => c.mapSize >= 100 && c.mapSize <= 400));
 
   lw.selectEra("sukhothai");
-  check("v16.1.0 Sukhothai Capital is 140x140 and starts at center (70, 70)",
+  check("v17.2.0 Sukhothai Capital is 140x140 and starts at center (70, 70)",
     lw.getCurrentMapSize() === 140 && lw.getState().posX === 70 && lw.getState().posY === 70);
 
   lw.selectEra("modern");
-  check("v16.1.0 Modern Bangkok scales up to 400x400 and starts at center (200, 200)",
+  check("v17.2.0 Modern Bangkok scales up to 400x400 and starts at center (200, 200)",
     lw.getCurrentMapSize() === 400 && lw.getState().posX === 200 && lw.getState().posY === 200);
 
   // Switch back to Sukhothai for gameplay E2E
@@ -1567,79 +1567,79 @@ console.log("\n[v16.1.0] Testing Real-Scale Historical World (100x100 to 400x400
   // Stride speed control (walk=1, brisk=5, dash=10+)
   lw.cycleStrideMode("walk");
   const sWalk = lw.moveStep("north");
-  check("v16.1.0 walk mode moves exactly 1 step (y: 70 -> 69)", sWalk.ok && sWalk.moved === 1 && sWalk.y === 69);
+  check("v17.2.0 walk mode moves exactly 1 step (y: 70 -> 69)", sWalk.ok && sWalk.moved === 1 && sWalk.y === 69);
   lw.cycleStrideMode("brisk");
   const sBrisk = lw.moveStep("north");
-  check("v16.1.0 brisk mode moves 5 steps (y: 69 -> 64)", sBrisk.ok && sBrisk.moved === 5 && sBrisk.y === 64);
+  check("v17.2.0 brisk mode moves 5 steps (y: 69 -> 64)", sBrisk.ok && sBrisk.moved === 5 && sBrisk.y === 64);
 
   // Wall collision at y=0
   lw.cycleStrideMode("dash");
   for (let i = 0; i < 12; i++) lw.moveStep("north");
   const bumpN = lw.moveStep("north");
-  check("v16.1.0 city wall blocks walking past y=0 on 140x140 map", !bumpN.ok && bumpN.blocked === true && bumpN.y === 0);
+  check("v17.2.0 city wall blocks walking past y=0 on 140x140 map", !bumpN.ok && bumpN.blocked === true && bumpN.y === 0);
 
   // Target tracker & Compass Auto-Walk -> Closed Indoor Building Enter/Exit
   const trkMkt = lw.trackTarget("landmark", "market");
-  check("v16.1.0 trackTarget locks onto Market building door", trkMkt.ok && trkMkt.target.id === "market");
+  check("v17.2.0 trackTarget locks onto Market building door", trkMkt.ok && trkMkt.target.id === "market");
   let autoRes = null;
   for (let i = 0; i < 15; i++) {
     autoRes = lw.stepTowardTarget();
     if (autoRes.arrived) break;
   }
-  check("v16.1.0 stepTowardTarget arrives directly at Market door", !!(autoRes && autoRes.arrived));
+  check("v17.2.0 stepTowardTarget arrives directly at Market door", !!(autoRes && autoRes.arrived));
   const enterRes = lw.enterBuilding();
-  check("v16.1.0 enterBuilding opens door into closed indoor Market room", enterRes.ok && lw.getState().indoorRoom === "market");
+  check("v17.2.0 enterBuilding opens door into closed indoor Market room", enterRes.ok && lw.getState().indoorRoom === "market");
   const blockedIndoor = lw.moveStep("east");
-  check("v16.1.0 street walking is blocked while inside closed building", !blockedIndoor.ok && blockedIndoor.indoor === true);
+  check("v17.2.0 street walking is blocked while inside closed building", !blockedIndoor.ok && blockedIndoor.indoor === true);
   const exitRes = lw.exitBuilding();
-  check("v16.1.0 exitBuilding steps back outside onto city street", exitRes.ok && lw.getState().indoorRoom === null);
+  check("v17.2.0 exitBuilding steps back outside onto city street", exitRes.ok && lw.getState().indoorRoom === null);
 
   // Track nearest ground item -> Auto-Walk -> Pick up
   const trkItem = lw.trackTarget("nearest_item");
-  check("v16.1.0 trackTarget('nearest_item') locks onto real ground item", trkItem.ok && trkItem.target.type === "item");
+  check("v17.2.0 trackTarget('nearest_item') locks onto real ground item", trkItem.ok && trkItem.target.type === "item");
   for (let i = 0; i < 15; i++) {
     const r = lw.stepTowardTarget();
     if (r.arrived) break;
   }
   const picked = lw.pickUpGroundItem();
-  check("v16.1.0 compass walk + real ground pickup collects item into inventory", picked.ok && !!picked.item);
+  check("v17.2.0 compass walk + real ground pickup collects item into inventory", picked.ok && !!picked.item);
 
   // Position (R), Status (H), Review Log ([ / ]), Smooth Mode & Seasonal Festival Gift
-  check("v16.1.0 readPosition, readQuickStatus & reviewLog work cleanly",
+  check("v17.2.0 readPosition, readQuickStatus & reviewLog work cleanly",
     lw.readPosition().ok && lw.readQuickStatus().ok && lw.reviewLog(-1).ok);
   const smPrev = lw.getState().smoothMode;
-  check("v16.1.0 toggleSmoothMode toggles mobile smooth audio mode", lw.toggleSmoothMode().smoothMode === !smPrev);
+  check("v17.2.0 toggleSmoothMode toggles mobile smooth audio mode", lw.toggleSmoothMode().smoothMode === !smPrev);
   const fest1 = lw.claimFestivalGift();
   const fest2 = lw.claimFestivalGift();
-  check("v16.1.0 Thai seasonal festival gift claimable once per day", fest1.ok && !fest2.ok);
+  check("v17.2.0 Thai seasonal festival gift claimable once per day", fest1.ok && !fest2.ok);
 
   // Interactive Fishing, Crafting, Temple/Fortune, Pets, Ruins/Chest & Supply Defense
   lw.walkToDistrict("river");
   const castRes = lw.castFishingLine(true);
-  check("v16.1.0 interactive river fishing enters battling phase", castRes.ok && lw.getState().fishing.phase === "battling");
+  check("v17.2.0 interactive river fishing enters battling phase", castRes.ok && lw.getState().fishing.phase === "battling");
   let caughtRes = null;
-  for (let tries = 0; tries < 15; tries++) {
+  for (let tries = 0; tries < 25; tries++) {
     const st = lw.getState();
     if (st.fishing.phase !== "battling") break;
-    if (st.fishing.tension >= 70) lw.adjustFishingTension(-18);
+    if (st.fishing.tension >= 55) lw.adjustFishingTension(-20);
     caughtRes = lw.reelFishingLine();
     if (caughtRes.caught) break;
   }
-  check("v16.1.0 interactive fishing lands fish into Encyclopedia", !!(caughtRes && caughtRes.caught));
+  check("v17.2.0 interactive fishing lands fish into Encyclopedia", !!(caughtRes && caughtRes.caught));
 
   lw.walkToDistrict("market");
   lw.buyItem("wild_herb", 2);
-  check("v16.1.0 crafting consumes real herbs to brew herbal_elixir", lw.craftRecipe("brew_royal_elixir").ok);
+  check("v17.2.0 crafting consumes real herbs to brew herbal_elixir", lw.craftRecipe("brew_royal_elixir").ok);
 
   lw.walkToDistrict("temple");
-  check("v16.1.0 temple rest, merit & fortune stick succeed",
+  check("v17.2.0 temple rest, merit & fortune stick succeed",
     lw.restAtTemple().ok && lw.makeMeritAtTemple().ok && lw.drawFortuneStick().ok);
 
   lw.walkToDistrict("workshop");
   lw.doProfessionWork();
   lw.doProfessionWork();
   lw.walkToDistrict("stable");
-  check("v16.1.0 pet adopt -> feed -> forage works",
+  check("v17.2.0 pet adopt -> feed -> forage works",
     lw.adoptPet("thai_cat").ok && lw.buyItem("fish_tapian", 1).ok && lw.feedPet().ok && lw.petForage().ok);
 
   lw.walkToDistrict("ruins");
@@ -1649,19 +1649,19 @@ console.log("\n[v16.1.0] Testing Real-Scale Historical World (100x100 to 400x400
   lw.doProfessionWork();
   lw.walkToDistrict("market");
   const chestRes = lw.buyItem("mystery_chest", 1).ok && lw.openMysteryChest().ok;
-  check("v16.1.0 ruins exploration & mystery chest opening succeed", ruinsRes.ok && chestRes);
+  check("v17.2.0 ruins exploration & mystery chest opening succeed", ruinsRes.ok && chestRes);
 
-  check("v16.1.0 era-locking blocks electric_train in Sukhothai", !lw.buyOrEquipVehicle("electric_train").ok);
+  check("v17.2.0 era-locking blocks electric_train in Sukhothai", !lw.buyOrEquipVehicle("electric_train").ok);
   const travDef = lw.travelToCity("skt_sisatchanalai", "defense");
   let defFinal = null;
   for (let w = 0; w < 3; w++) defFinal = lw.defendSupply(lw.getState().defense.incomingDir);
-  check("v16.1.0 Supply Defense 3 waves arrives at Sisatchanalai (110x110)",
+  check("v17.2.0 Supply Defense 3 waves arrives at Sisatchanalai (110x110)",
     !!(travDef.defenseStarted && defFinal && defFinal.won && lw.getState().cityId === "skt_sisatchanalai" && lw.getCurrentMapSize() === 110));
 }
 
 
-// === v16.1.0 Survival, 5-Slot Clothing, Real-Time Hunting Combat, Personal Thai House, Mastery & Dynamic Trade ===
-console.log("\n[v16.1.0] Testing Survival, 5-Slot Clothing, Hunting Combat, Personal House & Trade...");
+// === v17.2.0 Survival, 5-Slot Clothing, Real-Time Hunting Combat, Personal Thai House, Mastery & Dynamic Trade ===
+console.log("\n[v17.2.0] Testing Survival, 5-Slot Clothing, Hunting Combat, Personal House & Trade...");
 {
   const svStore = {};
   const svCtx = {
@@ -1676,8 +1676,8 @@ console.log("\n[v16.1.0] Testing Survival, 5-Slot Clothing, Hunting Combat, Pers
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "game_living_survival.js"), "utf8"), svCtx);
   const sv = svCtx.window.ThaiHistoryLivingSurvival;
 
-  check("v16.1.0 Survival module version is 16.1.0 with 5 clothing slots, 15 outfits, 5 wild threats, 4 house tiers, 6 skills",
-    sv.version === "16.1.0" &&
+  check("v17.2.0 Survival module version is 17.2.0 with 5 clothing slots, 15 outfits, 5 wild threats, 4 house tiers, 6 skills",
+    sv.version === "17.2.0" &&
     sv.CLOTHING_SLOTS.length === 5 &&
     Object.keys(sv.CLOTHING_CATALOG).length === 15 &&
     sv.WILD_THREATS.length === 5 &&
@@ -1688,7 +1688,7 @@ console.log("\n[v16.1.0] Testing Survival, 5-Slot Clothing, Hunting Combat, Pers
   const buyBoot = sv.buyClothing("travel_boots", { gold: 500 });
   const upgBoot = sv.upgradeGear("travel_boots");
   const eqStats = sv.getEquipmentStats();
-  check("v16.1.0 Clothing equip & forge upgrade +1 increases DEF, warmth & speedBonus",
+  check("v17.2.0 Clothing equip & forge upgrade +1 increases DEF, warmth & speedBonus",
     buyBoot.ok && upgBoot.ok && upgBoot.level === 1 && eqStats.speedBonus >= 5 && eqStats.def >= 12);
 
   // 2) Survival: scoop water -> build campfire -> boil water -> drink clean water
@@ -1696,7 +1696,7 @@ console.log("\n[v16.1.0] Testing Survival, 5-Slot Clothing, Hunting Combat, Pers
   const cf = sv.buildCampfire();
   const bw = sv.boilWater();
   const dr = sv.drinkWater("clean");
-  check("v16.1.0 Survival loop (scoop -> campfire -> boil -> drink) works cleanly",
+  check("v17.2.0 Survival loop (scoop -> campfire -> boil -> drink) works cleanly",
     scW.ok && cf.ok && cf.campfireTurns === 6 && bw.ok && dr.ok);
 
   // 3) Wilderness Hunting & Combat -> win raw_meat + animal_hide -> roast meat & tailor clothing
@@ -1706,9 +1706,9 @@ console.log("\n[v16.1.0] Testing Survival, 5-Slot Clothing, Hunting Combat, Pers
     winRes = sv.combatAction(i % 2 === 0 ? "skill" : "attack");
     if (winRes.victory) break;
   }
-  check("v16.1.0 Wild Hunt combat victory awards raw_meat & animal_hide",
+  check("v17.2.0 Wild Hunt combat victory awards raw_meat & animal_hide",
     !!(hunt.ok && winRes && winRes.victory && sv.getState().survivalBag.raw_meat >= 1 && sv.getState().survivalBag.animal_hide >= 1));
-  check("v16.1.0 Campfire meat roasting & hide tailoring work with real loot",
+  check("v17.2.0 Campfire meat roasting & hide tailoring work with real loot",
     sv.roastMeatOnFire().ok && sv.tailorClothing("ngob_hat").ok);
 
   // 4) Personal Thai House build -> buy furniture (bed, storage_chest) -> enter -> sleep -> stash
@@ -1718,29 +1718,29 @@ console.log("\n[v16.1.0] Testing Survival, 5-Slot Clothing, Hunting Combat, Pers
   const enterH = sv.enterOrExitHouse(true);
   const slp = sv.sleepAtHome();
   const stsh = sv.stashItem("ถ้วยสังคโลก", 2);
-  check("v16.1.0 Personal Thai House build, furniture, enter, sleep & stash all succeed",
+  check("v17.2.0 Personal Thai House build, furniture, enter, sleep & stash all succeed",
     h1.ok && h1.houseLevel === 1 && fBed.ok && fChest.ok && enterH.ok && slp.ok && stsh.ok && stsh.stashCount === 2);
 
   // 5) Dynamic Inter-City Trade Profit Calculation & Cloud Sync Key
   const tradeEval = sv.evaluateTradeProfit("skt_capital", "mod_bkk", "silk_bolt", 100);
-  check("v16.1.0 Dynamic Inter-City Trade calculates real buy-low/sell-high profit",
+  check("v17.2.0 Dynamic Inter-City Trade calculates real buy-low/sell-high profit",
     tradeEval.profitable && tradeEval.sellPrice > tradeEval.buyPrice);
 
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc2 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   const acctSrc2 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
-  check("v16.1.0 index.html, sw.js & game_online_account.js wire game_living_survival.js & th_living_survival_v15_6",
-    idxSrc.includes("game_living_survival.js?v=16.1.0") &&
-    swSrc2.includes("./game_living_survival.js?v=16.1.0") &&
+  check("v17.2.0 index.html, sw.js & game_online_account.js wire game_living_survival.js & th_living_survival_v15_6",
+    idxSrc.includes("game_living_survival.js?v=17.2.0") &&
+    swSrc2.includes("./game_living_survival.js?v=17.2.0") &&
     acctSrc2.includes("th_living_survival_v15_6"));
 }
 
 
-// ===== v16.1.0 REAL AUDIO, HISTORICAL FACTIONS, P2P MARKET, DISASTERS, CHRONICLE & RHYTHM CHECKS =====
-console.log("\n[v16.1.0] Testing Real CC0 Audio Pack, Historical Factions, P2P Market, Disasters, Dynasty & Rhythm...");
+// ===== v17.2.0 REAL AUDIO, HISTORICAL FACTIONS, P2P MARKET, DISASTERS, CHRONICLE & RHYTHM CHECKS =====
+console.log("\n[v17.2.0] Testing Real CC0 Audio Pack, Historical Factions, P2P Market, Disasters, Dynasty & Rhythm...");
 {
   const realDir = path.join(".", "sounds", "real");
-  check("v16.1.0 sounds/real directory exists with >= 22 real CC0/PD MP3s and LICENSES.txt",
+  check("v17.2.0 sounds/real directory exists with >= 22 real CC0/PD MP3s and LICENSES.txt",
     fs.existsSync(realDir) &&
     fs.readdirSync(realDir).filter(f => f.endsWith(".mp3")).length >= 22 &&
     fs.existsSync(path.join(realDir, "LICENSES.txt")));
@@ -1748,11 +1748,11 @@ console.log("\n[v16.1.0] Testing Real CC0 Audio Pack, Historical Factions, P2P M
   const idx157 = fs.readFileSync("index.html", "utf8");
   const sw157 = fs.readFileSync("sw.js", "utf8");
   const acct157 = fs.readFileSync("game_online_account.js", "utf8");
-  check("v16.1.0 index.html, sw.js & game_online_account.js wire game_real_audio.js & game_historical_depth.js",
-    idx157.includes("game_real_audio.js?v=16.1.0") &&
-    idx157.includes("game_historical_depth.js?v=16.1.0") &&
-    sw157.includes("./game_real_audio.js?v=16.1.0") &&
-    sw157.includes("./game_historical_depth.js?v=16.1.0") &&
+  check("v17.2.0 index.html, sw.js & game_online_account.js wire game_real_audio.js & game_historical_depth.js",
+    idx157.includes("game_real_audio.js?v=17.2.0") &&
+    idx157.includes("game_historical_depth.js?v=17.2.0") &&
+    sw157.includes("./game_real_audio.js?v=17.2.0") &&
+    sw157.includes("./game_historical_depth.js?v=17.2.0") &&
     acct157.includes("th_historical_depth_v15_7"));
 
   const sb157 = {
@@ -1770,60 +1770,60 @@ console.log("\n[v16.1.0] Testing Real CC0 Audio Pack, Historical Factions, P2P M
 
   const RA = sb157.window.THRealAudio;
   const HD = sb157.window.THHistoricalDepth;
-  check("v16.1.0 THRealAudio exports surface inference & defaults motion OFF for VoiceOver safety",
-    RA && RA.VERSION === "16.1.0" &&
+  check("v17.2.0 THRealAudio exports surface inference & defaults motion OFF for VoiceOver safety",
+    RA && RA.VERSION === "17.2.0" &&
     RA.inferSurface({ indoor: true }) === "wood" &&
     RA.inferSurface({ nearWater: true }) === "water" &&
     RA.inferSurface("วัดและวัง") === "stone" &&
     RA.motion.isEnabled() === false);
 
-  check("v16.1.0 Era currency formats podduang in Sukhothai & baht in Present",
-    HD && HD.VERSION === "16.1.0" &&
+  check("v17.2.0 Era currency formats podduang in Sukhothai & baht in Present",
+    HD && HD.VERSION === "17.2.0" &&
     HD.formatEraCurrency(45, "sukhothai").includes("บาทพดด้วง") &&
     HD.formatEraCurrency(45, "present").includes("บาท"));
 
   const jf = HD.joinFaction("ayutthaya_phraklang");
   const cm = HD.completeFactionMission();
-  check("v16.1.0 Historical faction join & mission award era coins + reputation",
+  check("v17.2.0 Historical faction join & mission award era coins + reputation",
     jf.ok === true && cm.ok === true && cm.gainedCoins > 0);
 
   const dis = HD.triggerHistoricalDisaster("rattanakosin_early");
   const resDis = HD.resolveDisaster("help");
-  check("v16.1.0 Historical disaster trigger & community mitigation grant merit + chronicle entry",
+  check("v17.2.0 Historical disaster trigger & community mitigation grant merit + chronicle entry",
     dis.ok === true && resDis.ok === true && resDis.merit > 0);
 
   const listed = HD.listItemOnMarket("silk_sukhothai", "ผ้าไหมสุโขทัย", 40);
   const bought = HD.buyMarketListing(listed.listing.id);
   const dupBuy = HD.buyMarketListing(listed.listing.id);
-  check("v16.1.0 P2P Grand Market & anti-duplication ledger allow 1 buy & block duplicate buy",
+  check("v17.2.0 P2P Grand Market & anti-duplication ledger allow 1 buy & block duplicate buy",
     listed.ok === true && listed.txId.startsWith("TX_") && bought.ok === true && dupBuy.ok === false);
 
   HD.completeFactionMission();
   const heir = HD.passTorchToHeir();
-  check("v16.1.0 Dynasty Legacy passes torch to Gen 2 with permanent +10% bonus",
+  check("v17.2.0 Dynasty Legacy passes torch to Gen 2 with permanent +10% bonus",
     heir.ok === true && heir.generation === 2 && heir.bonusPct === 10);
 }
 
 
-// ===== v16.1.0 CHAT UID FIX, JWT AUTH SYNC, ADMIN MODERATION & FIREBASE RULES v15.8 CHECKS =====
-console.log("\n[v16.1.0] Testing Chat Auth/UID Bugfix, Admin Moderation Suite & Firebase Rules v15.8...");
+// ===== v17.2.0 CHAT UID FIX, JWT AUTH SYNC, ADMIN MODERATION & FIREBASE RULES v15.8 CHECKS =====
+console.log("\n[v17.2.0] Testing Chat Auth/UID Bugfix, Admin Moderation Suite & Firebase Rules v15.8...");
 {
   const go158 = fs.readFileSync("game_online.js", "utf8");
   const gv158 = fs.readFileSync("game_online_village.js", "utf8");
   const ga158 = fs.readFileSync("game_admin_dashboard.js", "utf8");
   const r158 = JSON.parse(fs.readFileSync("firebase_rules_v15_8.json", "utf8"));
 
-  check("v16.1.0 game_online.js defines extractUidFromJwt & resolveAuthIdentity and sends uid in free_table",
+  check("v17.2.0 game_online.js defines extractUidFromJwt & resolveAuthIdentity and sends uid in free_table",
     go158.includes("function extractUidFromJwt(") &&
     go158.includes("function resolveAuthIdentity(") &&
     go158.includes("resolveAuthIdentity().then(function (authInfo)"));
 
-  check("v16.1.0 game_online_village.js awaits resolveAuthIdentity & removes false internet blame on 401/403",
+  check("v17.2.0 game_online_village.js awaits resolveAuthIdentity & removes false internet blame on 401/403",
     gv158.includes("core.resolveAuthIdentity") &&
     gv158.includes("เซิร์ฟเวอร์ปฏิเสธสิทธิ์") &&
     !gv158.includes("ส่งข้อความไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ครับ"));
 
-  check("v16.1.0 game_admin_dashboard.js exports ThaiHistoryAdminMod (ban, unban, mute, deleteChat, broadcast, auditLog)",
+  check("v17.2.0 game_admin_dashboard.js exports ThaiHistoryAdminMod (ban, unban, mute, deleteChat, broadcast, auditLog)",
     ga158.includes("window.ThaiHistoryAdminMod") &&
     ga158.includes("banUserUid:") &&
     ga158.includes("muteUserUid:") &&
@@ -1831,15 +1831,15 @@ console.log("\n[v16.1.0] Testing Chat Auth/UID Bugfix, Admin Moderation Suite & 
     ga158.includes("sendServerBroadcast:") &&
     ga158.includes("loadAdminAuditLog:"));
 
-  check("v16.1.0 firebase_rules_v15_8.json adds banned_users, muted_users, admin_audit_log & chat_channels",
+  check("v17.2.0 firebase_rules_v15_8.json adds banned_users, muted_users, admin_audit_log & chat_channels",
     Boolean(r158.rules.banned_users && r158.rules.muted_users && r158.rules.admin_audit_log && r158.rules.chat_channels) &&
     r158.rules.free_table.$entryId[".write"].includes("banned_users") &&
     r158.rules.free_table.$entryId[".write"].includes("muted_users"));
 }
 
 
-// ===== v16.1.0 CHARACTER CREATION, DIRECT-TO-WALK LOGIN, SELF-HEALING & SERVER OPS CHECKS =====
-console.log("\n[v16.1.0] Testing Character Creation, Direct-to-Walk Login, Self-Healing, Local/Server Cleanup & Remote Restart...");
+// ===== v17.2.0 CHARACTER CREATION, DIRECT-TO-WALK LOGIN, SELF-HEALING & SERVER OPS CHECKS =====
+console.log("\n[v17.2.0] Testing Character Creation, Direct-to-Walk Login, Self-Healing, Local/Server Cleanup & Remote Restart...");
 {
   const storageMap = new Map();
   globalThis.localStorage = {
@@ -1866,7 +1866,7 @@ console.log("\n[v16.1.0] Testing Character Creation, Direct-to-Walk Login, Self-
 
   // 1. New player post-login opens creator (not stuck on old hub)
   const postNew = ops.onPostLogin("ปลื้ม");
-  check("v16.1.0 new player post-login triggers character creator", postNew && postNew.action === "open_creator");
+  check("v17.2.0 new player post-login triggers character creator", postNew && postNew.action === "open_creator");
 
   // 2. Create character -> saves profile, applies starting era/class bonus once, enters walkable world immediately
   const created = ops.createOrUpdateCharacter({
@@ -1876,20 +1876,20 @@ console.log("\n[v16.1.0] Testing Character Creation, Direct-to-Walk Login, Self-
     talent: "keen_ears",
     enterWorldNow: true
   });
-  check("v16.1.0 character creation succeeds and launches walkable world immediately",
+  check("v17.2.0 character creation succeeds and launches walkable world immediately",
     created && created.ok && created.isFirst && worldOpenedCount === 1 && traveledCity === "aym_bangkaja");
 
   const worldAfterCreate = JSON.parse(globalThis.localStorage.getItem("th_living_world_v15_3") || "{}");
-  check("v16.1.0 merchant starter bonus (+60 coins) applied once", worldAfterCreate.coins === 160 && worldAfterCreate.cityId === "aym_bangkaja");
+  check("v17.2.0 merchant starter bonus (+60 coins) applied once", worldAfterCreate.coins === 160 && worldAfterCreate.cityId === "aym_bangkaja");
 
   // Re-editing character does NOT re-apply starter bonus
   ops.createOrUpdateCharacter({ name: "ขุนปลื้ม2", eraId: "ayutthaya_mid", socialClass: "merchant", talent: "swift_feet", enterWorldNow: false });
   const worldAfterEdit = JSON.parse(globalThis.localStorage.getItem("th_living_world_v15_3") || "{}");
-  check("v16.1.0 editing character never duplicates starter bonus", worldAfterEdit.coins === 160);
+  check("v17.2.0 editing character never duplicates starter bonus", worldAfterEdit.coins === 160);
 
   // 3. Returning player post-login jumps directly into walkable world
   const postReturn = ops.onPostLogin("ขุนปลื้ม2");
-  check("v16.1.0 returning player post-login auto-enters walkable world", postReturn && postReturn.action === "enter_world");
+  check("v17.2.0 returning player post-login auto-enters walkable world", postReturn && postReturn.action === "enter_world");
 
   // 4. Self-Healing repairs corrupt NaN/negative fields WITHOUT deleting inventory items
   globalThis.localStorage.setItem("th_living_world_v15_3", JSON.stringify({
@@ -1897,7 +1897,7 @@ console.log("\n[v16.1.0] Testing Character Creation, Direct-to-Walk Login, Self-
   }));
   const heal1 = ops.runSelfHeal({ auto: true });
   const healedWorld = JSON.parse(globalThis.localStorage.getItem("th_living_world_v15_3") || "{}");
-  check("v16.1.0 Self-Healing repairs corrupt fields while preserving inventory & coins",
+  check("v17.2.0 Self-Healing repairs corrupt fields while preserving inventory & coins",
     heal1.ok && heal1.repairedCount === 1 && healedWorld.x === 50 && healedWorld.energy === 100 &&
     healedWorld.coins === 250 && healedWorld.inv.golden_fish === 3);
 
@@ -1907,13 +1907,13 @@ console.log("\n[v16.1.0] Testing Character Creation, Direct-to-Walk Login, Self-
   globalThis.localStorage.setItem("th_living_world_v15_3", JSON.stringify({ x: -1, y: 10, energy: 50, coins: 10, inv: {} }));
   ops.runSelfHeal({ auto: true });
   const heal4 = ops.runSelfHeal({ auto: true });
-  check("v16.1.0 Self-Healing enforces 3-in-10-min loop guard", heal4.skippedLoopGuard === true);
+  check("v17.2.0 Self-Healing enforces 3-in-10-min loop guard", heal4.skippedLoopGuard === true);
 
   // 5. Safe Local Cleanup removes temp keys while preserving saves
   globalThis.localStorage.setItem("th_tmp_scratch", "junk");
   globalThis.localStorage.setItem("th_cache_old", "junk2");
   const localClean = await ops.runLocalCleanupKeepSaves();
-  check("v16.1.0 Local Cleanup removes temp keys and preserves all game saves",
+  check("v17.2.0 Local Cleanup removes temp keys and preserves all game saves",
     localClean.ok && localClean.clearedTempKeys === 2 &&
     globalThis.localStorage.getItem("th_tmp_scratch") === null &&
     globalThis.localStorage.getItem("th_character_profile_v15_9") !== null);
@@ -1943,7 +1943,7 @@ console.log("\n[v16.1.0] Testing Character Creation, Direct-to-Walk Login, Self-
     return { ok: true };
   };
   const srvClean = await ops.runServerGarbageCleanup(mockFetcher);
-  check("v16.1.0 Server Garbage Cleanup prunes stale presence/chat/market/rooms accurately",
+  check("v17.2.0 Server Garbage Cleanup prunes stale presence/chat/market/rooms accurately",
     srvClean.ok && srvClean.prunedPresence === 1 && srvClean.prunedChat === 5 &&
     srvClean.prunedMarket === 1 && srvClean.prunedRooms === 1 && deletedPaths.length === 8);
 
@@ -1954,12 +1954,12 @@ console.log("\n[v16.1.0] Testing Character Creation, Direct-to-Walk Login, Self-
     return { ok: true };
   };
   await ops.triggerRemoteRestartAndUpdate("อัปเดตเวอร์ชันใหม่ครับ", mockBroadcastFetcher);
-  check("v16.1.0 Remote Restart writes restart_and_update command",
+  check("v17.2.0 Remote Restart writes restart_and_update command",
     writtenBroadcast && writtenBroadcast.action === "restart_and_update");
 
   const staleRes = ops.handleBroadcastCommand({ action: "restart_and_update", ts: 1000 }, { noReload: true });
   const freshRes = ops.handleBroadcastCommand({ action: "restart_and_update", ts: Date.now() + 5000, message: "รีโหลด" }, { noReload: true });
-  check("v16.1.0 Broadcast handler ignores stale restart & handles fresh restart",
+  check("v17.2.0 Broadcast handler ignores stale restart & handles fresh restart",
     staleRes.handled === false && freshRes.handled === true && freshRes.action === "restart_and_update");
 
   // 8. Wiring checks in index.html, sw.js, game_online.js, game_online_account.js
@@ -1967,16 +1967,16 @@ console.log("\n[v16.1.0] Testing Character Creation, Direct-to-Walk Login, Self-
   const swJs = fs.readFileSync("sw.js", "utf8");
   const goJs = fs.readFileSync("game_online.js", "utf8");
   const acctJs = fs.readFileSync("game_online_account.js", "utf8");
-  check("v16.1.0 game_character_and_ops.js wired into index.html, sw.js, game_online.js & game_online_account.js",
-    idxHtml.includes("game_character_and_ops.js?v=16.1.0") &&
-    swJs.includes("./game_character_and_ops.js?v=16.1.0") &&
+  check("v17.2.0 game_character_and_ops.js wired into index.html, sw.js, game_online.js & game_online_account.js",
+    idxHtml.includes("game_character_and_ops.js?v=17.2.0") &&
+    swJs.includes("./game_character_and_ops.js?v=17.2.0") &&
     goJs.includes("ThaiHistoryCharAndOps.onPostLogin") &&
     acctJs.includes("th_character_profile_v15_9"));
 }
 
 
-// ===== v16.1.0 EMAIL/PASSWORD + FORGOT PASSWORD + AUTO-RESUME + DARK HORIZON DEEP SYSTEMS CHECKS =====
-console.log("\n[v16.1.0] Testing Email/Password Auth, Auto-Resume & All 10 Dark Horizon Adapted Systems...");
+// ===== v17.2.0 EMAIL/PASSWORD + FORGOT PASSWORD + AUTO-RESUME + DARK HORIZON DEEP SYSTEMS CHECKS =====
+console.log("\n[v17.2.0] Testing Email/Password Auth, Auto-Resume & All 10 Dark Horizon Adapted Systems...");
 {
   const storageMap = new Map();
   globalThis.localStorage = {
@@ -1995,37 +1995,37 @@ console.log("\n[v16.1.0] Testing Email/Password Auth, Auto-Resume & All 10 Dark 
 
   // 1. Multi-tab guard
   const mt = dh.initMultiTabGuard();
-  check("v16.1.0 Multi-Tab Guard initializes cleanly", mt && mt.ok && mt.conflict === false);
+  check("v17.2.0 Multi-Tab Guard initializes cleanly", mt && mt.ok && mt.conflict === false);
 
   // 2. A* Smart GPS Voice Navigation
   const gps = dh.startGpsNav("market");
-  check("v16.1.0 Smart GPS Voice Nav computes directional Thai steps", gps.ok && gps.arrived === false && gps.message.includes("ตะวันตก") && gps.distance > 0);
+  check("v17.2.0 Smart GPS Voice Nav computes directional Thai steps", gps.ok && gps.arrived === false && gps.message.includes("ตะวันตก") && gps.distance > 0);
   dh.cancelGpsNav();
 
   // 3. Sleep / Rest Mode
   const slpOn = dh.toggleSleepMode(true);
   const slpOff = dh.toggleSleepMode(false);
-  check("v16.1.0 Sleep / Rest Mode toggles on and off cleanly", slpOn.sleepMode === true && slpOff.sleepMode === false);
+  check("v17.2.0 Sleep / Rest Mode toggles on and off cleanly", slpOn.sleepMode === true && slpOff.sleepMode === false);
 
   // 4. Royal Treasury Bank & Land Deeds
   const dep = dh.bankDeposit(100);
   const wdr = dh.bankWithdraw(40);
   const deed = dh.buyLandDeed("land_riverside");
-  check("v16.1.0 Royal Bank deposit/withdraw & Land Deed purchase work accurately",
+  check("v17.2.0 Royal Bank deposit/withdraw & Land Deed purchase work accurately",
     dep.ok && dep.bankBalance === 100 && wdr.ok && wdr.bankBalance === 60 && deed.ok && deed.deedCount === 1);
 
   // 5. Blacksmith Repair, Salvage & Custom Blueprint
   dh.salvageToMaterials(); // iron: 3, wood: 3
   const bp = dh.craftBlueprint("bp_siam_blade");
   const rep = dh.repairGear();
-  check("v16.1.0 Blacksmith salvage, blueprint craft & repair succeed", bp.ok && bp.gearEnhanceLevel === 1 && rep.ok);
+  check("v17.2.0 Blacksmith salvage, blueprint craft & repair succeed", bp.ok && bp.gearEnhanceLevel === 1 && rep.ok);
 
   // 6. Cultural Events: Loy Krathong & 3-Step Treasure Hunt
   const kr = dh.craftAndFloatKrathong("ขอให้ทุกคนมีความสุข");
   dh.advanceTreasureHunt();
   dh.advanceTreasureHunt();
   const trWin = dh.advanceTreasureHunt();
-  check("v16.1.0 Loy Krathong & 3-step Treasure Hunt award honor and coins",
+  check("v17.2.0 Loy Krathong & 3-step Treasure Hunt award honor and coins",
     kr.ok && kr.krathongCount === 1 && trWin.ok && trWin.completed === true && trWin.treasuresFound === 1);
 
   // 7. Party, PM, Ignore List & Emote Sounds
@@ -2033,36 +2033,36 @@ console.log("\n[v16.1.0] Testing Email/Password Auth, Auto-Resume & All 10 Dark 
   const ig1 = dh.toggleIgnorePlayer("กวนเมือง");
   const pm = dh.sendPrivateMessage("เพื่อนรัก", "เจอกันที่ท่าน้ำนะ");
   const em = dh.playEmoteSound("drum");
-  check("v16.1.0 Party, Ignore List, PM & Emote Sounds all succeed",
+  check("v17.2.0 Party, Ignore List, PM & Emote Sounds all succeed",
     pty.ok && ig1.ignored === true && dh.isPlayerIgnored("กวนเมือง") && pm.ok && em.ok);
 
   // 8. Auction House
   const auc = dh.startAuction("ชามสังคโลก", 50);
   const bid = dh.placeAuctionBid(auc.auction.id, 80);
-  check("v16.1.0 Auction House start & higher bid succeed", auc.ok && bid.ok && bid.auction.currentBid === 80);
+  check("v17.2.0 Auction House start & higher bid succeed", auc.ok && bid.ok && bid.auction.currentBid === 80);
 
   // 9. Royal Palace Quest & Character Rebirth
   const pqA = dh.acceptPalaceQuest("pq_diplomat");
   const pqC = dh.completePalaceQuest(); // honor: 10 + 20 + 25 = 55 >= 50
   const rb = dh.performRebirth();
-  check("v16.1.0 Palace Quest & Character Rebirth grant permanent +10% bonus",
+  check("v17.2.0 Palace Quest & Character Rebirth grant permanent +10% bonus",
     pqA.ok && pqC.ok && rb.ok && rb.rebirthCount === 1 && rb.permanentBonusPct === 10);
 
   // 10. Admin Master Command Center (MOTD, Event Toggle, Bank Freeze, Preflight Check)
   const calls = [];
   const mockAdminReq = async (m, p, b) => { calls.push({ m, p, b }); return { ok: true }; };
-  await dh.adminMaster.setMotd("ยินดีต้อนรับสู่เวอร์ชัน 16.1.0", mockAdminReq);
+  await dh.adminMaster.setMotd("ยินดีต้อนรับสู่เวอร์ชัน 17.2.0", mockAdminReq);
   await dh.adminMaster.toggleServerEvent("loy_krathong", true, mockAdminReq);
   await dh.adminMaster.freezeBank("user_test_123", true, "ตรวจพบความผิดปกติ", mockAdminReq);
   const pf = dh.adminMaster.runPreflightCheck();
-  check("v16.1.0 Admin Master Ops (MOTD, Event Toggle, Bank Freeze, Preflight) succeed",
+  check("v17.2.0 Admin Master Ops (MOTD, Event Toggle, Bank Freeze, Preflight) succeed",
     calls.length === 3 && pf.ok === true);
 
   // 11. Email/Password Auth, Forgot Password & Auto-Resume wiring checks
   const sa = fs.readFileSync("game_start_auth.js", "utf8");
   const acc = fs.readFileSync("game_online_account.js", "utf8");
   const sw = fs.readFileSync("sw.js", "utf8");
-  check("v16.1.0 Email/Password, Forgot Password, Auto-Resume & Dark Horizon module wired everywhere",
+  check("v17.2.0 Email/Password, Forgot Password, Auto-Resume & Dark Horizon module wired everywhere",
     acc.includes("function registerWithEmail(") &&
     acc.includes("function loginWithEmail(") &&
     acc.includes("function sendPasswordReset(") &&
@@ -2070,34 +2070,297 @@ console.log("\n[v16.1.0] Testing Email/Password Auth, Auto-Resume & All 10 Dark 
     acc.includes("th_dh_systems_v16_0") &&
     sa.includes("handleSendResetEmail") &&
     sa.includes("th-auto-resume-complete") &&
-    sw.includes("./game_dark_horizon_systems.js?v=16.1.0"));
+    sw.includes("./game_dark_horizon_systems.js?v=17.2.0"));
 }
 
 
-// ===== v16.1.0 LIVE WALK FOCUS-MODE STAGE, BACKGROUND ISOLATION & TRUE SCHEMA FIXES =====
-console.log("\n[v16.1.0] Testing NVDA Focus-Mode Walk Stage, Persistent Focus Across Steps, Background Inert & True Schema...");
+// ===== v17.2.0 LIVE WALK FOCUS-MODE STAGE, BACKGROUND ISOLATION & TRUE SCHEMA FIXES =====
+console.log("\n[v17.2.0] Testing NVDA Focus-Mode Walk Stage, Persistent Focus Across Steps, Background Inert & True Schema...");
 {
   const lwSrc = fs.readFileSync("game_living_world.js", "utf8");
   const coSrc = fs.readFileSync("game_character_and_ops.js", "utf8");
   const dhSrc = fs.readFileSync("game_dark_horizon_systems.js", "utf8");
 
-  check("v16.1.0 game_living_world.js renders #lw-walk-stage with role=application & tabindex=0",
+  check("v17.2.0 game_living_world.js renders #lw-walk-stage with role=application & tabindex=0",
     lwSrc.includes('id="lw-walk-stage"') && lwSrc.includes('role="application"') && lwSrc.includes('tabindex="0"'));
 
-  check("v16.1.0 game_living_world.js preserves focus on #lw-walk-stage across renderModal() steps",
+  check("v17.2.0 game_living_world.js preserves focus on #lw-walk-stage across renderModal() steps",
     lwSrc.includes("keepStageFocus") && lwSrc.includes("setBackgroundInert(true)") && lwSrc.includes("setBackgroundInert(false)"));
 
-  check("v16.1.0 game_living_world.js supports Arrow keys + W/A/D walking on any tab and exports setStartingEraCity & reloadState",
+  check("v17.2.0 game_living_world.js supports Arrow keys + W/A/D walking on any tab and exports setStartingEraCity & reloadState",
     lwSrc.includes("setStartingEraCity: setStartingEraCity") && lwSrc.includes("reloadState: reloadState") &&
     lwSrc.includes('if (ev.key === "ArrowUp" || k === "w")'));
 
-  check("v16.1.0 game_character_and_ops.js closes creator modal BEFORE openWorld() and syncs true gold/inventory schema",
+  check("v17.2.0 game_character_and_ops.js closes creator modal BEFORE openWorld() and syncs true gold/inventory schema",
     coSrc.includes('closeModalById("th-char-creator-modal");\n      createOrUpdateCharacter(') &&
     coSrc.includes("setStartingEraCity("));
 
-  check("v16.1.0 game_dark_horizon_systems.js syncs with true world gold & posX/posY fields",
+  check("v17.2.0 game_dark_horizon_systems.js syncs with true world gold & posX/posY fields",
     dhSrc.includes("w.gold = next") && dhSrc.includes("w.posX"));
 }
 
-console.log(failed === 0 ? "\nALL v16.1.0 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
+
+// ===== v17.2.0 DARK HORIZON / SURVIVE THE WILD REAL AUDIO, SILENT FREE-WALK & HOTKEYS =====
+console.log("\n[v17.2.0] Testing Real Footstep/Ambience Audio, Zero-Spam Free Walking & Dark Horizon Hotkeys...");
+{
+  const lwSrc = fs.readFileSync("game_living_world.js", "utf8");
+  const raSrc = fs.readFileSync("game_real_audio.js", "utf8");
+  const coSrc = fs.readFileSync("game_character_and_ops.js", "utf8");
+  const dhSrc = fs.readFileSync("game_dark_horizon_systems.js", "utf8");
+
+  check("v17.2.0 game_real_audio.js accepts both positional & options-object args and both river/amb_river keys",
+    raSrc.includes('if (pan && typeof pan === "object")') &&
+    raSrc.includes('rawKey.indexOf("amb_") === 0 ? rawKey : ("amb_" + rawKey)'));
+
+  check("v17.2.0 game_living_world.js wires THRealAudio.playSurfaceStep, playRealSfx, syncLiveAmbience & updateWalkHudOnly",
+    lwSrc.includes("window.THRealAudio.playSurfaceStep") &&
+    lwSrc.includes("window.THRealAudio.playRealSfx") &&
+    lwSrc.includes("function syncLiveAmbience()") &&
+    lwSrc.includes("function updateWalkHudOnly("));
+
+  check("v17.2.0 default strideMode is natural 1-step walk (Shift+Arrow runs 5 steps)",
+    lwSrc.includes('strideMode: "walk"') && lwSrc.includes("ev.shiftKey ? 5 : undefined"));
+
+  check("v17.2.0 single-key Dark Horizon / Survive the Wild hotkeys (C, F, I, M, E, G, O) are wired",
+    lwSrc.includes('k === "c" || k === "r"') &&
+    lwSrc.includes('k === "f"') &&
+    lwSrc.includes('k === "i"') &&
+    lwSrc.includes('k === "m"') &&
+    lwSrc.includes('k === "e"') &&
+    lwSrc.includes('k === "g"') &&
+    lwSrc.includes('k === "o"'));
+
+  check("v17.2.0 zero ThaiHistoryRealAudio typos remain in game_character_and_ops.js & game_dark_horizon_systems.js",
+    !coSrc.includes("ThaiHistoryRealAudio") && !dhSrc.includes("ThaiHistoryRealAudio") &&
+    coSrc.includes("window.THRealAudio") && dhSrc.includes("window.THRealAudio"));
+
+  // Runtime check: open-ground moveStep does NOT spam coordinate speech
+  const lwCtx = {
+    window: { THRealAudio: { playSurfaceStep() { return true; }, playRealSfx() { return true; }, setAmbienceLayer() { return true; } } },
+    document: { addEventListener() {}, removeEventListener() {}, getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {}, querySelectorAll: () => [] }), body: { appendChild() {} } },
+    localStorage: { _m: {}, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; } },
+    console, Date, Math, JSON, Number, String, Array, Object, Boolean, RegExp, Error, parseInt, parseFloat, isNaN, isFinite,
+    setTimeout: () => 0, clearTimeout: () => {}
+  };
+  lwCtx.globalThis = lwCtx;
+  vm.runInNewContext(lwSrc, lwCtx);
+  const lw = lwCtx.window.ThaiHistoryLivingWorld;
+  const st0 = lw.getState();
+  check("v17.2.0 runtime default strideMode is walk", st0.strideMode === "walk");
+  const stepRes = lw.moveStep("east");
+  check("v17.2.0 runtime open-ground walk moves 1 step without spamming coordinate announcement",
+    stepRes.ok && stepRes.moved === 1 && !String(stepRes.message || "").includes("เดินไป"));
+}
+
+
+// ===== v17.2.0 GRAND THAI HISTORICAL MMORPG CORE, MINING, GEAR +15, GUILD, SLASH & GM CONSOLE =====
+console.log("\n[v17.2.0] Testing MMORPG Levels 1-120, 4x3 Classes, 36 Skills, Mining, Gear +15, Guild, Mail & GM Console...");
+{
+  const rpgSrc = fs.readFileSync("game_rpg_core.js", "utf8");
+  const lwSrc = fs.readFileSync("game_living_world.js", "utf8");
+  const idxSrc = fs.readFileSync("index.html", "utf8");
+  const swSrc = fs.readFileSync("sw.js", "utf8");
+  const accSrc = fs.readFileSync("game_online_account.js", "utf8");
+
+  const rpgCtx = {
+    window: {
+      THRealAudio: { playRealSfx() { return true; } },
+      ThaiHistoryAnnouncer: { announce() {} }
+    },
+    document: { addEventListener() {}, getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] }), body: { appendChild() {} } },
+    localStorage: { _m: { th_living_world_v15_3: JSON.stringify({ gold: 500 }) }, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; } },
+    console, Date, Math, JSON, Number, String, Array, Object, Boolean, RegExp, Error, parseInt, parseFloat, isNaN, isFinite, encodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {}
+  };
+  rpgCtx.globalThis = rpgCtx;
+  vm.runInNewContext(rpgSrc, rpgCtx);
+  const rpg = rpgCtx.window.ThaiHistoryRPG;
+
+  check("v17.2.0 ThaiHistoryRPG exports 4 Thai historical classes x 3 tiers (36 skills), 4 combat zones, 6 mining ores",
+    rpg && rpg.VERSION === "17.2.0" &&
+    Object.keys(rpg.CLASS_TREES).length === 4 &&
+    Object.values(rpg.CLASS_TREES).every(c => c.tiers.length === 3 && c.skills.length === 9) &&
+    rpg.COMBAT_ZONES.length === 4 &&
+    rpg.MINING_ORES.length === 6);
+
+  // Leveling, Stat Allocation & Class 1 -> Class 2 -> Class 3 Promotion
+  const statRes = rpg.allocateStat("int", 3);
+  check("v17.2.0 manual stat allocation works cleanly", statRes.ok && rpg.getState().stats.int === 13);
+
+  const gmDenied = rpg.executeSlashCommand("/setlevel self 35");
+  check("v17.2.0 GM slash commands reject non-admin users strictly", gmDenied.ok === false);
+
+  const lv35 = rpg.executeSlashCommand("/setlevel self 35", { forceAdmin: true });
+  const prom2 = rpg.promoteClass();
+  const lv75 = rpg.executeSlashCommand("/setlevel self 75", { forceAdmin: true });
+  const prom3 = rpg.promoteClass();
+  check("v17.2.0 Class 1 -> Class 2 (Lv.30) -> Class 3 (Lv.70) promotion unlocks Grand Tier cleanly",
+    lv35.ok && prom2.ok && prom2.tier === 2 && lv75.ok && prom3.ok && prom3.tier === 3);
+
+  // Skill Upgrade + Zone Combat + Hotbar 1-9
+  const upSk = rpg.upgradeSkill("s_fire");
+  const startC = rpg.startZoneCombat("zone_outskirts");
+  const sk1 = rpg.useSkillSlot(1);
+  const pot = rpg.drinkCombatPotion();
+  check("v17.2.0 Zone Combat, skill upgrade, hotbar slot 1 & potion work cleanly",
+    upSk.ok && startC.ok && sk1.ok && pot.ok);
+  if (rpg.getState().combat.active) rpg.fleeCombat();
+
+  // Mining & Ore Selling
+  const mine1 = rpg.mineOre("ore_tin");
+  const sell1 = rpg.sellOre("ore_tin", 1);
+  check("v17.2.0 Historical Mining & Ore selling award ore, mining EXP and world gold",
+    mine1.ok && sell1.ok && sell1.earned === 12);
+
+  // Gear Drop, Equip & +15 Enhancement (with protection talisman)
+  const dropG = rpg.rollGearDrop(40, true);
+  const eqG = rpg.equipGear(dropG.id);
+  const enhG = rpg.enhanceEquipped(dropG.slot, true);
+  check("v17.2.0 Rare gear drop, equip & Blacksmith +15 enhancement with protection talisman succeed",
+    !!dropG.id && eqG.ok && enhG.ok);
+
+  // Guild, Mail Claim All & Player Slash Commands
+  const gCreate = rpg.executeSlashCommand("/guild สำนักปราชญ์สยาม");
+  const gBuff = rpg.activateGuildBuff();
+  const gDep = rpg.guildVaultDeposit(50);
+  const mailClaim = rpg.executeSlashCommand("/mail");
+  const whoRes = rpg.executeSlashCommand("/who");
+  const wRes = rpg.executeSlashCommand("/w เพื่อน สวัสดีครับ");
+  check("v17.2.0 Guild, Vault, Buff, Mail Claim All & Player Slash Commands (/who, /w, /guild, /mail) work",
+    gCreate.ok && gBuff.ok && gDep.ok && mailClaim.ok && whoRes.ok && wRes.ok);
+
+  // Full GM / Developer Command Suite + God Mode Leaderboard Isolation
+  const gmCalls = [];
+  const mockReq = async (m, p, b) => { gmCalls.push({ m, p, b }); return { ok: true }; };
+  const gmAnn = rpg.executeSlashCommand("/announce เปิดเซิร์ฟเวอร์รุ่น 17.0 แล้ว", { forceAdmin: true, customReq: mockReq });
+  const gmGive = rpg.executeSlashCommand("/give self ore_ruby 3", { forceAdmin: true, customReq: mockReq });
+  const gmGold = rpg.executeSlashCommand("/givegold self 1000", { forceAdmin: true, customReq: mockReq });
+  const gmBoss = rpg.executeSlashCommand("/spawnboss มหาบอสอโยธยา", { forceAdmin: true, customReq: mockReq });
+  const gmExp = rpg.executeSlashCommand("/expmult 2", { forceAdmin: true, customReq: mockReq });
+  const gmMaint = rpg.executeSlashCommand("/maintenance on อัปเดตระบบ", { forceAdmin: true, customReq: mockReq });
+  const gmSrvMail = rpg.executeSlashCommand("/servermail ชดเชยอัปเดต | 500 | talisman", { forceAdmin: true, customReq: mockReq });
+  const gmGod = rpg.executeSlashCommand("/godmode on", { forceAdmin: true, customReq: mockReq });
+  const gmIns = rpg.executeSlashCommand("/inspect GameMaster", { forceAdmin: true, customReq: mockReq });
+  check("v17.2.0 GM/Dev Console (/announce, /give, /givegold, /spawnboss, /expmult, /maintenance, /servermail, /godmode, /inspect) all succeed & isolate leaderboard",
+    gmAnn.ok && gmGive.ok && gmGold.ok && gmBoss.ok && gmExp.ok && gmMaint.ok && gmSrvMail.ok &&
+    gmGod.ok && gmGod.godMode === true && gmGod.excludeFromLeaderboard === true && gmIns.ok && gmCalls.length >= 6);
+
+  // Wiring check across all core files
+  check("v17.2.0 game_rpg_core.js & Unified Cockpit wired in index.html, sw.js, game_online_account.js & game_living_world.js",
+    idxSrc.includes("game_rpg_core.js?v=17.2.0") &&
+    swSrc.includes("./game_rpg_core.js?v=17.2.0") &&
+    accSrc.includes('"th_rpg_core_v17_0"') &&
+    lwSrc.includes("lw-unified-cmd-input") &&
+    lwSrc.includes("ThaiHistoryRPG"));
+}
+
+
+// ===== v17.2.0 FINAL 4 GAPS: NPC COUNTER, LIVE /who & /trade, DAILY GUILD QUEST, MAINTENANCE GATE, ERROR LOGS & INLINE COCKPIT =====
+console.log("\n[v17.2.0] Testing Direct NPC Counter, Live /who & /trade, Daily Guild Quest, Maintenance Gate, Error Logs & Inline Cockpit...");
+{
+  const rpgSrc = fs.readFileSync("game_rpg_core.js", "utf8");
+  const lwSrc = fs.readFileSync("game_living_world.js", "utf8");
+
+  const rpgCtx = {
+    window: {
+      THRealAudio: { playRealSfx() { return true; } },
+      ThaiHistoryAnnouncer: { announce() {} },
+      ThaiHistoryErrLog: { getLogs: () => [{ ts: Date.now(), message: "Sample client error log" }] }
+    },
+    document: { addEventListener() {}, getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] }), body: { appendChild() {} } },
+    localStorage: { _m: { th_living_world_v15_3: JSON.stringify({ gold: 500 }) }, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; } },
+    console, Date, Math, JSON, Number, String, Array, Object, Boolean, RegExp, Error, parseInt, parseFloat, isNaN, isFinite, encodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {}
+  };
+  rpgCtx.globalThis = rpgCtx;
+  vm.runInNewContext(rpgSrc, rpgCtx);
+  const rpg = rpgCtx.window.ThaiHistoryRPG;
+
+  // 1. Direct NPC Counter mapping
+  const npc1 = rpg.openNpcCounter("workshop");
+  const npc2 = rpg.openNpcCounter("ruins");
+  const npc3 = rpg.openNpcCounter("temple");
+  check("v17.2.0 Direct NPC Counter maps workshop->gear, ruins->combat, temple->status",
+    npc1.ok && npc1.tab === "gear" && npc2.ok && npc2.tab === "combat" && npc3.ok && npc3.tab === "status");
+
+  // 2. Daily Guild Quest (1x per day)
+  rpg.createOrJoinGuild("สำนักอโยธยา");
+  const gq1 = rpg.completeDailyGuildQuest();
+  const gq2 = rpg.completeDailyGuildQuest();
+  check("v17.2.0 Daily Guild Quest awards +250 EXP & +120 vault gold once per day",
+    gq1.ok && gq1.vaultGold === 120 && gq2.ok === false);
+
+  // 3. Live /who from Firebase presence & Live /trade parcel to Firebase player_mail
+  const mockWhoFetch = async () => ({ json: async () => ({ u1: { name: "GameMaster", era: "สุโขทัย", ts: Date.now() }, u2: { name: "สมชาย", era: "อยุธยา", ts: Date.now() } }) });
+  const whoLive = await rpg.fetchOnlineWho(mockWhoFetch);
+  const tradeCalls = [];
+  const tradeRes = rpg.executeSlashCommand("/trade สมชาย 100", { customReq: async (m, p, b) => { tradeCalls.push({ m, p, b }); return { ok: true }; } });
+  check("v17.2.0 Live /who reads Firebase presence & /trade dispatches gold parcel to player_mail",
+    whoLive.ok && whoLive.count === 2 && tradeRes.ok && tradeRes.parcel.gold === 100 && tradeCalls.length === 1);
+
+  // 4. Maintenance Gate blocks normal user & allows Super Admin + Live Error Log Viewer
+  const mockMaintOn = async () => ({ json: async () => ({ enabled: true, message: "ปิดปรับปรุง 10 นาที" }) });
+  const gateUser = await rpg.checkMaintenanceGate(mockMaintOn, { forceAdmin: false });
+  const gateAdmin = await rpg.checkMaintenanceGate(mockMaintOn, { forceAdmin: true });
+  const errRes = await rpg.fetchLiveErrorLogs(async () => ({ json: async () => ({ b1: { ts: Date.now(), message: "Remote player bug" } }) }));
+  check("v17.2.0 Maintenance Gate blocks non-admin, allows GameMaster & Live Error Logs pull local + remote",
+    gateUser.blocked === true && gateAdmin.blocked === false && errRes.ok && errRes.logs.length >= 2);
+
+  // 5. True Single-Screen Inline Cockpit mounted inside game_living_world.js
+  check("v17.2.0 Unified Single-Screen Inline Cockpit (#lw-inline-cockpit-panel) & NPC Counter wired in game_living_world.js",
+    lwSrc.includes('id="lw-inline-cockpit-panel"') &&
+    lwSrc.includes("ThaiHistoryRPG.openNpcCounter") &&
+    lwSrc.includes("ThaiHistoryRPG.checkMaintenanceGate") &&
+    rpgSrc.includes('getElementById("lw-inline-cockpit-panel")'));
+}
+
+
+// ===== v17.2.0 DARK HORIZON OPS COMMANDS: /garbage, /restart, /reboot, /status, /freeze, /heal, /backup =====
+console.log("\n[v17.2.0] Testing /garbage, /restart, /reboot, /status, /freeze, /unfreeze, /heal & /backup...");
+{
+  const rpgSrc = fs.readFileSync("game_rpg_core.js", "utf8");
+  let localCleanHit = false, serverGcHit = false, remoteRestartHit = false, selfHealHit = false;
+  const rpgCtx = {
+    window: {
+      THRealAudio: { playRealSfx() { return true; } },
+      ThaiHistoryAnnouncer: { announce() {} },
+      ThaiHistoryCharAndOps: {
+        runLocalCleanupKeepSaves() { localCleanHit = true; return { ok: true }; },
+        runServerGarbageCleanup() { serverGcHit = true; return Promise.resolve({ ok: true }); },
+        triggerRemoteRestartAndUpdate() { remoteRestartHit = true; return Promise.resolve({ ok: true }); },
+        runSelfHeal() { selfHealHit = true; return { ok: true }; }
+      }
+    },
+    document: { addEventListener() {}, getElementById: () => null, createElement: () => ({ style: {}, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [] }), body: { appendChild() {} } },
+    localStorage: { _m: { th_living_world_v15_3: JSON.stringify({ gold: 500 }) }, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); }, removeItem(k) { delete this._m[k]; } },
+    console, Date, Math, JSON, Number, String, Array, Object, Boolean, RegExp, Error, parseInt, parseFloat, isNaN, isFinite, encodeURIComponent,
+    setTimeout: () => 0, clearTimeout: () => {}
+  };
+  rpgCtx.globalThis = rpgCtx;
+  vm.runInNewContext(rpgSrc, rpgCtx);
+  const rpg = rpgCtx.window.ThaiHistoryRPG;
+
+  const opsCalls = [];
+  const mockReq = async (m, p, b) => { opsCalls.push({ m, p, b }); return { ok: true }; };
+
+  const denyGc = rpg.executeSlashCommand("/garbage");
+  const denyRb = rpg.executeSlashCommand("/reboot");
+  check("v17.2.0 /garbage and /reboot strictly block non-admin users", !denyGc.ok && !denyRb.ok);
+
+  const gcRes = rpg.executeSlashCommand("/garbage", { forceAdmin: true, customReq: mockReq });
+  const rsRes = rpg.executeSlashCommand("/restart อัปเดตด่วน", { forceAdmin: true, customReq: mockReq });
+  const rbRes = rpg.executeSlashCommand("/reboot ล้างขยะและรีบูต", { forceAdmin: true, customReq: mockReq });
+  const stRes = rpg.executeSlashCommand("/status", { forceAdmin: true, customReq: mockReq });
+  const frRes = rpg.executeSlashCommand("/freeze suspect_1 ตรวจโกง", { forceAdmin: true, customReq: mockReq });
+  const ufRes = rpg.executeSlashCommand("/unfreeze suspect_1", { forceAdmin: true, customReq: mockReq });
+  const hlRes = rpg.executeSlashCommand("/heal");
+  const bkRes = rpg.executeSlashCommand("/backup");
+
+  check("v17.2.0 /garbage, /restart, /reboot trigger real local/server cleanup & remote restart hooks",
+    gcRes.ok && rsRes.ok && rbRes.ok && rbRes.didGarbageCleanup === true && localCleanHit && serverGcHit && remoteRestartHit);
+  check("v17.2.0 /status, /freeze, /unfreeze, /heal & /backup all succeed cleanly",
+    stRes.ok && frRes.ok && frRes.frozen === true && ufRes.ok && ufRes.frozen === false && hlRes.ok && selfHealHit && bkRes.ok && opsCalls.length >= 5);
+}
+
+console.log(failed === 0 ? "\nALL v17.2.0 STATIC & UNIT CHECKS PASSED!" : `\nFAILED CHECKS: ${failed}`);
 process.exit(failed === 0 ? 0 : 1);

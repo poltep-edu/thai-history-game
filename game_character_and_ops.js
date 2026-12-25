@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Character Creation, Direct-to-Walk Login & System Operations)
+/* THAI HISTORY - LIFE THROUGH TIME (v17.2.0 Character Creation, Direct-to-Walk Login & System Operations)
  * 100% original blind-first accessible module.
  * Features:
  *   1. Blind-friendly 1-step Character Creation (Name, 8 Starting Eras, 4 Historical Social Classes, 4 Innate Talents)
@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "16.1.0";
+  var VERSION = "17.2.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var SUPER_ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
 
@@ -451,7 +451,7 @@
     if (typeof caches !== "undefined" && typeof caches.keys === "function") {
       cachePromise = caches.keys().then(function (names) {
         var oldCaches = names.filter(function (n) {
-          return n.indexOf("16.1.0") === -1 && n.indexOf("v15-9") === -1 && n.indexOf("thg-real-audio") === -1;
+          return n.indexOf("17.2.0") === -1 && n.indexOf("v15-9") === -1 && n.indexOf("thg-real-audio") === -1;
         });
         return Promise.all(oldCaches.map(function (n) { return caches.delete(n); })).then(function () {
           return oldCaches.length;
@@ -660,8 +660,8 @@
       lastHandledBroadcastTs = ts;
       announce("ประกาศจากผู้ดูแลระบบ: " + (payload.message || "กำลังอัปเดตเวอร์ชันใหม่และรีโหลดเกมอัตโนมัติครับ"), "assertive");
       try {
-        if (typeof window !== "undefined" && window.ThaiHistoryRealAudio && typeof window.ThaiHistoryRealAudio.playSfx === "function") {
-          window.ThaiHistoryRealAudio.playSfx("temple_bell");
+        if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
+          window.THRealAudio.playRealSfx("bell_temple", { volume: 0.85 });
         }
       } catch (_) {}
       try {

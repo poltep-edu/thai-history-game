@@ -416,7 +416,7 @@
   }
 
   window.ThaiHistoryDetective = {
-    version: "16.1.0",
+    version: "17.2.0",
     cases: CASES,
     getScore: loadScore,
     getSolvedIds: loadSolvedIds,

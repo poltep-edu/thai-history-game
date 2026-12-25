@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v16.1.0 Online Account & Auto Cloud Sync Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v17.2.0 Online Account & Auto Cloud Sync Engine)
  * 100% Online Persistent Account on FREE Firebase RTDB (Spark Plan)
  * Cross-device Login with Account Name + 4-6 Digit PIN (Hashed Client-Side, Zero Plaintext Password)
  * Auto-syncs Player Hub (Gold/Honor/Armory/Bosses), Farming Sim, Homestead Life, and War Progress
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var ACCOUNT_VERSION = "16.1.0";
+  var ACCOUNT_VERSION = "17.2.0";
   var SESSION_STORAGE_KEY = "th_online_account_session_v15_0";
   var SYNC_DEBOUNCE_MS = 2500;
   var AUTO_SYNC_INTERVAL_MS = 25000;
@@ -24,7 +24,7 @@
     "th_living_survival_v15_6",
     "th_historical_depth_v15_7",
     "th_character_profile_v15_9",
-    "th_dh_systems_v16_0",
+    "th_dh_systems_v16_0", "th_rpg_core_v17_0",
     "th_real_audio_settings_v15_7",
     "th_online_alias_v1"
   ];

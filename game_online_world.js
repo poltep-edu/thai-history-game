@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var WORLD_VERSION = "16.1.0";
+  var WORLD_VERSION = "17.2.0";
   var WORLD_POLL_MS = 6000;
 
   var WORLD_BOSSES = [

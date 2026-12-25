@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Dark Horizon Deep-Adapted Blind-First Systems)
+/* THAI HISTORY - LIFE THROUGH TIME (v17.2.0 Dark Horizon Deep-Adapted Blind-First Systems)
  * 100% original code adapted conceptually for Thai History education & accessibility.
  * Zero gambling mechanics; focused on blind-first navigation, economy, crafting, cultural events,
  * social party/PM/ignore/emotes, palace quests, rebirth, multi-tab guard, and Admin Master Ops.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "16.1.0";
+  var VERSION = "17.2.0";
   var STORAGE_KEY = "th_dh_systems_v16_0";
   var WORLD_KEY = "th_living_world_v15_3";
   var TAB_LOCK_KEY = "th_active_tab_lock_v16";
@@ -456,8 +456,9 @@
     }
     if (!em) return { ok: false, message: "ไม่พบเสียงท่าทางนี้ครับ" };
     try {
-      if (typeof window !== "undefined" && window.ThaiHistoryRealAudio && typeof window.ThaiHistoryRealAudio.playSfx === "function") {
-        window.ThaiHistoryRealAudio.playSfx(em.sfx);
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
+        var sfxMap = { victory_chime: "bell_temple", ui_confirm: "coins", war_drum: "drum_hit", temple_bell: "bell_temple" };
+        window.THRealAudio.playRealSfx(sfxMap[em.sfx] || "coins", { volume: 0.8 });
       }
     } catch (_) {}
     announce("ท่าทางเสียง: " + em.text, "polite");

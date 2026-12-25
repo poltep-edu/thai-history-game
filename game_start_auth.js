@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Unified Google + Email/Password + Forgot Password + Auto-Resume Auth)
+/* THAI HISTORY - LIFE THROUGH TIME (v17.2.0 Unified Google + Email/Password + Forgot Password + Auto-Resume Auth)
  * 100% original blind-first accessible login controller.
  * Features:
  *   1. Option 1: One-click Google Sign-In

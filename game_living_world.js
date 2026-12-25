@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v16.1.0 Real-Scale Living Historical World & Interactive RPG)
+/* THAI HISTORY - LIFE THROUGH TIME (v17.2.0 Real-Scale Living Historical World & Interactive RPG)
  * Proportional real-scale city maps (100x100 up to 400x400 across 8 eras / 32 historical cities),
  * closed indoor buildings with real doors (enter/exit), stride speed & vehicle speed multiplier with smart snap-stop,
  * target tracker & compass auto-walk, instant position (R) & status (H), reviewable log history ([ / ]),
@@ -15,7 +15,7 @@
 (function () {
   "use strict";
 
-  var MODULE_VERSION = "16.1.0";
+  var MODULE_VERSION = "17.2.0";
   var STORAGE_KEY = "th_living_world_v15_3";
 
   // 8 Historical Eras & 32 Cities with real-world proportional mapSize (100x100 up to 400x400)
@@ -316,7 +316,7 @@
     posX: 70,
     posY: 70,
     indoorRoom: null, // null = outdoor city map, or landmark id (market/workshop/temple/stable/ruins)
-    strideMode: "brisk", // walk (1) | brisk (5) | dash (10 + vehicle bonus)
+    strideMode: "walk", // walk (1) | brisk (5) | dash (10 + vehicle bonus)
     trackedTarget: null, // { type: "landmark"|"item", id, name, x, y }
     smoothMode: true,
     lastFestivalClaimDay: "",
@@ -605,37 +605,102 @@
     } catch (_) {}
   }
 
+  var stepFootSide = -1;
+  var lastTerrainSpoken = "";
+  var lastLandmarkSpokenId = "";
+
+  function mapTerrainToSurface(terrain) {
+    if (terrain === "mud" || terrain === "water") return "water";
+    if (terrain === "grass") return "grass";
+    if (terrain === "wood") return "wood";
+    if (terrain === "stone" || terrain === "temple" || terrain === "ruins") return "stone";
+    return "dirt";
+  }
+
+  function syncLiveAmbience() {
+    try {
+      if (typeof window === "undefined" || !window.THRealAudio || typeof window.THRealAudio.setAmbienceLayer !== "function") return;
+      var lms = getCityLandmarks();
+      var river = lms.find(function (d) { return d.id === "river"; });
+      var workshop = lms.find(function (d) { return d.id === "workshop"; });
+      var sz = getCurrentMapSize();
+      if (river) {
+        var rDist = Math.hypot(river.x - state.posX, river.y - state.posY);
+        var rVol = Math.max(0.03, Math.min(0.45, 0.45 * (1 - rDist / (sz * 0.55))));
+        var rPan = Math.max(-0.9, Math.min(0.9, (river.x - state.posX) / Math.max(10, sz * 0.25)));
+        window.THRealAudio.setAmbienceLayer("river", rVol, rPan);
+      }
+      if (workshop) {
+        var wDist = Math.hypot(workshop.x - state.posX, workshop.y - state.posY);
+        var wVol = wDist < sz * 0.28 ? Math.max(0.05, 0.35 * (1 - wDist / (sz * 0.28))) : 0;
+        var wPan = Math.max(-0.9, Math.min(0.9, (workshop.x - state.posX) / Math.max(10, sz * 0.22)));
+        window.THRealAudio.setAmbienceLayer("fire", wVol, wPan);
+      }
+      window.THRealAudio.setAmbienceLayer("wind", state.indoorRoom ? 0.02 : 0.14, 0);
+    } catch (_) {}
+  }
+
   function playTerrainFootstep(terrain) {
     var now = Date.now();
-    if (state.smoothMode && (now - lastFootstepTs) < 110) return;
+    if (state.smoothMode && (now - lastFootstepTs) < 95) return;
     lastFootstepTs = now;
-    if (terrain === "mud") { playStereoTone(170, 0.08, "triangle", 0.08, 0); return; }
-    if (terrain === "grass") { playStereoTone(280, 0.07, "sine", 0.07, 0); return; }
-    if (terrain === "wood") { playStereoTone(240, 0.07, "square", 0.05, 0); return; }
-    if (terrain === "temple") { playStereoTone(360, 0.08, "sine", 0.06, 0); return; }
-    if (terrain === "ruins") { playStereoTone(150, 0.09, "sawtooth", 0.05, 0); return; }
-    playStereoTone(210, 0.07, "triangle", 0.07, 0);
+    stepFootSide = -stepFootSide;
+    var footPan = stepFootSide * 0.12;
+    var playedReal = false;
+    try {
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playSurfaceStep === "function") {
+        window.THRealAudio.playSurfaceStep(mapTerrainToSurface(terrain), { pan: footPan, volume: 0.92, pitchJitter: 0.08 });
+        playedReal = true;
+      }
+    } catch (_) {}
+    if (!playedReal) {
+      if (terrain === "mud") { playStereoTone(170, 0.09, "triangle", 0.22, footPan); return; }
+      if (terrain === "grass") { playStereoTone(280, 0.08, "sine", 0.20, footPan); return; }
+      if (terrain === "wood") { playStereoTone(240, 0.08, "square", 0.16, footPan); return; }
+      if (terrain === "temple") { playStereoTone(360, 0.09, "sine", 0.18, footPan); return; }
+      if (terrain === "ruins") { playStereoTone(150, 0.10, "sawtooth", 0.16, footPan); return; }
+      playStereoTone(210, 0.08, "triangle", 0.20, footPan);
+    }
   }
 
   function playWorldSfx(kind, pan) {
     var p = Number(pan) || 0;
+    try {
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
+        var realMap = {
+          door_open: "door_open",
+          door_close: "door_close",
+          pickup: "coins",
+          success: "coins",
+          temple: "bell_temple",
+          festival: "bell_temple",
+          fortune: "book",
+          bump: "drum_hit",
+          craft: "forge_hit"
+        };
+        if (realMap[kind]) {
+          window.THRealAudio.playRealSfx(realMap[kind], { pan: p, volume: kind === "bump" ? 0.85 : 0.78 });
+          return;
+        }
+      }
+    } catch (_) {}
     if (kind === "door_open") {
-      playStereoTone(290, 0.09, "triangle", 0.09, 0);
-      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(440, 0.12, "triangle", 0.09, 0); }, 90);
+      playStereoTone(290, 0.09, "triangle", 0.18, 0);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(440, 0.12, "triangle", 0.18, 0); }, 90);
       return;
     }
     if (kind === "door_close") {
-      playStereoTone(410, 0.09, "triangle", 0.09, 0);
-      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(260, 0.12, "triangle", 0.09, 0); }, 90);
+      playStereoTone(410, 0.09, "triangle", 0.18, 0);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(260, 0.12, "triangle", 0.18, 0); }, 90);
       return;
     }
-    if (kind === "bump") { playStereoTone(110, 0.14, "sawtooth", 0.10, p); return; }
+    if (kind === "bump") { playStereoTone(110, 0.16, "sawtooth", 0.24, p); return; }
     if (kind === "pickup") {
-      playStereoTone(523, 0.09, "sine", 0.08, p);
-      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(784, 0.12, "sine", 0.08, p); }, 85);
+      playStereoTone(523, 0.09, "sine", 0.18, p);
+      if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(784, 0.12, "sine", 0.18, p); }, 85);
       return;
     }
-    if (kind === "cast") { playStereoTone(390, 0.12, "sine", 0.08, 0); return; }
+    if (kind === "cast") { playStereoTone(390, 0.12, "sine", 0.18, 0); return; }
     if (kind === "bite") {
       playStereoTone(880, 0.10, "square", 0.10, p);
       if (typeof setTimeout === "function") setTimeout(function () { playStereoTone(1046, 0.13, "square", 0.10, p); }, 105);
@@ -1002,10 +1067,10 @@
     }
 
     if (moved === 0 && hitWall) {
-      playWorldSfx("bump", dx < 0 ? -0.7 : (dx > 0 ? 0.7 : 0));
-      var wallMsg = "ชนกำแพงเมืองทาง" + dirName + " (ขอบแผนที่ " + sz + "x" + sz + " พิกัด " + state.posX + ", " + state.posY + ") ไปต่อไม่ได้";
+      playWorldSfx("bump", dx < 0 ? -0.75 : (dx > 0 ? 0.75 : 0));
+      var wallMsg = "ชนกำแพงทาง" + dirName;
       announce(wallMsg, "assertive");
-      renderModal();
+      updateWalkHudOnly(wallMsg);
       return { ok: false, blocked: true, x: state.posX, y: state.posY, message: wallMsg };
     }
 
@@ -1013,34 +1078,51 @@
     if (typeof window !== "undefined" && window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.advanceEnvironmentTick === "function") { window.ThaiHistoryLivingSurvival.advanceEnvironmentTick(moved); }
     var terrain = getTerrainAt(state.posX, state.posY);
     playTerrainFootstep(terrain);
+    syncLiveAmbience();
 
     var landmark = getDistrictAt(state.posX, state.posY, 2);
     if (landmark) state.districtId = landmark.id;
     var hereItems = getGroundItemsHere(2);
 
-    var msgParts = ["เดินไป" + dirName + " " + moved + " ก้าว พิกัด (" + state.posX + ", " + state.posY + "/" + sz + ") " + getTerrainLabel(terrain)];
-    if (snappedReason) msgParts.push(snappedReason);
+    // Survive the Wild / Dark Horizon audio-game rule:
+    // NEVER spam coordinates on every step! Speak ONLY on terrain change, landmark arrival, item pickup, or wall bump.
+    var spokenParts = [];
+    if (terrain !== lastTerrainSpoken) {
+      lastTerrainSpoken = terrain;
+      spokenParts.push(getTerrainLabel(terrain));
+    }
     if (landmark) {
-      playWorldSfx("radar", 0);
-      if (landmark.hasDoor) {
-        msgParts.push("ยืนอยู่หน้าประตู" + landmark.name + " กด Enter หรือปุ่มเข้าอาคารเพื่อเข้าไปข้างใน");
-      } else {
-        msgParts.push("ถึง" + landmark.name + " " + landmark.desc);
+      if (lastLandmarkSpokenId !== landmark.id) {
+        lastLandmarkSpokenId = landmark.id;
+        playWorldSfx("radar", 0);
+        if (landmark.hasDoor) {
+          spokenParts.push("หน้าประตู" + landmark.name + " กด Enter เพื่อเข้าไปข้างใน");
+        } else {
+          spokenParts.push("ถึง" + landmark.name);
+        }
       }
+    } else {
+      lastLandmarkSpokenId = "";
     }
     if (hereItems.length > 0) {
       playWorldSfx("pickup", 0);
-      msgParts.push("พบของตกใกล้เท้า: " + hereItems.map(function (i) { return i.name; }).join(", ") + " กด Space หรือปุ่มหยิบของเพื่อเก็บ!");
-    }
-    if (state.trackedTarget) {
-      var tr = describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y);
-      msgParts.push("เป้าหมาย (" + state.trackedTarget.name + "): " + tr.dirText);
+      spokenParts.push("พบ" + hereItems.map(function (i) { return i.name; }).join(", ") + "ใกล้เท้า กด Space หยิบ");
     }
 
-    var fullMsg = msgParts.join(" | ");
+    var quietLog = "พิกัด (" + state.posX + ", " + state.posY + ") " + getTerrainLabel(terrain);
+    var spokenMsg = spokenParts.join(" | ");
     saveState();
-    announce(fullMsg, "polite");
-    renderModal();
+    if (spokenMsg) {
+      announce(spokenMsg, "polite");
+      updateWalkHudOnly(spokenMsg);
+    } else {
+      state.lastLog = quietLog;
+      updateWalkHudOnly("");
+    }
+    // Only do a full DOM refresh when stepping onto/off a landmark or ground item (so walking is 100% lag-free!)
+    if (landmark || hereItems.length > 0) {
+      renderModal();
+    }
     return {
       ok: true,
       moved: moved,
@@ -1049,7 +1131,7 @@
       terrain: terrain,
       landmark: landmark ? landmark.id : null,
       itemsHere: hereItems,
-      message: fullMsg
+      message: spokenMsg || quietLog
     };
   }
 
@@ -2084,6 +2166,10 @@
   function interactHere() {
     if (state.defense.active) return defendSupply("center");
     if (state.indoorRoom) {
+      if (typeof window !== "undefined" && window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openNpcCounter === "function") {
+        var npcRes = window.ThaiHistoryRPG.openNpcCounter(state.indoorRoom);
+        if (npcRes && npcRes.ok) return npcRes;
+      }
       if (state.indoorRoom === "ruins") return exploreRuins();
       if (NPCS[state.indoorRoom]) return talkToDistrictNpc();
       return readPosition();
@@ -2307,7 +2393,7 @@
       ].join("");
 
       contentHtml = '<section style="margin-top:10px;">' +
-        '<p style="margin:0 0 8px 0;"><strong>ตำแหน่ง:</strong> พิกัด (' + state.posX + ', ' + state.posY + ') จากขนาดเมือง ' + sz + 'x' + sz + ' ก้าว | ' + escHtml(state.indoorRoom ? "อยู่ในอาคาร" + getDistrict(state.indoorRoom).name : (curLm ? "หน้า" + curLm.name : getTerrainLabel(getTerrainAt(state.posX, state.posY)))) + '</p>' +
+        '<p id="lw-pos-line" style="margin:0 0 8px 0;"><strong>ตำแหน่ง:</strong> พิกัด (' + state.posX + ', ' + state.posY + ') จากขนาดเมือง ' + sz + 'x' + sz + ' ก้าว | ' + escHtml(state.indoorRoom ? "อยู่ในอาคาร" + getDistrict(state.indoorRoom).name : (curLm ? "หน้า" + curLm.name : getTerrainLabel(getTerrainAt(state.posX, state.posY)))) + '</p>' +
         walkPadHtml + contextHtml +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' +
         '<button type="button" data-lw-action="read_pos" style="min-height:42px;flex:1;background:#334155;color:#fff;border:1px solid #64748b;border-radius:8px;cursor:pointer;">เช็กพิกัด (R)</button>' +
@@ -2389,14 +2475,27 @@
     modalEl.innerHTML = [
       '<div style="max-width:780px;margin:0 auto;background:#0f172a;border:2px solid #334155;border-radius:14px;padding:14px;">',
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">',
-      '  <h2 id="lw-title" tabindex="-1" style="margin:0;font-size:1.2rem;">โลกมีชีวิตและวิถีไทยข้ามยุค (รุ่น 16.1.0)</h2>',
+      '  <h2 id="lw-title" tabindex="-1" style="margin:0;font-size:1.2rem;">โลกมีชีวิตและวิถีไทยข้ามยุค (รุ่น 17.2.0)</h2>',
       '  <button type="button" id="lw-close-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:700;cursor:pointer;">ปิดหน้าต่าง (Esc)</button>',
       '</div>',
       '<p style="margin:6px 0;font-size:0.95rem;color:#e2e8f0;">' + escHtml(era.name) + ' | ' + escHtml(city.name) + ' (' + sz + 'x' + sz + ' ก้าว) | พาหนะ: ' + escHtml(veh.name) + '</p>',
       '<p style="margin:4px 0 8px 0;font-size:0.95rem;color:#fbbf24;">เลเวล ' + state.level + ' | เหรียญ ' + state.gold + ' | แรง ' + state.energy + '/' + state.maxEnergy + ' | อิ่ม ' + state.hunger + '% | พรโชค ' + state.luckCharges + '</p>',
       festBanner,
       '<div id="lw-live-region" role="status" aria-live="polite" style="padding:10px;background:#1e293b;border-left:4px solid #38bdf8;border-radius:6px;margin-bottom:10px;font-size:0.95rem;">' + escHtml(state.lastLog) + '</div>',
-      '<div id="lw-walk-stage" tabindex="0" role="application" aria-roledescription="พื้นที่เดินเล่นสด" aria-label="พื้นที่เดินเล่นในเมือง' + escHtml(city.name) + ' พิกัด ' + state.posX + ' คอมม่า ' + state.posY + ' กดลูกศรขึ้น ลง ซ้าย ขวา หรือปุ่ม W A S D เพื่อเดินได้ทันที กด Space โต้ตอบ กด S สแกนเรดาร์ กด R เช็กพิกัด กด H เช็กสถานะ" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:10px;font-size:0.95rem;color:#bbf7d0;outline:none;"><strong>โหมดเดินสดพร้อมใช้งาน (Focus Mode):</strong> กดปุ่มลูกศร ขึ้น ลง ซ้าย ขวา (หรือ W A S D) เพื่อเดินได้ทันที | Space โต้ตอบ | S เรดาร์ | R เช็กพิกัด | H สถานะ</div>',
+      '<div id="lw-walk-stage" tabindex="0" role="application" aria-roledescription="พื้นที่เดินเล่นสด" aria-label="พื้นที่เดินเล่นในเมือง' + escHtml(city.name) + ' พิกัด ' + state.posX + ' คอมม่า ' + state.posY + ' กดลูกศรเดิน กด C พิกัด กด F เรดาร์ กด V ขุดแร่ กด K ด่านต่อสู้ กด P ตัวละครและสกิล กด B อุปกรณ์ตีบวก กด U สำนักและจดหมาย กดทับหรือ T พิมพ์แชตและคำสั่ง" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:8px;font-size:0.95rem;color:#bbf7d0;outline:none;"><strong>โหมดเดินสด MMORPG (Focus Mode):</strong> ลูกศร/WASD เดิน | C พิกัด | F เรดาร์ | V ขุดแร่ | K ต่อสู้ (1-9 สกิล) | P อาชีพ/เลเวล | B ตีบวก +15 | U สำนัก/จดหมาย | G ธนาคาร/GPS | O แอดมิน/GM | / แชตและคำสั่ง</div>',
+      (function () {
+        var rpgSummary = "";
+        try {
+          if (typeof window !== "undefined" && window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.getState === "function") {
+            var rs = window.ThaiHistoryRPG.getState();
+            var rci = window.ThaiHistoryRPG.getCurrentClassInfo();
+            var rds = window.ThaiHistoryRPG.getDerivedStats();
+            rpgSummary = '<div id="lw-rpg-hud" style="padding:8px 12px;background:#1c1917;border:1px solid #d97706;border-radius:8px;margin-bottom:8px;font-size:0.9rem;color:#fde68a;"><strong>' + escHtml(rci.tier.title) + '</strong> (คลาส ' + rs.classTier + ') Lv.' + rs.level + ' | HP ' + rs.hp + '/' + rds.maxHp + ' | MP ' + rs.mp + '/' + rds.maxMp + ' | ขุดแร่ Lv.' + rs.miningLevel + ' | <button type="button" id="lw-btn-quick-mine" style="margin-left:6px;padding:4px 8px;">ขุดแร่ (V)</button> <button type="button" id="lw-btn-quick-combat" style="margin-left:4px;padding:4px 8px;">ลงด่าน (K)</button> <button type="button" id="lw-btn-quick-rpg" style="margin-left:4px;padding:4px 8px;">สกิล/อาชีพ (P)</button> <button type="button" id="lw-btn-quick-gm" style="margin-left:4px;padding:4px 8px;">GM/คำสั่ง (/)</button></div>';
+          }
+        } catch (_) {}
+        return rpgSummary + '<div id="lw-unified-chatbar" style="display:flex;gap:6px;margin-bottom:10px;"><label for="lw-unified-cmd-input" style="position:absolute;left:-9999px;">ช่องแชตและคำสั่ง (พิมพ์ /help หรือคำสั่ง GM)</label><input id="lw-unified-cmd-input" type="text" placeholder="พิมพ์แชต หรือคำสั่ง เช่น /who, /w ชื่อ ข้อความ, /help, /announce (กด Esc กลับไปเดิน)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;" /><button type="button" id="lw-unified-cmd-send" style="padding:8px 14px;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:bold;border:none;cursor:pointer;">ส่ง</button></div>';
+      })(),
+      '<div id="lw-inline-cockpit-panel" style="display:none;margin:10px 0;padding:12px;background:#181410;border:2px solid #f2c14e;border-radius:10px;color:#f7f1e1;"></div>',
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' +
         '<button type="button" data-lw-action="open_char_ops" style="min-height:40px;padding:4px 10px;border-radius:8px;background:#0284c7;color:#fff;border:none;font-weight:700;cursor:pointer;">ตัวละครและแอดมิน (Alt+O)</button>' +
         '<button type="button" data-lw-action="open_dh_systems" style="min-height:40px;padding:4px 10px;border-radius:8px;background:#7c3aed;color:#fff;border:none;font-weight:700;cursor:pointer;">GPS พระคลัง และอีเวนต์ (Alt+D)</button>' +
@@ -2414,6 +2513,35 @@
     ].join("");
 
     wireModalEvents();
+    var cmdInp = modalEl.querySelector("#lw-unified-cmd-input");
+    var cmdBtn = modalEl.querySelector("#lw-unified-cmd-send");
+    var runUnifiedCmd = function () {
+      if (!cmdInp) return;
+      var val = cmdInp.value;
+      cmdInp.value = "";
+      if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.executeSlashCommand === "function") {
+        var r = window.ThaiHistoryRPG.executeSlashCommand(val);
+        updateWalkHudOnly(r.message || "");
+      }
+      var stgBack = modalEl.querySelector("#lw-walk-stage");
+      if (stgBack) { try { stgBack.focus(); } catch (_) {} }
+    };
+    if (cmdBtn) cmdBtn.addEventListener("click", runUnifiedCmd);
+    if (cmdInp) {
+      cmdInp.addEventListener("keydown", function (e2) {
+        if (e2.key === "Enter") { e2.preventDefault(); runUnifiedCmd(); }
+        else if (e2.key === "Escape") { e2.preventDefault(); e2.stopPropagation(); var stg2 = modalEl.querySelector("#lw-walk-stage"); if (stg2) stg2.focus(); announce("กลับสู่โหมดเดินสดแล้ว", "polite"); }
+      });
+    }
+    var qMine = modalEl.querySelector("#lw-btn-quick-mine");
+    if (qMine) qMine.addEventListener("click", function () { if (window.ThaiHistoryRPG) { var mr2 = window.ThaiHistoryRPG.mineOre(); updateWalkHudOnly(mr2.message); } });
+    var qComb = modalEl.querySelector("#lw-btn-quick-combat");
+    if (qComb) qComb.addEventListener("click", function () { if (window.ThaiHistoryRPG) window.ThaiHistoryRPG.openRpgModal("combat"); });
+    var qRpg = modalEl.querySelector("#lw-btn-quick-rpg");
+    if (qRpg) qRpg.addEventListener("click", function () { if (window.ThaiHistoryRPG) window.ThaiHistoryRPG.openRpgModal("status"); });
+    var qGm = modalEl.querySelector("#lw-btn-quick-gm");
+    if (qGm) qGm.addEventListener("click", function () { if (window.ThaiHistoryRPG) window.ThaiHistoryRPG.openRpgModal("gm"); });
+
     if (keepStageFocus) {
       var stg = modalEl.querySelector("#lw-walk-stage");
       if (stg && typeof stg.focus === "function") {
@@ -2514,6 +2642,22 @@
   }
 
 
+
+  function updateWalkHudOnly(spokenText) {
+    if (!modalEl || modalEl.style.display !== "block") return;
+    var sz = getCurrentMapSize();
+    var terrain = getTerrainAt(state.posX, state.posY);
+    var curLm = getDistrictAt(state.posX, state.posY, 2);
+    var posEl = modalEl.querySelector("#lw-pos-line");
+    if (posEl) {
+      posEl.textContent = "ตำแหน่ง: พิกัด (" + state.posX + ", " + state.posY + ") จาก " + sz + "x" + sz + " ก้าว | " + (state.indoorRoom ? "อยู่ในอาคาร" + getDistrict(state.indoorRoom).name : (curLm ? "หน้า" + curLm.name : getTerrainLabel(terrain)));
+    }
+    if (spokenText) {
+      var liveEl = modalEl.querySelector("#lw-live-region");
+      if (liveEl) liveEl.textContent = spokenText;
+    }
+  }
+
   function setBackgroundInert(isOpen) {
     if (typeof document === "undefined" || !document.body) return;
     var children = Array.prototype.slice.call(document.body.children || []);
@@ -2579,12 +2723,15 @@
     if (stage && typeof stage.focus === "function") {
       try { stage.focus(); } catch (_) {}
     }
+    try { if (window.THRealAudio && typeof window.THRealAudio.preloadCoreBank === "function") window.THRealAudio.preloadCoreBank(); syncLiveAmbience(); } catch (_) {}
+    try { if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.checkMaintenanceGate === "function") window.ThaiHistoryRPG.checkMaintenanceGate(); } catch (_) {}
     var c = getCity();
     announce("เข้าสู่โลกเดินเล่น เมือง" + c.name + " พิกัด (" + state.posX + ", " + state.posY + ") พร้อมเดินแล้วครับ กดปุ่มลูกศร ขึ้น ลง ซ้าย ขวา เพื่อเดินได้ทันที กด Space เพื่อโต้ตอบ กด S สแกนเรดาร์ หรือกด Esc เพื่อกลับหน้าเมนูหลัก", "assertive");
   }
 
   function closeWorld() {
     cancelFishing();
+    try { if (window.THRealAudio && typeof window.THRealAudio.stopAllAmbience === "function") window.THRealAudio.stopAllAmbience(); } catch (_) {}
     if (modalEl) modalEl.style.display = "none";
     setBackgroundInert(false);
     var hubHeading = (typeof document !== "undefined") ? document.getElementById("post-login-heading") : null;
@@ -2633,13 +2780,42 @@
     if (k === "[") { ev.preventDefault(); reviewLog(-1); return; }
     if (k === "]") { ev.preventDefault(); reviewLog(1); return; }
     if (k === "h") { ev.preventDefault(); readQuickStatus(); return; }
-    if (k === "r") { ev.preventDefault(); readPosition(); return; }
+    if (k === "c" || k === "r") { ev.preventDefault(); readPosition(); return; }
+    if (k === "f") { ev.preventDefault(); scanRadar(); return; }
+    if (k === "i") { ev.preventDefault(); state.activeTab = "bag"; renderModal(); announce("เปิดกระเป๋าและทำของ", "polite"); return; }
+    if (k === "m") { ev.preventDefault(); state.activeTab = "era"; renderModal(); announce("เปิดหน้าเปลี่ยนยุคและเมือง", "polite"); return; }
+    if (k === "e") { ev.preventDefault(); if (window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.openModal === "function") window.ThaiHistoryLivingSurvival.openModal(); return; }
+    if (k === "g") { ev.preventDefault(); if (window.ThaiHistoryDHSystems && typeof window.ThaiHistoryDHSystems.openDHModal === "function") window.ThaiHistoryDHSystems.openDHModal(); return; }
+    if (k === "o") { ev.preventDefault(); if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.openSystemOpsModal === "function") window.ThaiHistoryCharAndOps.openSystemOpsModal(); return; }
+    if (k === "p") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("status"); return; }
+    if (k === "k") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("combat"); return; }
+    if (k === "v") {
+      ev.preventDefault();
+      if (window.ThaiHistoryRPG) {
+        if (ev.shiftKey && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("mining");
+        else if (typeof window.ThaiHistoryRPG.mineOre === "function") { var mr = window.ThaiHistoryRPG.mineOre(); updateWalkHudOnly(mr.message); }
+      }
+      return;
+    }
+    if (k === "b") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("gear"); return; }
+    if (k === "u") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("guild"); return; }
+    if (ev.key === "/" || k === "t") {
+      ev.preventDefault();
+      var ciEl = modalEl ? modalEl.querySelector("#lw-unified-cmd-input") : null;
+      if (ciEl) {
+        ciEl.focus();
+        if (ev.key === "/" && !ciEl.value) ciEl.value = "/";
+        announce("เข้าช่องแชตและคำสั่ง พิมพ์แล้วกด Enter หรือกด Escape เพื่อกลับไปเดิน", "polite");
+      }
+      return;
+    }
     if (k === "n" && !ev.shiftKey) { ev.preventDefault(); state.activeTab = "nav"; renderModal(); announce("เปิดหน้านำทางและล็อกเป้าเข็มทิศ", "polite"); return; }
 
-    if (ev.key === "ArrowUp" || k === "w") { ev.preventDefault(); state.activeTab = "map"; moveStep("north"); return; }
-    if (ev.key === "ArrowDown") { ev.preventDefault(); state.activeTab = "map"; moveStep("south"); return; }
-    if (ev.key === "ArrowLeft" || k === "a") { ev.preventDefault(); state.activeTab = "map"; moveStep("west"); return; }
-    if (ev.key === "ArrowRight" || k === "d") { ev.preventDefault(); state.activeTab = "map"; moveStep("east"); return; }
+    var runSteps = ev.shiftKey ? 5 : undefined;
+    if (ev.key === "ArrowUp" || k === "w") { ev.preventDefault(); state.activeTab = "map"; moveStep("north", runSteps); return; }
+    if (ev.key === "ArrowDown") { ev.preventDefault(); state.activeTab = "map"; moveStep("south", runSteps); return; }
+    if (ev.key === "ArrowLeft" || k === "a") { ev.preventDefault(); state.activeTab = "map"; moveStep("west", runSteps); return; }
+    if (ev.key === "ArrowRight" || k === "d") { ev.preventDefault(); state.activeTab = "map"; moveStep("east", runSteps); return; }
     if (state.activeTab === "map") {
       if ((ev.key === " " || ev.key === "Enter") && tag !== "BUTTON") { ev.preventDefault(); interactHere(); return; }
       if (k === "s") { ev.preventDefault(); scanRadar(); return; }
