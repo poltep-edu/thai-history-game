@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v17.2.0 Dark Horizon Deep-Adapted Blind-First Systems)
+/* THAI HISTORY - LIFE THROUGH TIME (v18.1.0 Dark Horizon Deep-Adapted Blind-First Systems)
  * 100% original code adapted conceptually for Thai History education & accessibility.
  * Zero gambling mechanics; focused on blind-first navigation, economy, crafting, cultural events,
  * social party/PM/ignore/emotes, palace quests, rebirth, multi-tab guard, and Admin Master Ops.
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "17.2.0";
+  var VERSION = "18.1.0";
   var STORAGE_KEY = "th_dh_systems_v16_0";
   var WORLD_KEY = "th_living_world_v15_3";
   var TAB_LOCK_KEY = "th_active_tab_lock_v16";

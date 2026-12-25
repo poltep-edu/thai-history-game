@@ -1,13 +1,13 @@
 /**
  * THAI HISTORY - LIFE THROUGH TIME
- * Grand Thai Historical MMORPG Core, Mining, Gear +15, Guild, Slash Commands & GM/Dev Console (v17.2.0)
+ * Grand Thai Historical MMORPG Core, Mining, Gear +15, Guild, Slash Commands & GM/Dev Console (v18.1.0)
  * 100% Original Code — Blind-First Audio MMORPG Engine inspired by classic accessible audio games,
  * adapted 100% into Thai History across 12 Eras (Sukhothai to B.E. 2569).
  */
 (function () {
   "use strict";
 
-  var VERSION = "17.2.0";
+  var VERSION = "18.1.0";
   var STORAGE_KEY = "th_rpg_core_v17_0";
   var SUPER_ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
   var FB_DB = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -889,7 +889,7 @@
     var options = opts || {};
     var fn = typeof customFetch === "function" ? customFetch : (typeof fetch === "function" ? fetch : null);
     if (!fn) return Promise.resolve({ blocked: false, isAdmin: isCurrentUserSuperAdmin() });
-    return fn(FB_DB + "/server_maintenance.json").then(function (r) {
+    return fn(FB_DB + "/platform_meta/server_maintenance.json").then(function (r) {
       return r && typeof r.json === "function" ? r.json() : r;
     }).then(function (data) {
       var enabled = !!(data && data.enabled === true);
@@ -952,24 +952,51 @@
   }
 
   // ===== SUPER ADMIN CHECK & FIREBASE GM HELPER =====
+  function getCurrentUidSafe() {
+    try {
+      if (typeof window !== "undefined") {
+        if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getCurrentUid === "function") {
+          var u1 = window.ThaiHistoryOnlineAccount.getCurrentUid();
+          if (u1) return String(u1);
+        }
+        if (window.firebase && typeof window.firebase.auth === "function" && window.firebase.auth().currentUser && window.firebase.auth().currentUser.uid) {
+          return String(window.firebase.auth().currentUser.uid);
+        }
+      }
+      var u2 = safeGet("th_auth_uid_v15_8") || safeGet("th_admin_uid");
+      if (u2) return String(u2);
+    } catch (_) {}
+    return "";
+  }
+
   function isCurrentUserSuperAdmin() {
     try {
+      if (getCurrentUidSafe() === SUPER_ADMIN_UID) return true;
       if (typeof window !== "undefined" && window.ThaiHistoryOnline && typeof window.ThaiHistoryOnline.getAuthUid === "function") {
         if (window.ThaiHistoryOnline.getAuthUid() === SUPER_ADMIN_UID) return true;
       }
       if (typeof window !== "undefined" && window.ThaiHistoryAdminMod && typeof window.ThaiHistoryAdminMod.isSuperAdmin === "function") {
         if (window.ThaiHistoryAdminMod.isSuperAdmin()) return true;
       }
-      var uid = safeGet("th_auth_uid_v15_8") || safeGet("th_admin_uid");
-      if (uid === SUPER_ADMIN_UID) return true;
     } catch (_) {}
     return false;
   }
 
   function getAdminToken() {
     try {
-      if (typeof window !== "undefined" && window.ThaiHistoryOnline && typeof window.ThaiHistoryOnline.getAdminIdToken === "function") {
-        return window.ThaiHistoryOnline.getAdminIdToken() || "";
+      if (typeof window !== "undefined") {
+        if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getIdToken === "function") {
+          var t1 = window.ThaiHistoryOnlineAccount.getIdToken();
+          if (t1) return String(t1);
+        }
+        if (typeof window.ThaiHistoryGetAdminToken === "function") {
+          var t2 = window.ThaiHistoryGetAdminToken();
+          if (t2) return String(t2);
+        }
+        if (window.ThaiHistoryOnline && typeof window.ThaiHistoryOnline.getAdminIdToken === "function") {
+          var t3 = window.ThaiHistoryOnline.getAdminIdToken();
+          if (t3) return String(t3);
+        }
       }
     } catch (_) {}
     return "";
@@ -1081,7 +1108,7 @@
       } else {
         parcel.title = "คำขอแลกเปลี่ยน: " + args.slice(1).join(" ");
       }
-      fbGmWrite("POST", "player_mail/" + encodeURIComponent(trUser), parcel, options.customReq);
+      parcel.fromAlias = String(parcel.from || "ผู้เล่น").slice(0, 40); parcel.fromUid = getCurrentUidSafe() || "player_local"; parcel.kind = parcel.gold ? "trade_gold" : "trade_item"; fbGmWrite("POST", "player_inbox/" + encodeURIComponent(trUser), parcel, options.customReq);
       saveState();
       playSfx("coins", 0);
       var trMsg = "ส่งพัสดุแลกเปลี่ยน (" + trArg + ") เข้ากล่องจดหมายของ " + trUser + " เรียบร้อยแล้ว";
@@ -1108,6 +1135,21 @@
         return { ok: true, message: hMsg };
       }
       return { ok: true, message: "ซ่อมเซฟแล้ว (อยู่ระหว่างต่อสู้ กด Q ดื่มยาแทน)" };
+    }
+    if (cmd === "map" || cmd === "stamps" || cmd === "jobs") {
+      var tab = cmd === "map" ? "map" : cmd;
+      if (typeof window !== "undefined" && window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.openGeoPanel === "function") {
+        window.ThaiHistoryGeoExplorer.openGeoPanel(tab);
+      }
+      return { ok: true, tab: tab, message: "เปิดแผง" + (tab === "map" ? "แผนที่จริงประเทศไทย" : (tab === "stamps" ? "แสตมป์ประวัติศาสตร์" : "งานแผนที่จริง")) + "แล้ว" };
+    }
+    if (cmd === "friend") {
+      var fnName = args.join(" ").trim();
+      if (!fnName) return { ok: false, message: "วิธีใช้: /friend ชื่อเพื่อน" };
+      if (typeof window !== "undefined" && window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.addFriend === "function") {
+        return window.ThaiHistoryGeoExplorer.addFriend(fnName);
+      }
+      return { ok: true, message: "เพิ่มเพื่อน " + fnName + " แล้ว" };
     }
     if (cmd === "backup") {
       saveState();
@@ -1137,7 +1179,7 @@
       if (cmd === "announce") {
         var ann = args.join(" ");
         if (!ann) return { ok: false, message: "วิธีใช้: /announce ข้อความประกาศทั่วเซิร์ฟเวอร์" };
-        fbGmWrite("PUT", "server_motd", { text: ann, ts: Date.now(), by: "GameMaster" }, req);
+        fbGmWrite("PUT", "admin_broadcast", { text: ann, ts: Date.now(), by: "GameMaster" }, req); fbGmWrite("PUT", "platform_meta/server_motd", { text: ann, ts: Date.now(), by: "GameMaster" }, req);
         pushAudit("announce", ann);
         saveState();
         playSfx("bell_temple", 0);
@@ -1149,7 +1191,7 @@
         var ku = args[0];
         var kr = args.slice(1).join(" ") || "ผู้ดูแลเชิญออกจากห้องชั่วคราว";
         if (!ku) return { ok: false, message: "วิธีใช้: /kick ชื่อผู้เล่น [เหตุผล]" };
-        fbGmWrite("PUT", "admin_kicks/" + encodeURIComponent(ku), { reason: kr, ts: Date.now() }, req);
+        fbGmWrite("PUT", "platform_meta/admin_kicks/" + encodeURIComponent(ku), { reason: kr, ts: Date.now() }, req);
         pushAudit("kick", ku + " (" + kr + ")");
         saveState();
         return { ok: true, message: "ส่งคำสั่งเตะผู้เล่น " + ku + " ออกจากห้องแล้ว (" + kr + ")" };
@@ -1158,7 +1200,7 @@
         var bu = args[0];
         var br = args.slice(1).join(" ") || "ละเมิดกติกาชุมชน";
         if (!bu) return { ok: false, message: "วิธีใช้: /" + cmd + " รหัสหรือชื่อผู้เล่น [เหตุผล]" };
-        fbGmWrite(cmd === "ban" ? "PUT" : "DELETE", "banned_users/" + encodeURIComponent(bu), cmd === "ban" ? { reason: br, ts: Date.now() } : undefined, req);
+        fbGmWrite(cmd === "ban" ? "PUT" : "DELETE", "banned_users/" + encodeURIComponent(bu), cmd === "ban" ? { uid: String(bu), reason: String(br).slice(0, 200), ts: Date.now() } : undefined, req);
         pushAudit(cmd, bu + " " + br);
         saveState();
         return { ok: true, message: (cmd === "ban" ? "แบน " : "ปลดแบน ") + bu + " เรียบร้อยแล้ว" };
@@ -1168,7 +1210,7 @@
         var mins = Number(args[1] || 30);
         if (!mu) return { ok: false, message: "วิธีใช้: /mute ชื่อผู้เล่น [นาที]" };
         var until = Date.now() + (Math.max(1, mins) * 60000);
-        fbGmWrite(cmd === "mute" ? "PUT" : "DELETE", "muted_users/" + encodeURIComponent(mu), cmd === "mute" ? { until: until, minutes: mins, ts: Date.now() } : undefined, req);
+        fbGmWrite(cmd === "mute" ? "PUT" : "DELETE", "muted_users/" + encodeURIComponent(mu), cmd === "mute" ? { uid: String(mu), untilTs: until, minutes: mins, ts: Date.now() } : undefined, req);
         pushAudit(cmd, mu + " " + mins + "m");
         saveState();
         return { ok: true, message: cmd === "mute" ? ("ปิดเสียงแชต " + mu + " เป็นเวลา " + mins + " นาทีแล้ว") : ("ปลดใบ้ " + mu + " แล้ว") };
@@ -1181,7 +1223,7 @@
         if (gu === "self" || gu === "me") {
           state.mailInbox.unshift(mailObj);
         }
-        fbGmWrite("POST", "player_mail/" + encodeURIComponent(gu), mailObj, req);
+        mailObj.fromAlias = "GameMaster"; mailObj.fromUid = getCurrentUidSafe() || SUPER_ADMIN_UID; mailObj.kind = "gm_gift"; fbGmWrite("POST", "player_inbox/" + encodeURIComponent(gu), mailObj, req);
         pushAudit("give", gu + " " + itemKey + " x" + qty);
         saveState();
         playSfx("coins", 0);
@@ -1193,7 +1235,7 @@
         if (ggu === "self" || ggu === "me") {
           adjustWorldGold(gAmt);
         } else {
-          fbGmWrite("POST", "player_mail/" + encodeURIComponent(ggu), { id: "gmgold_" + Date.now(), from: "GameMaster", title: "เงินชดเชยจากผู้ดูแล", gold: gAmt, claimed: false, ts: Date.now() }, req);
+          fbGmWrite("POST", "player_inbox/" + encodeURIComponent(ggu), { id: "gmgold_" + Date.now(), from: "GameMaster", fromAlias: "GameMaster", fromUid: getCurrentUidSafe() || SUPER_ADMIN_UID, kind: "gm_gold", title: "เงินชดเชยจากผู้ดูแล", gold: gAmt, claimed: false, ts: Date.now() }, req);
         }
         pushAudit("givegold", ggu + " +" + gAmt);
         saveState();
@@ -1246,7 +1288,7 @@
       }
       if (cmd === "spawnboss") {
         var bName = args.join(" ") || "มหาบอสจักรพรรดิข้ามกาลเวลา";
-        fbGmWrite("PUT", "server_events/gm_world_boss", { active: true, name: bName, hp: 50000, ts: Date.now() }, req);
+        fbGmWrite("PUT", "world_boss", { bossIndex: 0, name: bName, hp: 50000, maxHp: 50000, updatedAt: Date.now(), lastAttackerUid: getCurrentUidSafe() || SUPER_ADMIN_UID }, req); fbGmWrite("PUT", "platform_meta/gm_world_boss", { active: true, name: bName, hp: 50000, ts: Date.now() }, req);
         pushAudit("spawnboss", bName);
         saveState();
         playSfx("drum_hit", 0);
@@ -1255,7 +1297,7 @@
       if (cmd === "expmult") {
         var mx = Math.max(1, Math.min(5, Number(args[0] || 2)));
         state.gm.expMultiplier = mx;
-        fbGmWrite("PUT", "server_events/exp_multiplier", { multiplier: mx, ts: Date.now() }, req);
+        fbGmWrite("PUT", "platform_meta/exp_multiplier", { multiplier: mx, ts: Date.now() }, req);
         pushAudit("expmult", "x" + mx);
         saveState();
         return { ok: true, expMultiplier: mx, message: "ตั้งค่าคูณ EXP เซิร์ฟเวอร์เป็น x" + mx + " แล้ว" };
@@ -1265,7 +1307,7 @@
         var mText = args.slice(1).join(" ") || "เซิร์ฟเวอร์กำลังปิดปรับปรุงชั่วคราว เฉพาะผู้ดูแลเข้าทดสอบได้";
         state.gm.maintenanceMode = onOff;
         state.gm.maintenanceMsg = mText;
-        fbGmWrite("PUT", "server_maintenance", { enabled: onOff, message: mText, ts: Date.now() }, req);
+        fbGmWrite("PUT", "platform_meta/server_maintenance", { enabled: onOff, message: mText, ts: Date.now() }, req);
         pushAudit("maintenance", onOff ? "ON" : "OFF");
         saveState();
         return { ok: true, maintenanceMode: onOff, message: onOff ? ("เปิดโหมดปิดปรับปรุงแล้ว: " + mText) : "ปิดโหมดปิดปรับปรุง เปิดให้ผู้เล่นทุกคนเข้าตามปกติแล้ว" };
@@ -1277,7 +1319,7 @@
         var smItem = String(rawPipe[2] || "talisman").trim();
         var smObj = { id: "srv_" + Date.now(), from: "GameMaster (ทั้งเซิร์ฟเวอร์)", title: smTitle, gold: smGold, item: smItem, qty: 2, claimed: false, ts: Date.now() };
         state.mailInbox.unshift(smObj);
-        fbGmWrite("PUT", "server_compensation_mail", smObj, req);
+        fbGmWrite("PUT", "platform_meta/server_compensation_mail", smObj, req);
         pushAudit("servermail", smTitle + " +" + smGold);
         saveState();
         playSfx("bell_temple", 0);
@@ -1305,7 +1347,7 @@
             }
           }
         } catch (_) {}
-        fbGmWrite("PUT", "admin_ops/last_garbage_cleanup", { ts: Date.now(), by: "GameMaster" }, req);
+        fbGmWrite("PUT", "platform_meta/last_garbage_cleanup", { ts: Date.now(), by: "GameMaster" }, req);
         pushAudit("garbage", "local+server cleanup");
         saveState();
         playSfx("bell_temple", 0);
@@ -1325,7 +1367,7 @@
             window.ThaiHistoryCharAndOps.triggerRemoteRestartAndUpdate(rReason);
           }
         } catch (_) {}
-        fbGmWrite("PUT", "admin_commands/restart_and_update", { action: cmd, reason: rReason, ts: Date.now(), by: "GameMaster", version: VERSION }, req);
+        fbGmWrite("PUT", "platform_meta/restart_and_update", { action: cmd, reason: rReason, ts: Date.now(), by: "GameMaster", version: VERSION }, req);
         pushAudit(cmd, rReason);
         saveState();
         playSfx("drum_hit", 0);
@@ -1352,7 +1394,7 @@
         var fr = args.slice(1).join(" ") || (cmd === "freeze" ? "ตรวจสอบความผิดปกติทางบัญชี" : "ปลดอายัดบัญชีธนาคาร");
         if (!fu) return { ok: false, message: "วิธีใช้: /" + cmd + " ชื่อหรือรหัสผู้เล่น [เหตุผล]" };
         var isFr = cmd === "freeze";
-        fbGmWrite("PUT", "bank_frozen/" + encodeURIComponent(fu), { frozen: isFr, reason: fr, ts: Date.now(), by: "GameMaster" }, req);
+        fbGmWrite("PUT", "platform_meta/bank_frozen/" + encodeURIComponent(fu), { frozen: isFr, reason: fr, ts: Date.now(), by: "GameMaster" }, req);
         pushAudit(cmd, fu + " " + fr);
         saveState();
         return { ok: true, frozen: isFr, message: (isFr ? "อายัดบัญชีธนาคารของ " : "ปลดอายัดบัญชีธนาคารของ ") + fu + " เรียบร้อยแล้ว (" + fr + ")" };
@@ -1679,7 +1721,27 @@
     closeRpgModal: closeRpgModal
   };
 
+  api.getCurrentUidSafe = getCurrentUidSafe;
+  api.getAdminToken = getAdminToken;
+
   if (typeof window !== "undefined") {
+    var legacyRpg = window.ThaiHistoryRPG && window.ThaiHistoryRPG !== api ? window.ThaiHistoryRPG : null;
+    if (legacyRpg) {
+      api.legacyRpg = legacyRpg;
+      ["useSkill", "startCrisis", "getCrisisState", "getClasses", "getClassDetail", "startCareerSim", "getCareerSimState", "getCareerMechanics", "getCrisisScenarios", "restoreState"].forEach(function (m) {
+        if (typeof legacyRpg[m] === "function" && typeof api[m] !== "function") {
+          api[m] = legacyRpg[m].bind(legacyRpg);
+        }
+      });
+      if (typeof legacyRpg.getState === "function") {
+        api.legacyGetState = legacyRpg.getState.bind(legacyRpg);
+      }
+      api.awardXp = function (amt, reason) {
+        var lr = typeof legacyRpg.awardXp === "function" ? legacyRpg.awardXp(amt, reason) : null;
+        if (typeof amt === "number" && amt > 0) addExp(amt, reason || "เนื้อเรื่องประวัติศาสตร์");
+        return lr;
+      };
+    }
     window.ThaiHistoryRPG = api;
   }
 })();

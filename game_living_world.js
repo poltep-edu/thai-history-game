@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v17.2.0 Real-Scale Living Historical World & Interactive RPG)
+/* THAI HISTORY - LIFE THROUGH TIME (v18.1.0 Real-Scale Living Historical World & Interactive RPG)
  * Proportional real-scale city maps (100x100 up to 400x400 across 8 eras / 32 historical cities),
  * closed indoor buildings with real doors (enter/exit), stride speed & vehicle speed multiplier with smart snap-stop,
  * target tracker & compass auto-walk, instant position (R) & status (H), reviewable log history ([ / ]),
@@ -15,7 +15,7 @@
 (function () {
   "use strict";
 
-  var MODULE_VERSION = "17.2.0";
+  var MODULE_VERSION = "18.1.0";
   var STORAGE_KEY = "th_living_world_v15_3";
 
   // 8 Historical Eras & 32 Cities with real-world proportional mapSize (100x100 up to 400x400)
@@ -2475,7 +2475,7 @@
     modalEl.innerHTML = [
       '<div style="max-width:780px;margin:0 auto;background:#0f172a;border:2px solid #334155;border-radius:14px;padding:14px;">',
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">',
-      '  <h2 id="lw-title" tabindex="-1" style="margin:0;font-size:1.2rem;">โลกมีชีวิตและวิถีไทยข้ามยุค (รุ่น 17.2.0)</h2>',
+      '  <h2 id="lw-title" tabindex="-1" style="margin:0;font-size:1.2rem;">โลกมีชีวิตและวิถีไทยข้ามยุค (รุ่น 18.1.0)</h2>',
       '  <button type="button" id="lw-close-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:700;cursor:pointer;">ปิดหน้าต่าง (Esc)</button>',
       '</div>',
       '<p style="margin:6px 0;font-size:0.95rem;color:#e2e8f0;">' + escHtml(era.name) + ' | ' + escHtml(city.name) + ' (' + sz + 'x' + sz + ' ก้าว) | พาหนะ: ' + escHtml(veh.name) + '</p>',
@@ -2490,12 +2490,13 @@
             var rs = window.ThaiHistoryRPG.getState();
             var rci = window.ThaiHistoryRPG.getCurrentClassInfo();
             var rds = window.ThaiHistoryRPG.getDerivedStats();
-            rpgSummary = '<div id="lw-rpg-hud" style="padding:8px 12px;background:#1c1917;border:1px solid #d97706;border-radius:8px;margin-bottom:8px;font-size:0.9rem;color:#fde68a;"><strong>' + escHtml(rci.tier.title) + '</strong> (คลาส ' + rs.classTier + ') Lv.' + rs.level + ' | HP ' + rs.hp + '/' + rds.maxHp + ' | MP ' + rs.mp + '/' + rds.maxMp + ' | ขุดแร่ Lv.' + rs.miningLevel + ' | <button type="button" id="lw-btn-quick-mine" style="margin-left:6px;padding:4px 8px;">ขุดแร่ (V)</button> <button type="button" id="lw-btn-quick-combat" style="margin-left:4px;padding:4px 8px;">ลงด่าน (K)</button> <button type="button" id="lw-btn-quick-rpg" style="margin-left:4px;padding:4px 8px;">สกิล/อาชีพ (P)</button> <button type="button" id="lw-btn-quick-gm" style="margin-left:4px;padding:4px 8px;">GM/คำสั่ง (/)</button></div>';
+            rpgSummary = '<div id="lw-rpg-hud" style="padding:8px 12px;background:#1c1917;border:1px solid #d97706;border-radius:8px;margin-bottom:8px;font-size:0.9rem;color:#fde68a;"><strong>' + escHtml(rci.tier.title) + '</strong> (คลาส ' + rs.classTier + ') Lv.' + rs.level + ' | HP ' + rs.hp + '/' + rds.maxHp + ' | MP ' + rs.mp + '/' + rds.maxMp + ' | ขุดแร่ Lv.' + rs.miningLevel + ' | <button type="button" id="lw-btn-quick-mine" style="margin-left:6px;padding:4px 8px;">ขุดแร่ (V)</button> <button type="button" id="lw-btn-quick-combat" style="margin-left:4px;padding:4px 8px;">ลงด่าน (K)</button> <button type="button" id="lw-btn-quick-rpg" style="margin-left:4px;padding:4px 8px;">สกิล/อาชีพ (P)</button> <button type="button" id="lw-btn-quick-gm" style="margin-left:4px;padding:4px 8px;">GM/คำสั่ง (/)</button> <button type="button" id="lw-btn-quick-geo" style="margin-left:4px;padding:4px 8px;background:#0369a1;color:#fff;">แผนที่จริง/งาน/แสตมป์ (L)</button></div>';
           }
         } catch (_) {}
         return rpgSummary + '<div id="lw-unified-chatbar" style="display:flex;gap:6px;margin-bottom:10px;"><label for="lw-unified-cmd-input" style="position:absolute;left:-9999px;">ช่องแชตและคำสั่ง (พิมพ์ /help หรือคำสั่ง GM)</label><input id="lw-unified-cmd-input" type="text" placeholder="พิมพ์แชต หรือคำสั่ง เช่น /who, /w ชื่อ ข้อความ, /help, /announce (กด Esc กลับไปเดิน)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;" /><button type="button" id="lw-unified-cmd-send" style="padding:8px 14px;border-radius:8px;background:#1d4ed8;color:#fff;font-weight:bold;border:none;cursor:pointer;">ส่ง</button></div>';
       })(),
       '<div id="lw-inline-cockpit-panel" style="display:none;margin:10px 0;padding:12px;background:#181410;border:2px solid #f2c14e;border-radius:10px;color:#f7f1e1;"></div>',
+      '<div id="lw-sighted-map-wrap" style="margin-bottom:8px;text-align:center;"><canvas id="lw-sighted-map-canvas" width="460" height="200" aria-hidden="true" style="max-width:100%;height:auto;border:2px solid #38bdf8;border-radius:10px;background:#17202a;"></canvas></div>',
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">' +
         '<button type="button" data-lw-action="open_char_ops" style="min-height:40px;padding:4px 10px;border-radius:8px;background:#0284c7;color:#fff;border:none;font-weight:700;cursor:pointer;">ตัวละครและแอดมิน (Alt+O)</button>' +
         '<button type="button" data-lw-action="open_dh_systems" style="min-height:40px;padding:4px 10px;border-radius:8px;background:#7c3aed;color:#fff;border:none;font-weight:700;cursor:pointer;">GPS พระคลัง และอีเวนต์ (Alt+D)</button>' +
@@ -2541,6 +2542,9 @@
     if (qRpg) qRpg.addEventListener("click", function () { if (window.ThaiHistoryRPG) window.ThaiHistoryRPG.openRpgModal("status"); });
     var qGm = modalEl.querySelector("#lw-btn-quick-gm");
     if (qGm) qGm.addEventListener("click", function () { if (window.ThaiHistoryRPG) window.ThaiHistoryRPG.openRpgModal("gm"); });
+    var qGeo = modalEl.querySelector("#lw-btn-quick-geo");
+    if (qGeo) qGeo.addEventListener("click", function () { if (window.ThaiHistoryGeoExplorer) window.ThaiHistoryGeoExplorer.openGeoPanel("map"); });
+    try { var cv0 = modalEl.querySelector("#lw-sighted-map-canvas"); if (cv0 && window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.renderVisualMapCanvas === "function") { var gSt = window.ThaiHistoryGeoExplorer.getState(); cv0.parentNode.style.display = gSt.visualMapEnabled ? "block" : "none"; if (gSt.visualMapEnabled) window.ThaiHistoryGeoExplorer.renderVisualMapCanvas(cv0, { posX: state.posX, posY: state.posY, mapSize: getCurrentMapSize() }, getCityLandmarks()); } } catch (_) {}
 
     if (keepStageFocus) {
       var stg = modalEl.querySelector("#lw-walk-stage");
@@ -2644,6 +2648,14 @@
 
 
   function updateWalkHudOnly(spokenText) {
+    try {
+      if (modalEl && typeof window !== "undefined" && window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.renderVisualMapCanvas === "function") {
+        var cvLive = modalEl.querySelector("#lw-sighted-map-canvas");
+        if (cvLive && window.ThaiHistoryGeoExplorer.getState().visualMapEnabled) {
+          window.ThaiHistoryGeoExplorer.renderVisualMapCanvas(cvLive, { posX: state.posX, posY: state.posY, mapSize: getCurrentMapSize() }, getCityLandmarks());
+        }
+      }
+    } catch (_) {}
     if (!modalEl || modalEl.style.display !== "block") return;
     var sz = getCurrentMapSize();
     var terrain = getTerrainAt(state.posX, state.posY);
@@ -2753,7 +2765,26 @@
     var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
-    if (ev.key === "Escape") { ev.preventDefault(); closeWorld(); return; }
+    var inlinePanel = modalEl ? modalEl.querySelector("#lw-inline-cockpit-panel") : null;
+    var geoPanel = typeof document !== "undefined" ? document.getElementById("th-geo-modal") : null;
+    var rpgModal = typeof document !== "undefined" ? document.getElementById("th-rpg-modal") : null;
+    var subPanelOpen = (inlinePanel && inlinePanel.style.display !== "none" && inlinePanel.innerHTML.trim().length > 0) ||
+                       (geoPanel && geoPanel.style.display !== "none") ||
+                       (rpgModal && rpgModal.style.display !== "none");
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      if (subPanelOpen) {
+        try { if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.closeRpgModal === "function") window.ThaiHistoryRPG.closeRpgModal(); } catch (_) {}
+        try { if (window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.closeGeoPanel === "function") window.ThaiHistoryGeoExplorer.closeGeoPanel(); } catch (_) {}
+        if (inlinePanel) inlinePanel.style.display = "none";
+        var stgEsc = modalEl ? modalEl.querySelector("#lw-walk-stage") : null;
+        if (stgEsc) { try { stgEsc.focus(); } catch (_) {} }
+        return;
+      }
+      closeWorld();
+      return;
+    }
+    if (subPanelOpen) return;
     if (ev.key === "Backspace" && state.indoorRoom) { ev.preventDefault(); exitBuilding(); return; }
 
     var k = String(ev.key || "").toLowerCase();
@@ -2799,6 +2830,7 @@
     }
     if (k === "b") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("gear"); return; }
     if (k === "u") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("guild"); return; }
+    if (k === "l") { ev.preventDefault(); if (window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.openGeoPanel === "function") window.ThaiHistoryGeoExplorer.openGeoPanel("map"); return; }
     if (ev.key === "/" || k === "t") {
       ev.preventDefault();
       var ciEl = modalEl ? modalEl.querySelector("#lw-unified-cmd-input") : null;
@@ -2813,12 +2845,11 @@
 
     var runSteps = ev.shiftKey ? 5 : undefined;
     if (ev.key === "ArrowUp" || k === "w") { ev.preventDefault(); state.activeTab = "map"; moveStep("north", runSteps); return; }
-    if (ev.key === "ArrowDown") { ev.preventDefault(); state.activeTab = "map"; moveStep("south", runSteps); return; }
+    if (ev.key === "ArrowDown" || k === "s") { ev.preventDefault(); state.activeTab = "map"; moveStep("south", runSteps); return; }
     if (ev.key === "ArrowLeft" || k === "a") { ev.preventDefault(); state.activeTab = "map"; moveStep("west", runSteps); return; }
     if (ev.key === "ArrowRight" || k === "d") { ev.preventDefault(); state.activeTab = "map"; moveStep("east", runSteps); return; }
     if (state.activeTab === "map") {
       if ((ev.key === " " || ev.key === "Enter") && tag !== "BUTTON") { ev.preventDefault(); interactHere(); return; }
-      if (k === "s") { ev.preventDefault(); scanRadar(); return; }
     }
   }
 
