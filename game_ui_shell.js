@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v18.1.0 UI & Accessibility Shell)
+/* THAI HISTORY – LIFE THROUGH TIME (v19.1.0 UI & Accessibility Shell)
  * Provides the Central Announcement Dispatcher API (polite, assertive, result, modal),
  * focus management, and safe Service Worker registration without creating duplicate live regions.
  * Includes accessible one-tap Service Worker update banner (supports iPhone Home Screen PWA).
@@ -221,7 +221,7 @@
   }
 
   window.ThaiHistoryAnnouncer = {
-    version: "18.1.0",
+    version: "19.1.0",
     channels: ["polite", "assertive", "result", "modal"],
     announce: function (message, priority, minGapMs) {
       return dispatchAnnouncement(message, priority || "polite", minGapMs);
@@ -256,14 +256,14 @@
   }
 
   window.ThaiHistoryUI = {
-    version: "18.1.0",
+    version: "19.1.0",
     announce: dispatchAnnouncement,
     repeatLastAnnouncement: repeatLastAnnouncement,
     getLastAnnouncement: function () { return lastSpokenMessage; }
   };
 
   window.ThaiHistoryUIShell = {
-    version: "18.1.0",
+    version: "19.1.0",
     announce: dispatchAnnouncement,
     announceOnce: announceOnce,
     focusElement: focusElement,

@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v18.1.0 Survival, Clothing/Equipment, Hunting Combat, Personal Thai House, Mastery & Dynamic Trade)
+/* THAI HISTORY - LIFE THROUGH TIME (v19.1.0 Survival, Clothing/Equipment, Hunting Combat, Personal Thai House, Mastery & Dynamic Trade)
  * Inspired by blind-accessible open-world survival RPG design (Survive the Wild, Fishing World, Wongtragoon).
  * 100% original code. Works seamlessly alongside game_living_world.js (Alt+J) and syncs via th_living_survival_v15_6.
  * 100% blind-accessible (iPhone VoiceOver, Android TalkBack, Windows NVDA, macOS VoiceOver). Spark free plan (0 THB).
@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  var MODULE_VERSION = "18.1.0";
+  var MODULE_VERSION = "19.1.0";
   var STORAGE_KEY = "th_living_survival_v15_6";
 
   // 1. 5-Slot Era-Accurate Thai Clothing & Equipment Catalog
@@ -752,7 +752,7 @@
     survModal.innerHTML = [
       '<div style="max-width:780px;margin:0 auto;background:#0f172a;border:2px solid #334155;border-radius:14px;padding:14px;">',
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">',
-      '  <h2 id="sv-title" tabindex="-1" style="margin:0;font-size:1.2rem;">เอาชีวิตรอด เครื่องแต่งกาย เรือนไทย และทักษะ 6 สาย (รุ่น 18.1.0)</h2>',
+      '  <h2 id="sv-title" tabindex="-1" style="margin:0;font-size:1.2rem;">เอาชีวิตรอด เครื่องแต่งกาย เรือนไทย และทักษะ 6 สาย (รุ่น 19.1.0)</h2>',
       '  <button type="button" id="sv-close-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:700;cursor:pointer;">ปิด (Esc)</button>',
       '</div>',
       '<p style="margin:6px 0;color:#fbbf24;">เวลา: ' + esc(tSlot.name) + ' | อากาศ: ' + esc(wSlot.name) + ' | ฉายา: ' + esc(title.name) + '</p>',

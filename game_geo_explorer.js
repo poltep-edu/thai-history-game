@@ -1,6 +1,6 @@
 /**
  * THAI HISTORY - LIFE THROUGH TIME
- * Real Thailand Geo-Historical Explorer, Era Transit, Stamps, Jobs, Friends & Dual-Sensory Blind+Sighted Map (v18.1.0)
+ * Real Thailand Geo-Historical Explorer, Era Transit, Stamps, Jobs, Friends & Dual-Sensory Blind+Sighted Map (v19.1.0)
  * 100% Original Code — Inspired by accessible real-map audio explorers, built for Thai History across 12 Eras
  * with full Dual-Sensory Parity (Screen Reader / Audio for Blind Players + Live Interactive 2D Visual Map for Sighted Players).
  * Map links support Google Maps & OpenStreetMap (ODbL attribution).
@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "18.1.0";
+  var VERSION = "19.1.0";
   var STORAGE_KEY = "th_geo_explorer_v18_0";
 
   // 16 Real Thailand Historical Sites with authentic WGS84 coordinates (lat, lng)

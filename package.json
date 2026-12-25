@@ -1,8 +1,8 @@
 {
   "name": "thai-history-game-tests",
-  "version": "18.1.0",
+  "version": "19.1.0",
   "private": true,
-  "description": "Local smoke check and Firebase RTDB Security Rules Emulator test suite for THAI HISTORY – LIFE THROUGH TIME v18.1.0",
+  "description": "Local smoke check and Firebase RTDB Security Rules Emulator test suite for THAI HISTORY – LIFE THROUGH TIME v19.1.0",
   "scripts": {
     "smoke": "node smoke_check.mjs",
     "test:rules": "firebase emulators:exec --only database --project demo-thai-history-game \"node rules_emulator_test.mjs\""

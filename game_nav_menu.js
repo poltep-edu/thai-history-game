@@ -15,7 +15,6 @@
 
   var SUB_PANELS = [
     "hub-sub-modes",
-    "hub-sub-learning",
     "hub-sub-archives",
     "hub-sub-settings",
     "hub-sub-staff"
@@ -333,7 +332,6 @@
   function bindMainMenuNavigation() {
     var map = [
       { btnId: "btn-menu-modes", panelId: "hub-sub-modes" },
-      { btnId: "btn-menu-learning", panelId: "hub-sub-learning" },
       { btnId: "btn-menu-archives", panelId: "hub-sub-archives" },
       { btnId: "btn-menu-settings", panelId: "hub-sub-settings" },
       { btnId: "btn-menu-staff", panelId: "hub-sub-staff" }
@@ -457,7 +455,7 @@
   }
 
   window.ThaiHistoryNav = {
-    version: "18.1.0",
+    version: "19.1.0",
     openScreen: openScreen,
     openHubSubPanel: openHubSubPanel,
     closeHubSubPanel: closeHubSubPanel,

@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v18.1.0 Online Account & Auto Cloud Sync Engine)
+/* THAI HISTORY – LIFE THROUGH TIME (v19.1.0 Online Account & Auto Cloud Sync Engine)
  * 100% Online Persistent Account on FREE Firebase RTDB (Spark Plan)
  * Cross-device Login with Account Name + 4-6 Digit PIN (Hashed Client-Side, Zero Plaintext Password)
  * Auto-syncs Player Hub (Gold/Honor/Armory/Bosses), Farming Sim, Homestead Life, and War Progress
@@ -8,30 +8,23 @@
 (function () {
   "use strict";
 
-  var ACCOUNT_VERSION = "18.1.0";
+  var ACCOUNT_VERSION = "19.1.0";
   var SESSION_STORAGE_KEY = "th_online_account_session_v15_0";
   var SYNC_DEBOUNCE_MS = 2500;
   var AUTO_SYNC_INTERVAL_MS = 25000;
 
   var SCHEMA_VERSION = 2;
   var DEFAULT_SYNCED_LOCAL_KEYS = [
-    "th_player_hub_v14",
-    "th_farming_sim_v14",
-    "th_homestead_life_v14",
     "th_war_strategy_records_v14",
-    "th_bot_arena_stats_v14",
     "th_living_world_v15_3",
     "th_living_survival_v15_6",
     "th_historical_depth_v15_7",
     "th_character_profile_v15_9",
-    "th_dh_systems_v16_0", "th_rpg_core_v17_0", "th_geo_explorer_v18_0",
+    "th_dh_systems_v16_0", "th_rpg_core_v17_0", "th_geo_explorer_v18_0", "th_npc_wisdom_v19_1",
     "th_real_audio_settings_v15_7",
     "th_online_alias_v1"
   ];
   var LEGACY_KEY_MAP = {
-    "th_player_hub_v14_17": "th_player_hub_v14",
-    "th_farming_sim_v14_16": "th_farming_sim_v14",
-    "th_homestead_life_v14_18": "th_homestead_life_v14",
     "th_war_strategy_v14_15": "th_war_strategy_records_v14"
   };
 
@@ -39,9 +32,6 @@
     var keys = DEFAULT_SYNCED_LOCAL_KEYS.slice();
     if (typeof window !== "undefined") {
       var mods = [
-        window.ThaiHistoryPlayerHub,
-        window.ThaiHistoryFarmingSim,
-        window.ThaiHistoryHomestead,
         window.ThaiHistoryWarStrategy,
         window.ThaiHistoryBotAI
       ];

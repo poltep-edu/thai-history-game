@@ -1,13 +1,13 @@
 /**
  * THAI HISTORY - LIFE THROUGH TIME
- * Grand Thai Historical MMORPG Core, Mining, Gear +15, Guild, Slash Commands & GM/Dev Console (v18.1.0)
+ * Grand Thai Historical MMORPG Core, Mining, Gear +15, Guild, Slash Commands & GM/Dev Console (v19.1.0)
  * 100% Original Code — Blind-First Audio MMORPG Engine inspired by classic accessible audio games,
  * adapted 100% into Thai History across 12 Eras (Sukhothai to B.E. 2569).
  */
 (function () {
   "use strict";
 
-  var VERSION = "18.1.0";
+  var VERSION = "19.1.0";
   var STORAGE_KEY = "th_rpg_core_v17_0";
   var SUPER_ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
   var FB_DB = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -1135,6 +1135,12 @@
         return { ok: true, message: hMsg };
       }
       return { ok: true, message: "ซ่อมเซฟแล้ว (อยู่ระหว่างต่อสู้ กด Q ดื่มยาแทน)" };
+    }
+    if (cmd === "quest" || cmd === "wisdom" || cmd === "detective") {
+      if (typeof window !== "undefined" && window.ThaiHistoryNpcWisdom && typeof window.ThaiHistoryNpcWisdom.openPanel === "function") {
+        window.ThaiHistoryNpcWisdom.openPanel(cmd === "detective" ? "archivist" : "temple_monk");
+      }
+      return { ok: true, message: "เปิดแผงเควสต์ปราชญ์ 5 สาระ นักสืบประวัติศาสตร์ และลานมินิเกมแล้ว (คีย์ลัด Q)" };
     }
     if (cmd === "map" || cmd === "stamps" || cmd === "jobs") {
       var tab = cmd === "map" ? "map" : cmd;

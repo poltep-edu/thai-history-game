@@ -1,4 +1,4 @@
-/* THAI HISTORY - LIFE THROUGH TIME (v18.1.0 Live Admin Dashboard)
+/* THAI HISTORY - LIFE THROUGH TIME (v19.1.0 Live Admin Dashboard)
  * Replaces confusing external external analytics setup with direct Firebase RTDB live stats.
  * Reads only existing public/admin nodes allowed by firebase_rules_v15_0.json (Spark 0 THB).
  * Also loads admin-only /bug_reports and /moderation_reports with explicit Google Admin token.
@@ -289,7 +289,7 @@
     document.addEventListener("DOMContentLoaded", bindEvents);
   }
 
-  // ===== v18.1.0 ADMIN SECURITY, CHAT MODERATION, BAN/MUTE & AUDIT LOG =====
+  // ===== v19.1.0 ADMIN SECURITY, CHAT MODERATION, BAN/MUTE & AUDIT LOG =====
   function fbAdminWrite(method, path, payload) {
     var tok = getAdminToken();
     if (!tok) return Promise.reject(new Error("กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลก่อนใช้งานคำสั่งแอดมินครับ"));
@@ -371,7 +371,7 @@
   function sendServerBroadcast(message) {
     var txt = String(message || "").trim().slice(0, 240);
     if (!txt) return Promise.reject(new Error("กรุณาพิมพ์ข้อความประกาศก่อนส่งครับ"));
-    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "18.1.0" }).then(function () {
+    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "19.1.0" }).then(function () {
       return logAdminAction("broadcast", "all_players", txt);
     }).then(function () {
       announce("ส่งประกาศด่วนถึงผู้เล่นทั้งเซิร์ฟเวอร์เรียบร้อยแล้วครับ", "assertive");
@@ -389,7 +389,7 @@
   }
 
   window.ThaiHistoryAdminMod = {
-    VERSION: "18.1.0",
+    VERSION: "19.1.0",
     banUserUid: banUserUid,
     unbanUserUid: unbanUserUid,
     muteUserUid: muteUserUid,
