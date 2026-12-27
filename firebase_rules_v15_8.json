@@ -303,9 +303,9 @@
     "player_accounts": {
       ".read": false,
       "$acctKey": {
-        ".read": "auth != null && $acctKey.length >= 6 && $acctKey.length <= 64",
-        ".write": "auth != null && $acctKey.length >= 6 && $acctKey.length <= 64 && (auth.uid === 'rlruYYwU5ZMJiVQYBv61oT87wPo1' || !data.exists() || data.child('pinHash').val() === newData.child('pinHash').val())",
-        ".validate": "newData.hasChildren(['accountName', 'pinHash', 'updatedAt']) && newData.child('accountName').isString() && newData.child('accountName').val().length >= 1 && newData.child('accountName').val().length <= 40 && newData.child('pinHash').isString() && newData.child('pinHash').val().length === 16 && newData.child('updatedAt').isNumber() && (!newData.hasChild('ownerUid') || (newData.child('ownerUid').isString() && newData.child('ownerUid').val().length >= 4 && newData.child('ownerUid').val().length <= 128))"
+        ".read": "auth != null && $acctKey.length >= 6 && $acctKey.length <= 64 && (auth.uid === 'rlruYYwU5ZMJiVQYBv61oT87wPo1' || data.child('ownerUid').val() === auth.uid)",
+        ".write": "auth != null && $acctKey.length >= 6 && $acctKey.length <= 64 && (auth.uid === 'rlruYYwU5ZMJiVQYBv61oT87wPo1' || (!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid && newData.child('ownerUid').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['accountName', 'pinHash', 'ownerUid', 'updatedAt']) && newData.child('accountName').isString() && newData.child('accountName').val().length >= 1 && newData.child('accountName').val().length <= 40 && newData.child('pinHash').isString() && newData.child('pinHash').val().length === 16 && newData.child('ownerUid').isString() && newData.child('ownerUid').val().length >= 4 && newData.child('ownerUid').val().length <= 128 && newData.child('updatedAt').isNumber()"
       }
     },
     "player_inbox": {

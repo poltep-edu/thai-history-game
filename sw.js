@@ -37,6 +37,7 @@ var MANDATORY_ASSETS = [
   "./game_engine.js?v=30.0.0",
   "./game_online.js?v=30.0.0",
   "./game_thai_lang.js?v=30.0.0",
+  "./game_daily_year.js?v=30.0.0",
   "./game_story_npc.js?v=30.0.0",
   "./game_ui_shell.js?v=30.0.0",
   "./game_nav_menu.js?v=30.0.0",

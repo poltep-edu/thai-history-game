@@ -385,6 +385,23 @@
     return restored;
   }
 
+  function isFirebaseAuthProvider(provider) {
+    return provider === "google" || provider === "email" || provider === "password" || provider === "email_password";
+  }
+
+  function isFirebaseAuthenticatedUser() {
+    if (isFirebaseAuthProvider(state.authProvider)) return true;
+    try {
+      if (typeof window !== "undefined" && window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+        var cur = window.firebase.auth().currentUser;
+        if (cur && !cur.isAnonymous && cur.uid && state.ownerUid && cur.uid === state.ownerUid) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function saveSessionLocal() {
     try {
       if (state.loggedIn) {
@@ -393,7 +410,7 @@
           acctKey: state.acctKey,
           pinHash: state.pinHash,
           hashVer: state.hashVer === 1 ? 1 : 2,
-          authProvider: state.authProvider === "google" ? "google" : "pin",
+          authProvider: isFirebaseAuthProvider(state.authProvider) ? state.authProvider : "pin",
           ownerUid: state.ownerUid || "",
           revision: Number(state.revision) || 0
         }));
@@ -415,7 +432,7 @@
         state.pinHash = s.pinHash;
         // Preserve legacy hashVer: 1 if missing in older saved sessions to prevent lockout
         state.hashVer = (s.hashVer === 2) ? 2 : 1;
-        state.authProvider = (s.authProvider === "google") ? "google" : "pin";
+        state.authProvider = isFirebaseAuthProvider(s.authProvider) ? s.authProvider : "pin";
         state.ownerUid = typeof s.ownerUid === "string" ? s.ownerUid : "";
         state.revision = Number(s.revision) || 0;
         return true;
@@ -474,22 +491,30 @@
   }
 
   function getCurrentUidSafe() {
-    if (state.ownerUid) return state.ownerUid;
-    if (typeof window !== "undefined" && window.ThaiHistoryFirebaseAuth && typeof window.ThaiHistoryFirebaseAuth.getUid === "function") {
-      return String(window.ThaiHistoryFirebaseAuth.getUid() || "");
+    if (state.ownerUid) return String(state.ownerUid);
+    if (typeof window !== "undefined") {
+      try {
+        if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+          var curUser = window.firebase.auth().currentUser;
+          if (curUser && curUser.uid) return String(curUser.uid);
+        }
+      } catch (_) {}
+      if (window.ThaiHistoryFirebaseAuth && typeof window.ThaiHistoryFirebaseAuth.getUid === "function") {
+        return String(window.ThaiHistoryFirebaseAuth.getUid() || "");
+      }
     }
     return "";
   }
 
   function getCloudSavePath() {
-    if (state.authProvider === "google" && state.ownerUid) {
+    if (state.ownerUid && isFirebaseAuthenticatedUser()) {
       return "player_saves/" + state.ownerUid;
     }
     return "player_accounts/" + state.acctKey;
   }
 
   function getInboxTargetKey() {
-    if (state.authProvider === "google" && state.ownerUid) return state.ownerUid;
+    if (state.ownerUid && isFirebaseAuthenticatedUser()) return state.ownerUid;
     return state.acctKey;
   }
 
@@ -512,7 +537,6 @@
 
     var snap = collectFullGameSnapshot();
     var nextRev = (Number(state.revision) || 0) + 1;
-    var savePath = getCloudSavePath();
     var uid = getCurrentUidSafe();
     var payload = {
       accountName: state.accountName,
@@ -526,20 +550,41 @@
     };
     if (uid) payload.ownerUid = uid;
 
-    var tokenArg = (state.authProvider === "google" && state.googleIdToken) ? state.googleIdToken : undefined;
-    var writeOp;
-    if (typeof core.fbGet === "function" && Object.keys(snap).length === 0) {
-      writeOp = core.fbGet(savePath, tokenArg).then(function (remote) {
-        if (remote && remote.snapshot && Object.keys(remote.snapshot).length > 0) {
-          state.revision = Math.max(Number(remote.revision) || 1, state.revision);
-          applyFullGameSnapshot(remote.snapshot);
-          return true;
-        }
-        return core.fbPut(savePath, payload, tokenArg).then(function () { return true; });
-      });
-    } else {
-      writeOp = core.fbPut(savePath, payload, tokenArg).then(function () { return true; });
-    }
+    var ensureUidOp = uid
+      ? Promise.resolve(uid)
+      : (typeof core.ensureAnonAuth === "function"
+          ? core.ensureAnonAuth().then(function (sess) {
+              var resolvedUid = (sess && sess.localId) ? String(sess.localId) : getCurrentUidSafe();
+              if (resolvedUid) {
+                if (!state.ownerUid) state.ownerUid = resolvedUid;
+                payload.ownerUid = resolvedUid;
+              }
+              return resolvedUid;
+            }).catch(function () { return getCurrentUidSafe(); })
+          : Promise.resolve(""));
+
+    var writeOp = ensureUidOp.then(function (resolvedUid) {
+      var finalUid = resolvedUid || getCurrentUidSafe();
+      if (finalUid) {
+        if (!state.ownerUid) state.ownerUid = finalUid;
+        payload.ownerUid = finalUid;
+      }
+      var savePath = getCloudSavePath();
+      var tokenArg = (isFirebaseAuthenticatedUser() && state.googleIdToken) ? state.googleIdToken : undefined;
+      if (typeof core.fbGet === "function" && Object.keys(snap).length === 0) {
+        return core.fbGet(savePath, tokenArg).then(function (remote) {
+          if (remote && remote.snapshot && Object.keys(remote.snapshot).length > 0) {
+            state.revision = Math.max(Number(remote.revision) || 1, state.revision);
+            applyFullGameSnapshot(remote.snapshot);
+            return true;
+          }
+          if (finalUid) payload.ownerUid = finalUid;
+          return core.fbPut(savePath, payload, tokenArg).then(function () { return true; });
+        });
+      }
+      if (finalUid) payload.ownerUid = finalUid;
+      return core.fbPut(savePath, payload, tokenArg).then(function () { return true; });
+    });
 
     return writeOp.then(function () {
       state.revision = nextRev;
@@ -615,6 +660,14 @@
       if (authSess.localId) state.ownerUid = authSess.localId;
       return core.fbGet("player_accounts/" + acctKey).then(function (existing) {
         return { existing: existing, v2: v2, uid: authSess.localId || "" };
+      }).catch(function (err) {
+        var emsg = String((err && err.message) || "");
+        if (emsg.indexOf("401") !== -1 || emsg.indexOf("403") !== -1) {
+          var deniedErr = new Error(emsg);
+          deniedErr.isAccountReadDenied = true;
+          throw deniedErr;
+        }
+        throw err;
       });
     }).then(function (bundle) {
       var existing = bundle.existing;
@@ -632,6 +685,8 @@
         state.acctKey = acctKey;
         state.pinHash = expectedHash;
         state.hashVer = existing.hashVer || 1;
+        state.authProvider = "pin";
+        if (bundle.uid) state.ownerUid = bundle.uid;
         state.lastSyncedAt = existing.updatedAt || Date.now();
         saveSessionLocal();
         var count = applyFullGameSnapshot(existing.snapshot);
@@ -650,13 +705,16 @@
         accountName: state.accountName,
         acctKey: state.acctKey,
         pinHash: state.pinHash,
-        hashVer: state.hashVer
+        hashVer: state.hashVer,
+        authProvider: state.authProvider
       };
       state.loggedIn = true;
       state.accountName = name;
       state.acctKey = acctKey;
       state.pinHash = pinHash;
       state.hashVer = v2.hashVer;
+      state.authProvider = "pin";
+      if (bundle.uid) state.ownerUid = bundle.uid;
       return pushCloudSaveNow(true).then(function (saved) {
         if (!saved) {
           state.loggedIn = prev.loggedIn;
@@ -664,6 +722,7 @@
           state.acctKey = prev.acctKey;
           state.pinHash = prev.pinHash;
           state.hashVer = prev.hashVer;
+          state.authProvider = prev.authProvider;
           renderAccountUI();
           announce("ไม่สามารถสร้างบัญชีบนเซิร์ฟเวอร์ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ", "assertive");
           return { ok: false, reason: "rules_needed", detail: state.syncStatus || "write_failed" };
@@ -677,8 +736,16 @@
         return { ok: true, mode: "register" };
       });
     }).catch(function (err) {
+      var detail = String((err && err.message) || "unknown");
+      if ((err && err.isAccountReadDenied) || detail.indexOf("401") !== -1 || detail.indexOf("403") !== -1) {
+        var deniedMsg = "ชื่อบัญชีนี้มีเจ้าของผูกสิทธิ์ไว้แล้ว ไม่สามารถเข้าถึงจากบัญชีอื่นได้ แนะนำให้เข้าสู่ระบบด้วยบัญชี Google หรืออีเมลแทนครับ";
+        state.syncStatus = deniedMsg;
+        renderAccountUI();
+        announce(deniedMsg, "assertive");
+        return { ok: false, reason: "permission_denied", detail: detail };
+      }
       announce("ไม่สามารถเชื่อมต่อบัญชีออนไลน์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v30.0.0 ครับ", "assertive");
-      return { ok: false, reason: "network_or_rules", detail: String((err && err.message) || "unknown") };
+      return { ok: false, reason: "network_or_rules", detail: detail };
     }).finally(function () {
       state.loginBusy = false;
     });
@@ -774,7 +841,7 @@
   }
 
   function finalizeLogout(syncedOk) {
-    var wasGoogle = state.authProvider === "google";
+    var wasFirebaseAuth = isFirebaseAuthProvider(state.authProvider);
     state.loggedIn = false;
     state.accountName = "";
     state.acctKey = "";
@@ -786,7 +853,7 @@
     state.revision = 0;
     state.pendingForceLogoutAt = 0;
     state.inboxItems = [];
-    if (wasGoogle) {
+    if (wasFirebaseAuth) {
       try {
         if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
           window.firebase.auth().signOut().catch(function () {});
@@ -832,12 +899,25 @@
     };
   }
 
-  function completeGoogleSignIn(user) {
+  function resolveFirebaseProviderName(user, providerOverride) {
+    if (isFirebaseAuthProvider(providerOverride)) return providerOverride;
+    try {
+      if (user && Array.isArray(user.providerData) && user.providerData.length > 0) {
+        var hasGoogle = user.providerData.some(function (p) { return p && p.providerId === "google.com"; });
+        var hasPassword = user.providerData.some(function (p) { return p && p.providerId === "password"; });
+        if (hasPassword && !hasGoogle) return "email";
+      }
+    } catch (_) {}
+    return "google";
+  }
+
+  function completeGoogleSignIn(user, providerOverride) {
     if (!user || !user.uid) return Promise.resolve({ ok: false, reason: "no_user" });
     var core = getOnlineCore();
     if (!core || typeof core.fbGet !== "function" || typeof core.fbPut !== "function") {
       return Promise.resolve({ ok: false, reason: "no_core" });
     }
+    var providerName = resolveFirebaseProviderName(user, providerOverride);
     var gAcct = deriveGoogleAccount(user);
     return user.getIdToken().then(function (idToken) {
       state.googleIdToken = idToken || "";
@@ -853,7 +933,7 @@
           state.acctKey = gAcct.acctKey;
           state.pinHash = existing.pinHash || gAcct.pinHash;
           state.hashVer = 2;
-          state.authProvider = "google";
+          state.authProvider = providerName;
           state.ownerUid = user.uid;
           state.revision = Number(existing.revision) || 1;
           state.lastSyncedAt = existing.updatedAt || Date.now();
@@ -861,7 +941,12 @@
           var count = applyFullGameSnapshot(existing.snapshot);
           renderAccountUI();
           refreshInbox();
-          announce("เข้าสู่ระบบด้วยบัญชี Google สำเร็จแล้ว ชื่อ " + state.accountName + " ดึงข้อมูลเซฟ " + count + " หมวดเรียบร้อยครับ", "assertive");
+          announce(
+            (providerName === "email"
+              ? "เข้าสู่ระบบด้วยอีเมลสำเร็จแล้ว ชื่อ "
+              : "เข้าสู่ระบบด้วยบัญชี Google สำเร็จแล้ว ชื่อ ") + state.accountName + " ดึงข้อมูลเซฟ " + count + " หมวดเรียบร้อยครับ",
+            "assertive"
+          );
           if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
             window.ThaiHistoryOnlineVillage.onPlayerLogin();
           }
@@ -873,7 +958,7 @@
           return { ok: true, mode: "login", name: state.accountName, restoredCount: count };
         }
 
-        // New Google account: write to server first before committing local session
+        // New Firebase Auth account: write to server first before committing local session
         var prev = {
           loggedIn: state.loggedIn, accountName: state.accountName,
           acctKey: state.acctKey, pinHash: state.pinHash,
@@ -884,7 +969,7 @@
         state.acctKey = gAcct.acctKey;
         state.pinHash = gAcct.pinHash;
         state.hashVer = 2;
-        state.authProvider = "google";
+        state.authProvider = providerName;
         state.ownerUid = user.uid;
         state.revision = 0;
         return pushCloudSaveNow(true).then(function (saved) {
@@ -897,7 +982,12 @@
           }
           saveSessionLocal();
           refreshInbox();
-          announce("สร้างและเชื่อมบัญชี Google " + state.accountName + " สำเร็จแล้ว เซฟของคุณจะซิงก์อัตโนมัติทุกเครื่องครับ", "assertive");
+          announce(
+            (providerName === "email"
+              ? "สร้างและเชื่อมบัญชีอีเมล "
+              : "สร้างและเชื่อมบัญชี Google ") + state.accountName + " สำเร็จแล้ว เซฟของคุณจะซิงก์อัตโนมัติทุกเครื่องครับ",
+            "assertive"
+          );
           if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
             window.ThaiHistoryOnlineVillage.onPlayerLogin();
           }
@@ -1127,8 +1217,11 @@
             localStorage.setItem("th_online_alias_v1", cleanName);
             localStorage.removeItem("th_explicit_logout_v16");
           } catch (_) {}
-          return completeGoogleSignIn(user).then(function (res) {
-            if (res && res.ok) state.authProvider = "email";
+          return completeGoogleSignIn(user, "email").then(function (res) {
+            if (res && res.ok) {
+              state.authProvider = "email";
+              saveSessionLocal();
+            }
             return res;
           });
         });
@@ -1154,8 +1247,11 @@
         var user = cred && cred.user;
         if (!user) return { ok: false, reason: "no_user" };
         try { localStorage.removeItem("th_explicit_logout_v16"); } catch (_) {}
-        return completeGoogleSignIn(user).then(function (res) {
-          if (res && res.ok) state.authProvider = "email";
+        return completeGoogleSignIn(user, "email").then(function (res) {
+          if (res && res.ok) {
+            state.authProvider = "email";
+            saveSessionLocal();
+          }
           return res;
         });
       });
@@ -1231,6 +1327,9 @@
     collectFullGameSnapshot: collectFullGameSnapshot,
     applyFullGameSnapshot: applyFullGameSnapshot,
     loginOrRegisterAccount: loginOrRegisterAccount,
+    loginOrCreateAccount: loginOrRegisterAccount,
+    getCloudSavePath: getCloudSavePath,
+    getInboxTargetKey: getInboxTargetKey,
     loginWithGoogle: loginWithGoogle,
     registerWithEmail: registerWithEmail,
     loginWithEmail: loginWithEmail,
