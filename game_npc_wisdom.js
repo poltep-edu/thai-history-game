@@ -487,7 +487,9 @@
       h.addEventListener("keydown", function (ev) {
         if (ev && ev.key === "Escape") {
           ev.preventDefault();
+          if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
           ev.stopPropagation();
+          if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
           closePanel();
         }
       });
@@ -499,7 +501,7 @@
 
   function closePanel() {
     if (hostEl) hostEl.style.display = "none";
-    announce("ปิดแผงเควสต์ปราชญ์และนักสืบประจำเมือง กลับสู่โหมดเดินสดแล้ว" + politeParticle(), "polite");
+    /* Pro Audio-Game Mode: silent clean return to walk stage */
     try {
       var stg = typeof document !== "undefined" ? document.getElementById("lw-walk-stage") : null;
       if (stg) stg.focus();
@@ -523,7 +525,7 @@
     body += "<p>" + esc(grp.intro) + "</p>";
 
     if (lastFeedback) {
-      body += '<div role="status" aria-live="polite" style="padding:10px;margin:10px 0;background:#1e293b;border-left:4px solid #38bdf8;border-radius:6px;">' + esc(lastFeedback) + "</div>";
+      body += '<div style="padding:10px;margin:10px 0;background:#1e293b;border-left:4px solid #38bdf8;border-radius:6px;">' + esc(lastFeedback) + "</div>";
     }
 
     if (activeGroup === "festival_stage") {
@@ -555,6 +557,17 @@
       });
     }
 
+    var prevWisSel = "";
+    try {
+      var aeW = (typeof document !== "undefined") ? document.activeElement : null;
+      if (aeW && hostEl.contains(aeW)) {
+        if (aeW.id) prevWisSel = "#" + aeW.id;
+        else if (aeW.getAttribute("data-wis-group")) prevWisSel = '[data-wis-group="' + aeW.getAttribute("data-wis-group") + '"]';
+        else if (aeW.getAttribute("data-wis-open")) prevWisSel = '[data-wis-open="' + aeW.getAttribute("data-wis-open") + '"]';
+        else prevWisSel = "#th-wisdom-heading";
+      }
+    } catch (_) {}
+
     hostEl.innerHTML =
       '<div style="max-width:860px;margin:0 auto;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #475569;padding-bottom:8px;">' +
@@ -564,6 +577,12 @@
       '<div style="margin:10px 0;">' + tabs + "</div>" +
       "<div>" + body + "</div>" +
       "</div>";
+    if (prevWisSel) {
+      try {
+        var nextW = hostEl.querySelector(prevWisSel) || hostEl.querySelector("#th-wisdom-heading");
+        if (nextW && typeof nextW.focus === "function") nextW.focus();
+      } catch (_) {}
+    }
 
     var cb = hostEl.querySelector("#th-wis-close");
     if (cb) cb.onclick = closePanel;

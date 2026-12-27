@@ -752,12 +752,12 @@
     survModal.innerHTML = [
       '<div style="max-width:780px;margin:0 auto;background:#0f172a;border:2px solid #334155;border-radius:14px;padding:14px;">',
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">',
-      '  <h2 id="sv-title" tabindex="-1" style="margin:0;font-size:1.2rem;">เอาชีวิตรอด เครื่องแต่งกาย เรือนไทย และทักษะ 6 สาย (รุ่น 19.1.0)</h2>',
+      '  <h2 id="sv-title" tabindex="-1" style="margin:0;font-size:1.2rem;">เอาชีวิตรอด เครื่องแต่งกาย เรือนไทย และทักษะ 6 สาย (รุ่น 22.0.0)</h2>',
       '  <button type="button" id="sv-close-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:700;cursor:pointer;">ปิด (Esc)</button>',
       '</div>',
       '<p style="margin:6px 0;color:#fbbf24;">เวลา: ' + esc(tSlot.name) + ' | อากาศ: ' + esc(wSlot.name) + ' | ฉายา: ' + esc(title.name) + '</p>',
       '<p style="margin:4px 0 8px 0;color:#38bdf8;">ความชุ่มชื้น: ' + sState.thirst + '% | อุณหภูมิ: ' + sState.bodyTemp + ' องศา | กองไฟ: ' + sState.campfireTurns + ' รอบ | ป้องกัน ' + eq.def + ' | กันหนาว ' + eq.warmth + '</p>',
-      '<div id="sv-live" role="status" aria-live="polite" style="padding:10px;background:#1e293b;border-left:4px solid #10b981;border-radius:6px;margin-bottom:10px;">' + esc(sState.lastMsg) + '</div>',
+      '<div id="sv-live" style="padding:10px;background:#1e293b;border-left:4px solid #10b981;border-radius:6px;margin-bottom:10px;">' + esc(sState.lastMsg) + '</div>',
       combatHtml,
       '<h3 style="margin:8px 0 6px 0;">การเอาชีวิตรอดกลางแจ้ง (น้ำ กองไฟ อาหาร)</h3>',
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">',
@@ -876,7 +876,12 @@
         }
         if (survModal && survModal.style.display === "block" && ev.key === "Escape") {
           ev.preventDefault();
+          if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+          ev.stopPropagation();
+          if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
           closeSurvivalPanel();
+          var stgSv = document.getElementById("lw-walk-stage");
+          if (stgSv) { try { stgSv.focus(); } catch (_) {} }
         }
       });
     }

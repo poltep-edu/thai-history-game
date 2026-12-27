@@ -873,7 +873,12 @@
         else openPanel();
       } else if (ev.key === "Escape" && modalEl && modalEl.style.display === "block") {
         ev.preventDefault();
+        if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
         closePanel();
+        var stgHd = document.getElementById("lw-walk-stage");
+        if (stgHd) { try { stgHd.focus(); } catch (_) {} }
       } else if (ev.code === "Space" && rhythmSession.active) {
         ev.preventDefault();
         tapRhythmBeat();

@@ -720,7 +720,13 @@
         e.preventDefault();
         openDHModal();
       } else if (e.key === "Escape" && document.getElementById("th-dh-modal")) {
+        e.preventDefault();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        e.stopPropagation();
+        if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
         closeModal();
+        var stgDh = document.getElementById("lw-walk-stage");
+        if (stgDh) { try { stgDh.focus(); } catch (_) {} }
       }
     });
   }

@@ -1034,6 +1034,25 @@
       return { ok: true, channel: "world", message: "ส่งแชตโลก: " + text };
     }
 
+    // --- v26.0.0: 5-RANK STAFF GOVERNANCE SLASH COMMANDS ---
+    // --- v27.0.0: HOMESTEAD, FARMING, HUNGER & SELL-ALL SLASH COMMANDS ---
+    if (typeof window !== "undefined" && window.ThaiHistoryFishing && typeof window.ThaiHistoryFishing.handleSlashCommand === "function") {
+      var fishRes = window.ThaiHistoryFishing.handleSlashCommand(text);
+      if (fishRes) return fishRes;
+    }
+    if (typeof window !== "undefined" && window.ThaiHistoryHomestead && typeof window.ThaiHistoryHomestead.handleSlashCommand === "function") {
+      var hfRes = window.ThaiHistoryHomestead.handleSlashCommand(text);
+      if (hfRes) return hfRes;
+    }
+
+        if (typeof window !== "undefined" && window.ThaiHistoryStaffRanks && typeof window.ThaiHistoryStaffRanks.handleSlashCommand === "function") {
+      var staffRes = window.ThaiHistoryStaffRanks.handleSlashCommand(text, options);
+      if (staffRes) {
+        if (staffRes.ok) { pushAudit("staff", text.slice(1)); saveState(); }
+        return staffRes;
+      }
+    }
+
     var parts = text.slice(1).trim().split(/\s+/);
     var cmd = String(parts[0] || "").toLowerCase();
     var args = parts.slice(1);
@@ -1174,11 +1193,21 @@
     // --- GM / DEVELOPER SLASH COMMANDS (SUPER ADMIN ONLY) ---
     var gmCmds = ["announce", "kick", "ban", "unban", "mute", "unmute", "give", "givegold", "setlevel", "setclass", "tp", "inspect", "spawnboss", "expmult", "maintenance", "servermail", "godmode", "garbage", "cleanup", "gc", "restart", "reboot", "status", "preflight", "freeze", "unfreeze"];
     if (gmCmds.indexOf(cmd) >= 0) {
-      var allowAdmin = options.forceAdmin === true || isCurrentUserSuperAdmin();
+      var isDev = options.forceAdmin === true || isCurrentUserSuperAdmin();
+      var allowStaff = false;
+      if (!isDev && typeof window !== "undefined" && window.ThaiHistoryStaffRanks && typeof window.ThaiHistoryStaffRanks.canRunCommand === "function") {
+        allowStaff = window.ThaiHistoryStaffRanks.canRunCommand(cmd, options.actorUid || "", options);
+      }
+      var allowAdmin = isDev || allowStaff;
       if (!allowAdmin) {
-        var denyMsg = "คำสั่ง /" + cmd + " สงวนสิทธิ์เฉพาะผู้ดูแลระบบสูงสุด (GameMaster) เท่านั้น";
+        var denyMsg = "คำสั่ง /" + cmd + " สงวนสิทธิ์เฉพาะผู้พัฒนาสูงสุดหรือทีมงานที่ได้รับอนุญาตเท่านั้น";
         announce(denyMsg, "assertive");
         return { ok: false, message: denyMsg };
+      }
+      if ((cmd === "kick" || cmd === "ban" || cmd === "mute" || cmd === "freeze") && args[0] && String(args[0]).trim() === SUPER_ADMIN_UID) {
+        var devProtect = "ไม่อนุญาต: ไม่สามารถใช้คำสั่ง /" + cmd + " กับบัญชีผู้พัฒนาสูงสุด (Developer) ได้ครับ";
+        announce(devProtect, "assertive");
+        return { ok: false, message: devProtect };
       }
       var req = options.customReq;
 
@@ -1459,7 +1488,7 @@
   function closeRpgModal() {
     if (inlineHostEl) inlineHostEl.style.display = "none";
     if (modalEl) modalEl.style.display = "none";
-    announce("ปิดแผงย่อย กลับสู่โหมดเดินสดแล้ว", "polite");
+    playSfx("click", 0);
     try {
       var st = typeof document !== "undefined" ? document.getElementById("lw-walk-stage") : null;
       if (st) st.focus();
@@ -1568,7 +1597,7 @@
       body += '<button type="button" data-rpg-quickcmd="/inspect" style="margin:4px;padding:7px 10px;">ส่องตัวละคร (/inspect)</button>';
       body += '<button type="button" data-rpg-quickcmd="/godmode" style="margin:4px;padding:7px 10px;">สลับโหมดอมตะ GM (/godmode)</button>';
       body += '<button type="button" data-rpg-quickcmd="/expmult 2" style="margin:4px;padding:7px 10px;">เปิด EXP x2 (/expmult 2)</button>';
-      body += '<button type="button" data-rpg-quickcmd="/servermail ของขวัญจากผู้พัฒนา | 500 | talisman" style="margin:4px;padding:7px 10px;">แจกจดหมายชดเชยทั้งเซิร์ฟ</button> <button type="button" data-rpg-act="loadErrLogs" style="margin:4px;padding:7px 10px;background:#7c2d12;color:#fff;">โหลด Error Log สดจากผู้เล่น</button> <button type="button" data-rpg-quickcmd="/garbage" style="margin:4px;padding:7px 10px;background:#0f766e;color:#fff;">ล้างขยะเซิร์ฟและแคช (/garbage)</button> <button type="button" data-rpg-quickcmd="/restart อัปเดตระบบจากผู้ดูแล" style="margin:4px;padding:7px 10px;background:#b45309;color:#fff;">รีสตาร์ตทุกเครื่อง (/restart)</button> <button type="button" data-rpg-quickcmd="/reboot ล้างขยะและรีบูตระบบ" style="margin:4px;padding:7px 10px;background:#991b1b;color:#fff;">ล้างขยะ+รีบูต (/reboot)</button> <button type="button" data-rpg-quickcmd="/status" style="margin:4px;padding:7px 10px;background:#1e3a8a;color:#fff;">ตรวจสุขภาพระบบ (/status)</button>';
+      body += '<button type="button" data-rpg-quickcmd="/servermail ของขวัญจากผู้พัฒนา | 500 | talisman" style="margin:4px;padding:7px 10px;">แจกจดหมายชดเชยทั้งเซิร์ฟ</button> <button type="button" data-rpg-act="loadErrLogs" style="margin:4px;padding:7px 10px;background:#7c2d12;color:#fff;">โหลด Error Log สดจากผู้เล่น</button> <button type="button" data-rpg-quickcmd="/garbage" style="margin:4px;padding:7px 10px;background:#0f766e;color:#fff;">ล้างขยะเซิร์ฟและแคช (/garbage)</button> <button type="button" data-rpg-quickcmd="/restart อัปเดตระบบจากผู้ดูแล" style="margin:4px;padding:7px 10px;background:#b45309;color:#fff;">รีสตาร์ตทุกเครื่อง (/restart)</button> <button type="button" data-rpg-quickcmd="/reboot ล้างขยะและรีบูตระบบ" style="margin:4px;padding:7px 10px;background:#991b1b;color:#fff;">ล้างขยะ+รีบูต (/reboot)</button> <button type="button" data-rpg-quickcmd="/status" style="margin:4px;padding:7px 10px;background:#1e3a8a;color:#fff;">ตรวจสุขภาพระบบ (/status)</button> <button type="button" data-rpg-quickcmd="/stafflist" style="margin:4px;padding:7px 10px;background:#065f46;color:#fff;">รายชื่อทีมงาน 5 แรงค์ (/stafflist)</button> <button type="button" data-rpg-quickcmd="/rankhelp" style="margin:4px;padding:7px 10px;background:#4338ca;color:#fff;">คู่มือแต่งตั้ง/ปลดแรงค์ (/rankhelp)</button> <button type="button" data-rpg-quickcmd="/myrank" style="margin:4px;padding:7px 10px;">ดูตำแหน่งตัวเอง (/myrank)</button>';
       body += "</div>";
       if (cachedErrorLogs.length > 0) { body += "<h4>บันทึกข้อผิดพลาดสด (Live Error Log: " + cachedErrorLogs.length + " รายการ)</h4><ul>"; cachedErrorLogs.slice(0, 10).forEach(function (er) { body += "<li>[" + esc(er.source) + "] " + esc(er.msg) + "</li>"; }); body += "</ul>"; }
       body += "<h4>บันทึกคำสั่งล่าสุด</h4><ul>";
@@ -1578,6 +1607,21 @@
       body += "</ul>";
     }
 
+    var prevFocusSel = "";
+    try {
+      var ae = (typeof document !== "undefined") ? document.activeElement : null;
+      if (ae && host.contains(ae)) {
+        if (ae.id) prevFocusSel = "#" + ae.id;
+        else {
+          var attrs = ["data-rpg-tab", "data-rpg-act", "data-rpg-useskill", "data-rpg-zone", "data-rpg-mine", "data-rpg-stat", "data-rpg-upskill", "data-rpg-enh", "data-rpg-enhsafe", "data-rpg-equip", "data-rpg-sellore", "data-rpg-quickcmd"];
+          for (var ai = 0; ai < attrs.length; ai++) {
+            var av = ae.getAttribute && ae.getAttribute(attrs[ai]);
+            if (av !== null) { prevFocusSel = "[" + attrs[ai] + '="' + av + '"]'; break; }
+          }
+        }
+      }
+    } catch (_) {}
+
     host.innerHTML =
       '<div style="max-width:920px;margin:0 auto;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
@@ -1585,11 +1629,17 @@
       '<button type="button" data-rpg-act="close" style="padding:9px 16px;background:#7f1d1d;color:#fff;border:none;border-radius:8px;font-weight:bold;cursor:pointer;">ปิดกลับไปเดิน (Esc)</button>' +
       "</div>" +
       '<div style="margin:12px 0;">' + tabBtns + "</div>" +
-      '<div id="th-rpg-feedback" aria-live="polite" style="padding:8px 12px;background:#231e16;border-radius:8px;margin-bottom:10px;color:#fde68a;">พร้อมใช้งาน กด 1 ถึง 9 ใช้สกิลระหว่างสู้ หรือกด V ขุดแร่ได้ทันที</div>' +
+      '<div id="th-rpg-feedback" style="padding:8px 12px;background:#231e16;border-radius:8px;margin-bottom:10px;color:#fde68a;">พร้อมใช้งาน กด 1 ถึง 9 ใช้สกิลระหว่างสู้ หรือกด V ขุดแร่ได้ทันที</div>' +
       body +
       "</div>";
 
     wireModalEvents();
+    if (prevFocusSel) {
+      try {
+        var nextF = host.querySelector(prevFocusSel) || host.querySelector("#th-rpg-heading");
+        if (nextF && typeof nextF.focus === "function") nextF.focus();
+      } catch (_) {}
+    }
   }
 
   function showFb(res) {
@@ -1668,7 +1718,7 @@
       var activeHost = (inlineHostEl && inlineHostEl.style.display === "block") ? inlineHostEl : ((modalEl && modalEl.style.display === "block") ? modalEl : null);
       if (!activeHost) return;
       var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
-      if (ev.key === "Escape") { ev.preventDefault(); closeRpgModal(); return; }
+      if (ev.key === "Escape") { ev.preventDefault(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation(); ev.stopPropagation(); if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now(); closeRpgModal(); return; }
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
         if (ev.key === "Enter" && ev.target.id === "th-rpg-cmd-input") {
           ev.preventDefault();

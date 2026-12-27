@@ -22,7 +22,16 @@
     "th_character_profile_v15_9",
     "th_dh_systems_v16_0", "th_rpg_core_v17_0", "th_geo_explorer_v18_0", "th_npc_wisdom_v19_1",
     "th_real_audio_settings_v15_7",
-    "th_online_alias_v1"
+    "th_online_alias_v1",
+    "th_royal_economy_v23",
+    "th_master_volume_v23",
+    "th_speech_mode_v23",
+    "th_spatial_ambience_v22",
+    "th_veteran_brief_v24",
+    "th_friends_v24",
+    "th_muted_players_v24",
+    "th_homestead_farm_v27",
+    "th_thai_fishing_v29"
   ];
   var LEGACY_KEY_MAP = {
     "th_war_strategy_v14_15": "th_war_strategy_records_v14"

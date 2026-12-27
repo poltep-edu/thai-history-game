@@ -395,6 +395,23 @@
           ".validate": "newData.hasChildren(['alias', 'text', 'ts', 'uid']) && newData.child('alias').isString() && newData.child('alias').val().length >= 1 && newData.child('alias').val().length <= 40 && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 240 && newData.child('ts').isNumber() && newData.child('uid').isString() && newData.child('uid').val() === auth.uid"
         }
       }
+    },
+    "staff_roles": {
+      ".read": true,
+      "$target": {
+        ".write": "auth != null && auth.uid === 'rlruYYwU5ZMJiVQYBv61oT87wPo1' && $target !== 'rlruYYwU5ZMJiVQYBv61oT87wPo1'",
+        ".validate": "!newData.exists() || (newData.hasChildren(['target', 'rank', 'appointedBy', 'ts']) && newData.child('target').isString() && newData.child('target').val().length >= 1 && newData.child('target').val().length <= 64 && newData.child('rank').isString() && (newData.child('rank').val() === 'master' || newData.child('rank').val() === 'admin' || newData.child('rank').val() === 'builder' || newData.child('rank').val() === 'moderator') && newData.child('appointedBy').val() === 'rlruYYwU5ZMJiVQYBv61oT87wPo1' && newData.child('ts').isNumber())"
+      }
+    },
+    "staff_public_log": {
+      ".read": true,
+      ".indexOn": [
+        "ts"
+      ],
+      "$logId": {
+        ".write": "auth != null && auth.uid === 'rlruYYwU5ZMJiVQYBv61oT87wPo1' && !data.exists()",
+        ".validate": "newData.hasChildren(['type', 'text', 'by', 'ts']) && newData.child('type').isString() && newData.child('text').isString() && newData.child('text').val().length <= 240 && newData.child('by').isString() && newData.child('ts').isNumber()"
+      }
     }
   }
 }

@@ -1503,7 +1503,8 @@
     }
     if (!fbAuthSdkPromise) {
       fbAuthSdkPromise = loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js")
-        .then(function () { return loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"); });
+        .then(function () { return loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"); })
+        .then(function () { return loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"); });
     }
     return fbAuthSdkPromise.then(function () {
       if (!window.firebase.apps.length) {
@@ -3160,7 +3161,7 @@
     // 5. Quick Full-Status Readout (Button + Alt+S)
     bindClick("btn-quick-status-read", announceQuickFullStatus);
     document.addEventListener("keydown", function (ev) {
-      if (ev && ev.altKey && (ev.key === "s" || ev.key === "S")) {
+      if (ev && ev.altKey && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && (ev.key === "s" || ev.key === "S")) {
         ev.preventDefault();
         announceQuickFullStatus();
       }

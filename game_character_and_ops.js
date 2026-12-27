@@ -1002,8 +1002,16 @@
         e.preventDefault();
         openSystemOpsModal();
       } else if (e.key === "Escape") {
-        if (document.getElementById("th-sys-ops-modal")) closeModalById("th-sys-ops-modal");
-        else if (document.getElementById("th-char-creator-modal")) closeModalById("th-char-creator-modal");
+        if (document.getElementById("th-sys-ops-modal") || document.getElementById("th-char-creator-modal")) {
+          e.preventDefault();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          e.stopPropagation();
+          if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
+          if (document.getElementById("th-sys-ops-modal")) closeModalById("th-sys-ops-modal");
+          else closeModalById("th-char-creator-modal");
+          var stgOps = document.getElementById("lw-walk-stage");
+          if (stgOps) { try { stgOps.focus(); } catch (_) {} }
+        }
       }
     });
   }

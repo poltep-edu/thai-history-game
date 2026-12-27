@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v19.1.0 Deep Audit & Full Verification Suite) */
+/* THAI HISTORY – LIFE THROUGH TIME (v29.0.0 Deep Audit & Full Verification Suite) */
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -75,7 +75,7 @@ const DELETED_HTML_SECTIONS = [
   "hub-sub-learning"
 ];
 
-console.log("=== 1. v19.1.0 FILE INVENTORY & ZERO-BLOAT PURGE CHECK ===");
+console.log("=== 1. v29.0.0 FILE INVENTORY & ZERO-BLOAT PURGE CHECK ===");
 for (const f of ACTIVE_JS_FILES) {
   check(`Active file exists: ${f}`, fs.existsSync(path.join(ROOT, f)));
 }
@@ -87,15 +87,15 @@ const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
-check("package.json version is 19.1.0", pkg.version === "19.1.0");
-check("index.html locks publicVersion 1.0 and devVersion 19.1.0",
-  html.includes('publicVersion: "1.0"') && html.includes('devVersion: "19.1.0"'));
-check("sw.js cache version is v19.1.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v19.1.0"'));
+check("package.json version is 29.0.0", pkg.version === "29.0.0");
+check("index.html locks publicVersion 1.0 and devVersion 29.0.0",
+  html.includes('publicVersion: "1.0"') && html.includes('devVersion: "29.0.0"'));
+check("sw.js cache version is v29.0.0 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v29.0.0"'));
 
 for (const f of ACTIVE_JS_FILES) {
-  check(`index.html loads ${f}?v=19.1.0`, html.includes(`${f}?v=19.1.0`));
-  check(`sw.js caches ./${f}?v=19.1.0`, sw.includes(`./${f}?v=19.1.0`));
+  check(`index.html loads ${f}?v=29.0.0`, html.includes(`${f}?v=29.0.0`));
+  check(`sw.js caches ./${f}?v=29.0.0`, sw.includes(`./${f}?v=29.0.0`));
 }
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -247,7 +247,7 @@ function makeMockEnv(extraWindow = {}) {
 // 2d. game_online_account.js (Clean Cloud Sync Keys without deleted legacy modules)
 {
   const accSrc = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
-  check("Online Account syncs active v19.1.0 keys and removed deleted legacy sync keys",
+  check("Online Account syncs active v29.0.0 keys and removed deleted legacy sync keys",
     accSrc.includes('"th_living_world_v15_3"') &&
     accSrc.includes('"th_rpg_core_v17_0"') &&
     accSrc.includes('"th_geo_explorer_v18_0"') &&
@@ -266,7 +266,7 @@ function makeMockEnv(extraWindow = {}) {
 }
 
 
-// 2f. v19.1.0 Town NPC Wisdom (5 Social Studies Strands, 5 Detective Cases, 3 Era Council Missions, Festival Minigames)
+// 2f. v29.0.0 Town NPC Wisdom (5 Social Studies Strands, 5 Detective Cases, 3 Era Council Missions, Festival Minigames)
 {
   const wisSrc = fs.readFileSync(path.join(ROOT, "game_npc_wisdom.js"), "utf8");
   const ctx = makeMockEnv();
@@ -274,18 +274,671 @@ function makeMockEnv(extraWindow = {}) {
   ctx.window.ThaiHistoryRPG = { addExp: (n) => { expEarned += n; }, getState: () => ({ talismans: 0 }) };
   vm.runInNewContext(wisSrc, ctx);
   const W = ctx.window.ThaiHistoryNpcWisdom;
-  check("v19.1.0 NPC Wisdom exports 5 NPC groups & 20 authentic quests (Religion, Civics/Disability, 3 Era Councils, 6-Region Geography, 5 Detective Cases)",
+  check("v29.0.0 NPC Wisdom exports 5 NPC groups & 20 authentic quests (Religion, Civics/Disability, 3 Era Councils, 6-Region Geography, 5 Detective Cases)",
     W.NPC_GROUPS.length === 5 && W.QUESTS.length === 20);
   const r1 = W.answerQuest("det_case1", "A");
   const r2 = W.answerQuest("det_case1", "A");
-  check("v19.1.0 Solving NPC quest awards real RPG EXP once (no double-farming)",
+  check("v29.0.0 Solving NPC quest awards real RPG EXP once (no double-farming)",
     r1.ok && r1.correct && r1.firstTime && expEarned === 250 && r2.firstTime === false && expEarned === 250);
-  check("v19.1.0 Minigames restored cleanly in #hub-sub-modes & wired in Living World (hotkey Q + /quest)",
+  check("v29.0.0 Minigames restored cleanly in #hub-sub-modes & wired in Living World (hotkey Q + /quest)",
     html.includes('id="btn-open-minigames"') &&
     html.includes('id="btn-view-matching-game"') &&
     fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8").includes('k === "q"') &&
     fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8").includes('"th_npc_wisdom_v19_1"'));
 }
 
-console.log(failed === 0 ? `\nALL v19.1.0 DEEP AUDIT & VERIFICATION CHECKS PASSED! (${passed}/${passed})` : `\nFAILED CHECKS: ${failed} (Passed: ${passed})`);
+
+{
+  // v29.0.0 PRO AUDIO-GAME UX & ESCAPE HIERARCHY AUDIT
+  const lwSrc192 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+  const rpgSrc192 = fs.readFileSync(path.join(ROOT, "game_rpg_core.js"), "utf8");
+  const wisSrc192 = fs.readFileSync(path.join(ROOT, "game_npc_wisdom.js"), "utf8");
+  const geoSrc192 = fs.readFileSync(path.join(ROOT, "game_geo_explorer.js"), "utf8");
+  const engSrc192 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
+  check("v29.0.0 Living World removes double-speaking aria-live on #lw-live-region & 30-word stage essay",
+    !lwSrc192.includes('id="lw-live-region" role="status" aria-live="polite"') &&
+    !lwSrc192.includes('aria-roledescription="พื้นที่เดินเล่นสด"') &&
+    lwSrc192.includes('aria-label="แผนที่ '));
+  check("v29.0.0 Living World enforces 4-layer Escape (sub-modal -> tab -> indoor -> Shift+Esc exit) & safe focus",
+    lwSrc192.includes('__thEscConsumedAt') &&
+    lwSrc192.includes('if (state.activeTab !== "map")') &&
+    lwSrc192.includes('if (ev.shiftKey)') &&
+    lwSrc192.includes('getElementById("btn-open-living-world")'));
+  check("v29.0.0 All sub-modals & engine isolate Escape via stopImmediatePropagation & __thEscConsumedAt",
+    rpgSrc192.includes('stopImmediatePropagation') &&
+    wisSrc192.includes('__thEscConsumedAt') &&
+    geoSrc192.includes('__thEscConsumedAt') &&
+    engSrc192.includes('lwM.style.display === "block"'));
+}
+
+
+{
+  // v29.0.0 DEEP AUDIO-GAME FOCUS, ZERO-FLICKER WALKING & HOTKEY DEDUPE AUDIT
+  const lwSrc193 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+  const rpgSrc193 = fs.readFileSync(path.join(ROOT, "game_rpg_core.js"), "utf8");
+  const wisSrc193 = fs.readFileSync(path.join(ROOT, "game_npc_wisdom.js"), "utf8");
+  const geoSrc193 = fs.readFileSync(path.join(ROOT, "game_geo_explorer.js"), "utf8");
+  const survSrc193 = fs.readFileSync(path.join(ROOT, "game_living_survival.js"), "utf8");
+  const onlSrc193 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+  const engSrc193 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
+
+  check("v29.0.0 moveStep() never destroys #lw-walk-stage via renderModal() while walking",
+    !lwSrc193.includes("if (landmark || hereItems.length > 0) {\n      renderModal();"));
+  check("v29.0.0 All 4 sub-modals removed duplicate aria-live feedback & preserve focus across re-render",
+    !rpgSrc193.includes('id="th-rpg-feedback" aria-live="polite"') &&
+    rpgSrc193.includes("prevFocusSel") &&
+    !wisSrc193.includes('role="status" aria-live="polite"') &&
+    wisSrc193.includes("prevWisSel") &&
+    !geoSrc193.includes('id="th-geo-fb" aria-live="polite"') &&
+    geoSrc193.includes("prevGeoSel") &&
+    !survSrc193.includes('id="sv-live" role="status" aria-live="polite"'));
+  check("v29.0.0 Global hotkeys deduplicated (Alt+S stop-speech vs Alt+Shift+S status, single Alt+R, Living World M guard)",
+    onlSrc193.includes("ev.altKey && ev.shiftKey && !ev.ctrlKey") &&
+    engSrc193.includes('var lwOpenM = document.getElementById("lw-modal");') &&
+    engSrc193.includes("Alt+R handled once by ThaiHistorySpeechHistory"));
+}
+
+
+{
+  // v29.0.0 LIVE ONLINE MMORPG ENGINE & DARK HORIZON BENCHMARK AUDIT
+  const lwSrc20 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+  check("v29.0.0 Living World wires real-time Firebase /presence, /chat_channels, /admin_broadcast & /world_boss",
+    lwSrc20.includes("/presence/") &&
+    lwSrc20.includes("/chat_channels/") &&
+    lwSrc20.includes("/admin_broadcast.json") &&
+    lwSrc20.includes("/world_boss.json") &&
+    lwSrc20.includes("startLiveOnlineSync()") &&
+    lwSrc20.includes("stopLiveOnlineSync()"));
+  check("v29.0.0 Living World includes Dark Horizon pro audio controls (smooth key-hold walk, J stereo target cycler, Z beacon, ,/. buffer, 1-5 hotbar, Shift+W who, Shift+C chat channel)",
+    lwSrc20.includes("ev.repeat && (nowWalk - liveOnline.lastWalkTs)") &&
+    lwSrc20.includes("cycleNearbyTargetStereo()") &&
+    lwSrc20.includes("pingLockedBeacon()") &&
+    lwSrc20.includes("announceWhosOnline()") &&
+    lwSrc20.includes("cycleChatChannel()") &&
+    lwSrc20.includes('ev.key === ","'));
+  check("v29.0.0 scanRadar() includes live online players & never calls renderModal() flicker",
+    lwSrc20.includes("onlinePlayers: nearPlayers") &&
+    !lwSrc20.includes('announce(text, "polite");\n    renderModal();\n    return { ok: true, nearestItem'));
+}
+
+
+{
+  // v29.0.0 TRUE REAL-TIME AUDIO MMORPG ENGINE AUDIT
+  const { createRequire } = await import("module"); const _req = createRequire(import.meta.url); const mmo = _req(path.join(ROOT, "game_audio_mmo_engine.js"));
+  const onlSrc21 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+  const mmoSrc21 = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+  check("v29.0.0 game_online.js loads firebase-database-compat.js for true WebSocket realtime",
+    onlSrc21.includes("firebase-database-compat.js"));
+  check("v29.0.0 game_audio_mmo_engine.js wires onDisconnect(), child_added, value, F2 audio menu & StereoPanner",
+    mmo.VERSION === "29.0.0" &&
+    mmoSrc21.includes("onDisconnect().remove()") &&
+    mmoSrc21.includes('ref.on("child_added"') &&
+    mmoSrc21.includes("createStereoPanner") &&
+    html.includes("game_audio_mmo_engine.js?v=29.0.0") &&
+    sw.includes("./game_audio_mmo_engine.js?v=29.0.0"));
+  mmo.pushHistory("chat", "ทดสอบแชตสด");
+  mmo.pushHistory("combat", "โจมตีบอสโลก 150");
+  const hChat = mmo.switchHistoryCategory(1);
+  const hStep = mmo.stepHistory(0);
+  const bossRes = mmo.strikeWorldBoss();
+  check("v29.0.0 Categorized BGT/NVGT history buffer & live World Boss strike (<= 250 anti-cheat dmg) execute cleanly",
+    hChat.ok && hChat.category === "chat" && hStep.ok && bossRes.ok && bossRes.dmg >= 90 && bossRes.dmg <= 250);
+}
+
+
+{
+  // v29.0.0 COMPLETE DUAL-BENCHMARK AUDIO MMORPG RUNTIME AUDIT
+  const { createRequire } = await import("module");
+  const _req22 = createRequire(import.meta.url);
+  const mmo22 = _req22(path.join(ROOT, "game_audio_mmo_engine.js"));
+  const pty = mmo22.createBossParty("ทีมพิชิตหงสาวดี");
+  const bossPartyHit = mmo22.strikeWorldBoss(140);
+  const mktList = mmo22.listItemOnMarket("celadon_vase", "เครื่องสังคโลก", 150);
+  const pvpRes = mmo22.createOrJoinPvpDuel();
+  const gldRes = mmo22.contributeEraGuild("ayutthaya");
+  const ambToggle = mmo22.toggleSpatialAmbience();
+  check("v29.0.0 Co-op Boss Party (+25% synergy EXP), Live Market listing, Live PvP, Era Guild & Spatial Ambience execute cleanly",
+    mmo22.VERSION === "29.0.0" &&
+    pty.ok && pty.code.startsWith("GRP_") && pty.code.length === 39 &&
+    bossPartyHit.ok && bossPartyHit.partyBonus === true &&
+    mktList.ok && pvpRes.ok && gldRes.ok && gldRes.score === 25 &&
+    typeof ambToggle === "boolean");
+}
+
+console.log(failed === 0 ? `\nALL v29.0.0 DEEP AUDIT & VERIFICATION CHECKS PASSED! (${passed}/${passed})` : `\nFAILED CHECKS: ${failed} (Passed: ${passed})`);
+
+// ============================================================================
+// v29.0.0 Royal Living Economy + CafeTycoon-Inspired Accessibility Tests
+// ============================================================================
+console.log("\n--- v29.0.0 Royal Economy & Accessibility Verification ---");
+{
+  const econSrc = fs.readFileSync(path.join(ROOT, "game_royal_economy.js"), "utf8");
+  const mmoSrc = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+  const lwSrc = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+  const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+
+  check("v25 index.html loads game_royal_economy.js?v=29.0.0", idxSrc.includes("game_royal_economy.js?v=29.0.0"));
+  check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
+  check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
+  check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
+  check("v25 Audio MMO Engine has dual-slot assertive alternation & TTS mode", mmoSrc.includes("sr-live-assertive-b") && mmoSrc.includes("speakViaBrowserTTS") && mmoSrc.includes("repeatLastSpoken") && mmoSrc.includes("toggleSpeechMode") && mmoSrc.includes("adjustMasterVolume"));
+  check("v25 Audio MMO Engine integrates openRoyalEconomySubmenu in F2 Menu", mmoSrc.includes("openRoyalEconomySubmenu") && mmoSrc.includes("openRoyalEconomyMenu"));
+
+  // Runtime execution test of game_royal_economy.js in isolated sandbox
+  const sandbox = {
+    gameState: { money: 1000, exp: 0, hp: 60, maxHp: 100, currentEra: "ayutthaya" },
+    thAnnounce: () => {},
+    localStorage: (() => {
+      const m = new Map();
+      return { getItem: (k) => m.has(k) ? m.get(k) : null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+    })()
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(econSrc, sandbox);
+  const econ = sandbox.ThaiHistoryRoyalEconomy;
+  check("v25 ThaiHistoryRoyalEconomy loads & exposes v29.0.0", Boolean(econ && econ.version === "29.0.0"));
+  check("v25 Daypart starts at morning & has today news + decree", econ.getDaypart().id === "morning" && econ.getTodayNews().length > 10 && Boolean(econ.getTodayDecree().title));
+
+  const hired = econ.hireAssistant("potter");
+  check("v25 Hire assistant works", hired.ok === true && econ.getState().hiredAssistants.includes("potter"));
+
+  const firstOrd = econ.getState().activeOrders[0];
+  const ordRes = econ.fulfillOrder(firstOrd.uid);
+  check("v25 Fulfill Royal Order works", ordRes.ok === true && econ.getState().stats.ordersDone === 1);
+
+  const depRes = econ.bankDeposit(200);
+  check("v25 Royal Treasury Bank deposit works", depRes.ok === true && econ.getState().bankDeposit === 200);
+
+  const loanRes = econ.takeTradeLoan(200);
+  const repRes = econ.repayTradeLoan(500);
+  check("v25 Trade loan & repayment works", loanRes.ok === true && repRes.ok === true && econ.getState().bankLoan === 0);
+
+  const charRes = econ.donateCharity("soup_kitchen");
+  check("v25 Charity & Merit donation works", charRes.ok === true && econ.getState().merit > 0);
+
+  const contRes = econ.enterContest();
+  check("v25 Craft & Wisdom Contest works", contRes.ok === true && typeof contRes.score === "number");
+
+  const autoRes = econ.toggleAutoResupply();
+  check("v25 Auto-Resupply Steward toggle works", autoRes.ok === true && econ.getState().autoResupply === true);
+
+  const advRes = econ.advanceDaypart();
+  check("v25 Advance daypart generates staff income & auto-resupply", advRes.ok === true && advRes.staffIncome > 0 && econ.getDaypart().id === "noon");
+  check("v25 Achievements & Legend Rank evaluate cleanly", econ.getState().unlockedAchievements.length >= 4 && econ.getLegendRank().points > 0);
+}
+
+// (deferred exit to end of all test suites)
+
+
+// ============================================================================
+// v29.0.0 Security Hardening, Cloud Sync & Veteran Audio-MMORPG Tests
+// ============================================================================
+console.log("\n--- v29.0.0 Security, Cloud Sync & Veteran MMO Verification ---");
+{
+  const mmoSrc = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+  const oaSrc = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
+  const lwSrc = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+
+  check("v25 renderAudioMenu escapes HTML via escHtml() against XSS", mmoSrc.includes("escHtml(it.label)") && mmoSrc.includes("escHtml(cur.title)"));
+  check("v25 game_online_account.js syncs Royal Economy, Volume, SpeechMode, BriefMode, Friends & Muted list", oaSrc.includes("th_royal_economy_v23") && oaSrc.includes("th_master_volume_v23") && oaSrc.includes("th_veteran_brief_v24") && oaSrc.includes("th_friends_v24") && oaSrc.includes("th_muted_players_v24"));
+  check("v25 Living World wires /p, /mute, /unmute, /friend, /unfriend & Shift+T", lwSrc.includes('"/p "') && lwSrc.includes('"/mute "') && lwSrc.includes('"/friend "') && lwSrc.includes('toggleVeteranBriefMode'));
+  check("v25 Offline/Online auto-reconnect & Global Error Boundary registered", mmoSrc.includes('addEventListener("offline"') && mmoSrc.includes('addEventListener("online"') && mmoSrc.includes('addEventListener("unhandledrejection"'));
+
+  // Isolated runtime test of v25 Audio MMO Engine security & veteran features
+  const store = new Map();
+  store.set("th_living_world_v15_3", JSON.stringify({ gold: 555 }));
+  store.set("th_rpg_core_v17_0", JSON.stringify({ level: 12 }));
+  store.set("th_royal_economy_v23", JSON.stringify({ day: 4 }));
+  const listeners = {};
+  const sb = {
+    gameState: { hp: 20, maxHp: 100 },
+    thAnnounce: () => {},
+    addEventListener: (ev, fn) => { listeners[ev] = fn; },
+    localStorage: {
+      getItem: (k) => store.has(k) ? store.get(k) : null,
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k)
+    },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {}
+  };
+  sb.window = sb;
+  sb.globalThis = sb;
+  vm.runInNewContext(mmoSrc, sb);
+  const mmo = sb.ThaiHistoryAudioMMO;
+
+  check("v25 escHtml strips XSS script tags safely", mmo.escHtml('<img src=x onerror="alert(1)">') === '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;');
+  check("v25 sanitizeInput strips HTML angle brackets & control chars", mmo.sanitizeInput("hello <script>bad</script>\nworld") === "hello scriptbad/script world");
+  check("v25 Rate limiter enforces cooldown on rapid calls", mmo.checkRateLimit("test_b", 5000).ok === true && mmo.checkRateLimit("test_b", 5000).ok === false);
+
+  mmo.mutePlayer("Troll99");
+  check("v25 Mute/Unmute player list works", mmo.isPlayerMuted("troll99") === true && mmo.unmutePlayer("Troll99").ok === true && mmo.isPlayerMuted("troll99") === false);
+
+  mmo.addFriend("Somchai");
+  check("v25 Friend list add/remove works", mmo.getFriends().includes("Somchai") && mmo.removeFriend("Somchai").ok === true && !mmo.getFriends().includes("Somchai"));
+
+  check("v25 Veteran Brief Mode toggles cleanly", mmo.toggleVeteranBriefMode().enabled === true && mmo.isVeteranBriefMode() === true);
+
+  const savedOk = mmo.saveRollingBackup();
+  store.set("th_living_world_v15_3", JSON.stringify({ gold: 0 }));
+  const restored = mmo.restoreRollingBackup(0);
+  check("v25 Rolling Backup saves real keys with Checksum & restores accurately", savedOk === true && restored.ok === true && JSON.parse(store.get("th_living_world_v15_3")).gold === 555);
+
+  const critRes = mmo.strikeWorldBossSkill("crit");
+  const rallyRes = mmo.strikeWorldBossSkill("rally");
+  check("v25 Tactical World Boss Crit (<=250 anti-cheat) & Rally (+35 HP) execute cleanly", critRes.damage <= 250 && rallyRes.ok === true && sb.gameState.hp === 55);
+}
+
+
+
+
+// ============================================================================
+// v29.0.0 Cross-Platform Matrix (iOS, Android, Windows, macOS, Linux, Thai KB)
+// ============================================================================
+console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification ---");
+{
+  const platSrc = fs.readFileSync(path.join(ROOT, "game_platform_compat.js"), "utf8");
+  const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
+  const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
+
+  check("v25 index.html loads game_platform_compat.js?v=29.0.0", idxSrc.includes("game_platform_compat.js?v=29.0.0"));
+  check("v25 sw.js precaches game_platform_compat.js?v=29.0.0", swSrc.includes("game_platform_compat.js?v=29.0.0"));
+  check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
+
+  // Test across 5 simulated OS/Browser matrices
+  const profiles = [
+    { name: "iOS Safari (VoiceOver)", ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", plat: "iPhone", touch: 5, expectOs: "ios", expectBrowser: "safari" },
+    { name: "Android Chrome (TalkBack)", ua: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", plat: "Linux armv8l", touch: 5, expectOs: "android", expectBrowser: "chrome" },
+    { name: "Windows Edge (NVDA/JAWS)", ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0", plat: "Win32", touch: 0, expectOs: "windows", expectBrowser: "edge" },
+    { name: "macOS Safari (VoiceOver)", ua: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15", plat: "MacIntel", touch: 0, expectOs: "macos", expectBrowser: "safari" },
+    { name: "Linux Firefox (Orca)", ua: "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0", plat: "Linux x86_64", touch: 0, expectOs: "linux", expectBrowser: "firefox" }
+  ];
+
+  for (const prof of profiles) {
+    let resumed = false;
+    const sb = {
+      navigator: { userAgent: prof.ua, platform: prof.plat, maxTouchPoints: prof.touch },
+      addEventListener: () => {},
+      speechSynthesis: { getVoices: () => [{ lang: "th-TH", name: "Thai" }], addEventListener: () => {} }
+    };
+    sb.window = sb;
+    sb.globalThis = sb;
+    vm.runInNewContext(platSrc, sb);
+    const P = sb.ThaiHistoryPlatform;
+    const fakeCtx = { state: "interrupted", resume: () => { resumed = true; return Promise.resolve(); }, createBuffer: () => ({}), createBufferSource: () => ({ connect: () => {}, start: () => {} }), destination: {} };
+    P.registerAudioContext(fakeCtx);
+    P.unlockAllAudio();
+    check(`v25 Platform matrix: ${prof.name} detected & iOS interrupted AudioContext resumed`, P.env.os === prof.expectOs && P.env.browser === prof.expectBrowser && resumed === true);
+  }
+
+  // Thai Keyboard Layout (ก-ฮ) + macOS Option-Key normalization test
+  const sbKey = { navigator: { userAgent: "Macintosh", platform: "MacIntel", maxTouchPoints: 0 }, addEventListener: () => {} };
+  sbKey.window = sbKey; sbKey.globalThis = sbKey;
+  vm.runInNewContext(platSrc, sbKey);
+  const PK = sbKey.ThaiHistoryPlatform;
+  check("v25 Thai keyboard layout (ไ/ฟ/ห/ก -> w/a/s/d) & macOS Option-key (ø/∂ -> o/d) normalize cleanly",
+    PK.normalizeKey({ key: "ไ", code: "KeyW" }) === "w" &&
+    PK.normalizeKey({ key: "ฟ", code: "KeyA" }) === "a" &&
+    PK.normalizeKey({ key: "ห", code: "KeyS" }) === "s" &&
+    PK.normalizeKey({ key: "ก", code: "KeyD" }) === "d" &&
+    PK.normalizeKey({ key: "ø", code: "KeyO" }) === "o" &&
+    PK.normalizeKey({ key: "∂", code: "KeyD" }) === "d" &&
+    PK.normalizeKey({ key: "ข", code: "Minus" }) === "-" &&
+    PK.normalizeKey({ key: "ช", code: "Equal" }) === "="
+  );
+
+  // Private Browsing localStorage QuotaExceededError fallback test
+  const sbPriv = {
+    navigator: { userAgent: "iPhone", platform: "iPhone", maxTouchPoints: 5 },
+    addEventListener: () => {},
+    localStorage: { getItem: () => { throw new Error("SecurityError"); }, setItem: () => { throw new Error("QuotaExceededError"); } }
+  };
+  sbPriv.window = sbPriv; sbPriv.globalThis = sbPriv;
+  vm.runInNewContext(platSrc, sbPriv);
+  sbPriv.ThaiHistoryPlatform.safeStorageSet("test_k", "saved_in_mem");
+  check("v25 Private Browsing / QuotaExceededError falls back to memory cleanly", sbPriv.ThaiHistoryPlatform.safeStorageGet("test_k") === "saved_in_mem");
+}
+
+
+// ===== v29.0.0 5-RANK STAFF GOVERNANCE, ANTI-BETRAYAL SECURITY & STABILITY TESTS =====
+{
+  const staffSrc = fs.readFileSync(path.join(ROOT, "game_staff_ranks.js"), "utf8");
+  const platSrc26 = fs.readFileSync(path.join(ROOT, "game_platform_compat.js"), "utf8");
+  const rulesRaw = fs.readFileSync(path.join(ROOT, "firebase_rules_v15_8.json"), "utf8");
+  const html26 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+
+  const memStore = {};
+  const sb = {
+    navigator: { userAgent: "Windows NT 10.0", platform: "Win32", maxTouchPoints: 0, onLine: true },
+    addEventListener: () => {},
+    localStorage: {
+      getItem: (k) => (k in memStore ? memStore[k] : null),
+      setItem: (k, v) => { memStore[k] = String(v); }
+    },
+    announce: () => {}
+  };
+  sb.window = sb; sb.globalThis = sb;
+  vm.runInNewContext(platSrc26, sb);
+  vm.runInNewContext(staffSrc, sb);
+  const SR = sb.ThaiHistoryStaffRanks;
+
+  check("v26 Staff system starts with 0 appointed staff by default", SR.listStaff().length === 0);
+
+  // Non-developer cannot appoint or revoke
+  const denyApp = SR.handleSlashCommand("/newadmin HackerBob", { forceAdmin: false });
+  check("v26 Anti-betrayal: non-developer blocked from /newadmin", denyApp && denyApp.ok === false && SR.listStaff().length === 0);
+
+  // Developer appoints all 4 appointable ranks (both joined and spaced syntax)
+  const rM = SR.handleSlashCommand("/newmaster SomchaiMaster", { forceAdmin: true });
+  const rA = SR.handleSlashCommand("/new admin SudaAdmin", { forceAdmin: true });
+  const rB = SR.handleSlashCommand("/newbuilder TonBuilder", { forceAdmin: true });
+  const rMod = SR.handleSlashCommand("/new moderator NidMod", { forceAdmin: true });
+  check("v26 Developer appoints Master, Admin, Builder, Moderator (joined & spaced commands)",
+    rM.ok && rA.ok && rB.ok && rMod.ok &&
+    SR.getUserRank("SomchaiMaster") === "master" &&
+    SR.getUserRank("SudaAdmin") === "admin" &&
+    SR.getUserRank("TonBuilder") === "builder" &&
+    SR.getUserRank("NidMod") === "moderator"
+  );
+
+  // Per-rank least-privilege permission matrix
+  check("v26 Permission matrix enforces least privilege across all 5 ranks",
+    SR.canRunCommand("reboot", "rlruYYwU5ZMJiVQYBv61oT87wPo1") === true &&
+    SR.canRunCommand("reboot", "SomchaiMaster") === false &&
+    SR.canRunCommand("ban", "SomchaiMaster") === true &&
+    SR.canRunCommand("ban", "SudaAdmin") === true &&
+    SR.canRunCommand("ban", "TonBuilder") === false &&
+    SR.canRunCommand("spawnboss", "TonBuilder") === true &&
+    SR.canRunCommand("mute", "NidMod") === true &&
+    SR.canRunCommand("ban", "NidMod") === false &&
+    SR.canRunCommand("mute", "RandomPlayer") === false
+  );
+
+  // Anti-Developer-Kill & XSS/Firebase-Key injection protection
+  const killDev = SR.handleSlashCommand("/masterkill rlruYYwU5ZMJiVQYBv61oT87wPo1", { forceAdmin: true });
+  const xssTarget = SR.handleSlashCommand("/newadmin <script>alert(1)</script>", { forceAdmin: true });
+  const fbKeyInject = SR.handleSlashCommand("/newadmin ../../banned_users", { forceAdmin: true });
+  check("v26 Security blocks Developer modification, XSS tags, and Firebase path injection",
+    killDev.ok === false && xssTarget.ok === false && fbKeyInject.ok === false
+  );
+
+  // Revoke joined and spaced kill commands
+  const kA = SR.handleSlashCommand("/adminkill SudaAdmin", { forceAdmin: true });
+  const kMod = SR.handleSlashCommand("/moderator kill NidMod", { forceAdmin: true });
+  check("v26 Developer revokes ranks with /adminkill and /moderator kill",
+    kA.ok && kMod.ok &&
+    SR.getUserRank("SudaAdmin") === "player" &&
+    SR.getUserRank("NidMod") === "player" &&
+    SR.listStaff().length === 2
+  );
+
+  // Emergency revoke all staff
+  const kAll = SR.handleSlashCommand("/revokeallstaff", { forceAdmin: true });
+  check("v26 Emergency /revokeallstaff strips all remaining staff immediately",
+    kAll.ok && kAll.revokedCount === 2 && SR.listStaff().length === 0
+  );
+
+  // Firebase rules JSON validity + staff_roles Zero-Trust lock
+  const rulesObj = JSON.parse(rulesRaw);
+  const staffRule = rulesObj.rules && rulesObj.rules.staff_roles && rulesObj.rules.staff_roles["$target"];
+  check("v26 Firebase rules lock /staff_roles writes strictly to Developer Super Admin UID",
+    Boolean(staffRule && staffRule[".write"] && staffRule[".write"].includes("rlruYYwU5ZMJiVQYBv61oT87wPo1"))
+  );
+
+  // Stability self-check + Accessible UI Section 5 presence in index.html
+  const stab = sb.ThaiHistoryPlatform.runStabilitySelfCheck();
+  check("v26 Stability self-check & Section 5 accessible Staff Menu UI verified",
+    stab.ok === true && stab.staffSystemReady === true &&
+    html26.includes("admin-staff-target-input") &&
+    html26.includes("btn-admin-staff-revoke-all") &&
+    html26.includes("game_staff_ranks.js?v=29.0.0")
+  );
+}
+
+
+// ===== v29.0.0 STAFF TRANSPARENCY + HOMESTEAD / FARMING / HUNGER / UNIVERSAL SELL-ALL TESTS =====
+{
+  const staffSrc27 = fs.readFileSync(path.join(ROOT, "game_staff_ranks.js"), "utf8");
+  const farmSrc27 = fs.readFileSync(path.join(ROOT, "game_homestead_farm.js"), "utf8");
+  const rulesRaw27 = fs.readFileSync(path.join(ROOT, "firebase_rules_v15_8.json"), "utf8");
+  const html27 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const oaSrc27 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
+
+  // 1. Staff Transparency Broadcasts & Public Directory
+  const broadcasts = [];
+  const pubLogs = [];
+  const fakeReq = (method, pth, payload) => {
+    if (pth === "admin_broadcast") broadcasts.push(payload);
+    if (pth === "staff_public_log") pubLogs.push(payload);
+    return { ok: true };
+  };
+  const mem27 = {};
+  const sb27 = {
+    navigator: { userAgent: "iPhone", platform: "iPhone", maxTouchPoints: 5, onLine: true },
+    addEventListener: () => {},
+    localStorage: { getItem: (k) => (k in mem27 ? mem27[k] : null), setItem: (k, v) => { mem27[k] = String(v); } },
+    announce: () => {}
+  };
+  sb27.window = sb27; sb27.globalThis = sb27;
+  vm.runInNewContext(staffSrc27, sb27);
+  const SR27 = sb27.ThaiHistoryStaffRanks;
+
+  SR27.handleSlashCommand("/newadmin PloyAdmin", { forceAdmin: true, customReq: fakeReq });
+  const chkPub = SR27.handleSlashCommand("/admins");
+  SR27.handleSlashCommand("/adminkill PloyAdmin", { forceAdmin: true, customReq: fakeReq });
+  const chkLog = SR27.handleSlashCommand("/stafflog");
+
+  check("v27 Staff appoint & revoke automatically broadcast server-wide & log publicly",
+    broadcasts.length === 2 &&
+    broadcasts[0].text.includes("แต่งตั้ง PloyAdmin") &&
+    broadcasts[1].text.includes("ปลด PloyAdmin") &&
+    pubLogs.length === 2 &&
+    chkPub.ok && chkPub.message.includes("PloyAdmin") &&
+    chkLog.ok && chkLog.log.length === 2
+  );
+
+  // 2. Firebase rules allow public read on staff_roles & staff_public_log, Developer-only write
+  const rules27 = JSON.parse(rulesRaw27);
+  check("v27 Firebase rules allow public transparent read on staff_roles & staff_public_log with Developer-only write",
+    rules27.rules.staff_roles[".read"] === true &&
+    rules27.rules.staff_public_log[".read"] === true &&
+    rules27.rules.staff_public_log["$logId"][".write"].includes("rlruYYwU5ZMJiVQYBv61oT87wPo1")
+  );
+
+  // 3. Homestead, Land Ownership, Farming (Water + Fertilizer + Harvest), Cooking, Hunger & Universal Sell-All
+  const lwMock = { gold: 1500, inventory: { fish_buek: 2, silk_bolt: 1 } };
+  const rpgMock = { ores: { ore_gold: 1 }, gearBag: [{ id: "g_1", name: "ดาบเหล็กน้ำพี้สำรอง", atk: 15, def: 5 }] };
+  sb27.ThaiHistoryLivingWorld = { getState: () => lwMock, saveState: () => {} };
+  sb27.ThaiHistoryRpgCore = { getState: () => rpgMock, saveState: () => {} };
+  vm.runInNewContext(farmSrc27, sb27);
+  const HF = sb27.ThaiHistoryHomestead;
+
+  const pBuy = HF.buyNextLandPlot();
+  const hUpg = HF.upgradeHouse();
+  const fBuy = HF.buyFertilizer("fert_royal", 1);
+  const plRes = HF.plantCrop(0, "crop_rice");
+  const wRes = HF.waterPlot(0);
+  const ftRes = HF.fertilizePlot(0, "fert_royal");
+  HF.advanceFarmTick(3);
+  const hvRes = HF.harvestPlot(0);
+  const ckRes = HF.cookDish("dish_steamed_rice");
+  const hungerBeforeEat = HF.getState().hunger;
+  const eatRes = HF.eatFood("dish_steamed_rice");
+
+  check("v27 Homestead: buy land, upgrade house, buy fertilizer, plant, water, fertilize, harvest, cook & eat restore hunger",
+    pBuy.ok && hUpg.ok && fBuy.ok && plRes.ok && wRes.ok && ftRes.ok &&
+    hvRes.ok && hvRes.qty >= 2 && ckRes.ok && eatRes.ok &&
+    HF.getState().hunger >= hungerBeforeEat
+  );
+
+  const goldBeforeSell = lwMock.gold;
+  const sellRes = HF.sellAllItems();
+  check("v27 Universal Sell-All sells crops, fish, silk, ores & spare gear for gold cleanly",
+    sellRes.ok && sellRes.earned > 0 && lwMock.gold > goldBeforeSell &&
+    Object.keys(lwMock.inventory).length === 0 &&
+    Object.keys(rpgMock.ores).length === 0 &&
+    rpgMock.gearBag.length === 0
+  );
+
+  check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
+    oaSrc27.includes("th_homestead_farm_v27") &&
+    html27.includes("game_homestead_farm.js?v=29.0.0") &&
+    html27.includes("btn-quick-homestead") &&
+    html27.includes("btn-quick-staff-dir") &&
+    !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
+  );
+}
+
+
+// ===== v29.0.0 DEEP SECURITY (XSS ESCAPING), BLIND AUTH UX & THAI FESTIVAL TESTS =====
+{
+  const sr28 = fs.readFileSync(path.join(ROOT, "game_staff_ranks.js"), "utf8");
+  const html28 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const farmSrc28 = fs.readFileSync(path.join(ROOT, "game_homestead_farm.js"), "utf8");
+
+  check("v28 Defense-in-depth: game_staff_ranks.js escapes HTML via escHtml() in Public Directory Modal",
+    sr28.includes("function escHtml(s)") && sr28.includes("escHtml(r.target)") && sr28.includes("escHtml(l.text)")
+  );
+  check("v28 Blind Auth UX: Screen-reader password reveal checkboxes & 44px WCAG 2.2 touch targets present",
+    html28.includes("chk-show-start-password") &&
+    html28.includes("chk-show-admin-password") &&
+    html28.includes("min-height: 44px") &&
+    html28.includes("start-festival-banner")
+  );
+
+  const mem28 = {};
+  const sb28 = {
+    navigator: { userAgent: "iPhone", platform: "iPhone", maxTouchPoints: 5, onLine: true },
+    addEventListener: () => {},
+    localStorage: { getItem: (k) => (k in mem28 ? mem28[k] : null), setItem: (k, v) => { mem28[k] = String(v); } },
+    announce: () => {}
+  };
+  sb28.window = sb28; sb28.globalThis = sb28;
+  vm.runInNewContext(farmSrc28, sb28);
+  const HF28 = sb28.ThaiHistoryHomestead;
+  const f1 = HF28.handleSlashCommand("/festival");
+  const f2 = HF28.handleSlashCommand("/festival");
+  check("v28 Thai Seasonal Festival grants daily free gift once per day and blocks duplicate same-day claim",
+    f1 && f1.ok === true && f1.gold >= 120 && f2 && f2.ok === false && f2.alreadyClaimed === true
+  );
+}
+
+
+// ===== v29.0.0 THAI RIVER FISHING, FISH CODEX & MULTI-CHANNEL ARIA ACCESSIBILITY TESTS =====
+{
+  const fishSrc = fs.readFileSync(path.join(ROOT, "game_thai_fishing.js"), "utf8");
+  const farmSrc29 = fs.readFileSync(path.join(ROOT, "game_homestead_farm.js"), "utf8");
+  const compatSrc29 = fs.readFileSync(path.join(ROOT, "game_platform_compat.js"), "utf8");
+  const html29 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const sw29 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
+
+  check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
+    html29.includes("game_thai_fishing.js?v=29.0.0") &&
+    sw29.includes("./game_thai_fishing.js?v=29.0.0") &&
+    oaSrc29.includes("th_thai_fishing_v29") &&
+    html29.includes("btn-quick-fishing") &&
+    html29.includes("btn-quick-sr-overview") &&
+    html29.includes('id="th-live-result"') &&
+    html29.includes('id="th-live-alert"') &&
+    html29.includes('id="th-sr-status-overview"')
+  );
+
+  const mem29 = {};
+  const announced = [];
+  const lwMock29 = { gold: 2000, inventory: {} };
+  const sb29 = {
+    navigator: { userAgent: "iPhone", platform: "iPhone", maxTouchPoints: 5, onLine: true },
+    addEventListener: () => {},
+    localStorage: { getItem: (k) => (k in mem29 ? mem29[k] : null), setItem: (k, v) => { mem29[k] = String(v); } },
+    announce: (m, p) => { announced.push({ m, p }); },
+    ThaiHistoryLivingWorld: { getState: () => lwMock29, saveState: () => {} }
+  };
+  sb29.window = sb29; sb29.globalThis = sb29;
+  vm.runInNewContext(compatSrc29, sb29);
+  vm.runInNewContext(farmSrc29, sb29);
+  vm.runInNewContext(fishSrc, sb29);
+
+  const F = sb29.ThaiHistoryFishing;
+  const H = sb29.ThaiHistoryHomestead;
+  const P = sb29.ThaiHistoryPlatform;
+
+  check("v29 Fishing data integrity: 4 historical spots, 12 Thai fish species, 4 rods, 4 lines, 4 baits",
+    F && F.FISHING_SPOTS.length === 4 &&
+    Object.keys(F.THAI_FISH_CODEX).length === 12 &&
+    F.ROD_TIERS.length === 4 &&
+    F.LINE_TIERS.length === 4 &&
+    Object.keys(F.BAITS).length === 4
+  );
+
+  // Starting gold is 2000 via lwMock29
+  F.resetForTest();
+
+  // Test cast -> adjustPull -> relax -> reel -> catch -> codex tracking
+  const c1 = F.castLine("tapian");
+  const pDown = F.adjustPull(-1);
+  const r1 = F.reelIn();
+  const rel = F.relaxLine();
+  const pUp = F.adjustPull(1);
+  let catchRes = null;
+  for (let i = 0; i < 12; i++) {
+    const step = F.reelIn();
+    if (step && step.caught) { catchRes = step; break; }
+    if (step && step.tension >= 75) F.relaxLine();
+  }
+  check("v29 Fishing interactive loop: cast, adjustPull, relax, reel & catch tapian updates Codex (1/12)",
+    c1.ok && pDown.ok && r1.ok && rel.ok && pUp.ok &&
+    catchRes && catchRes.caught === true &&
+    catchRes.isNewCodex === true && F.getCodexCount() === 1 &&
+    (F.getState().fishBag.tapian || 0) >= 1
+  );
+
+  // Test line snap protection on heavy legendary fish with max pull
+  F.castLine("kraben");
+  F.adjustPull(1); // level 3
+  let snapped = false;
+  for (let i = 0; i < 6; i++) {
+    const step = F.reelIn();
+    if (step && step.snapped) { snapped = true; break; }
+  }
+  check("v29 Fishing line-snap guard triggers cleanly when tension reaches 100%",
+    snapped === true && F.getSession().active === false
+  );
+
+  // Test Rod, Line & Bait upgrades + Rest + Eat fish
+  const uRod = F.upgradeRod();
+  const uLine = F.upgradeLine();
+  const bBait = F.buyBait("bait_shrimp", 5);
+  const restRes = F.restAtPier();
+  check("v29 Fishing upgrades (Rod, Line, Bait) & free pier rest work cleanly",
+    uRod.ok && F.getState().rodLevel === 2 &&
+    uLine.ok && F.getState().lineLevel === 2 &&
+    bBait.ok && (F.getState().baits.bait_shrimp || 0) >= 5 &&
+    restRes.ok && F.getState().stamina === 100
+  );
+
+  // Test Universal Sell-All integration with Homestead
+  const goldBeforeFishSell = lwMock29.gold;
+  const sellAllRes = H.sellAllItems();
+  check("v29 Homestead Universal Sell-All (/sellall) automatically sells caught fish for gold",
+    sellAllRes.ok && sellAllRes.earned > 0 && lwMock29.gold > goldBeforeFishSell &&
+    Object.keys(F.getState().fishBag).length === 0
+  );
+
+  // Test XSS escaping & Screen Reader Status Overview sentence
+  const escaped = F.escHtml('<img src=x onerror="alert(1)">');
+  const overview = P.getStatusOverviewSentence();
+  check("v29 Security & Accessibility: escHtml() neutralizes HTML tags & SR status overview summarizes live stats",
+    !escaped.includes("<") && !escaped.includes(">") &&
+    overview.includes("สรุปสถานะปัจจุบัน") && overview.includes("สมุดสะสมปลา")
+  );
+}
+
+console.log('=== FINAL TOTALS: PASSED=' + passed + ' FAILED=' + failed + ' ===');
 process.exit(failed === 0 ? 0 : 1);

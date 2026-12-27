@@ -115,7 +115,8 @@
               musicGain.gain.setValueAtTime(1.0, ctx.currentTime);
               musicGain.connect(masterGain);
             }
-            if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+            if (typeof window !== "undefined" && window.ThaiHistoryPlatform) window.ThaiHistoryPlatform.registerAudioContext(ctx);
+    if ((ctx.state === "suspended" || ctx.state === "interrupted") && typeof ctx.resume === "function") {
               var res = ctx.resume();
               if (res && typeof res.catch === "function") res.catch(function () {});
             }
@@ -919,7 +920,8 @@
       }
       var ctx = window.__thSpatialCtx || new AudioCtx();
       window.__thSpatialCtx = ctx;
-      if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      if (typeof window !== "undefined" && window.ThaiHistoryPlatform) window.ThaiHistoryPlatform.registerAudioContext(ctx);
+    if ((ctx.state === "suspended" || ctx.state === "interrupted") && typeof ctx.resume === "function") {
         ctx.resume().catch(function () {});
       }
       var now = ctx.currentTime;

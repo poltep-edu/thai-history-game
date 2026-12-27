@@ -91,7 +91,8 @@
         return null;
       }
     }
-    if (audioCtx && audioCtx.state === "suspended") {
+    if (audioCtx && typeof window !== "undefined" && window.ThaiHistoryPlatform) window.ThaiHistoryPlatform.registerAudioContext(audioCtx);
+    if (audioCtx && (audioCtx.state === "suspended" || audioCtx.state === "interrupted")) {
       try { audioCtx.resume(); } catch (e2) {}
     }
     return audioCtx;

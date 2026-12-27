@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Development Version 19.1.0)
+  THAI HISTORY – LIFE THROUGH TIME (Development Version 29.0.0)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -51,7 +51,7 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://accounts.google.com https://apis.google.com https://*.firebaseapp.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; img-src 'self' data: https://lh3.googleusercontent.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v19.1.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v29.0.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -698,7 +698,7 @@
     body.a11y-theme-hc .btn { background: #000000 !important; color: #fde047 !important; border: 2px solid #fde047 !important; }
     body.a11y-theme-hc .btn-primary { background: #fde047 !important; color: #000000 !important; border: 2px solid #ffffff !important; font-weight: 800 !important; }
 
-/* === v19.1.0 Dual-Interface Visual + Text/Audio Map, Inclusive Co-op & Evidence Metadata === */
+/* === v29.0.0 Dual-Interface Visual + Text/Audio Map, Inclusive Co-op & Evidence Metadata === */
 .dual-map-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(48px, 1fr));
@@ -757,7 +757,7 @@
   font-size: 0.92rem;
 }
   
-    /* === v19.1.0 Stability, Simple Menu, Mobile Quick Pad & Accessible Dialog === */
+    /* === v29.0.0 Stability, Simple Menu, Mobile Quick Pad & Accessible Dialog === */
     body.th-simple-menu .th-advanced-menu-item { display: none !important; }
     .th-quick-pad {
       display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
@@ -801,7 +801,7 @@
       outline-offset: 2px !important;
     }
   
-    /* === v19.1.0 Accessibility Polish: Manual Reduce Motion & Clear Focus Ring === */
+    /* === v29.0.0 Accessibility Polish: Manual Reduce Motion & Clear Focus Ring === */
     body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
@@ -817,6 +817,12 @@
       outline-offset: 2px !important;
     }
 
+  
+    /* v29.0.0 WCAG 2.2 AA Touch Target (min 44px) & iOS 16px Anti-Zoom Guard */
+    button, .btn, input[type="text"], input[type="password"], input[type="email"], select {
+      min-height: 44px;
+      font-size: 16px;
+    }
   </style>
 </head>
 <body>
@@ -834,7 +840,7 @@
           </nav>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 19.1.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ 29.0.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
     </header>
 
@@ -864,6 +870,8 @@
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
               <label for="start-player-password" style="font-weight:700; min-width:120px;">รหัสผ่าน (6 ตัวขึ้นไป):</label>
               <input id="start-player-password" type="password" minlength="6" autocomplete="current-password" placeholder="กรอกรหัสผ่านของคุณ" style="flex:1; min-width:200px; padding:8px;" />
+          <label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;min-height:44px;cursor:pointer;"><input id="chk-show-start-password" type="checkbox" style="width:20px;height:20px;" /> แสดงรหัสผ่านที่พิมพ์เป็นตัวอักษร (ให้ตัวอ่านหน้าจออ่านทวนได้)</label>
+          <p id="start-festival-banner" role="status" aria-live="polite" class="muted" style="margin-top:6px;font-weight:700;">กิจกรรมเทศกาลไทยประจำเดือน: กดปุ่มบ้านและไร่นาเพื่อรับของขวัญฟรีทุกวันครับ</p>
             </div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
               <label for="start-player-alias" style="font-weight:700; min-width:120px;">ชื่อเล่น (ตอนสมัคร):</label>
@@ -2047,9 +2055,9 @@
         <button id="btn-close-glossary" type="button" class="btn btn-primary">ย้อนกลับ</button>
       </section>
 
-      <!-- Screen: AI Bot Arena (v19.1.0) -->
+      <!-- Screen: AI Bot Arena (v29.0.0) -->
 
-      <!-- Screen: Turn-Based Historical War Strategy (v19.1.0) -->
+      <!-- Screen: Turn-Based Historical War Strategy (v29.0.0) -->
       <section id="screen-war-strategy" class="card screen hidden" aria-labelledby="war-strategy-heading" hidden aria-hidden="true">
         <h2 id="war-strategy-heading" tabindex="-1">ยุทธศาสตร์สงครามประวัติศาสตร์แบบผลัดตา (สุโขทัย ถึง พ.ศ. 2569)</h2>
         <p class="muted">บัญชาการจริงครบ 5 ช่วง เตรียมการ การทูตและข่าวกรอง ยุทธการผลัดตากับแม่ทัพบอท สรุปผลแพ้ชนะ และฟื้นฟูบ้านเมือง พร้อมเมือง อาวุธ สัตว์พาหนะ และยานพาหนะจริงตามยุค</p>
@@ -2089,9 +2097,9 @@
         </div>
       </section>
 
-      <!-- Screen: Realistic Thai Farming Simulator (v19.1.0) -->
+      <!-- Screen: Realistic Thai Farming Simulator (v29.0.0) -->
 
-      <!-- Screen: Smart In-Game AI Advisor (v19.1.0) -->
+      <!-- Screen: Smart In-Game AI Advisor (v29.0.0) -->
       <section id="screen-smart-ai" class="card screen hidden" aria-labelledby="smart-ai-heading" hidden aria-hidden="true">
         <h2 id="smart-ai-heading" tabindex="-1">ที่ปรึกษา AI อัจฉริยะประจำเกม</h2>
         <p class="muted">ถามได้ทันทีทั้งวิธีเอาชนะแม่ทัพบอท วิธีจับจังหวะสวนกลับ เกร็ดประวัติศาสตร์ 14 สมรภูมิ และวิธีดูแลต้นไม้ในไร่นา ใช้งานออนไลน์ฟรีได้ทันที</p>
@@ -2175,7 +2183,7 @@
 
       <!-- Screen 7: Play Manual -->
       <section id="screen-help" class="card screen hidden" aria-labelledby="help-heading" hidden>
-        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v19.1.0)</h2>
+        <h2 id="help-heading" tabindex="-1">คู่มือการเล่น คีย์ลัด และระบบการเข้าถึง (v29.0.0)</h2>
         <div class="scene-box">
           <h3>1. โหมดการเล่น 5 รูปแบบ และไทม์ไลน์ 12 ยุคย่อย</h3>
           <p>มี 5 โหมด ได้แก่ โหมดประวัติศาสตร์จริง (12 ยุคย่อยตั้งแต่สุโขทัยตอนต้นจนถึง พ.ศ. 2569), โหมดเอาตัวรอดในยุคสงคราม (10 สมรภูมิ สมรภูมิละ 4 ด่าน พร้อม 4 บทบาท), โหมดบุคคลสำคัญ, โหมดประวัติศาสตร์ทางเลือก และโหมดผจญภัยรอยแยกกาลเวลา</p>
@@ -2714,7 +2722,7 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading" hidden>
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v19.1.0)</h2>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v29.0.0)</h2>
             <p class="muted">รวมข้อมูลผู้เล่นสดจาก Firebase การประกาศด่วน สั่งอัปเดตทุกเครื่อง และกล่องตรวจปัญหาไว้ในที่เดียว</p>
           </div>
           <div class="btn-group">
@@ -2743,6 +2751,7 @@
               <div class="form-row">
                 <label for="input-admin-auth-password">รหัสผ่านผู้ดูแลระบบ:</label>
                 <input id="input-admin-auth-password" type="password" autocomplete="off" placeholder="กรอกรหัสผ่าน" />
+            <label style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;min-height:44px;cursor:pointer;"><input id="chk-show-admin-password" type="checkbox" style="width:20px;height:20px;" /> แสดงรหัสผ่านแอดมินเป็นตัวอักษร</label>
               </div>
               <div class="btn-group" style="margin-top:6px;">
                 <button id="btn-admin-auth-signin" type="button" class="btn">เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน</button>
@@ -2817,7 +2826,7 @@
 
         <div class="scene-box" style="margin-top:12px;">
           <h3>3. ตรวจสุขภาพระบบ รายงานบั๊ก และแจ้งพฤติกรรมผู้เล่น (รวมในกล่องเดียว)</h3>
-          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v19.1.0...</p>
+          <p id="admin-v8-speed" style="font-weight:700;">กำลังวัดความเร็วระบบโมดูลาร์ v29.0.0...</p>
           <div class="btn-group">
             <button id="btn-admin-health" type="button" class="btn btn-primary">ตรวจสุขภาพเกม (เสียง + การเชื่อมต่อ + ความจำ)</button>
             <button id="btn-admin-test-amb" type="button" class="btn">ทดสอบเสียงบรรยากาศ</button>
@@ -2861,6 +2870,45 @@
             <button id="btn-admin-ar-demo" type="button" class="btn btn-primary">โหมดสาธิตนำเสนออาจารย์ AR Demo (1 คลิกพร้อมพรีเซนต์)</button>
           </div>
         </div>
+
+        <div class="scene-box" style="margin-top:12px;">
+          <h3>5. จัดการตำแหน่งทีมงาน 5 แรงค์ (Developer / Master / Admin / Builder / Moderator)</h3>
+          <p class="muted">มีเพียงผู้พัฒนาสูงสุด (Developer) เท่านั้นที่แต่งตั้งหรือปลดตำแหน่งได้ ค่าเริ่มต้นคือยังไม่มีทีมงานคนอื่น (0 คน) คุณเลือกได้ว่าจะแต่งตั้งหรือไม่ตั้งก็ได้ และสั่งปลดทั้งหมดได้ทันทีทุกเมื่อครับ</p>
+          <div class="form-row" style="margin-top:8px;">
+            <label for="admin-staff-target-input">ชื่อผู้เล่นหรือรหัส UID ที่ต้องการแต่งตั้งหรือปลดตำแหน่ง:</label>
+            <input id="admin-staff-target-input" type="text" maxlength="64" placeholder="พิมพ์ชื่อผู้เล่นหรือ UID ที่นี่..." />
+          </div>
+          <div class="form-row" style="margin-top:8px;">
+            <label for="admin-staff-rank-select">เลือกตำแหน่งทีมงาน (แรงค์):</label>
+            <select id="admin-staff-rank-select">
+              <option value="master">Master (มาสเตอร์ - ดูแลภาพรวม/แบน/บอส ห้ามแต่งตั้งทีมงาน)</option>
+              <option value="admin">Admin (แอดมิน - ประกาศ/เตะ/แบน/ปิดเสียง)</option>
+              <option value="builder">Builder (นักสร้างโลก - เสกบอส/วาร์ป/ทดสอบของ ห้ามแบน)</option>
+              <option value="moderator" selected>Moderator (ผู้ดูแลแชต - ปิดเสียง/เตะ/ส่องตัวละครเท่านั้น)</option>
+            </select>
+          </div>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-admin-staff-appoint" type="button" class="btn btn-primary">แต่งตั้งตำแหน่งนี้ (/new...)</button>
+            <button id="btn-admin-staff-revoke" type="button" class="btn">ปลดตำแหน่งนี้ (/...kill)</button>
+            <button id="btn-admin-staff-refresh" type="button" class="btn">โหลดรายชื่อทีมงานล่าสุด</button>
+            <button id="btn-admin-staff-revoke-all" type="button" class="btn" style="background:#7f1d1d;color:#fff;">ปลดทีมงานทั้งหมดทันที (ฉุกเฉิน กด 2 ครั้ง)</button>
+          </div>
+          <p id="admin-staff-status" aria-live="polite" style="font-weight:700; margin-top:8px;">พร้อมจัดการตำแหน่งทีมงาน (ค่าเริ่มต้น: มีผู้พัฒนาสูงสุดเพียงคนเดียว)</p>
+          <h4 style="margin-top:10px;">รายชื่อทีมงานที่แต่งตั้งอยู่ในขณะนี้</h4>
+          <ul id="admin-staff-list" style="margin-top:6px; line-height:1.7;">
+            <li>ยังไม่มีการแต่งตั้งทีมงานใดๆ (ปลอดภัยสูงสุด: มีเพียงผู้พัฒนาสูงสุดคนเดียวที่ถือสิทธิ์)</li>
+          </ul>
+          <details style="margin-top:8px;">
+            <summary style="cursor:pointer; font-weight:700;">ดูคำสั่งพิมพ์เครื่องหมายทับ (/) ทั้งหมดสำหรับ 5 แรงค์</summary>
+            <ul style="margin-top:6px; line-height:1.7;">
+              <li>แต่งตั้ง Master: /newmaster ชื่อ หรือ /new master ชื่อ | ปลด: /masterkill ชื่อ หรือ /master kill ชื่อ</li>
+              <li>แต่งตั้ง Admin: /newadmin ชื่อ หรือ /new admin ชื่อ | ปลด: /adminkill ชื่อ หรือ /admin kill ชื่อ</li>
+              <li>แต่งตั้ง Builder: /newbuilder ชื่อ หรือ /new builder ชื่อ | ปลด: /builderkill ชื่อ หรือ /builder kill ชื่อ</li>
+              <li>แต่งตั้ง Moderator: /newmoderator ชื่อ หรือ /new moderator ชื่อ | ปลด: /moderatorkill ชื่อ หรือ /moderator kill ชื่อ</li>
+              <li>คำสั่งดูข้อมูลและฉุกเฉิน: /stafflist ดูรายชื่อทีมงาน | /myrank ดูตำแหน่งตัวเอง | /rankhelp ดูสิทธิ์ทั้ง 5 แรงค์ | /revokeallstaff ปลดทีมงานทุกคนทันที</li>
+            </ul>
+          </details>
+        </div>
       </section>
     
       <section id="screen-safe-exit" class="card screen hidden" aria-labelledby="safe-exit-heading" hidden>
@@ -2883,6 +2931,10 @@
       <button id="btn-quick-shortcuts" type="button" class="btn">คีย์ลัดทั้งหมด</button>
       <button id="btn-quick-vol-down" type="button" class="btn">ลดเสียงเกม</button>
       <button id="btn-quick-vol-up" type="button" class="btn">เพิ่มเสียงเกม</button>
+      <button id="btn-quick-homestead" type="button" class="btn" onclick="if(window.ThaiHistoryHomestead)window.ThaiHistoryHomestead.openPanel();">บ้านและไร่นา</button>
+      <button id="btn-quick-fishing" type="button" class="btn" onclick="if(window.ThaiHistoryFishing)window.ThaiHistoryFishing.openPanel();">ตกปลา (Shift+L)</button>
+      <button id="btn-quick-sr-overview" type="button" class="btn" onclick="if(window.ThaiHistoryPlatform)window.ThaiHistoryPlatform.announceStatusOverview();">สรุปสถานะ (Shift+I)</button>
+      <button id="btn-quick-staff-dir" type="button" class="btn" onclick="if(window.ThaiHistoryStaffRanks)window.ThaiHistoryStaffRanks.openPublicDirectoryModal();">ทำเนียบทีมงาน</button>
       <button id="btn-quick-safe-exit" type="button" class="btn">บันทึกและออกจากเกม</button>
     </div>
 
@@ -2934,35 +2986,44 @@
   <div id="sr-live-assertive" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="sr-live-result" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+  <div id="th-live-result" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+  <div id="th-live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+  <div id="th-sr-status-overview" class="sr-only" tabindex="0">สรุปสถานะปัจจุบัน: พร้อมออกเดินทางในประวัติศาสตร์ไทยครับ</div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "19.1.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 19.1.0)" };</script>
-  <script defer src="game_errlog.js?v=19.1.0"></script>
-  <script defer src="game_admin_dashboard.js?v=19.1.0"></script>
-  <script defer src="game_start_auth.js?v=19.1.0"></script>
-  <script defer src="game_audio.js?v=19.1.0"></script>
-  <script defer src="game_data.js?v=19.1.0"></script>
-  <script defer src="game_content_lore.js?v=19.1.0"></script>
-  <script defer src="game_content_world.js?v=19.1.0"></script>
-  <script defer src="game_engine.js?v=19.1.0"></script>
-  <script defer src="game_online.js?v=19.1.0"></script>
-  <script defer src="game_thai_lang.js?v=19.1.0"></script>
-  <script defer src="game_story_npc.js?v=19.1.0"></script>
-  <script defer src="game_ui_shell.js?v=19.1.0"></script>
-  <script defer src="game_nav_menu.js?v=19.1.0"></script>
-  <script defer src="game_soundscapes.js?v=19.1.0"></script>
-  <script defer src="game_war_combat_sfx.js?v=19.1.0"></script>
-  <script defer src="game_smart_ai.js?v=19.1.0"></script>
-  <script defer src="game_war_strategy.js?v=19.1.0"></script>
-  <script defer src="game_online_account.js?v=19.1.0"></script>
-  <script defer src="game_a11y_suite.js?v=19.1.0"></script>
-  <script defer src="game_real_audio.js?v=19.1.0"></script>
-  <script defer src="game_living_world.js?v=19.1.0"></script>
-  <script defer src="game_living_survival.js?v=19.1.0"></script>
-  <script defer src="game_historical_depth.js?v=19.1.0"></script>
-  <script defer src="game_character_and_ops.js?v=19.1.0"></script>
-  <script defer src="game_dark_horizon_systems.js?v=19.1.0"></script>
-  <script defer src="game_rpg_core.js?v=19.1.0"></script>
-  <script defer src="game_geo_explorer.js?v=19.1.0"></script>
-  <script defer src="game_npc_wisdom.js?v=19.1.0"></script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "29.0.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ 29.0.0)" };</script>
+  <script defer src="game_errlog.js?v=29.0.0"></script>
+  <script src="game_platform_compat.js?v=29.0.0"></script>
+  <script defer src="game_homestead_farm.js?v=29.0.0"></script>
+  <script defer src="game_thai_fishing.js?v=29.0.0"></script>
+  <script defer src="game_staff_ranks.js?v=29.0.0"></script>
+  <script defer src="game_admin_dashboard.js?v=29.0.0"></script>
+  <script defer src="game_start_auth.js?v=29.0.0"></script>
+  <script defer src="game_audio.js?v=29.0.0"></script>
+  <script defer src="game_data.js?v=29.0.0"></script>
+  <script defer src="game_content_lore.js?v=29.0.0"></script>
+  <script defer src="game_content_world.js?v=29.0.0"></script>
+  <script defer src="game_engine.js?v=29.0.0"></script>
+  <script defer src="game_online.js?v=29.0.0"></script>
+  <script defer src="game_thai_lang.js?v=29.0.0"></script>
+  <script defer src="game_story_npc.js?v=29.0.0"></script>
+  <script defer src="game_ui_shell.js?v=29.0.0"></script>
+  <script defer src="game_nav_menu.js?v=29.0.0"></script>
+  <script defer src="game_soundscapes.js?v=29.0.0"></script>
+  <script defer src="game_war_combat_sfx.js?v=29.0.0"></script>
+  <script defer src="game_smart_ai.js?v=29.0.0"></script>
+  <script defer src="game_war_strategy.js?v=29.0.0"></script>
+  <script defer src="game_online_account.js?v=29.0.0"></script>
+  <script defer src="game_a11y_suite.js?v=29.0.0"></script>
+  <script defer src="game_real_audio.js?v=29.0.0"></script>
+  <script defer src="game_living_world.js?v=29.0.0"></script>
+  <script defer src="game_living_survival.js?v=29.0.0"></script>
+  <script defer src="game_historical_depth.js?v=29.0.0"></script>
+  <script defer src="game_character_and_ops.js?v=29.0.0"></script>
+  <script defer src="game_dark_horizon_systems.js?v=29.0.0"></script>
+  <script defer src="game_rpg_core.js?v=29.0.0"></script>
+  <script defer src="game_geo_explorer.js?v=29.0.0"></script>
+  <script defer src="game_npc_wisdom.js?v=29.0.0"></script>
+  <script src="game_royal_economy.js?v=29.0.0"></script>
+  <script defer src="game_audio_mmo_engine.js?v=29.0.0"></script>
 </body>
 </html>

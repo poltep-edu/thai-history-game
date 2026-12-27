@@ -424,7 +424,9 @@
       h.addEventListener("keydown", function (ev) {
         if (ev && ev.key === "Escape") {
           ev.preventDefault();
+          if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
           ev.stopPropagation();
+          if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
           closeGeoPanel();
         }
       });
@@ -436,7 +438,7 @@
 
   function closeGeoPanel() {
     if (hostEl) hostEl.style.display = "none";
-    try { announceDual("ปิดแผงแผนที่จริง กลับสู่โหมดเดินสดแล้ว" + politeParticle(), "polite"); } catch (_) {}
+    /* Pro Audio-Game Mode: silent clean return to walk stage */
     try {
       var stg = typeof document !== "undefined" ? document.getElementById("lw-walk-stage") : null;
       if (stg) stg.focus();
@@ -510,6 +512,17 @@
       body += '<p style="font-size:0.85rem;color:#94a3b8;">ข้อมูลพิกัดแผนที่จริงรองรับการเปิดดูบน Google Maps และ OpenStreetMap (© OpenStreetMap contributors, ODbL)</p>';
     }
 
+    var prevGeoSel = "";
+    try {
+      var aeG = (typeof document !== "undefined") ? document.activeElement : null;
+      if (aeG && hostEl.contains(aeG)) {
+        if (aeG.id) prevGeoSel = "#" + aeG.id;
+        else if (aeG.getAttribute("data-geo-tab")) prevGeoSel = '[data-geo-tab="' + aeG.getAttribute("data-geo-tab") + '"]';
+        else if (aeG.getAttribute("data-geo-go")) prevGeoSel = '[data-geo-go="' + aeG.getAttribute("data-geo-go") + '"]';
+        else prevGeoSel = "#th-geo-heading";
+      }
+    } catch (_) {}
+
     hostEl.innerHTML =
       '<div style="max-width:920px;margin:0 auto;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
@@ -517,11 +530,17 @@
       '<button type="button" data-geo-act="close" style="padding:8px 14px;background:#7f1d1d;color:#fff;border:none;border-radius:8px;font-weight:bold;">ปิดกลับไปเดิน (Esc)</button>' +
       "</div>" +
       '<div style="margin:10px 0;">' + tabs + "</div>" +
-      '<div id="th-geo-fb" aria-live="polite" style="padding:8px 12px;background:#0f172a;border-radius:8px;margin-bottom:10px;color:#bae6fd;">' + esc(state.lastLog || "พร้อมออกเดินทางทั่วประเทศไทยบนแผนที่จริง") + "</div>" +
+      '<div id="th-geo-fb" style="padding:8px 12px;background:#0f172a;border-radius:8px;margin-bottom:10px;color:#bae6fd;">' + esc(state.lastLog || "พร้อมออกเดินทางทั่วประเทศไทยบนแผนที่จริง") + "</div>" +
       body +
       "</div>";
 
     wirePanel();
+    if (prevGeoSel) {
+      try {
+        var nextG = hostEl.querySelector(prevGeoSel) || hostEl.querySelector("#th-geo-heading");
+        if (nextG && typeof nextG.focus === "function") nextG.focus();
+      } catch (_) {}
+    }
   }
 
   function wirePanel() {

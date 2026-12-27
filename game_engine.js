@@ -3064,6 +3064,8 @@
         if (isInteractiveOrEditableEl(e.target) || isInteractiveOrEditableEl(document.activeElement)) return;
         if (window.__singleKeyShortcutsEnabled !== true) return;
         var key = e.key.toLowerCase();
+        var lwOpenM = document.getElementById("lw-modal");
+        if (lwOpenM && lwOpenM.style.display === "block") return;
         if (key === "m") {
           var bBgm = document.getElementById("btn-toggle-bgm");
           if (bBgm) bBgm.click();
@@ -5651,6 +5653,9 @@
 
       document.addEventListener("keydown", function (ev) {
         if (ev && ev.key === "Escape") {
+          var lwM = document.getElementById("lw-modal");
+          if (lwM && lwM.style.display === "block") return;
+          if (typeof window !== "undefined" && window.__thEscConsumedAt && (Date.now() - window.__thEscConsumedAt) < 120) return;
           var subScreens = [
             "screen-glossary", "screen-help", "screen-unesco",
             "screen-blind-history", "screen-timeline", "screen-literature", "screen-tech", "screen-buddhism", "screen-society",
@@ -8115,12 +8120,7 @@
         }
 
         // Alt+R keyboard shortcut to repeat last announcement safely without colliding with inputs
-        document.addEventListener("keydown", function (ev) {
-          if (ev.altKey && !ev.ctrlKey && !ev.metaKey && (ev.key === "r" || ev.key === "R")) {
-            ev.preventDefault();
-            if (typeof window.repeatLastAnnouncement === "function") window.repeatLastAnnouncement();
-          }
-        });
+        /* Alt+R handled once by ThaiHistorySpeechHistory above to prevent double-speaking */
 
         // 3. Accessible Modal Dialog (replaces browser prompt/confirm safely for VoiceOver/NVDA)
         var dlg = document.getElementById("th-accessible-dialog");

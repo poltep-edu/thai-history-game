@@ -671,6 +671,9 @@
     overlay.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
         ev.preventDefault();
+        if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+        ev.stopPropagation();
+        if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
         closeHub();
       }
     });
@@ -756,9 +759,8 @@
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
       var k = String(ev.key || "").toLowerCase();
-      if (ev.shiftKey && k === "r") {
-        ev.preventDefault();
-        repeatLastAnnouncement();
+      if (false && ev.shiftKey && k === "r") {
+        /* Handled once by game_engine.js ThaiHistorySpeechHistory */
       } else if (!ev.shiftKey && k === "g") {
         ev.preventDefault();
         openHub("logs");
