@@ -153,7 +153,7 @@
           ["gold", "baht", "xp", "exp", "hp", "maxHp", "level", "stamina", "hunger"].forEach(function (field) {
             if (field in parsed) {
               var num = Number(parsed[field]);
-              if (!isFinite(num) || isNaN(num) || num < 0) {
+              if (!isFinite(num) || isNaN(num) || (field === "level" ? num < 1 : num < 0)) {
                 parsed[field] = (field === "level") ? 1 : (field === "hp" || field === "maxHp" ? 100 : 0);
                 fixedFields.push(field);
               }

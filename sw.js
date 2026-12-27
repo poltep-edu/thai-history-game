@@ -1,4 +1,4 @@
-// Build rev: 30.0.0-deep-bugfix-bundle
+// Build rev: 30.0.0-auto-healer-guardian
 /* THAI HISTORY – LIFE THROUGH TIME (v30.0.0 Service Worker)
  * Scoped strictly to caches prefixed with "thai-history-life-through-time-"
  * so other sites hosted on the same GitHub Pages origin (poltep-edu.github.io)
@@ -22,6 +22,7 @@ var MANDATORY_ASSETS = [
   "./manifest.webmanifest",
   "./icon.svg",
   "./game_errlog.js?v=30.0.0",
+  "./game_auto_healer.js?v=30.0.0",
   './game_platform_compat.js?v=30.0.0',
   "./game_homestead_farm.js?v=30.0.0",
   "./game_thai_fishing.js?v=30.0.0",

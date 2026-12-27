@@ -1064,6 +1064,53 @@
         });
       });
 
+      addBtn("ดูรายงานหุ่นยนต์ซ่อมระบบอัตโนมัติ (Auto-Healer Log เฉพาะผู้ดูแลระบบ)", "#0f766e", function () {
+        statusOut.textContent = "กำลังดึงรายงานหุ่นยนต์ซ่อมระบบอัตโนมัติจากเซิร์ฟเวอร์และเครื่องนี้...";
+        announce(statusOut.textContent, "polite");
+        var localLogs = (typeof window !== "undefined" && window.ThaiHistoryAutoHealer && typeof window.ThaiHistoryAutoHealer.getLocalHealLogs === "function")
+          ? window.ThaiHistoryAutoHealer.getLocalHealLogs()
+          : [];
+        fbRequest("GET", "bug_reports").then(function (cloudObj) {
+          var items = [];
+          if (cloudObj && typeof cloudObj === "object") {
+            Object.keys(cloudObj).forEach(function (k) {
+              var r = cloudObj[k];
+              if (r && typeof r.msg === "string" && r.msg.indexOf("[AUTO-HEAL") !== -1) {
+                items.push({ ts: Number(r.ts || 0), alias: r.alias || "player", msg: r.msg });
+              }
+            });
+          }
+          localLogs.forEach(function (l) {
+            if (l && l.msg) items.push({ ts: Number(l.ts || 0), alias: l.alias || "local", msg: l.msg });
+          });
+          items.sort(function (a, b) { return b.ts - a.ts; });
+          var dedup = [];
+          var seen = {};
+          items.forEach(function (it) {
+            var k = it.msg + "_" + Math.floor(it.ts / 10000);
+            if (!seen[k]) { seen[k] = 1; dedup.push(it); }
+          });
+          if (dedup.length === 0) {
+            statusOut.textContent = "หุ่นยนต์ซ่อมระบบอัตโนมัติทำงานปกติ ยังไม่พบเหตุการณ์ที่ต้องซ่อมแซมครับ";
+          } else {
+            var top = dedup.slice(0, 8).map(function (it, idx) {
+              var tStr = it.ts ? new Date(it.ts).toLocaleString("th-TH") : "-";
+              return (idx + 1) + ". [" + tStr + "] (" + it.alias + ") " + it.msg;
+            }).join(" | ");
+            statusOut.textContent = "พบรายงานซ่อมอัตโนมัติ " + dedup.length + " รายการ ล่าสุด: " + top;
+          }
+          announce(statusOut.textContent, "assertive");
+        }).catch(function (err) {
+          if (localLogs.length > 0) {
+            var topLoc = localLogs.slice(0, 5).map(function (it, idx) { return (idx + 1) + ". " + it.msg; }).join(" | ");
+            statusOut.textContent = "ดึงรายงานคลาวด์ไม่สำเร็จ (" + ((err && err.message) || "HTTP 401") + ") แต่พบรายงานในเครื่องนี้ " + localLogs.length + " รายการ: " + topLoc;
+          } else {
+            statusOut.textContent = "ดึงรายงานหุ่นยนต์ซ่อมระบบไม่สำเร็จ: " + ((err && err.message) || "กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลระบบด้านบนก่อนครับ");
+          }
+          announce(statusOut.textContent, "assertive");
+        });
+      });
+
       addBtn("กวาดขยะเซิร์ฟเวอร์ (ล้างคนออนไลน์ค้าง แชทเก่าเกิน 60 ข้อความ และตลาดเก่า)", "#b45309", function () {
         statusOut.textContent = "กำลังกวาดขยะบนเซิร์ฟเวอร์ กรุณารอสักครู่ครับ...";
         runServerGarbageCleanup().then(function (res) {
