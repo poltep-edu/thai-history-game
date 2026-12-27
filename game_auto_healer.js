@@ -21,10 +21,10 @@
     "th_online_rpg_dynasty_v30",
     "th_homestead_farm_v27",
     "th_thai_fishing_v29",
-    "th_char_profile_v1",
+    "th_character_profile_v15_9",
     "th_geo_explorer_v18_0",
-    "th_royal_economy_v25",
-    "th_rpg_core_v18_0"
+    "th_royal_economy_v23",
+    "th_rpg_core_v17_0"
   ];
 
   var sessionCloudReports = 0;

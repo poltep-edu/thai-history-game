@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var ACCOUNT_VERSION = "19.1.0";
+  var ACCOUNT_VERSION = "30.0.0";
   var SESSION_STORAGE_KEY = "th_online_account_session_v15_0";
   var SYNC_DEBOUNCE_MS = 2500;
   var AUTO_SYNC_INTERVAL_MS = 25000;
@@ -56,7 +56,20 @@
     "th_soundscape_prefs_v145",
     "th_tts_rate_v13_0",
     "th_voice_mode_v12_2",
-    "th_haptics_enabled_v13_0"
+    "th_haptics_enabled_v13_0",
+    "th_social5_progress_v1",
+    "th_learning_history_v79",
+    "th_daily_challenge_done_v1",
+    "th_visual_prefs_v1",
+    "th_single_key_enabled_v70",
+    "th_compact_portal_v12",
+    "th_polite_particle_v12_4",
+    "th_history_a11y_prefs_v11_7",
+    "th_history_audio_vol_v1",
+    "th_history_focus_mode_v1",
+    "th_history_sfx_only_v1",
+    "th_reduce_motion_v15",
+    "th_exit_confirm_v11_5"
   ];
   var LEGACY_KEY_MAP = {
     "th_war_strategy_v14_15": "th_war_strategy_records_v14"
@@ -223,10 +236,89 @@
     return t.length > 0 && t !== "{}" && t !== "null";
   }
 
+  var isApplyingRemoteSnapshot = false;
+
+  function isSyncableThKey(key) {
+    if (typeof key !== "string" || key.indexOf("th_") !== 0) return false;
+    if (key === SESSION_STORAGE_KEY) return false;
+    if (
+      key.indexOf("th_tmp_") === 0 ||
+      key.indexOf("th_cache_") === 0 ||
+      key.indexOf("th_diag_temp_") === 0 ||
+      key.indexOf("th_debug_") === 0 ||
+      key.indexOf("th_admin_") === 0 ||
+      key.indexOf("th_firebase_") === 0 ||
+      key.indexOf("th_fb_") === 0 ||
+      key.indexOf("th_errlog") === 0 ||
+      key.indexOf("th_history_errlog") === 0 ||
+      key.indexOf("th_history_bug_logs") === 0 ||
+      key.indexOf("th_auto_healer_log") === 0 ||
+      key.indexOf("th_sys_keeper_log") === 0 ||
+      key.indexOf("th_rolling_backup_") === 0 ||
+      key.indexOf("th_manual_backup_") === 0 ||
+      key.indexOf("th_history_admin_") === 0 ||
+      key.indexOf("_corrupt_bak") !== -1
+    ) {
+      return false;
+    }
+    var localOnly = {
+      th_active_tab_lock_v16: 1,
+      th_explicit_logout_v16: 1,
+      th_auto_remember_v16: 1,
+      th_remembered_email_v16: 1,
+      th_last_cloud_backup_ts: 1,
+      th_online_cid_v1: 1,
+      th_auth_uid_v15_8: 1,
+      th_player_anon_uid_v10: 1,
+      th_preflight_probe: 1,
+      th_player_google_pending_redirect: 1,
+      th_smart_ai_optional_key_v14: 1
+    };
+    return !localOnly[key];
+  }
+
+  function installUniversalSyncBridge() {
+    try {
+      if (typeof window === "undefined") return false;
+      if (window.__thUniversalOnlineSyncBridgeInstalled) return true;
+      if (typeof Storage !== "undefined" && Storage.prototype && typeof Storage.prototype.setItem === "function") {
+        var origProtoSet = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (k, v) {
+          var out = origProtoSet.call(this, k, v);
+          try {
+            if (this === window.localStorage && !isApplyingRemoteSnapshot && state.loggedIn && isSyncableThKey(String(k || ""))) {
+              scheduleAutoSync();
+            }
+          } catch (_) {}
+          return out;
+        };
+        window.__thUniversalOnlineSyncBridgeInstalled = true;
+        return true;
+      }
+      if (typeof localStorage !== "undefined" && localStorage && typeof localStorage.setItem === "function") {
+        var origLocalSet = localStorage.setItem.bind(localStorage);
+        localStorage.setItem = function (k, v) {
+          var out = origLocalSet(k, v);
+          try {
+            if (!isApplyingRemoteSnapshot && state.loggedIn && isSyncableThKey(String(k || ""))) {
+              scheduleAutoSync();
+            }
+          } catch (_) {}
+          return out;
+        };
+        window.__thUniversalOnlineSyncBridgeInstalled = true;
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function collectFullGameSnapshot() {
     var snap = {};
     if (typeof localStorage === "undefined") return snap;
+    var seen = {};
     getSyncedLocalKeys().forEach(function (k) {
+      seen[k] = true;
       try {
         var v = localStorage.getItem(k);
         if (v !== null && v.length <= 45000) {
@@ -234,33 +326,62 @@
         }
       } catch (_) {}
     });
+    try {
+      if (typeof localStorage.length === "number" && typeof localStorage.key === "function") {
+        for (var i = 0; i < localStorage.length; i++) {
+          var dynKey = localStorage.key(i);
+          if (!dynKey || seen[dynKey] || !isSyncableThKey(dynKey)) continue;
+          var dv = localStorage.getItem(dynKey);
+          if (dv !== null && dv.length <= 45000) {
+            snap[dynKey] = dv;
+          }
+        }
+      }
+    } catch (_) {}
     return snap;
   }
 
   function applyFullGameSnapshot(snap) {
     if (!snap || typeof snap !== "object" || typeof localStorage === "undefined") return 0;
     var restored = 0;
-    var keys = getSyncedLocalKeys();
-    keys.forEach(function (k) {
-      if (typeof snap[k] === "string" && snap[k].length <= 45000 && isMeaningfulSaveValue(snap[k])) {
-        try {
-          localStorage.setItem(k, snap[k]);
-          restored++;
-        } catch (_) {}
-      }
-    });
-    Object.keys(LEGACY_KEY_MAP).forEach(function (oldKey) {
-      var targetKey = LEGACY_KEY_MAP[oldKey];
-      if (!snap[targetKey] && typeof snap[oldKey] === "string" && snap[oldKey].length <= 45000 && isMeaningfulSaveValue(snap[oldKey])) {
-        try {
-          var existingLocal = localStorage.getItem(targetKey);
-          if (!isMeaningfulSaveValue(existingLocal)) {
-            localStorage.setItem(targetKey, snap[oldKey]);
+    isApplyingRemoteSnapshot = true;
+    try {
+      var keys = getSyncedLocalKeys();
+      var applied = {};
+      keys.forEach(function (k) {
+        if (typeof snap[k] === "string" && snap[k].length <= 45000 && isMeaningfulSaveValue(snap[k])) {
+          try {
+            localStorage.setItem(k, snap[k]);
+            applied[k] = true;
             restored++;
-          }
-        } catch (_) {}
-      }
-    });
+          } catch (_) {}
+        }
+      });
+      Object.keys(snap).forEach(function (k) {
+        if (applied[k] || !isSyncableThKey(k)) return;
+        if (typeof snap[k] === "string" && snap[k].length <= 45000 && isMeaningfulSaveValue(snap[k])) {
+          try {
+            localStorage.setItem(k, snap[k]);
+            applied[k] = true;
+            restored++;
+          } catch (_) {}
+        }
+      });
+      Object.keys(LEGACY_KEY_MAP).forEach(function (oldKey) {
+        var targetKey = LEGACY_KEY_MAP[oldKey];
+        if (!snap[targetKey] && typeof snap[oldKey] === "string" && snap[oldKey].length <= 45000 && isMeaningfulSaveValue(snap[oldKey])) {
+          try {
+            var existingLocal = localStorage.getItem(targetKey);
+            if (!isMeaningfulSaveValue(existingLocal)) {
+              localStorage.setItem(targetKey, snap[oldKey]);
+              restored++;
+            }
+          } catch (_) {}
+        }
+      });
+    } finally {
+      isApplyingRemoteSnapshot = false;
+    }
     return restored;
   }
 
@@ -1128,6 +1249,8 @@
     refreshInbox: refreshInbox,
     sendGiftToAccount: sendGiftToAccount,
     clearLocalTempCacheKeepCloud: clearLocalTempCacheKeepCloud,
+    isSyncableThKey: isSyncableThKey,
+    installUniversalSyncBridge: installUniversalSyncBridge,
     isLoggedIn: function () { return state.loggedIn; },
     getAccountName: function () { return state.accountName; },
     getAccountKey: function () { return state.acctKey; }
@@ -1135,6 +1258,7 @@
 
   if (typeof window !== "undefined") {
     window.ThaiHistoryOnlineAccount = api;
+    installUniversalSyncBridge();
     if (typeof document !== "undefined") {
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", bindUI);

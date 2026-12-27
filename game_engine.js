@@ -6032,6 +6032,7 @@
       });
 
       safeBind("btn-admin-clear-logs", "click", function () {
+        try { var ra = window.THRealAudio || window.ThaiHistoryRealAudio; if (ra && typeof ra.playRealSfx === "function") ra.playRealSfx("garbage", { volume: 0.8 }); } catch (_) {}
         guardErrorLog = [];
         safeStorageRemove(BUG_LOG_STORAGE_KEY);
         refreshAdminReportBox();
@@ -6584,6 +6585,7 @@
       });
 
       safeBind("btn-admin-reset-stats", "click", function () {
+        try { var ra = window.THRealAudio || window.ThaiHistoryRealAudio; if (ra && typeof ra.playRealSfx === "function") ra.playRealSfx("garbage", { volume: 0.8 }); } catch (_) {}
         try { localStorage.removeItem(ANALYTICS_LOCAL_KEY); } catch (e) {}
         renderAdminAnalyticsUI();
         announce("ล้างสถิติการใช้งานบนเครื่องนี้เรียบร้อยแล้ว");
@@ -6662,6 +6664,7 @@
       }
 
       function clearCacheAndJunkOnly() {
+        try { var ra = window.THRealAudio || window.ThaiHistoryRealAudio; if (ra && typeof ra.playRealSfx === "function") ra.playRealSfx("garbage", { volume: 0.85 }); } catch (_) {}
         if (typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
         try { AudioEngine.stopAll(); } catch (e) {}
         try { localStorage.removeItem("th_history_bug_logs_v1"); } catch (e) {}
@@ -6682,12 +6685,14 @@
         clearCacheAndJunkOnly();
       });
       safeBind("btn-admin-restart-game", "click", function () {
+        try { var ra = window.THRealAudio || window.ThaiHistoryRealAudio; if (ra && typeof ra.playRealSfx === "function") ra.playRealSfx("restart", { volume: 0.85 }); } catch (_) {}
         restartCurrentGameClean(true);
       });
       safeBind("btn-admin-clear-junk", "click", clearCacheAndJunkOnly);
 
       var __factoryResetArmed = false;
       safeBind("btn-admin-factory-reset", "click", function () {
+        try { var ra = window.THRealAudio || window.ThaiHistoryRealAudio; if (ra && typeof ra.playRealSfx === "function") ra.playRealSfx("garbage", { volume: 0.85 }); } catch (_) {}
         var btn = document.getElementById("btn-admin-factory-reset");
         var ops = document.getElementById("admin-ops-status");
         if (!__factoryResetArmed) {
@@ -7063,53 +7068,84 @@
         });
       }
 
-      function ensureAdminGoogleSignedInBeforeBroadcast() {
-        var tok = (typeof window.ThaiHistoryGetAdminToken === "function") ? window.ThaiHistoryGetAdminToken() : "";
-        if (!tok && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getIdToken === "function") {
-          tok = window.ThaiHistoryOnlineAccount.getIdToken() || "";
-        }
-        if (!tok && window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length && window.firebase.auth().currentUser) {
-          tok = "firebase_live_user";
-        }
-        if (tok) return true;
+      function playAdminRealSfx(id, vol) {
+        try {
+          var ra = window.THRealAudio || window.ThaiHistoryRealAudio;
+          if (ra && typeof ra.playRealSfx === "function") {
+            ra.playRealSfx(id, { volume: typeof vol === "number" ? vol : 0.85 });
+          }
+        } catch (_) {}
+      }
+
+      function ensureAdminGoogleSignedInBeforeBroadcast(options) {
         var st = document.getElementById("admin-ops-status");
-        var msg = "กรุณากดปุ่ม เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ด้านบนก่อนนะครับ เพื่อยืนยันสิทธิ์ส่งคำสั่งไปทุกเครื่อง";
-        if (st) st.textContent = msg;
-        announce(msg, "assertive");
-        var gBtn = document.getElementById("btn-admin-google-signin");
-        if (gBtn && typeof gBtn.focus === "function") { try { gBtn.focus(); } catch (_) {} }
-        return false;
+        if (typeof window.ThaiHistoryEnsureSuperAdminSession === "function") {
+          return window.ThaiHistoryEnsureSuperAdminSession(options || { interactive: true }).then(function (sess) {
+            if (sess && sess.ok) return sess;
+            if (sess && sess.pendingRedirect) {
+              if (st) st.textContent = sess.message || "กำลังเปลี่ยนหน้าไปยืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุด...";
+              announce(st ? st.textContent : "กำลังเปลี่ยนหน้าไปยืนยันตัวตนบัญชี Google ครับ", "polite");
+              return sess;
+            }
+            var msg = (sess && sess.message) || "กรุณากดปุ่ม เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ด้านบนก่อนนะครับ เพื่อยืนยันสิทธิ์ส่งคำสั่งไปทุกเครื่อง";
+            if (st) st.textContent = msg;
+            announce(msg, "assertive");
+            var gBtn = document.getElementById("btn-admin-google-signin");
+            if (gBtn && typeof gBtn.focus === "function") { try { gBtn.focus(); } catch (_) {} }
+            return sess || { ok: false, message: msg };
+          }).catch(function (err) {
+            var errMsg = "ยืนยันตัวตนผู้ดูแลระบบไม่สำเร็จ: " + ((err && err.message) || "กรุณาลองใหม่อีกครั้งครับ");
+            if (st) st.textContent = errMsg;
+            announce(errMsg, "assertive");
+            return { ok: false, message: errMsg };
+          });
+        }
+        var tok = (typeof window.ThaiHistoryGetAdminToken === "function") ? window.ThaiHistoryGetAdminToken() : "";
+        if (tok) return Promise.resolve({ ok: true, token: tok });
+        var fallbackMsg = "กรุณากดปุ่ม เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ด้านบนก่อนนะครับ เพื่อยืนยันสิทธิ์ส่งคำสั่งไปทุกเครื่อง";
+        if (st) st.textContent = fallbackMsg;
+        announce(fallbackMsg, "assertive");
+        return Promise.resolve({ ok: false, message: fallbackMsg });
       }
 
       rebindClean("btn-admin-force-update-all", function () {
-        if (!ensureAdminGoogleSignedInBeforeBroadcast()) return;
+        playAdminRealSfx("restart", 0.85);
         var sec = getSelectedCountdownSec();
         var st = document.getElementById("admin-ops-status");
-        if (st) st.textContent = "กำลังส่งคำสั่งอัปเดตและรีสตาร์ททุกเครื่องพร้อมนับถอยหลัง " + sec + " วินาที...";
-        sendFirebaseBroadcast("force_update", sec, "ผู้ดูแลระบบสั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องเป็นรุ่นล่าสุด").then(function (ok) {
-          if (!ok) {
-            if (st) st.textContent = "ส่งคำสั่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณาเข้าสู่ระบบบัญชี Google แอดมินใหม่อีกครั้งครับ";
-            announce("ส่งคำสั่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณาล็อกอินบัญชี Google แอดมินใหม่อีกครั้งครับ", "assertive");
-            return;
-          }
-          startAdminCountdown("กำลังบันทึกเซฟขึ้นเซิร์ฟเวอร์และรีสตาร์ทเกมเป็นรุ่นล่าสุดทุกเครื่อง", sec, function () {
-            hideGlobalBroadcast();
-            forceUpdateAndReloadFromServer();
+        if (st) st.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและส่งคำสั่งอัปเดตทุกเครื่อง...";
+        ensureAdminGoogleSignedInBeforeBroadcast({ interactive: true }).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          if (st) st.textContent = "กำลังส่งคำสั่งอัปเดตและรีสตาร์ททุกเครื่องพร้อมนับถอยหลัง " + sec + " วินาที...";
+          return sendFirebaseBroadcast("force_update", sec, "ผู้ดูแลระบบสั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องเป็นรุ่นล่าสุด").then(function (ok) {
+            if (!ok) {
+              if (st) st.textContent = "ส่งคำสั่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณาเข้าสู่ระบบบัญชี Google แอดมินใหม่อีกครั้งครับ";
+              announce("ส่งคำสั่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณาล็อกอินบัญชี Google แอดมินใหม่อีกครั้งครับ", "assertive");
+              return;
+            }
+            startAdminCountdown("กำลังบันทึกเซฟขึ้นเซิร์ฟเวอร์และรีสตาร์ทเกมเป็นรุ่นล่าสุดทุกเครื่อง", sec, function () {
+              hideGlobalBroadcast();
+              forceUpdateAndReloadFromServer();
+            });
           });
         });
       });
 
       rebindClean("btn-admin-restart-game", function () {
+        playAdminRealSfx("restart", 0.85);
         var sec = getSelectedCountdownSec();
         var st = document.getElementById("admin-ops-status");
-        if (st) st.textContent = "เริ่มนับถอยหลัง " + sec + " วินาทีเพื่อรีสตาร์ทเกมกลับหน้าหลัก...";
-        startAdminCountdown("เกมกำลังจะรีสตาร์ทระบบใหม่กลับหน้าหลัก", sec, function () {
-          hideGlobalBroadcast();
-          restartCurrentGameClean(true);
+        ensureAdminGoogleSignedInBeforeBroadcast({ interactive: true }).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          if (st) st.textContent = "เริ่มนับถอยหลัง " + sec + " วินาทีเพื่อรีสตาร์ทเกมกลับหน้าหลัก...";
+          startAdminCountdown("เกมกำลังจะรีสตาร์ทระบบใหม่กลับหน้าหลัก", sec, function () {
+            hideGlobalBroadcast();
+            restartCurrentGameClean(true);
+          });
         });
       });
 
       rebindClean("btn-admin-clear-junk", function () {
+        playAdminRealSfx("garbage", 0.85);
         var sec = getSelectedCountdownSec();
         var st = document.getElementById("admin-ops-status");
         if (st) st.textContent = "เริ่มนับถอยหลัง " + sec + " วินาทีเพื่อล้างแคชและข้อมูลขยะระบบ...";
@@ -7679,53 +7715,84 @@
 
       // Wire Admin Remote Broadcast Buttons to Firebase
       safeBind("btn-admin-send-broadcast", "click", function () {
+        playAdminRealSfx("newmotd", 0.85);
         var inp = document.getElementById("input-admin-broadcast-msg");
         var msg = inp ? inp.value.trim() : "";
         if (!msg) { announce("พิมพ์ข้อความประกาศก่อนนะครับ"); return; }
-        showGlobalBroadcast("ประกาศจากผู้ดูแลระบบ: " + msg, false);
-        sendFirebaseBroadcast("announce", 0, msg).then(function (ok) {
-          var st = document.getElementById("admin-ops-status");
-          if (st) st.textContent = ok
-            ? "ส่งประกาศถึงผู้เล่นทุกคนบนทุกเครื่องเรียบร้อยแล้วครับ!"
-            : "ส่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ (แสดงเฉพาะเครื่องนี้ชั่วคราว)";
-          announce(ok ? "ส่งประกาศถึงผู้เล่นทุกคนเรียบร้อยแล้ว" : "ส่งประกาศไม่สำเร็จ");
+        ensureAdminGoogleSignedInBeforeBroadcast({ interactive: true }).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          showGlobalBroadcast("ประกาศจากผู้ดูแลระบบ: " + msg, false);
+          return sendFirebaseBroadcast("announce", 0, msg).then(function (ok) {
+            var st = document.getElementById("admin-ops-status");
+            if (st) st.textContent = ok
+              ? "ส่งประกาศถึงผู้เล่นทุกคนบนทุกเครื่องเรียบร้อยแล้วครับ!"
+              : "ส่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ (แสดงเฉพาะเครื่องนี้ชั่วคราว)";
+            announce(ok ? "ส่งประกาศถึงผู้เล่นทุกคนเรียบร้อยแล้ว" : "ส่งประกาศไม่สำเร็จ");
+          });
         });
       });
 
       safeBind("btn-admin-clear-broadcast", "click", function () {
-        hideGlobalBroadcast();
-        sendFirebaseBroadcast("dismiss", 0, "").then(function (ok) {
-          var st = document.getElementById("admin-ops-status");
-          if (st) st.textContent = ok ? "ปิดประกาศกลางบนทุกเครื่องเรียบร้อยแล้วครับ" : "ปิดประกาศเฉพาะเครื่องนี้แล้ว";
-          announce("ปิดประกาศกลางเรียบร้อยแล้ว");
+        playAdminRealSfx("newmotd", 0.75);
+        ensureAdminGoogleSignedInBeforeBroadcast({ interactive: true }).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          hideGlobalBroadcast();
+          return sendFirebaseBroadcast("dismiss", 0, "").then(function (ok) {
+            var st = document.getElementById("admin-ops-status");
+            if (st) st.textContent = ok ? "ปิดประกาศกลางบนทุกเครื่องเรียบร้อยแล้วครับ" : "ปิดประกาศเฉพาะเครื่องนี้แล้ว";
+            announce("ปิดประกาศกลางเรียบร้อยแล้ว");
+          });
         });
       });
 
       rebindClean("btn-admin-restart-game", function () {
+        playAdminRealSfx("restart", 0.85);
         var sec = getSelectedCountdownSec();
         var st = document.getElementById("admin-ops-status");
-        if (st) st.textContent = "กำลังส่งคำสั่งรีสตาร์ทพร้อมนับถอยหลัง " + sec + " วินาทีไปยังทุกเครื่อง...";
-        sendFirebaseBroadcast("restart", sec, "ผู้ดูแลระบบกำลังรีสตาร์ทเกมใหม่");
-        startAdminCountdown("เกมกำลังจะรีสตาร์ทระบบใหม่กลับหน้าหลัก", sec, function () {
-          hideGlobalBroadcast();
-          restartCurrentGameClean(true);
+        if (st) st.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดเพื่อรีสตาร์ทเกม...";
+        ensureAdminGoogleSignedInBeforeBroadcast({ interactive: true }).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          if (st) st.textContent = "กำลังส่งคำสั่งรีสตาร์ทพร้อมนับถอยหลัง " + sec + " วินาทีไปยังทุกเครื่อง...";
+          return sendFirebaseBroadcast("restart", sec, "ผู้ดูแลระบบกำลังรีสตาร์ทเกมใหม่").then(function (ok) {
+            if (!ok) {
+              if (st) st.textContent = "ส่งคำสั่งรีสตาร์ทขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุดอีกครั้งครับ";
+              announce("ส่งคำสั่งรีสตาร์ทขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กรุณายืนยันตัวตนผู้ดูแลอีกครั้งครับ", "assertive");
+              return;
+            }
+            startAdminCountdown("เกมกำลังจะรีสตาร์ทระบบใหม่กลับหน้าหลัก", sec, function () {
+              hideGlobalBroadcast();
+              restartCurrentGameClean(true);
+            });
+          });
         });
       });
 
       rebindClean("btn-admin-clear-junk", function () {
+        playAdminRealSfx("garbage", 0.85);
         var sec = getSelectedCountdownSec();
         var st = document.getElementById("admin-ops-status");
-        if (st) st.textContent = "กำลังส่งคำสั่งล้างแคชพร้อมนับถอยหลัง " + sec + " วินาทีไปยังทุกเครื่อง...";
-        sendFirebaseBroadcast("clear_cache", sec, "ผู้ดูแลระบบกำลังล้างแคชและเพิ่มความเร็วเกม");
-        startAdminCountdown("ระบบกำลังจะล้างแคชและข้อมูลขยะเพื่อเพิ่มความเร็ว", sec, function () {
-          hideGlobalBroadcast();
-          clearCacheAndJunkOnly();
+        if (st) st.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดเพื่อล้างแคชและขยะระบบ...";
+        ensureAdminGoogleSignedInBeforeBroadcast({ interactive: true }).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          if (st) st.textContent = "กำลังส่งคำสั่งล้างแคชพร้อมนับถอยหลัง " + sec + " วินาทีไปยังทุกเครื่อง...";
+          return sendFirebaseBroadcast("clear_cache", sec, "ผู้ดูแลระบบกำลังล้างแคชและเพิ่มความเร็วเกม").then(function (ok) {
+            if (!ok) {
+              if (st) st.textContent = "ส่งคำสั่งขึ้นเซิร์ฟเวอร์ไม่สำเร็จ กำลังล้างแคชเฉพาะเครื่องนี้แทนครับ";
+            }
+            startAdminCountdown("ระบบกำลังจะล้างแคชและข้อมูลขยะเพื่อเพิ่มความเร็ว", sec, function () {
+              hideGlobalBroadcast();
+              clearCacheAndJunkOnly();
+            });
+          });
         });
       });
 
       rebindClean("btn-cancel-countdown", function () {
+        playAdminRealSfx("newmotd", 0.75);
         cancelActiveCountdown(false);
-        sendFirebaseBroadcast("cancel", 0, "");
+        ensureAdminGoogleSignedInBeforeBroadcast({ interactive: false }).then(function (sess) {
+          if (sess && sess.ok) sendFirebaseBroadcast("cancel", 0, "");
+        });
         var st = document.getElementById("admin-ops-status");
         if (st) st.textContent = "ยกเลิกคำสั่งนับถอยหลังบนทุกเครื่องเรียบร้อยแล้วครับ";
       });

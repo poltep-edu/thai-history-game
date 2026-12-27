@@ -85,6 +85,35 @@
     } catch (_) {}
   }
 
+  function playOpsRealSfx(id, vol) {
+    try {
+      var ra = (typeof window !== "undefined") ? (window.THRealAudio || window.ThaiHistoryRealAudio) : null;
+      if (ra && typeof ra.playRealSfx === "function") {
+        ra.playRealSfx(id, { volume: typeof vol === "number" ? vol : 0.85 });
+      }
+    } catch (_) {}
+  }
+
+  function ensureSuperAdminForOps(statusOut) {
+    if (typeof window !== "undefined" && typeof window.ThaiHistoryEnsureSuperAdminSession === "function") {
+      return window.ThaiHistoryEnsureSuperAdminSession({ interactive: true }).then(function (sess) {
+        if (sess && sess.pendingRedirect) {
+          if (statusOut) statusOut.textContent = sess.message || "กำลังเปลี่ยนหน้าไปยืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุด...";
+          announce(statusOut ? statusOut.textContent : "กำลังเปลี่ยนหน้าไปยืนยันตัวตนบัญชี Google ครับ", "polite");
+          return sess;
+        }
+        if (!sess || !sess.ok) {
+          var errMsg = (sess && sess.message) || "กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุดก่อนส่งคำสั่งครับ";
+          if (statusOut) statusOut.textContent = errMsg;
+          announce(errMsg, "assertive");
+          return sess || { ok: false, message: errMsg };
+        }
+        return sess;
+      });
+    }
+    return Promise.resolve({ ok: true });
+  }
+
   function safeGetStorage(key) {
     try {
       return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
@@ -699,13 +728,24 @@
       ts: Date.now(),
       nonce: Math.random().toString(36).slice(2, 8)
     };
-    return req("PUT", "admin_broadcast", payload).then(function () {
-      if (typeof customFetcher !== "function") {
-        logAdminOp("remote_restart_update", "all_players", msg);
-      }
-      announce("ส่งคำสั่งรีสตาร์ตและบังคับอัปเดตไปยังผู้เล่นทุกคนแล้วครับ", "assertive");
-      return { ok: true, payload: payload };
-    });
+    var runSend = function () {
+      return req("PUT", "admin_broadcast", payload).then(function () {
+        if (typeof customFetcher !== "function") {
+          logAdminOp("remote_restart_update", "all_players", msg);
+        }
+        playOpsRealSfx("restart", 0.85);
+        announce("ส่งคำสั่งรีสตาร์ตและบังคับอัปเดตไปยังผู้เล่นทุกคนแล้วครับ", "assertive");
+        return { ok: true, payload: payload };
+      });
+    };
+    if (typeof customFetcher !== "function" && typeof window !== "undefined" && typeof window.ThaiHistoryEnsureSuperAdminSession === "function") {
+      return window.ThaiHistoryEnsureSuperAdminSession({ interactive: true }).then(function (sess) {
+        if (sess && sess.pendingRedirect) return { ok: false, pendingRedirect: true, message: sess.message };
+        if (!sess || !sess.ok) throw new Error((sess && sess.message) || "กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุดก่อนส่งคำสั่งครับ");
+        return runSend();
+      });
+    }
+    return runSend();
   }
 
   function setMaintenanceMode(enabled, notice, customFetcher) {
@@ -721,13 +761,24 @@
       version: VERSION,
       ts: Date.now()
     };
-    return req("PUT", "admin_broadcast", payload).then(function () {
-      if (typeof customFetcher !== "function") {
-        logAdminOp(isOn ? "maintenance_on" : "maintenance_off", "server", msg);
-      }
-      announce(isOn ? "เปิดโหมดปิดปรับปรุงเซิร์ฟเวอร์แล้วครับ" : "ปิดโหมดปรับปรุงและเปิดเซิร์ฟเวอร์ตามปกติแล้วครับ", "assertive");
-      return { ok: true, maintenance: isOn, payload: payload };
-    });
+    var runSend = function () {
+      return req("PUT", "admin_broadcast", payload).then(function () {
+        if (typeof customFetcher !== "function") {
+          logAdminOp(isOn ? "maintenance_on" : "maintenance_off", "server", msg);
+        }
+        playOpsRealSfx("newmotd", 0.85);
+        announce(isOn ? "เปิดโหมดปิดปรับปรุงเซิร์ฟเวอร์แล้วครับ" : "ปิดโหมดปรับปรุงและเปิดเซิร์ฟเวอร์ตามปกติแล้วครับ", "assertive");
+        return { ok: true, maintenance: isOn, payload: payload };
+      });
+    };
+    if (typeof customFetcher !== "function" && typeof window !== "undefined" && typeof window.ThaiHistoryEnsureSuperAdminSession === "function") {
+      return window.ThaiHistoryEnsureSuperAdminSession({ interactive: true }).then(function (sess) {
+        if (sess && sess.pendingRedirect) return { ok: false, pendingRedirect: true, message: sess.message };
+        if (!sess || !sess.ok) throw new Error((sess && sess.message) || "กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุดก่อนส่งคำสั่งครับ");
+        return runSend();
+      });
+    }
+    return runSend();
   }
 
   function handleBroadcastCommand(payload, options) {
@@ -1020,6 +1071,7 @@
     });
 
     addBtn("ล้างแคชและไฟล์ชั่วคราวในเครื่อง (รักษาไฟล์เซฟครบ 100 เปอร์เซ็นต์)", "#6366f1", function () {
+      playOpsRealSfx("garbage", 0.8);
       runLocalCleanupKeepSaves().then(function (res) {
         statusOut.textContent = res.summary;
       });
@@ -1112,9 +1164,13 @@
       });
 
       addBtn("กวาดขยะเซิร์ฟเวอร์ (ล้างคนออนไลน์ค้าง แชทเก่าเกิน 60 ข้อความ และตลาดเก่า)", "#b45309", function () {
-        statusOut.textContent = "กำลังกวาดขยะบนเซิร์ฟเวอร์ กรุณารอสักครู่ครับ...";
-        runServerGarbageCleanup().then(function (res) {
-          statusOut.textContent = res.summary;
+        playOpsRealSfx("garbage", 0.85);
+        statusOut.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและกวาดขยะบนเซิร์ฟเวอร์ กรุณารอสักครู่ครับ...";
+        ensureSuperAdminForOps(statusOut).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          return runServerGarbageCleanup().then(function (res) {
+            statusOut.textContent = res.summary;
+          });
         }).catch(function (err) {
           statusOut.textContent = "กวาดขยะเซิร์ฟเวอร์ไม่สำเร็จ: " + ((err && err.message) || "กรุณาตรวจสอบสิทธิ์ผู้ดูแลครับ");
           announce(statusOut.textContent, "assertive");
@@ -1122,9 +1178,14 @@
       });
 
       addBtn("สั่งรีสตาร์ตและบังคับอัปเดตเวอร์ชันผู้เล่นทุกคน (บันทึกเซฟอัตโนมัติก่อนรีโหลด)", "#dc2626", function () {
-        statusOut.textContent = "กำลังส่งคำสั่งรีสตาร์ตและอัปเดตถึงผู้เล่นทุกคน...";
-        triggerRemoteRestartAndUpdate().then(function () {
-          statusOut.textContent = "ส่งคำสั่งรีสตาร์ตและอัปเดตเวอร์ชันเรียบร้อยแล้วครับ";
+        playOpsRealSfx("restart", 0.85);
+        statusOut.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและส่งคำสั่งรีสตาร์ตถึงผู้เล่นทุกคน...";
+        ensureSuperAdminForOps(statusOut).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          return triggerRemoteRestartAndUpdate().then(function (res) {
+            if (res && res.pendingRedirect) return;
+            statusOut.textContent = "ส่งคำสั่งรีสตาร์ตและอัปเดตเวอร์ชันเรียบร้อยแล้วครับ";
+          });
         }).catch(function (err) {
           statusOut.textContent = "ส่งคำสั่งไม่สำเร็จ: " + ((err && err.message) || "กรุณาตรวจสอบสิทธิ์ผู้ดูแลครับ");
           announce(statusOut.textContent, "assertive");
@@ -1132,8 +1193,14 @@
       });
 
       addBtn("เปิดโหมดปิดปรับปรุงเซิร์ฟเวอร์ชั่วคราว", "#9a3412", function () {
-        setMaintenanceMode(true).then(function () {
-          statusOut.textContent = "เปิดโหมดปิดปรับปรุงเซิร์ฟเวอร์แล้วครับ";
+        playOpsRealSfx("newmotd", 0.85);
+        statusOut.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดเพื่อเปิดโหมดปิดปรับปรุง...";
+        ensureSuperAdminForOps(statusOut).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          return setMaintenanceMode(true).then(function (res) {
+            if (res && res.pendingRedirect) return;
+            statusOut.textContent = "เปิดโหมดปิดปรับปรุงเซิร์ฟเวอร์แล้วครับ";
+          });
         }).catch(function (err) {
           statusOut.textContent = "เปิดโหมดปรับปรุงไม่สำเร็จ: " + ((err && err.message) || "");
           announce(statusOut.textContent, "assertive");
@@ -1141,8 +1208,14 @@
       });
 
       addBtn("ปิดโหมดปรับปรุงและเปิดเซิร์ฟเวอร์ตามปกติ", "#15803d", function () {
-        setMaintenanceMode(false).then(function () {
-          statusOut.textContent = "เปิดเซิร์ฟเวอร์ตามปกติแล้วครับ";
+        playOpsRealSfx("newmotd", 0.85);
+        statusOut.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดเพื่อเปิดเซิร์ฟเวอร์ตามปกติ...";
+        ensureSuperAdminForOps(statusOut).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          return setMaintenanceMode(false).then(function (res) {
+            if (res && res.pendingRedirect) return;
+            statusOut.textContent = "เปิดเซิร์ฟเวอร์ตามปกติแล้วครับ";
+          });
         }).catch(function (err) {
           statusOut.textContent = "ปิดโหมดปรับปรุงไม่สำเร็จ: " + ((err && err.message) || "");
           announce(statusOut.textContent, "assertive");

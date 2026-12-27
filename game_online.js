@@ -288,22 +288,40 @@
   }
 
 
-  function extractUidFromJwt(tok) {
-    if (!tok || typeof tok !== "string") return "";
+  var SUPER_ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
+
+  function decodeJwtPayload(tok) {
+    if (!tok || typeof tok !== "string") return null;
     try {
       var parts = tok.split(".");
-      if (parts.length < 2) return "";
+      if (parts.length < 2) return null;
       var b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
       while (b64.length % 4) b64 += "=";
       var decoded = (typeof atob === "function")
         ? atob(b64)
         : (typeof Buffer !== "undefined" ? Buffer.from(b64, "base64").toString("utf8") : "");
-      if (!decoded) return "";
+      if (!decoded) return null;
       var obj = JSON.parse(decoded);
-      return String(obj.user_id || obj.sub || "");
+      return (obj && typeof obj === "object") ? obj : null;
     } catch (_) {
-      return "";
+      return null;
     }
+  }
+
+  function isJwtExpired(tok, skewSec) {
+    var payload = decodeJwtPayload(tok);
+    if (!payload) return true;
+    if (typeof payload.exp === "number" && isFinite(payload.exp)) {
+      var margin = typeof skewSec === "number" ? skewSec : 60;
+      return (Date.now() / 1000) >= (payload.exp - margin);
+    }
+    return false;
+  }
+
+  function extractUidFromJwt(tok) {
+    var obj = decodeJwtPayload(tok);
+    if (!obj) return "";
+    return String(obj.user_id || obj.sub || "");
   }
 
   function resolveAuthIdentity(explicitToken) {
@@ -425,7 +443,8 @@
   };
 
   window.ThaiHistorySignInAdminGoogle = function () {
-    return ensureFirebaseAuthReady(DEFAULT_PUBLIC_WEB_API_KEY).then(function (auth) {
+    var syncAuth = (typeof getFirebaseAuthSync === "function") ? getFirebaseAuthSync() : null;
+    var startSignIn = function (auth) {
       var provider = new window.firebase.auth.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       return auth.signInWithPopup(provider).catch(function (err) {
@@ -435,7 +454,11 @@
         }
         throw err;
       });
-    }).then(function (result) {
+    };
+    var authFlow = syncAuth
+      ? startSignIn(syncAuth)
+      : ensureFirebaseAuthReady(DEFAULT_PUBLIC_WEB_API_KEY).then(startSignIn);
+    return authFlow.then(function (result) {
       if (!result || !result.user) return { ok: false, pendingRedirect: true };
       return result.user.getIdToken(true).then(function (token) {
         adminAuthToken = token;
@@ -445,6 +468,164 @@
     });
   };
   var adminAuthEmail = "";
+
+  window.ThaiHistoryGetAdminSessionInfo = function () {
+    var syncAuth = (typeof getFirebaseAuthSync === "function") ? getFirebaseAuthSync() : null;
+    var curUser = (syncAuth && syncAuth.currentUser) ? syncAuth.currentUser : null;
+    var token = "";
+    try {
+      token = String(window.ThaiHistoryGetAdminToken ? (window.ThaiHistoryGetAdminToken() || "") : "").trim();
+    } catch (_) {}
+    var jwtPayload = token ? decodeJwtPayload(token) : null;
+    var jwtUid = jwtPayload ? String(jwtPayload.user_id || jwtPayload.sub || "") : "";
+    var accUid = "";
+    try {
+      if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getCurrentUid === "function") {
+        accUid = String(window.ThaiHistoryOnlineAccount.getCurrentUid() || "");
+      }
+    } catch (_) {}
+    var uid = String((curUser && curUser.uid) || jwtUid || accUid || "");
+    var email = String((curUser && curUser.email) || adminAuthEmail || (jwtPayload && jwtPayload.email) || "");
+    var hasToken = Boolean(token);
+    var tokenExpired = hasToken ? isJwtExpired(token, 60) : true;
+    var isSuperAdmin = uid === SUPER_ADMIN_UID;
+    return {
+      uid: uid,
+      email: email,
+      token: token,
+      hasToken: hasToken,
+      tokenExpired: tokenExpired,
+      isSuperAdmin: isSuperAdmin,
+      ready: Boolean(isSuperAdmin && hasToken && !tokenExpired),
+      superAdminUid: SUPER_ADMIN_UID
+    };
+  };
+
+  window.ThaiHistoryEnsureSuperAdminSession = function (options) {
+    var opts = options || {};
+    var interactive = opts.interactive !== false;
+    var forceRefresh = !!opts.forceRefresh;
+    var curInfo = window.ThaiHistoryGetAdminSessionInfo();
+
+    // Fast path: already verified Super Admin with a fresh non-expired token
+    if (!forceRefresh && curInfo.ready) {
+      return Promise.resolve({
+        ok: true,
+        uid: curInfo.uid,
+        email: curInfo.email,
+        token: curInfo.token,
+        source: "cached_token"
+      });
+    }
+
+    var finishInteractiveSignIn = function () {
+      if (!interactive) {
+        var infoNow = window.ThaiHistoryGetAdminSessionInfo();
+        var msgNoPrompt = (infoNow.uid && !infoNow.isSuperAdmin)
+          ? "บัญชีปัจจุบันไม่ใช่ผู้ดูแลสูงสุด (Super Admin) กรุณาเข้าสู่ระบบด้วยบัญชีผู้ดูแลหลักครับ"
+          : "ยังไม่ได้ยืนยันตัวตนผู้ดูแลสูงสุดหรือโทเคนหมดอายุ กรุณาเข้าสู่ระบบด้วยบัญชี Google ผู้ดูแลครับ";
+        return Promise.resolve({
+          ok: false,
+          reason: (infoNow.uid && !infoNow.isSuperAdmin) ? "not_super_admin" : "auth_required",
+          uid: infoNow.uid,
+          email: infoNow.email,
+          message: msgNoPrompt
+        });
+      }
+      var stEl = getEl("admin-auth-status");
+      if (stEl) stEl.textContent = "กำลังเปิดหน้าต่างยืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุด...";
+      announceSR("กำลังเปิดหน้าต่างยืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุด กรุณาเลือกบัญชีผู้ดูแลหลักครับ", "polite");
+      return window.ThaiHistorySignInAdminGoogle().then(function (res) {
+        if (res && res.pendingRedirect) {
+          if (stEl) stEl.textContent = "กำลังเปลี่ยนหน้าไปยืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุด...";
+          return {
+            ok: false,
+            pendingRedirect: true,
+            reason: "redirecting",
+            message: "กำลังเปลี่ยนหน้าไปยืนยันตัวตนบัญชี Google กรุณารอสักครู่ครับ"
+          };
+        }
+        if (res && res.ok && res.uid === SUPER_ADMIN_UID && res.token) {
+          adminAuthToken = res.token;
+          adminAuthEmail = res.email || adminAuthEmail;
+          if (stEl) stEl.textContent = "ยืนยันตัวตนผู้ดูแลสูงสุดสำเร็จแล้ว (" + (adminAuthEmail || "Google") + ") พร้อมสั่งการเซิร์ฟเวอร์ครับ";
+          return {
+            ok: true,
+            uid: res.uid,
+            email: adminAuthEmail,
+            token: res.token,
+            source: "google_signin"
+          };
+        }
+        if (res && res.ok && res.uid !== SUPER_ADMIN_UID) {
+          var wrongMsg = "บัญชี Google ที่เลือก (" + (res.email || res.uid) + ") ไม่ใช่ผู้ดูแลสูงสุด กรุณาเลือกบัญชีผู้ดูแลหลักครับ";
+          if (stEl) stEl.textContent = wrongMsg;
+          return {
+            ok: false,
+            reason: "not_super_admin",
+            uid: res.uid || "",
+            email: res.email || "",
+            message: wrongMsg
+          };
+        }
+        return {
+          ok: false,
+          reason: "signin_failed",
+          message: "ยืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุดไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ"
+        };
+      }).catch(function (err) {
+        var errMsg = (err && err.message) ? String(err.message) : "ยกเลิกหรือยืนยันตัวตนไม่สำเร็จ";
+        if (stEl) stEl.textContent = "ยืนยันตัวตนผู้ดูแลไม่สำเร็จ (" + errMsg + ")";
+        return {
+          ok: false,
+          reason: "signin_error",
+          code: (err && err.code) || "",
+          message: "ยืนยันตัวตนผู้ดูแลด้วย Google ไม่สำเร็จ: " + errMsg
+        };
+      });
+    };
+
+    var syncAuth = (typeof getFirebaseAuthSync === "function") ? getFirebaseAuthSync() : null;
+    if (syncAuth) {
+      var uSync = syncAuth.currentUser;
+      if (uSync && uSync.uid === SUPER_ADMIN_UID && typeof uSync.getIdToken === "function") {
+        return uSync.getIdToken(true).then(function (freshTok) {
+          if (freshTok && !isJwtExpired(freshTok, 30)) {
+            adminAuthToken = freshTok;
+            adminAuthEmail = uSync.email || adminAuthEmail;
+            return { ok: true, uid: uSync.uid, email: adminAuthEmail, token: freshTok, source: "firebase_refresh" };
+          }
+          return finishInteractiveSignIn();
+        }).catch(function () {
+          return finishInteractiveSignIn();
+        });
+      }
+      // If SDK is already loaded and currentUser is missing or not Super Admin, invoke popup synchronously inside user gesture
+      return finishInteractiveSignIn();
+    }
+
+    // SDK not loaded yet: load it, check persisted Firebase user first, then prompt Google Sign-In if needed
+    return ensureFirebaseAuthReady(DEFAULT_PUBLIC_WEB_API_KEY).then(function (authObj) {
+      return waitForFirebaseCurrentUser(authObj, 1500);
+    }).then(function (curUser) {
+      if (curUser && curUser.uid === SUPER_ADMIN_UID && typeof curUser.getIdToken === "function") {
+        return curUser.getIdToken(true).then(function (freshTok) {
+          if (freshTok && !isJwtExpired(freshTok, 30)) {
+            adminAuthToken = freshTok;
+            adminAuthEmail = curUser.email || adminAuthEmail;
+            return { ok: true, uid: curUser.uid, email: adminAuthEmail, token: freshTok, source: "firebase_restored" };
+          }
+          return finishInteractiveSignIn();
+        }).catch(function () {
+          return finishInteractiveSignIn();
+        });
+      }
+      return finishInteractiveSignIn();
+    }).catch(function () {
+      return finishInteractiveSignIn();
+    });
+  };
+
   window.__clearAdminAuthToken = function () {
     adminAuthToken = null;
     adminAuthEmail = "";
@@ -1713,27 +1894,34 @@
       announceSR("กรุณาปลดล็อกรหัส PIN ผู้ดูแลระบบก่อนใช้งานส่วนนี้ครับ");
       return;
     }
+    try {
+      var ra = window.THRealAudio || window.ThaiHistoryRealAudio;
+      if (ra && typeof ra.playRealSfx === "function") ra.playRealSfx("newmotd", { volume: 0.8 });
+    } catch (_) {}
     var st = getEl("admin-liveops-status");
-    if (!adminAuthToken) {
-      if (st) st.textContent = "กรุณาเข้าสู่ระบบผู้ดูแลผ่าน Firebase Auth ก่อนบันทึกข้อมูลสาธารณะ (ระบบ v30.0.0 ไม่เก็บ Admin Key ใน platform_meta เพื่อความปลอดภัย)";
-      announceSR("กรุณาเข้าสู่ระบบผู้ดูแลระบบก่อนบันทึกครับ");
-      return;
-    }
-    fbGet("platform_meta").then(function (cur) {
-      cur = cur || {};
-      if (Object.prototype.hasOwnProperty.call(cur, "auth")) delete cur.auth;
-      var pubKey = getSavedApiKey();
-      if (pubKey && !cur.publicWebApiKey) cur.publicWebApiKey = pubKey;
-      Object.keys(overrides).forEach(function (k) {
-        if (k !== "auth") cur[k] = overrides[k];
-      });
-      cur.updatedAt = Date.now();
-      return fbPut("platform_meta", cur, adminAuthToken).then(function () {
-        if (st) st.textContent = successMsg;
-        announceSR(successMsg);
+    window.ThaiHistoryEnsureSuperAdminSession({ interactive: true }).then(function (sess) {
+      if (!sess || !sess.ok || !sess.token) {
+        var msg = (sess && sess.message) || "กรุณาเข้าสู่ระบบผู้ดูแลสูงสุดด้วยบัญชี Google ก่อนบันทึกข้อมูลสาธารณะครับ";
+        if (st) st.textContent = msg;
+        announceSR(msg);
+        return;
+      }
+      return fbGet("platform_meta", sess.token).then(function (cur) {
+        cur = cur || {};
+        if (Object.prototype.hasOwnProperty.call(cur, "auth")) delete cur.auth;
+        var pubKey = getSavedApiKey();
+        if (pubKey && !cur.publicWebApiKey) cur.publicWebApiKey = pubKey;
+        Object.keys(overrides).forEach(function (k) {
+          if (k !== "auth") cur[k] = overrides[k];
+        });
+        cur.updatedAt = Date.now();
+        return fbPut("platform_meta", cur, sess.token).then(function () {
+          if (st) st.textContent = successMsg;
+          announceSR(successMsg);
+        });
       });
     }).catch(function (err) {
-      if (st) st.textContent = "บันทึกไม่สำเร็จ (" + err.message + ") ตรวจสอบ Admin Key หรือกฎ Firebase v11";
+      if (st) st.textContent = "บันทึกไม่สำเร็จ (" + ((err && err.message) || "unknown") + ") ตรวจสอบสิทธิ์ผู้ดูแลสูงสุดหรือกฎ Firebase";
     });
   }
 
@@ -3963,6 +4151,8 @@
     syncOnlineEvent: syncOnlineEvent,
     ensureFirebaseAuthReady: ensureFirebaseAuthReady,
     getFirebaseAuthSync: getFirebaseAuthSync,
+    getAdminSessionInfo: window.ThaiHistoryGetAdminSessionInfo,
+    ensureSuperAdminSession: window.ThaiHistoryEnsureSuperAdminSession,
     getPublicWebApiKey: function () { return DEFAULT_PUBLIC_WEB_API_KEY; },
     securityHardened: "19.1.0",
     genGroupRoomCode: genGroupRoomCode,

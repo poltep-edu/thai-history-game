@@ -200,6 +200,9 @@
     var coreIds = [
       "footstep_dirt", "footstep_wood", "footstep_stone", "footstep_water", "footstep_grass",
       "door_open", "door_close", "cloth", "coins", "bell_temple", "drum_hit", "forge_hit",
+      "online", "offline", "pm", "notify", "buy", "newchar", "newadmin", "newmotd", "newnote",
+      "restart", "garbage", "fishing_cast", "fish_catch", "levelup", "magic_cast",
+      "item_use", "item_inspect", "water_splash",
       "amb_wind", "amb_river"
     ];
     for (var i = 0; i < coreIds.length; i++) {
@@ -248,8 +251,6 @@
 
   function playRealSfx(id, pan, vol, pitchJitter) {
     if (!settings.enabled) return false;
-    var ctx = ensureContext();
-    if (!ctx) return false;
 
     if (pan && typeof pan === "object") {
       var opts = pan;
@@ -259,8 +260,9 @@
     }
     var finalPan = typeof pan === "number" ? Math.max(-1, Math.min(1, pan)) : 0;
     var finalVol = (typeof vol === "number" ? vol : 0.85) * settings.masterVolume;
+    var ctx = ensureContext();
 
-    if (bufferCache[id]) {
+    if (ctx && bufferCache[id]) {
       try {
         var src = ctx.createBufferSource();
         src.buffer = bufferCache[id];
@@ -286,8 +288,35 @@
       }
     }
 
-    // Trigger async load for next time, and play clean fallback right away so there is zero latency
-    loadBuffer(id).then(function () {}).catch(function () {});
+    // Preload Web Audio buffer asynchronously for future low-latency stereo playback
+    if (ctx && SOUND_MANIFEST[id]) {
+      loadBuffer(id).then(function () {}).catch(function () {});
+    }
+
+    // Play real MP3 file immediately when buffer is not yet decoded; fallback to synth ONLY if Audio fails
+    if (SOUND_MANIFEST[id] && typeof Audio !== "undefined") {
+      try {
+        var directAudio = new Audio(BASE_PATH + SOUND_MANIFEST[id]);
+        directAudio.volume = Math.max(0, Math.min(1, finalVol));
+        var fallbackFired = false;
+        var triggerFallback = function () {
+          if (fallbackFired) return;
+          fallbackFired = true;
+          playSynthFallback(id, finalPan);
+        };
+        directAudio.onerror = triggerFallback;
+        var playPromise = directAudio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(triggerFallback);
+        }
+        return true;
+      } catch (e) {
+        playSynthFallback(id, finalPan);
+        return true;
+      }
+    }
+
+    if (!ctx) return false;
     playSynthFallback(id, finalPan);
     return true;
   }
@@ -569,11 +598,13 @@
     getSettings: function () { return Object.assign({}, settings); },
     setEnabled: function (v) { settings.enabled = !!v; if (!settings.enabled) { stopAllAmbience(); stopNpcVoice(); } saveSettings(); },
     setMasterVolume: function (v) { settings.masterVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
+    setVolume: function (v) { settings.masterVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); return settings.masterVolume; },
     setAmbienceVolume: function (v) { settings.ambienceVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
     preloadCoreBank: preloadCoreBank,
     inferSurface: inferSurface,
     playSurfaceStep: playSurfaceStep,
     playRealSfx: playRealSfx,
+    play: function (id, pan, vol, pitchJitter) { return playRealSfx(id, pan, vol, pitchJitter); },
     setAmbienceLayer: setAmbienceLayer,
     stopAllAmbience: stopAllAmbience,
     updateEnvironmentAmbience: updateEnvironmentAmbience,
@@ -590,6 +621,7 @@
       }
     }
   };
+  window.ThaiHistoryRealAudio = window.THRealAudio;
 
   // Global subtle real-sound feedback on every button click across the game
   if (typeof document !== "undefined" && typeof document.addEventListener === "function" && !window.__thGlobalClickSfxBound) {
@@ -603,7 +635,13 @@
       __lastUiClickSfxTs = now;
       var txt = (btn.textContent || "").toLowerCase();
       var key = "cloth";
-      if (txt.indexOf("ซื้อ") >= 0 || txt.indexOf("ขาย") >= 0 || txt.indexOf("ตีบวก") >= 0) key = "buy";
+      if (txt.indexOf("รีสตาร์ท") >= 0 || txt.indexOf("รีสตาร์ต") >= 0 || txt.indexOf("อัปเดต") >= 0) key = "restart";
+      else if (txt.indexOf("ขยะ") >= 0 || txt.indexOf("ล้างแคช") >= 0 || txt.indexOf("เคลียร์") >= 0) key = "garbage";
+      else if (txt.indexOf("ประกาศ") >= 0) key = "newmotd";
+      else if (txt.indexOf("ออกจากระบบ") >= 0) key = "offline";
+      else if (txt.indexOf("เข้าสู่ระบบ") >= 0) key = "online";
+      else if (txt.indexOf("ผู้ดูแล") >= 0) key = "newadmin";
+      else if (txt.indexOf("ซื้อ") >= 0 || txt.indexOf("ขาย") >= 0 || txt.indexOf("ตีบวก") >= 0) key = "buy";
       else if (txt.indexOf("โจมตี") >= 0 || txt.indexOf("ดาบ") >= 0 || txt.indexOf("บอส") >= 0 || txt.indexOf("ดันเจี้ยน") >= 0) key = "sword_slash";
       else if (txt.indexOf("อาคม") >= 0 || txt.indexOf("เวท") >= 0 || txt.indexOf("ท่าไม้ตาย") >= 0) key = "magic_cast";
       else if (txt.indexOf("ใช้") >= 0 || txt.indexOf("กิน") >= 0 || txt.indexOf("ดื่ม") >= 0 || txt.indexOf("ปรุง") >= 0) key = "item_use";

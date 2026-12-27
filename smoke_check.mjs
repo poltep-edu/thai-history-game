@@ -234,12 +234,12 @@ function makeMockEnv(extraWindow = {}) {
     G.renderVisualMapCanvas(mockCanvas, { posX: 70, posY: 70, mapSize: 140 }, [{ id: "temple", name: "วัดมหาธาตุ", x: 90, y: 60 }]) === true && drew);
 }
 
-// 2c. game_living_world.js (WASD, Hierarchical Escape, Native Button Wiring)
+// 2c. game_living_world.js (Arrow-key walking, Hierarchical Escape, Native Button Wiring)
 {
   const lwSrc = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
-  check("Living World wires native #btn-open-living-world, WASD S-south & hierarchical Escape",
+  check("Living World wires native #btn-open-living-world, ArrowDown south-walk & hierarchical Escape",
     lwSrc.includes('var existingBtn = document.getElementById("btn-open-living-world");') &&
-    lwSrc.includes('ev.key === "ArrowDown" || k === "s"') &&
+    (lwSrc.includes('ev.key === "ArrowDown" || k === "s"') || lwSrc.includes('else if (ev.key === "ArrowDown") moveStep("south"')) &&
     lwSrc.includes("if (subPanelOpen)") &&
     lwSrc.includes("if (subPanelOpen) return;"));
 }
@@ -1149,6 +1149,91 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     W.getState().marriage.spouseLiveVerified === true &&
     W.getState().marriage.spouseOnline === true &&
     W.getState().worldChatLocal.length >= 1
+  );
+}
+
+// ===== v30.0.0 REAL AUDIO, SUPER-ADMIN SESSION, 58-KEY SYNC BRIDGE & AUTO-HEALER AUDIT =====
+{
+  const raSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
+  const onlSrc = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
+  const opsSrc = fs.readFileSync(path.join(ROOT, "game_character_and_ops.js"), "utf8");
+  const accSrc = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
+  const healSrc = fs.readFileSync(path.join(ROOT, "game_auto_healer.js"), "utf8");
+
+  // 1. game_real_audio.js runtime & static checks
+  const playedUrls = [];
+  class MockAudio {
+    constructor(url) { this.url = url; this.volume = 1; }
+    play() { playedUrls.push(this.url); return Promise.resolve(); }
+  }
+  const raCtx = makeMockEnv({ Audio: MockAudio });
+  raCtx.Audio = MockAudio;
+  vm.runInNewContext(raSrc, raCtx);
+  const RA = raCtx.window.ThaiHistoryRealAudio;
+  const volSet = RA.setVolume(0.65);
+  const playOk = RA.play("restart");
+  check("v30 Real Audio exposes window.ThaiHistoryRealAudio alias, play/setVolume, direct MP3 playback when unbuffered, preloadCoreBank & admin/auth click SFX",
+    RA === raCtx.window.THRealAudio &&
+    typeof RA.play === "function" &&
+    typeof RA.setVolume === "function" &&
+    volSet === 0.65 &&
+    playOk === true &&
+    playedUrls.includes("sounds/real/sfx_restart.mp3") &&
+    raSrc.includes('"newmotd"') &&
+    raSrc.includes('"newadmin"') &&
+    raSrc.includes('"garbage"') &&
+    raSrc.includes('txt.indexOf("รีสตาร์ท")') &&
+    raSrc.includes('txt.indexOf("ล้างแคช")') &&
+    raSrc.includes('txt.indexOf("ประกาศ")') &&
+    raSrc.includes('txt.indexOf("ผู้ดูแล")') &&
+    raSrc.includes('txt.indexOf("เข้าสู่ระบบ")') &&
+    raSrc.includes('txt.indexOf("ออกจากระบบ")')
+  );
+
+  // 2. game_online.js Super Admin session helpers
+  check("v30 Online Engine exports ThaiHistoryGetAdminSessionInfo & ThaiHistoryEnsureSuperAdminSession with Super Admin UID check",
+    onlSrc.includes("window.ThaiHistoryGetAdminSessionInfo =") &&
+    onlSrc.includes("window.ThaiHistoryEnsureSuperAdminSession =") &&
+    onlSrc.includes('"rlruYYwU5ZMJiVQYBv61oT87wPo1"')
+  );
+
+  // 3. game_engine.js & game_character_and_ops.js wiring
+  check("v30 Engine & Character/Ops wire ThaiHistoryEnsureSuperAdminSession & playRealSfx (restart, garbage, newmotd)",
+    engSrc.includes("ThaiHistoryEnsureSuperAdminSession") &&
+    engSrc.includes('playAdminRealSfx("restart"') &&
+    engSrc.includes('playAdminRealSfx("garbage"') &&
+    engSrc.includes('playAdminRealSfx("newmotd"') &&
+    opsSrc.includes("ThaiHistoryEnsureSuperAdminSession") &&
+    opsSrc.includes('playOpsRealSfx("restart"') &&
+    opsSrc.includes('playOpsRealSfx("garbage"') &&
+    opsSrc.includes('playOpsRealSfx("newmotd"')
+  );
+
+  // 4. game_online_account.js version 30.0.0, 58 keys & Universal Online Sync Bridge
+  const accCtx = makeMockEnv();
+  vm.runInNewContext(accSrc, accCtx);
+  const OA = accCtx.window.ThaiHistoryOnlineAccount;
+  check("v30 Online Account uses ACCOUNT_VERSION 30.0.0, exactly 58 synced keys & Universal Online Sync Bridge",
+    OA.version === "30.0.0" &&
+    OA.SYNCED_LOCAL_KEYS.length === 58 &&
+    OA.SYNCED_LOCAL_KEYS.includes("th_social5_progress_v1") &&
+    OA.SYNCED_LOCAL_KEYS.includes("th_learning_history_v79") &&
+    OA.SYNCED_LOCAL_KEYS.includes("th_daily_challenge_done_v1") &&
+    OA.SYNCED_LOCAL_KEYS.includes("th_visual_prefs_v1") &&
+    typeof OA.installUniversalSyncBridge === "function" &&
+    OA.isSyncableThKey("th_custom_progress_v30") === true &&
+    OA.isSyncableThKey("th_admin_secret_session") === false
+  );
+
+  // 5. game_auto_healer.js real save keys
+  check("v30 Auto-Healer targets real save keys (th_character_profile_v15_9, th_royal_economy_v23, th_rpg_core_v17_0)",
+    healSrc.includes('"th_character_profile_v15_9"') &&
+    healSrc.includes('"th_royal_economy_v23"') &&
+    healSrc.includes('"th_rpg_core_v17_0"') &&
+    !healSrc.includes('"th_char_profile_v1"') &&
+    !healSrc.includes('"th_royal_economy_v25"') &&
+    !healSrc.includes('"th_rpg_core_v18_0"')
   );
 }
 

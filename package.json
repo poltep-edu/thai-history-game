@@ -4,6 +4,10 @@
   "private": true,
   "description": "Local smoke check and Firebase RTDB Security Rules Emulator test suite for THAI HISTORY – LIFE THROUGH TIME v22.0.0",
   "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node -c server.js",
+    "lint": "node -c server.js",
     "smoke": "node smoke_check.mjs",
     "test:rules": "firebase emulators:exec --only database --project demo-thai-history-game \"node rules_emulator_test.mjs\""
   },
@@ -14,5 +18,8 @@
   },
   "overrides": {
     "uuid": "9.0.1"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
   }
 }
