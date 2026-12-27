@@ -126,12 +126,23 @@
     return state;
   }
 
+  var __lastFarmSyncTs = 0;
   function saveState() {
     if (!state) return;
     safeSet(STORAGE_KEY, JSON.stringify(state));
     try {
       if (root && root.ThaiHistoryOnlineAccount && typeof root.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
         root.ThaiHistoryOnlineAccount.scheduleAutoSync();
+      }
+      if (root && root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.syncOnlineEvent === "function") {
+        var now = Date.now();
+        if (now - __lastFarmSyncTs >= 8000) {
+          __lastFarmSyncTs = now;
+          root.ThaiHistoryOnline.syncOnlineEvent({
+            presence: { era: "homestead", room: "farm", activity: "homestead_farm" },
+            leaderboardPoints: (state.houseLevel || 1) * 150 + (state.landPlots ? state.landPlots.length * 40 : 0)
+          });
+        }
       }
     } catch (_) {}
   }
@@ -185,7 +196,9 @@
   }
 
   // ===== 1. LAND & HOUSE OWNERSHIP =====
+  function playFarmSfx(k) { try { if (root && root.THRealAudio && typeof root.THRealAudio.playRealSfx === 'function') root.THRealAudio.playRealSfx(k, { volume: 0.8 }); } catch (_) {} }
   function buyNextLandPlot() {
+    try { if (root.THRealAudio && root.THRealAudio.playNpcVoice) root.THRealAudio.playNpcVoice("farmer"); } catch (_) {}
     if (state.ownedPlots >= LAND_PLOTS_CATALOG.length) {
       var mx = "คุณครอบครองที่ดินครบทั้ง " + LAND_PLOTS_CATALOG.length + " แปลงสูงสุดแล้วครับ";
       announce(mx, "polite");

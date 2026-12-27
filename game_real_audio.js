@@ -7,8 +7,8 @@
 (function () {
   "use strict";
 
-  var VERSION = "19.1.0";
-  var CACHE_NAME = "thg-real-audio-v15-7";
+  var VERSION = "30.0.0";
+  var CACHE_NAME = "thg-real-audio-v30";
   var BASE_PATH = "sounds/real/";
   var SETTINGS_KEY = "th_real_audio_settings_v15_7";
 
@@ -33,11 +33,35 @@
     forge_hit: "sfx_forge_hit.mp3",
     drum_hit: "sfx_drum_hit.mp3",
     thunder: "sfx_thunder.mp3",
+    // Online MMO & System Event SFX (v30.0.0 MP3 iOS/Android/Desktop Universal)
+    online: "sfx_online.mp3",
+    offline: "sfx_offline.mp3",
+    pm: "sfx_pm.mp3",
+    notify: "sfx_notify.mp3",
+    buy: "sfx_buy.mp3",
+    newchar: "sfx_newchar.mp3",
+    newadmin: "sfx_newadmin.mp3",
+    newmotd: "sfx_newmotd.mp3",
+    newnote: "sfx_newnote.mp3",
+    restart: "sfx_restart.mp3",
+    garbage: "sfx_garbage.mp3",
+    fishing_cast: "sfx_fishing_cast.mp3",
+    fish_catch: "sfx_fish_catch.mp3",
+    levelup: "sfx_levelup.mp3",
+    magic_cast: "sfx_magic_cast.mp3",
+    item_use: "sfx_item_use.mp3",
+    item_inspect: "sfx_item_inspect.mp3",
+    water_splash: "sfx_water_splash.mp3",
     // Looping Ambient Layers
     amb_river: "amb_river.mp3",
     amb_fire: "amb_fire.mp3",
     amb_wind: "amb_wind.mp3",
-    amb_rain: "amb_rain.mp3"
+    amb_rain: "amb_rain.mp3",
+    amb_city: "amb_city.mp3",
+    amb_forest: "amb_forest.mp3",
+    amb_night: "amb_night.mp3",
+    amb_rainforest: "amb_rainforest.mp3",
+    amb_raining: "amb_raining.mp3"
   };
 
   var settings = {
@@ -461,11 +485,89 @@
     window.addEventListener("keydown", firstUnlock, { passive: true });
   }
 
+
+  var NPC_VOICE_MANIFEST = {
+    era_suvarnabhumi: "sounds/npc/npc_era_suvarnabhumi.mp3",
+    era_sukhothai: "sounds/npc/npc_era_sukhothai.mp3",
+    era_ayutthaya: "sounds/npc/npc_era_ayutthaya.mp3",
+    era_thonburi: "sounds/npc/npc_era_thonburi.mp3",
+    era_rattanakosin: "sounds/npc/npc_era_rattanakosin.mp3",
+    era_modern2569: "sounds/npc/npc_era_modern2569.mp3",
+    caulfield: "sounds/npc/npc_caulfield.mp3",
+    blacksmith: "sounds/npc/npc_blacksmith.mp3",
+    herbalist: "sounds/npc/npc_herbalist.mp3",
+    merchant: "sounds/npc/npc_merchant.mp3",
+    farmer: "sounds/npc/npc_farmer.mp3",
+    fisherman: "sounds/npc/npc_fisherman.mp3",
+    port_master: "sounds/npc/npc_port_master.mp3",
+    shrine_elder: "sounds/npc/npc_shrine_elder.mp3",
+    arena_master: "sounds/npc/npc_arena_master.mp3"
+  };
+
+  var currentNpcAudio = null;
+  var lastNpcKey = "";
+  var lastNpcPlayTs = 0;
+
+  function stopNpcVoice() {
+    if (currentNpcAudio) {
+      try {
+        currentNpcAudio.pause();
+        currentNpcAudio.currentTime = 0;
+      } catch (e) {}
+      currentNpcAudio = null;
+    }
+  }
+
+  function playNpcVoice(key, opts) {
+    if (!settings.enabled) return false;
+    var url = NPC_VOICE_MANIFEST[key];
+    if (!url) return false;
+    var now = Date.now();
+    if (key === lastNpcKey && (now - lastNpcPlayTs) < 1200 && !(opts && opts.force)) {
+      return false;
+    }
+    lastNpcKey = key;
+    lastNpcPlayTs = now;
+    stopNpcVoice();
+    try {
+      if (typeof Audio === "undefined") return false;
+      var a = new Audio(url);
+      var vol = (opts && typeof opts.volume === "number") ? opts.volume : 0.85;
+      a.volume = Math.max(0, Math.min(1, vol * (Number(settings.masterVolume) || 0.85)));
+      currentNpcAudio = a;
+      a.addEventListener("ended", function () {
+        if (currentNpcAudio === a) currentNpcAudio = null;
+      });
+
+      var p = a.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function playEraNpcVoice(eraId, opts) {
+    var k = "era_" + String(eraId || "sukhothai").toLowerCase();
+    if (!NPC_VOICE_MANIFEST[k]) k = "era_sukhothai";
+    return playNpcVoice(k, opts);
+  }
+
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") stopNpcVoice();
+    });
+  }
+
   window.THRealAudio = {
     VERSION: VERSION,
     SOUND_MANIFEST: SOUND_MANIFEST,
+    NPC_VOICE_MANIFEST: NPC_VOICE_MANIFEST,
+    playNpcVoice: playNpcVoice,
+    playEraNpcVoice: playEraNpcVoice,
+    stopNpcVoice: stopNpcVoice,
     getSettings: function () { return Object.assign({}, settings); },
-    setEnabled: function (v) { settings.enabled = !!v; if (!settings.enabled) stopAllAmbience(); saveSettings(); },
+    setEnabled: function (v) { settings.enabled = !!v; if (!settings.enabled) { stopAllAmbience(); stopNpcVoice(); } saveSettings(); },
     setMasterVolume: function (v) { settings.masterVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
     setAmbienceVolume: function (v) { settings.ambienceVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
     preloadCoreBank: preloadCoreBank,
@@ -488,4 +590,29 @@
       }
     }
   };
+
+  // Global subtle real-sound feedback on every button click across the game
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function" && !window.__thGlobalClickSfxBound) {
+    window.__thGlobalClickSfxBound = true;
+    var __lastUiClickSfxTs = 0;
+    document.addEventListener("click", function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+      if (!btn) return;
+      var now = Date.now();
+      if (now - __lastUiClickSfxTs < 140) return;
+      __lastUiClickSfxTs = now;
+      var txt = (btn.textContent || "").toLowerCase();
+      var key = "cloth";
+      if (txt.indexOf("ซื้อ") >= 0 || txt.indexOf("ขาย") >= 0 || txt.indexOf("ตีบวก") >= 0) key = "buy";
+      else if (txt.indexOf("โจมตี") >= 0 || txt.indexOf("ดาบ") >= 0 || txt.indexOf("บอส") >= 0 || txt.indexOf("ดันเจี้ยน") >= 0) key = "sword_slash";
+      else if (txt.indexOf("อาคม") >= 0 || txt.indexOf("เวท") >= 0 || txt.indexOf("ท่าไม้ตาย") >= 0) key = "magic_cast";
+      else if (txt.indexOf("ใช้") >= 0 || txt.indexOf("กิน") >= 0 || txt.indexOf("ดื่ม") >= 0 || txt.indexOf("ปรุง") >= 0) key = "item_use";
+      else if (txt.indexOf("คำอธิบาย") >= 0 || txt.indexOf("เรียน") >= 0 || txt.indexOf("หนังสือ") >= 0) key = "item_inspect";
+      else if (txt.indexOf("ตกปลา") >= 0 || txt.indexOf("เหวี่ยง") >= 0) key = "fishing_cast";
+      else if (txt.indexOf("เดิน") >= 0 || txt.indexOf("เหนือ") >= 0 || txt.indexOf("ใต้") >= 0 || txt.indexOf("ออก") >= 0 || txt.indexOf("ตก") >= 0) key = "footstep_stone";
+      else if (txt.indexOf("แชต") >= 0 || txt.indexOf("ส่งข้อความ") >= 0) key = "pm";
+      playRealSfx(key, { volume: 0.45 });
+    }, true);
+  }
+
 })();

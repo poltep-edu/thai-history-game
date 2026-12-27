@@ -354,7 +354,32 @@
   }
 
   var adminAuthToken = null;
-  window.ThaiHistoryGetAdminToken = function () { return adminAuthToken || ""; };
+  window.ThaiHistoryGetAdminToken = function () {
+    if (adminAuthToken) return adminAuthToken;
+    try {
+      if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getIdToken === "function") {
+        var accTok = window.ThaiHistoryOnlineAccount.getIdToken();
+        if (accTok) return accTok;
+      }
+    } catch (_) {}
+    return "";
+  };
+  window.ThaiHistoryGetFreshAdminToken = function (forceRefresh) {
+    try {
+      if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+        var curUser = window.firebase.auth().currentUser;
+        if (curUser && typeof curUser.getIdToken === "function") {
+          return curUser.getIdToken(!!forceRefresh).then(function (fresh) {
+            if (fresh) adminAuthToken = fresh;
+            return fresh || window.ThaiHistoryGetAdminToken() || "";
+          }).catch(function () {
+            return window.ThaiHistoryGetAdminToken() || "";
+          });
+        }
+      }
+    } catch (_) {}
+    return Promise.resolve(window.ThaiHistoryGetAdminToken() || "");
+  };
   var adminAuthEmail = "";
   window.__clearAdminAuthToken = function () {
     adminAuthToken = null;
@@ -3818,7 +3843,60 @@
   }
 
 
+  function syncOnlineEvent(opts) {
+    opts = opts || {};
+    try {
+      if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
+        window.ThaiHistoryOnlineAccount.scheduleAutoSync();
+      }
+    } catch (_) {}
+    if (typeof fetch !== "function") return Promise.resolve({ ok: false, offline: true });
+    return resolveAuthIdentity().then(function (ident) {
+      var uid = (ident && ident.uid) ? ident.uid : "";
+      var tok = (ident && ident.token) ? ident.token : "";
+      var alias = cleanText(opts.alias || getPlayerAlias() || "ผู้เล่นสยาม", 32) || "ผู้เล่นสยาม";
+      var tasks = [];
+      if (uid && tok && opts.presence) {
+        var pObj = {
+          alias: alias,
+          era: cleanText(opts.presence.era || "sukhothai", 32),
+          room: cleanText(opts.presence.room || "square", 32),
+          activity: cleanText(opts.presence.activity || "online", 40),
+          ts: Date.now()
+        };
+        tasks.push(fbPut("presence/" + encodeURIComponent(uid), pObj, tok).catch(function () { return null; }));
+      }
+      if (uid && tok && opts.worldChat) {
+        var msg = cleanText(opts.worldChat, 220);
+        if (msg) {
+          tasks.push(fbPost("chat_channels/world", {
+            alias: alias,
+            text: msg,
+            ts: Date.now(),
+            uid: uid
+          }, tok).catch(function () { return null; }));
+        }
+      }
+      if (uid && tok && typeof opts.leaderboardPoints === "number" && isFinite(opts.leaderboardPoints)) {
+        var pts = Math.max(0, Math.min(1000000, Math.round(opts.leaderboardPoints)));
+        tasks.push(fbPut("leaderboard/" + encodeURIComponent(uid), {
+          alias: alias,
+          points: pts,
+          updatedAt: Date.now()
+        }, tok).catch(function () { return null; }));
+      }
+      if (uid && tok && opts.guildEra && /^(sukhothai|ayutthaya|thonburi|rattanakosin)$/.test(opts.guildEra)) {
+        tasks.push(fbGet("guilds/" + opts.guildEra, tok).then(function (curVal) {
+          var nextVal = Math.min(100000000, (Number(curVal) || 0) + 25);
+          return fbPut("guilds/" + opts.guildEra, nextVal, tok);
+        }).catch(function () { return null; }));
+      }
+      return Promise.all(tasks).then(function () { return { ok: true, uid: uid }; });
+    }).catch(function () { return { ok: false }; });
+  }
+
   window.ThaiHistoryOnline = {
+    syncOnlineEvent: syncOnlineEvent,
     ensureFirebaseAuthReady: ensureFirebaseAuthReady,
     getFirebaseAuthSync: getFirebaseAuthSync,
     getPublicWebApiKey: function () { return DEFAULT_PUBLIC_WEB_API_KEY; },

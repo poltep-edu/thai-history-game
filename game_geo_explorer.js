@@ -8,7 +8,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "19.1.0";
+  var VERSION = "30.0.0";
   var STORAGE_KEY = "th_geo_explorer_v18_0";
 
   // 16 Real Thailand Historical Sites with authentic WGS84 coordinates (lat, lng)
@@ -93,11 +93,23 @@
 
   var state = loadState();
 
+  var __lastGeoSyncTs = 0;
   function saveState() {
     safeSet(STORAGE_KEY, JSON.stringify(state));
     try {
       if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
         window.ThaiHistoryOnlineAccount.scheduleAutoSync();
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryOnline && typeof window.ThaiHistoryOnline.syncOnlineEvent === "function") {
+        var now = Date.now();
+        if (now - __lastGeoSyncTs >= 8000) {
+          __lastGeoSyncTs = now;
+          var stampsCount = Array.isArray(state.stamps) ? state.stamps.length : Object.keys(state.stamps || {}).length;
+          window.ThaiHistoryOnline.syncOnlineEvent({
+            presence: { era: "thailand_gps", room: String(state.currentSiteId || "bangkok"), activity: "geo_explorer" },
+            leaderboardPoints: Math.round((state.totalKm || 0) + stampsCount * 80)
+          });
+        }
       }
     } catch (_) {}
   }

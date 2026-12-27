@@ -230,6 +230,7 @@
     if (publicLog.length > 40) publicLog = publicLog.slice(0, 40);
     safeWriteStorage(PUBLIC_LOG_KEY, publicLog);
     // Broadcast live to ALL players on server + write immutable public transparency log
+    try { if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") window.THRealAudio.playRealSfx("newadmin", { volume: 0.85 }); } catch (_) {}
     fbWrite("PUT", "admin_broadcast", { message: msg, text: msg, ts: rec.ts, by: DEVELOPER_DISPLAY_NAME, version: VERSION }, customReq).catch(function () { return null; });
     fbWrite("POST", "staff_public_log", rec, customReq).catch(function () { return null; });
     return rec;

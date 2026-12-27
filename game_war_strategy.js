@@ -418,6 +418,16 @@
     }
     try {
       localStorage.setItem(WAR_RECORDS_KEY, JSON.stringify(rec));
+      if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
+        window.ThaiHistoryOnlineAccount.scheduleAutoSync();
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryOnline && typeof window.ThaiHistoryOnline.syncOnlineEvent === "function") {
+        window.ThaiHistoryOnline.syncOnlineEvent({
+          presence: { era: "war_strategy", room: String(campaignId || "battle"), activity: "war_victory" },
+          leaderboardPoints: Number(rec.xp) || 0,
+          worldChat: "พิชิตสมรภูมิประวัติศาสตร์ไทยสำเร็จ (ยศ " + getRankTitle(rec.xp) + ")"
+        });
+      }
     } catch (_) {}
     return { rec: rec, earnedXp: earned, rankTitle: getRankTitle(rec.xp) };
   }

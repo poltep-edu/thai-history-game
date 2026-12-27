@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "19.1.0";
+  var VERSION = "30.0.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var SUPER_ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
 
@@ -475,10 +475,26 @@
   // =========================================================================
   // 4. ADMIN SERVER OPERATIONS (GARBAGE CLEANUP, RESTART/UPDATE, MAINTENANCE)
   // =========================================================================
-  function getAuthToken() {
+  function getAuthToken(forceRefresh) {
     try {
+      if (typeof window !== "undefined" && typeof window.ThaiHistoryGetFreshAdminToken === "function") {
+        return Promise.resolve(window.ThaiHistoryGetFreshAdminToken(!!forceRefresh)).then(function (t) {
+          return typeof t === "string" ? t.trim() : "";
+        });
+      }
+      if (typeof window !== "undefined" && window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+        var u = window.firebase.auth().currentUser;
+        if (u && typeof u.getIdToken === "function") {
+          return u.getIdToken(!!forceRefresh).then(function (t) { return typeof t === "string" ? t.trim() : ""; }).catch(function () { return ""; });
+        }
+      }
+      if (typeof window !== "undefined" && typeof window.ThaiHistoryGetAdminToken === "function") {
+        var tAdm = window.ThaiHistoryGetAdminToken();
+        if (tAdm) return Promise.resolve(String(tAdm).trim());
+      }
       if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getIdToken === "function") {
-        return Promise.resolve(window.ThaiHistoryOnlineAccount.getIdToken());
+        var tAcc = window.ThaiHistoryOnlineAccount.getIdToken();
+        if (tAcc) return Promise.resolve(String(tAcc).trim());
       }
     } catch (_) {}
     return Promise.resolve("");
@@ -489,21 +505,54 @@
       if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getCurrentUid === "function") {
         if (window.ThaiHistoryOnlineAccount.getCurrentUid() === SUPER_ADMIN_UID) return true;
       }
+      if (typeof window !== "undefined" && window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+        var u = window.firebase.auth().currentUser;
+        if (u && u.uid === SUPER_ADMIN_UID) return true;
+      }
       if (safeGetStorage("th_admin_unlocked_v1") === "1") return true;
     } catch (_) {}
     return false;
   }
 
-  function fbRequest(method, path, bodyObj) {
-    return getAuthToken().then(function (tok) {
-      var url = DB_URL + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
-      var opts = { method: method || "GET", headers: {} };
-      if (bodyObj !== undefined) {
+  function sanitizePayload(obj) {
+    if (!obj || typeof obj !== "object") return obj;
+    var clean = {};
+    Object.keys(obj).forEach(function (k) {
+      if (k === "auth" || obj[k] === undefined) return;
+      clean[k] = obj[k];
+    });
+    return clean;
+  }
+
+  function fbRequest(method, path, bodyObj, isRetry) {
+    var cleanPath = String(path || "").replace(/^\/+|\/+$/g, "");
+    var m = String(method || "GET").toUpperCase();
+    var payload = bodyObj !== undefined ? sanitizePayload(bodyObj) : undefined;
+    return getAuthToken(!!isRetry).then(function (tok) {
+      var url = DB_URL + "/" + cleanPath + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
+      var opts = { method: m, headers: {} };
+      if (payload !== undefined) {
         opts.headers["Content-Type"] = "application/json";
-        opts.body = JSON.stringify(bodyObj);
+        opts.body = JSON.stringify(payload);
       }
       return fetch(url, opts).then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
+        if (!res.ok) {
+          return res.json().catch(function () { return null; }).then(function (errBody) {
+            if (!isRetry && (res.status === 400 || res.status === 401)) {
+              // Auto-refresh token and retry once, or fallback to live Firebase Database SDK
+              return fbRequest(m, cleanPath, payload, true).catch(function (retryErr) {
+                try {
+                  if (typeof window !== "undefined" && window.firebase && window.firebase.database && window.firebase.apps && window.firebase.apps.length && m === "PUT" && payload !== undefined) {
+                    return window.firebase.database().ref(cleanPath).set(payload).then(function () { return payload; });
+                  }
+                } catch (_) {}
+                throw retryErr;
+              });
+            }
+            var detail = (errBody && errBody.error) ? (" (" + errBody.error + ")") : "";
+            throw new Error("HTTP " + res.status + detail);
+          });
+        }
         return res.json().catch(function () { return null; });
       });
     });
@@ -600,6 +649,7 @@
         if (typeof customFetcher !== "function") {
           logAdminOp("server_garbage_cleanup", "rtdb", summary);
         }
+        try { if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") window.THRealAudio.playRealSfx("garbage", { volume: 0.8 }); } catch (_) {}
         announce(summary, "assertive");
         return Object.assign({ ok: true, summary: summary }, stats);
       });
@@ -661,12 +711,12 @@
       announce("ประกาศจากผู้ดูแลระบบ: " + (payload.message || "กำลังอัปเดตเวอร์ชันใหม่และรีโหลดเกมอัตโนมัติครับ"), "assertive");
       try {
         if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
-          window.THRealAudio.playRealSfx("bell_temple", { volume: 0.85 });
+          window.THRealAudio.playRealSfx("restart", { volume: 0.85 });
         }
       } catch (_) {}
       try {
-        if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.pushCloudSave === "function") {
-          window.ThaiHistoryOnlineAccount.pushCloudSave();
+        if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.pushCloudSaveNow === "function") {
+          window.ThaiHistoryOnlineAccount.pushCloudSaveNow(true);
         }
       } catch (_) {}
       if (!opts.noReload && typeof window !== "undefined" && window.location && typeof window.location.reload === "function") {

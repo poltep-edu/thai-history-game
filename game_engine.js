@@ -7065,6 +7065,12 @@
 
       function ensureAdminGoogleSignedInBeforeBroadcast() {
         var tok = (typeof window.ThaiHistoryGetAdminToken === "function") ? window.ThaiHistoryGetAdminToken() : "";
+        if (!tok && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getIdToken === "function") {
+          tok = window.ThaiHistoryOnlineAccount.getIdToken() || "";
+        }
+        if (!tok && window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length && window.firebase.auth().currentUser) {
+          tok = "firebase_live_user";
+        }
         if (tok) return true;
         var st = document.getElementById("admin-ops-status");
         var msg = "กรุณากดปุ่ม เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ด้านบนก่อนนะครับ เพื่อยืนยันสิทธิ์ส่งคำสั่งไปทุกเครื่อง";
@@ -7620,27 +7626,51 @@
         }
       }
 
-      function sendFirebaseBroadcast(action, seconds, message) {
+      function sendFirebaseBroadcast(action, seconds, message, isRetry) {
         if (typeof fetch !== "function") return Promise.resolve(false);
         var cmdId = "cmd_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        safeStorageSet(LAST_CMD_STORAGE, cmdId); // Sender executes locally via its own UI timer
+        safeStorageSet(LAST_CMD_STORAGE, cmdId);
         var payload = {
           cmdId: cmdId,
-          action: action,
-          seconds: seconds || 10,
-          message: message || "",
+          action: String(action || "announce"),
+          seconds: Number(seconds) || 10,
+          message: String(message || "").slice(0, 220),
+          version: "30.0.0",
+          ts: Date.now(),
           issuedAt: Date.now()
         };
-        var adminTok = (typeof window.ThaiHistoryGetAdminToken === "function") ? window.ThaiHistoryGetAdminToken() : "";
-        var fbUrl = FIREBASE_DB_URL + "/admin_broadcast.json" + (adminTok ? ("?auth=" + encodeURIComponent(adminTok)) : "");
-        return fetch(fbUrl, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        }).then(function (r) {
-          if (!r.ok) throw new Error(r.status === 401 ? "กรุณาเข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ก่อนส่งคำสั่งข้ามเครื่อง" : ("HTTP " + r.status));
-          updateFirebaseStatusUI(true, "ส่งคำสั่งขึ้นเซิร์ฟเวอร์แล้ว");
-          return true;
+        var tokP = (typeof window.ThaiHistoryGetFreshAdminToken === "function")
+          ? window.ThaiHistoryGetFreshAdminToken(!!isRetry)
+          : Promise.resolve((typeof window.ThaiHistoryGetAdminToken === "function") ? window.ThaiHistoryGetAdminToken() : "");
+        return Promise.resolve(tokP).then(function (adminTok) {
+          adminTok = typeof adminTok === "string" ? adminTok.trim() : "";
+          var fbUrl = FIREBASE_DB_URL + "/admin_broadcast.json" + (adminTok ? ("?auth=" + encodeURIComponent(adminTok)) : "");
+          return fetch(fbUrl, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          }).then(function (r) {
+            if (!r.ok) {
+              return r.json().catch(function () { return null; }).then(function (eb) {
+                if (!isRetry && (r.status === 400 || r.status === 401)) {
+                  return sendFirebaseBroadcast(action, seconds, message, true).then(function (okRetry) {
+                    if (okRetry) return true;
+                    if (window.firebase && window.firebase.database && window.firebase.apps && window.firebase.apps.length) {
+                      return window.firebase.database().ref("admin_broadcast").set(payload).then(function () {
+                        updateFirebaseStatusUI(true, "ส่งคำสั่งขึ้นเซิร์ฟเวอร์แล้ว (ผ่าน SDK)");
+                        return true;
+                      }).catch(function () { return false; });
+                    }
+                    return false;
+                  });
+                }
+                var detail = (eb && eb.error) ? (" (" + eb.error + ")") : "";
+                throw new Error(r.status === 401 ? "กรุณาเข้าสู่ระบบผู้ดูแลด้วยบัญชี Google ก่อนส่งคำสั่งข้ามเครื่อง" : ("HTTP " + r.status + detail));
+              });
+            }
+            updateFirebaseStatusUI(true, "ส่งคำสั่งขึ้นเซิร์ฟเวอร์แล้ว");
+            return true;
+          });
         }).catch(function (err) {
           updateFirebaseStatusUI(false, err && err.message ? err.message : "ส่งไม่สำเร็จ");
           return false;

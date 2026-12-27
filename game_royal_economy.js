@@ -151,10 +151,24 @@
     }
   }
 
+  var __lastEconSyncTs = 0;
   function saveState() {
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+      if (root && root.ThaiHistoryOnlineAccount && typeof root.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
+        root.ThaiHistoryOnlineAccount.scheduleAutoSync();
+      }
+      if (root && root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.syncOnlineEvent === "function") {
+        var now = Date.now();
+        if (now - __lastEconSyncTs >= 8000) {
+          __lastEconSyncTs = now;
+          root.ThaiHistoryOnline.syncOnlineEvent({
+            presence: { era: "royal_economy", room: "treasury", activity: "economy" },
+            leaderboardPoints: (state.merit || 0) * 20 + ((state.stats && state.stats.ordersDone) || 0) * 35
+          });
+        }
       }
     } catch (_) {}
   }

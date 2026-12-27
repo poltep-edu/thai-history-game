@@ -266,9 +266,26 @@
     } catch (_) {}
   }
 
+  var __lastFishSyncTs = 0;
   function saveState() {
     state.version = VERSION;
     safeWriteStorage(STORAGE_KEY, JSON.stringify(state));
+    try {
+      if (root.ThaiHistoryOnlineAccount && typeof root.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
+        root.ThaiHistoryOnlineAccount.scheduleAutoSync();
+      }
+      if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.syncOnlineEvent === "function") {
+        var now = Date.now();
+        if (now - __lastFishSyncTs >= 8000) {
+          __lastFishSyncTs = now;
+          var codexN = Object.keys(state.codex || {}).length;
+          root.ThaiHistoryOnline.syncOnlineEvent({
+            presence: { era: state.spotId || "chao_phraya", room: "pier", activity: "fishing" },
+            leaderboardPoints: codexN * 100 + (state.totalCaught || 0) * 10
+          });
+        }
+      }
+    } catch (_) {}
   }
 
   loadState();
@@ -405,6 +422,7 @@
     return weighted[Math.floor(Math.random() * weighted.length)] || pool[0];
   }
 
+  function playFishSfx(k) { try { if (root.THRealAudio && typeof root.THRealAudio.playRealSfx === 'function') root.THRealAudio.playRealSfx(k, { volume: 0.8 }); } catch (_) {} }
   function castLine(forcedFishId) {
     if (session.active) {
       var busyMsg = "ปลากำลังกินเบ็ดอยู่แล้วครับ! กด R เพื่อหมุนรอก หรือกดลูกศรขึ้นลงเพื่อปรับแรงดึง";
@@ -433,6 +451,7 @@
     var weightKg = Number((fish.minKg + Math.random() * (fish.maxKg - fish.minKg)).toFixed(2));
 
     session.active = true;
+    playFishSfx('fishing_cast');
     session.fishId = fish.id;
     session.fishWeightKg = weightKg;
     session.tension = Math.max(10, Math.round(fish.baseTension * 0.5 * getLine().tensionScale));
@@ -865,6 +884,7 @@
   }
 
   function openPanel() {
+    try { if (root.THRealAudio && root.THRealAudio.playNpcVoice) root.THRealAudio.playNpcVoice("fisherman"); } catch (_) {}
     var m = ensureModal();
     if (!m) return;
     renderModal();

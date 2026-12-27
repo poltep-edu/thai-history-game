@@ -2374,6 +2374,21 @@
   }
 
   function talkToDistrictNpc() {
+    try {
+      if (window.THRealAudio && typeof window.THRealAudio.playNpcVoice === "function") {
+        var did = (state && state.districtId) ? String(state.districtId).toLowerCase() : "";
+        var vkey = "merchant";
+        if (did.indexOf("port") >= 0 || did.indexOf("harbor") >= 0 || did.indexOf("ship") >= 0) vkey = "port_master";
+        else if (did.indexOf("farm") >= 0 || did.indexOf("rice") >= 0 || did.indexOf("garden") >= 0) vkey = "farmer";
+        else if (did.indexOf("river") >= 0 || did.indexOf("fish") >= 0 || did.indexOf("pier") >= 0) vkey = "fisherman";
+        else if (did.indexOf("temple") >= 0 || did.indexOf("shrine") >= 0 || did.indexOf("wat") >= 0) vkey = "shrine_elder";
+        else if (did.indexOf("forge") >= 0 || did.indexOf("smith") >= 0 || did.indexOf("armor") >= 0) vkey = "blacksmith";
+        else if (did.indexOf("herb") >= 0 || did.indexOf("clinic") >= 0 || did.indexOf("alchem") >= 0) vkey = "herbalist";
+        else if (did.indexOf("arena") >= 0 || did.indexOf("camp") >= 0 || did.indexOf("fort") >= 0) vkey = "arena_master";
+        else if (did.indexOf("school") >= 0 || did.indexOf("blind") >= 0) vkey = "caulfield";
+        window.THRealAudio.playNpcVoice(vkey);
+      }
+    } catch (_) {}
     var activeLocId = state.indoorRoom || (getDistrictAt(state.posX, state.posY, 3) ? getDistrictAt(state.posX, state.posY, 3).id : null);
     var npc = activeLocId ? NPCS[activeLocId] : null;
     if (!npc) {
@@ -2720,13 +2735,14 @@
         var it = ITEMS[k];
         var qty = state.inventory[k];
         if (!it) return "";
+        var usageHint = getItemFullDescription(k);
         var btns = [];
-        if (it.energyRestore || it.hungerRestore) btns.push('<button type="button" data-lw-use="' + k + '" style="min-height:40px;padding:4px 10px;border-radius:6px;background:#10b981;color:#0f172a;border:none;font-weight:700;cursor:pointer;">กิน/ใช้</button>');
-        if (k === "mystery_chest") btns.push('<button type="button" data-lw-action="open_chest" style="min-height:40px;padding:4px 10px;border-radius:6px;background:#c084fc;color:#0f172a;border:none;font-weight:700;cursor:pointer;">เปิดหีบปริศนา</button>');
-        btns.push('<button type="button" data-lw-sell="' + k + '" style="min-height:40px;padding:4px 10px;border-radius:6px;background:#475569;color:#fff;border:none;cursor:pointer;">ขาย 1 ชิ้น (' + it.sell + ' เหรียญ)</button>');
-        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:#1e293b;border-radius:8px;margin-bottom:6px;flex-wrap:wrap;"><div><strong>' + escHtml(it.name) + '</strong> x' + qty + '<div style="font-size:0.85rem;color:#cbd5e1;">' + escHtml(it.desc) + '</div></div><div style="display:flex;gap:6px;">' + btns.join("") + '</div></div>';
+        btns.push('<button type="button" data-lw-bag-item="' + k + '" data-item-desc="' + escHtml(usageHint) + '" aria-keyshortcuts="Enter Shift+Enter" style="min-height:44px;padding:6px 12px;border-radius:6px;background:#10b981;color:#0f172a;border:none;font-weight:700;cursor:pointer;text-align:left;"><strong>' + escHtml(it.name) + '</strong> x' + qty + ' (กด Enter ใช้ | กด Shift+Enter ฟังคำอธิบาย)</button>');
+        btns.push('<button type="button" data-lw-inspect="' + k + '" style="min-height:44px;padding:4px 10px;border-radius:6px;background:#0284c7;color:#fff;border:none;font-weight:700;cursor:pointer;">คำอธิบาย (Shift+Enter)</button>');
+        btns.push('<button type="button" data-lw-sell="' + k + '" style="min-height:44px;padding:4px 10px;border-radius:6px;background:#475569;color:#fff;border:none;cursor:pointer;">ขาย 1 ชิ้น (' + it.sell + ' เหรียญ)</button>');
+        return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:#1e293b;border-radius:8px;margin-bottom:6px;flex-wrap:wrap;"><div style="flex:1;min-width:220px;">' + btns[0] + '<div style="font-size:0.85rem;color:#cbd5e1;margin-top:4px;">' + escHtml(usageHint) + '</div></div><div style="display:flex;gap:6px;">' + btns[1] + btns[2] + '</div></div>';
       }).join("");
-      contentHtml = '<section style="margin-top:10px;"><h3>กระเป๋าไอเทม (' + invKeys.length + ' รายการ)</h3>' + invHtml +
+      contentHtml = '<section style="margin-top:10px;"><h3>กระเป๋าไอเทม (' + invKeys.length + ' รายการ) กด Shift+Enter ฟังคำอธิบายไอเทม หรือกด Enter เพื่อใช้ไอเทม</h3>' + invHtml +
         '<h3 style="margin-top:14px;">สูตรทำอาหารและสร้างอุปกรณ์</h3>' +
         RECIPES.map(function (r) {
           return '<button type="button" data-lw-craft="' + r.id + '" style="display:block;width:100%;min-height:46px;margin-bottom:6px;padding:8px 10px;border-radius:8px;border:1px solid #64748b;background:#1e293b;color:#f8fafc;text-align:left;cursor:pointer;"><strong>' + escHtml(r.name) + '</strong>: ' + escHtml(r.desc) + '</button>';
@@ -3171,6 +3187,15 @@
                        isVisibleEl(audioMenuEl) || isVisibleEl(geoPanel) || isVisibleEl(rpgModal) || isVisibleEl(wisModal) ||
                        isVisibleEl(survModal) || isVisibleEl(dhModal) || isVisibleEl(sysOpsModal) ||
                        isVisibleEl(charModal) || isVisibleEl(a11yModal) || isVisibleEl(accDlg);
+    if (ev.key === "Enter" && ev.target && ev.target.getAttribute) {
+      var bagItemId = ev.target.getAttribute("data-lw-bag-item") || ev.target.getAttribute("data-lw-use") || ev.target.getAttribute("data-lw-inspect");
+      if (bagItemId) {
+        ev.preventDefault();
+        if (ev.shiftKey) { inspectItem(bagItemId); }
+        else { smartUseItem(bagItemId); renderModal(); }
+        return;
+      }
+    }
     if (ev.key === "Escape") {
       ev.preventDefault();
       if (typeof window !== "undefined" && window.__thEscConsumedAt && (Date.now() - window.__thEscConsumedAt) < 120) {
@@ -3308,7 +3333,24 @@
     }
     if (k === "n" && !ev.shiftKey) { ev.preventDefault(); state.activeTab = "nav"; renderModal(); var hNav = modalEl.querySelector("section h3"); if (hNav) { hNav.setAttribute("tabindex", "-1"); try { hNav.focus(); } catch (_) {} } announce("นำทาง", "polite"); return; }
 
-    var isWalkKey = (ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "ArrowRight" || k === "w" || k === "s" || k === "a" || k === "d");
+    // Reassigned W / A / S / D to non-walking RPG/MMO actions (Arrow keys ONLY for walking!)
+    if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey) {
+      if (k === "w") { ev.preventDefault(); announceWhosOnline(); return; }
+      if (k === "a") { ev.preventDefault(); interactHere(); return; }
+      if (k === "s") { ev.preventDefault(); scanRadar(); return; }
+      if (k === "d") {
+        ev.preventDefault();
+        state.activeTab = "bag";
+        renderModal();
+        var bagH = modalEl ? modalEl.querySelector("section h3") : null;
+        if (bagH) { bagH.setAttribute("tabindex", "-1"); try { bagH.focus(); } catch (_) {} }
+        announce("เปิดกระเป๋าไอเทมแล้ว เลือกไอเทมแล้วกด Shift+Enter เพื่อฟังคำอธิบายว่าใช้ทำอะไร หรือกด Enter เพื่อใช้ไอเทมทันที", "polite");
+        return;
+      }
+    }
+
+    // Arrow-keys-ONLY walking: ArrowUp=เดินหน้า, ArrowDown=ถอยหลัง, ArrowLeft=ซ้าย, ArrowRight=ขวา
+    var isWalkKey = (ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "ArrowRight");
     if (isWalkKey) {
       ev.preventDefault();
       var nowWalk = Date.now();
@@ -3317,10 +3359,10 @@
       liveOnline.lastWalkTs = nowWalk;
       var runSteps = ev.shiftKey ? 5 : undefined;
       state.activeTab = "map";
-      if (ev.key === "ArrowUp" || k === "w") moveStep("north", runSteps);
-      else if (ev.key === "ArrowDown" || k === "s") moveStep("south", runSteps);
-      else if (ev.key === "ArrowLeft" || k === "a") moveStep("west", runSteps);
-      else if (ev.key === "ArrowRight" || k === "d") moveStep("east", runSteps);
+      if (ev.key === "ArrowUp") moveStep("north", runSteps);
+      else if (ev.key === "ArrowDown") moveStep("south", runSteps);
+      else if (ev.key === "ArrowLeft") moveStep("west", runSteps);
+      else if (ev.key === "ArrowRight") moveStep("east", runSteps);
       return;
     }
     if (state.activeTab === "map") {
@@ -3352,7 +3394,48 @@
     }
   }
 
+
+  function getItemFullDescription(itemId) {
+    var it = ITEMS[itemId];
+    if (!it) return "ไม่พบข้อมูลไอเทมนี้ในกระเป๋า";
+    var parts = [it.name + ": " + (it.desc || "ไอเทมประวัติศาสตร์ไทย")];
+    if (it.energyRestore) parts.push("ใช้ฟื้นฟูแรงกาย +" + it.energyRestore);
+    if (it.hungerRestore) parts.push("ใช้ลดความหิว +" + it.hungerRestore);
+    if (it.cat === "fishing") parts.push("ใช้เป็นอุปกรณ์ตกปลา (ความทนทาน " + (it.durability || 14) + ")");
+    else if (it.cat === "bait") parts.push("ใช้เป็นเหยื่อตกปลาในแม่น้ำ");
+    else if (it.cat === "material") parts.push("ใช้เป็นวัตถุดิบปรุงอาหาร ตีอาวุธ หรือส่งมอบภารกิจ");
+    else if (it.cat === "relic") parts.push("โบราณวัตถุหายาก เก็บสะสมหรือขายได้ราคาสูง");
+    if (it.sell) parts.push("ราคาขาย " + it.sell + " เหรียญ");
+    return parts.join(" | ");
+  }
+
+  function inspectItem(itemId) {
+    var qty = getItemCount(itemId);
+    var desc = getItemFullDescription(itemId);
+    var msg = (qty > 0 ? ("มีจำนวน " + qty + " ชิ้น - ") : "") + desc;
+    try { if (window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") window.THRealAudio.playRealSfx("item_inspect", { volume: 0.8 }); } catch (_) {}
+    announce(msg, "assertive");
+    return { ok: !!ITEMS[itemId], itemId: itemId, qty: qty, description: msg };
+  }
+
+  function smartUseItem(itemId) {
+    var it = ITEMS[itemId];
+    if (!it || getItemCount(itemId) <= 0) {
+      announce("ไม่มีไอเทมนี้ในกระเป๋าครับ", "assertive");
+      return { ok: false, message: "ไม่มีไอเทม" };
+    }
+    try { if (window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") window.THRealAudio.playRealSfx("item_use", { volume: 0.8 }); } catch (_) {}
+    if (itemId === "mystery_chest") return openMysteryChest();
+    if (it.energyRestore || it.hungerRestore) return useConsumableItem(itemId);
+    var info = it.name + " ไม่ใช่ของกินโดยตรง: " + getItemFullDescription(itemId);
+    announce(info, "polite");
+    return { ok: true, usedAsInfo: true, message: info };
+  }
+
   var api = {
+    getItemFullDescription: getItemFullDescription,
+    inspectItem: inspectItem,
+    smartUseItem: smartUseItem,
     version: MODULE_VERSION,
     STORAGE_KEY: STORAGE_KEY,
     ERAS: ERAS,

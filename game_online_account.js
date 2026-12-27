@@ -32,7 +32,31 @@
     "th_muted_players_v24",
     "th_homestead_farm_v27",
     "th_thai_fishing_v29",
-    "th_online_rpg_dynasty_v30"
+    "th_online_rpg_dynasty_v30",
+    "th_world_passport_v10",
+    "th_place_stamps_v12_4",
+    "th_life_autosave_v56",
+    "th_life_codex_v56",
+    "th_life_legacy_v56",
+    "th_history_mastery_v1",
+    "th_unlocked_endings_v1",
+    "th_time_relics_v1",
+    "th_historical_dex_v13_2",
+    "th_historical_rpg_v13_3",
+    "th_history_npc_memory_v12",
+    "th_history_thailang_scores_v11_3",
+    "th_history_minigame_best_v1",
+    "th_chronicle_streak_v12_3",
+    "th_streak_count_v1",
+    "th_streak_last_v1",
+    "th_coop_stats_v12_1",
+    "th_my_guild_v1",
+    "th_a11y_prefs_v12",
+    "th_a11y_suite_prefs_v1",
+    "th_soundscape_prefs_v145",
+    "th_tts_rate_v13_0",
+    "th_voice_mode_v12_2",
+    "th_haptics_enabled_v13_0"
   ];
   var LEGACY_KEY_MAP = {
     "th_war_strategy_v14_15": "th_war_strategy_records_v14"

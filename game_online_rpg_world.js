@@ -182,6 +182,27 @@
   ];
 
   // ===== 6. SPECIAL NPC: MISS GENEVIEVE CAULFIELD (พ.ศ. 2482) =====
+  var CAULFIELD_ARCHIVE_TEACHINGS = [
+    "1. จงรักภักดีต่อแผ่นดินไทย: มิสคอล์ฟิลด์เรียนภาษาไทย ขนบธรรมเนียม อาหารไทย และเล่นเปียโนเพลงชาติไทยหน้าเสาธงพร้อมอบรมนักเรียนวันละ 15 นาที",
+    "2. ปกครองด้วยความยุติธรรมและเหตุผล: ไม่เคยดุด่าประจานใครต่อหน้าสาธารณชน แต่เรียกคุยส่วนตัวและเล่านิทานเปรียบเทียบให้คิดได้เอง",
+    "3. บุคลิกภาพและกิริยามารยาทสง่าผ่าเผย: ฝึกให้นั่ง ยืน เดิน และรับประทานอาหารอย่างสง่างามในสังคม",
+    "4. การพูดจาตรงไปตรงมาและสุภาพ: พูดความจริง ฉะฉาน ไม่หยาบคาย ไม่ด่าว่าผู้อื่น เพราะคำไม่ดีจะอยู่กับผู้พูดเอง",
+    "5. การให้อภัยและให้โอกาสปรับปรุงตัว: อุปมาว่า ซุปเค็มให้เติมน้ำ ซุปจืดให้เติมเกลือ ไม่ใช่เททิ้งทั้งหม้อ คนเรามีทั้งดีและไม่ดีต้องช่วยกันแก้ไข",
+    "6. การพึ่งพาตนเอง (Taxpayers, not tax collectors): เป้าหมายสูงสุดคือให้คนตาบอดทำงานเลี้ยงชีพ เป็นผู้ให้และผู้เสียภาษี ไม่ใช่ผู้รอรับภาษี",
+    "7. ความอดทนและเสรีภาพทางศาสนา: อดทนเปลี่ยนอคติของสังคม และไม่บังคับใจใครให้เปลี่ยนศาสนา ดังบันทึกในอัตชีวประวัติ อาณาจักรภายใน (The Kingdom Within)"
+  ];
+
+  var CAULFIELD_HISTORY_FACTS = {
+    born: "8 พฤษภาคม พ.ศ. 2431 (ค.ศ. 1888) รัฐเวอร์จิเนีย สหรัฐอเมริกา",
+    died: "12 ธันวาคม พ.ศ. 2515 (ค.ศ. 1972) ณ รพ.คามิลเลียน กรุงเทพฯ สิริอายุ 84 ปี ฝังร่าง ณ สุสานวัดสามเสน",
+    founded: "2 มกราคม พ.ศ. 2482 (ค.ศ. 1939) ณ บ้านเช่าถนนคตเช่ ตำบลศาลาแดง (ต่อมามีนักเรียนรุ่นแรก เช่น ม.จ.หญิงพวงมาศผกา ดิศกุล)",
+    relocations: "ย้ายสถานที่ตั้งถึง 7 ครั้ง (1.ถนนคตเช่ ศาลาแดง 2.ซอยประมวล 3.ตรอกพระยาพิพัฒน์ 4.บางตาล 5.หัวหิน หนีภัยระเบิดสงครามโลกครั้งที่ 2 6.ชิดลม 7.ซอยเทียนเซี้ยง) ก่อนสร้างอาคารคอนกรีต 4 ชั้น บนเนื้อที่ 8 ไร่ ถนนราชวิถี ซึ่งในหลวง ร.9 เสด็จฯ ทรงเปิดเมื่อ 6 กรกฎาคม พ.ศ. 2500",
+    successors: "ซิสเตอร์โรส มัวร์ (Sister Rose Moore) คณะซาเลเซียน รับช่วงบริหารโรงเรียนต่อตั้งแต่ พ.ศ. 2490 โดยมีศิษย์เก่าคนสำคัญ เช่น อ.สหัตถยา โชติกเสถียร (ผู้แต่งคำร้องเพลงโรงเรียนของฉัน) และ อ.ปิยะ โกสินานนท์ (ศิษย์เก่า Perkins School for the Blind)",
+    awards: "รางวัลรามอน แมกไซไซ (พ.ศ. 2504 / 1961), เหรียญอิสรภาพแห่งประธานาธิบดีสหรัฐฯ Presidential Medal of Freedom (6 ธ.ค. 2506 / 1963), เครื่องราชอิสริยาภรณ์เบญจมาภรณ์ช้างเผือก (พ.ศ. 2508), เหรียญเชิดชูเกียรติสวัสดิการสังคมชั้น 1 เวียดนามใต้ (พ.ศ. 2512)",
+    symbols: "ดอกพุดน้ำบุษย์ (สัญลักษณ์การศึกษาคนตาบอดไทย), ประภาคารสีดำ-เหลือง (แสงสว่างนำทางปัญญา), เพลงพระราชนิพนธ์ยิ้มสู้ (พ.ศ. 2495), เพลงโรงเรียนของฉัน และเพลงพุดน้ำบุษย์",
+    realQuote: "That's my one object: to make blind people like other people, ready to work, ready to give, become taxpayers, not tax collectors. (เป้าหมายประการเดียวของฉันคือทำให้คนตาบอดเป็นเหมือนคนทั่วไป พร้อมทำงาน พร้อมเป็นผู้ให้ เป็นผู้เสียภาษี ไม่ใช่ผู้รอรับภาษี)"
+  };
+
   var SPECIAL_NPCS = {
     caulfield: {
       id: "caulfield",
@@ -644,11 +665,49 @@
     }
   }
 
+  function playNpcVoice(key, opts) {
+    try {
+      if (root.THRealAudio && typeof root.THRealAudio.playNpcVoice === "function") {
+        root.THRealAudio.playNpcVoice(key, opts);
+      }
+    } catch (_) {}
+  }
+
+  function playWorldSfx(key) {
+    try {
+      if (root.THRealAudio && typeof root.THRealAudio.playRealSfx === "function") {
+        root.THRealAudio.playRealSfx(key, { volume: 0.8 });
+      }
+    } catch (_) {}
+  }
+
+  var __lastOnlineSyncTs = 0;
+  function pushRpgOnlineSync(worldChatMsg) {
+    try {
+      if (root.ThaiHistoryOnlineAccount && typeof root.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
+        root.ThaiHistoryOnlineAccount.scheduleAutoSync();
+      }
+      if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.syncOnlineEvent === "function") {
+        var now = Date.now();
+        if (worldChatMsg || (now - __lastOnlineSyncTs >= 8000)) {
+          __lastOnlineSyncTs = now;
+          var score = (state.level || 1) * 120 + (state.generation || 1) * 200 + (state.wisdom || 0) * 15;
+          root.ThaiHistoryOnline.syncOnlineEvent({
+            presence: { era: state.eraId || "sukhothai", room: state.roomId || "square", activity: "rpg_online" },
+            leaderboardPoints: score,
+            worldChat: worldChatMsg || ""
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
   function saveState() {
     enforceStateBounds(state);
     state.version = VERSION;
     state.checksum = computeChecksum(state);
     safeWriteStorage(STORAGE_KEY, JSON.stringify(state));
+    pushRpgOnlineSync("");
   }
 
   loadState();
@@ -732,6 +791,7 @@
   }
 
   function craftPotion(potionId) {
+    playNpcVoice("herbalist");
     var pot = POTIONS[potionId];
     if (!pot) return { ok: false, message: "ไม่พบสูตรยานี้ครับ" };
     var cls = getPlayerClass();
@@ -852,6 +912,7 @@
   }
 
   function forgeGear() {
+    playNpcVoice("blacksmith");
     if (state.gearLevel >= GEAR_TIERS.length) return { ok: false, message: "ศาสตราวุธสูงสุดแล้วครับ" };
     var next = GEAR_TIERS[state.gearLevel];
     if (getGold() < next.cost) {
@@ -911,6 +972,7 @@
 
   // ===== 12. 12-COUNTRY DIPLOMACY & PASSPORT =====
   function sailToCountry(countryId) {
+    playNpcVoice("port_master");
     var c = null;
     for (var i = 0; i < DIPLOMATIC_COUNTRIES.length; i++) {
       if (DIPLOMATIC_COUNTRIES[i].id === countryId) { c = DIPLOMATIC_COUNTRIES[i]; break; }
@@ -949,6 +1011,7 @@
 
   // ===== 13. MISS CAULFIELD QUEST, LESSONS, MARRIAGE & DYNASTY =====
   function answerCaulfieldQuest(chosenIndex) {
+    playNpcVoice("caulfield");
     var q = SPECIAL_NPCS.caulfield.quest;
     if (Number(chosenIndex) !== q.answerIndex) {
       announceAlert("มิสเจเนวีฟ คอล์ฟิลด์ บอกว่า: ลองนึกถึงคุณหมอชาวไทยผู้ร่วมคิดค้นอักษรเบรลล์ไทยเมื่อ พ.ศ. 2482 แล้วตอบใหม่นะคะ");
@@ -993,6 +1056,12 @@
   }
 
   function enterRoom(roomId) {
+    if (roomId === "academy") playNpcVoice("era_" + (state.eraId || "sukhothai"));
+    else if (roomId === "forge") playNpcVoice("blacksmith");
+    else if (roomId === "market") playNpcVoice("merchant");
+    else if (roomId === "port") playNpcVoice("port_master");
+    else if (roomId === "shrine") playNpcVoice("shrine_elder");
+    else if (roomId === "arena" || roomId === "dungeon") playNpcVoice("arena_master");
     if (!ROOMS[roomId]) return { ok: false, message: "ไม่พบสถานที่ครับ" };
     state.roomId = roomId;
     combat.active = false;
@@ -1004,6 +1073,7 @@
   }
 
   function travelEra(eraId) {
+    playNpcVoice("era_" + eraId);
     if (!ERAS[eraId]) return { ok: false, message: "ไม่พบยุคสมัยครับ" };
     state.eraId = eraId;
     state.roomId = "square";
@@ -1068,6 +1138,7 @@
   }
 
   function proposeAndMarry(spouseName, isSpouseOnlineNow) {
+    playNpcVoice("shrine_elder");
     if (state.marriage.isMarried) return { ok: false, message: "แต่งงานแล้วครับ" };
     var cleanSpouse = sanitizeName(spouseName, "");
     if (!cleanSpouse) { announceAlert("กรุณาระบุชื่อคู่สมรสครับ"); return { ok: false, message: "ไม่พบชื่อคู่สมรส" }; }
@@ -1084,7 +1155,9 @@
       marriedAt: Date.now(),
       coupleItems: ["ring_destiny"]
     };
+    playWorldSfx("notify");
     unlockTitle("คู่รักบุพเพสันนิวาส");
+    pushRpgOnlineSync("เข้าพิธีแต่งงานตามจารีตยุค" + (ERAS[state.eraId] ? ERAS[state.eraId].name : "") + " กับ " + cleanSpouse + " แล้วครับ!");
     saveState();
     playSfx("bell_temple");
     var msg = "ขอแสดงความยินดี! ประกอบ" + trad.eraName + " ครบ " + trad.steps.length + " ขั้นตอนกับ " + cleanSpouse + " สำเร็จ ได้รับแหวนคู่บุพเพสันนิวาส (+30% ATK เมื่อออนไลน์พร้อมกัน)";
@@ -1371,10 +1444,26 @@
       if (e.key === "Escape") { e.preventDefault(); closePanel(); return; }
       var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
       if (tag === "input" || tag === "textarea" || tag === "select") return;
+      var lk = (e.key || "").toLowerCase();
+      if (e.key === "Enter" && e.target && e.target.getAttribute) {
+        var pDesc = e.target.getAttribute("data-item-desc");
+        if (e.shiftKey && pDesc) {
+          e.preventDefault();
+          playWorldSfx("item_inspect");
+          announceResult("คำอธิบายไอเทม: " + pDesc);
+          return;
+        }
+      }
       if (e.key === "ArrowUp") { e.preventDefault(); moveDirection("north"); renderModal("live"); }
       else if (e.key === "ArrowDown") { e.preventDefault(); moveDirection("south"); renderModal("live"); }
       else if (e.key === "ArrowRight") { e.preventDefault(); moveDirection("east"); renderModal("live"); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); moveDirection("west"); renderModal("live"); }
+      else if (!e.shiftKey && !e.ctrlKey && !e.altKey) {
+        if (lk === "w") { e.preventDefault(); syncLiveFirebaseOnline().then(function () { announceResult("ผู้เล่นออนไลน์ขณะนี้ " + liveOnline.onlinePlayers.length + " คน: " + (liveOnline.onlinePlayers.join(", ") || "คุณเป็นคนแรก")); }); }
+        else if (lk === "a") { e.preventDefault(); if (combat.active) { useBattleSkill("sword_art"); } else { startBossBattle(); } renderModal("live"); }
+        else if (lk === "s") { e.preventDefault(); announceResult("ตำแหน่งปัจจุบัน: " + ROOMS[state.roomId].name + " แห่ง" + ERAS[state.eraId].cityName + " | " + ROOMS[state.roomId].desc); }
+        else if (lk === "d") { e.preventDefault(); var potSummary = Object.keys(POTIONS).map(function (pid) { return POTIONS[pid].name + " (" + (state.potions[pid] || 0) + " ชิ้น): " + POTIONS[pid].desc; }).join(" | "); playWorldSfx("item_inspect"); announceResult("กระเป๋ายาและไอเทม (กด Shift+Enter บนปุ่มไอเทมเพื่อฟังคำอธิบาย กด Enter เพื่อใช้): " + potSummary); }
+      }
     });
     return modalEl;
   }
@@ -1448,7 +1537,7 @@
         '<p><strong>' + escHtml(era.cityName) + '</strong> (' + escHtml(era.audioMood) + ') | ' + escHtml(onlineCountTxt) + '</p>' +
         '<div class="btn-group" style="margin-bottom:8px;">' +
           '<button type="button" class="btn btn-primary" data-rw-act="rest" style="min-height:44px; font-size:16px;">พักผ่อนฟื้นพลังเต็ม 100% (ฟรี)</button>' +
-          '<button type="button" class="btn" data-rw-act="refreshOnline" style="min-height:44px; font-size:16px;">อัปเดตผู้เล่นออนไลน์และแชตสด</button>' +
+          '<button type="button" class="btn" data-rw-act="refreshOnline" style="min-height:44px; font-size:16px;">อัปเดตผู้เล่นออนไลน์และแชตสด</button> <button type="button" class="btn btn-secondary" data-rw-act="playEraVoice" style="min-height:44px; font-size:15px;">ฟังเสียงพูด NPC ประจำยุคนี้</button> <button type="button" class="btn btn-secondary" data-rw-act="stopNpcVoice" style="min-height:44px; font-size:15px;">หยุดเสียง NPC (Esc)</button> <button type="button" class="btn btn-secondary" data-rw-act="playCaulfieldVoice" style="min-height:44px; font-size:15px;">ฟังเสียงแนะนำมิสคอล์ฟิลด์ (พ.ศ. 2482)</button> <button type="button" class="btn btn-secondary" data-rw-act="readCaulfieldTeachings" style="min-height:44px; font-size:15px;">โอวาท 7 ประการ</button> <button type="button" class="btn btn-secondary" data-rw-act="readCaulfieldHistory" style="min-height:44px; font-size:15px;">ประวัติการย้าย 7 ครั้งและรางวัลโลก</button>' +
           '<button type="button" class="btn" data-rw-act="openStaff" style="min-height:44px; font-size:16px;">ตรวจทำเนียบทีมงาน 5 แรงค์</button>' +
         '</div>' +
         '<h4>เลือกสายอาชีพ RPG แฟนตาซีประวัติศาสตร์ (4 สาย)</h4><div class="btn-group" style="margin-bottom:8px;">' + classBtns + '</div>' +
@@ -1572,6 +1661,11 @@
         else if (act === "room") enterRoom(val);
         else if (act === "era") travelEra(val);
         else if (act === "rest") restInCity();
+        else if (act === "playEraVoice") { playNpcVoice("era_" + (state.eraId || "sukhothai"), { force: true }); announcePolite("กำลังเล่นเสียงพูด NPC ประจำยุค" + (ERAS[state.eraId] ? ERAS[state.eraId].name : "")); return; }
+        else if (act === "readCaulfieldTeachings") { announceResult("โอวาท 7 ประการของมิสเจเนวีฟ คอล์ฟิลด์: " + CAULFIELD_ARCHIVE_TEACHINGS.join(" | ")); return; }
+        else if (act === "readCaulfieldHistory") { announceResult("ประวัติหอจดหมายเหตุมิสคอล์ฟิลด์: ก่อตั้ง " + CAULFIELD_HISTORY_FACTS.founded + " | " + CAULFIELD_HISTORY_FACTS.relocations + " | รางวัลเกียรติยศ: " + CAULFIELD_HISTORY_FACTS.awards); return; }
+        else if (act === "playCaulfieldVoice") { playNpcVoice("caulfield", { force: true }); announcePolite("กำลังเล่นเสียงพูดมิสเจเนวีฟ คอล์ฟิลด์ พ.ศ. 2482"); return; }
+        else if (act === "stopNpcVoice") { try { if (root.THRealAudio && root.THRealAudio.stopNpcVoice) root.THRealAudio.stopNpcVoice(); } catch (_) {} announcePolite("หยุดเสียงพูด NPC แล้ว"); return; }
         else if (act === "refreshOnline") { syncLiveFirebaseOnline().then(function () { renderModal("live"); }); return; }
         else if (act === "selectClass") selectClass(val);
         else if (act === "joinOrder") joinOrder(val);
@@ -1667,6 +1761,8 @@
     getState: function () { return state; },
     getCombat: function () { return combat; },
     getLiveOnline: function () { return liveOnline; },
+    CAULFIELD_ARCHIVE_TEACHINGS: CAULFIELD_ARCHIVE_TEACHINGS,
+    CAULFIELD_HISTORY_FACTS: CAULFIELD_HISTORY_FACTS,
     syncLiveFirebaseOnline: syncLiveFirebaseOnline,
     saveState: saveState,
     loadState: loadState,

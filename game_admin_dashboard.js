@@ -371,7 +371,7 @@
   function sendServerBroadcast(message) {
     var txt = String(message || "").trim().slice(0, 240);
     if (!txt) return Promise.reject(new Error("กรุณาพิมพ์ข้อความประกาศก่อนส่งครับ"));
-    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "19.1.0" }).then(function () {
+    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "30.0.0" }).then(function () {
       return logAdminAction("broadcast", "all_players", txt);
     }).then(function () {
       announce("ส่งประกาศด่วนถึงผู้เล่นทั้งเซิร์ฟเวอร์เรียบร้อยแล้วครับ", "assertive");

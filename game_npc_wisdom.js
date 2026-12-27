@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "19.1.0";
+  var VERSION = "30.0.0";
   var STORAGE_KEY = "th_npc_wisdom_v19_1";
 
   var NPC_GROUPS = [
@@ -337,6 +337,7 @@
   var lastFeedback = "";
   var hostEl = null;
 
+  var __lastWisSyncTs = 0;
   function saveState() {
     try {
       if (typeof localStorage !== "undefined") {
@@ -344,6 +345,16 @@
       }
       if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
         window.ThaiHistoryOnlineAccount.scheduleAutoSync("npc_wisdom");
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryOnline && typeof window.ThaiHistoryOnline.syncOnlineEvent === "function") {
+        var now = Date.now();
+        if (now - __lastWisSyncTs >= 8000) {
+          __lastWisSyncTs = now;
+          window.ThaiHistoryOnline.syncOnlineEvent({
+            presence: { era: "academy", room: "npc_wisdom", activity: "studying" },
+            leaderboardPoints: Object.keys(state.solved || {}).length * 120
+          });
+        }
       }
     } catch (_) {}
   }
@@ -476,6 +487,7 @@
   }
 
   function openPanel(groupId) {
+    try { if (window.THRealAudio && window.THRealAudio.playNpcVoice) window.THRealAudio.playNpcVoice(String(groupId || "").toLowerCase().indexOf("caulfield") >= 0 ? "caulfield" : "era_sukhothai"); } catch (_) {}
     if (groupId) activeGroup = groupId;
     activeQuestId = null;
     lastFeedback = "";
