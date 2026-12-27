@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "19.1.0";
+  var VERSION = "30.0.0";
   var STORAGE_KEY = "th_dh_systems_v16_0";
   var WORLD_KEY = "th_living_world_v15_3";
   var TAB_LOCK_KEY = "th_active_tab_lock_v16";

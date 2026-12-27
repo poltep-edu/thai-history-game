@@ -524,11 +524,44 @@
     return clean;
   }
 
+  function getCurrentFirebaseUid() {
+    try {
+      if (typeof window !== "undefined" && window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
+        var u = window.firebase.auth().currentUser;
+        if (u && u.uid) return String(u.uid);
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getCurrentUid === "function") {
+        var uidAcc = window.ThaiHistoryOnlineAccount.getCurrentUid();
+        if (uidAcc) return String(uidAcc);
+      }
+    } catch (_) {}
+    return "";
+  }
+
+  function buildAuthErrorMessage(status, rawDetail, tok) {
+    var uid = getCurrentFirebaseUid();
+    if (status === 401 || status === 403 || !tok) {
+      if (!tok && !uid) {
+        return "ยังไม่ได้ยืนยันตัวตนบัญชีผู้ดูแลระบบกับ Firebase กรุณากดปุ่ม ยืนยันตัวตนบัญชี Google ผู้ดูแลระบบ ด้านบนก่อน แล้วลองส่งคำสั่งอีกครั้งครับ";
+      }
+      if (uid && uid !== SUPER_ADMIN_UID) {
+        return "บัญชีที่เข้าสู่ระบบอยู่ไม่ใช่บัญชีผู้ดูแลระบบหลัก กรุณากดปุ่ม ยืนยันตัวตนบัญชี Google ผู้ดูแลระบบ และเลือกบัญชีผู้ดูแลระบบหลักครับ";
+      }
+      return "โทเคนผู้ดูแลระบบหมดอายุ (HTTP " + status + ") กรุณากดปุ่ม ยืนยันตัวตนบัญชี Google ผู้ดูแลระบบ ด้านบนเพื่อรีเฟรชสิทธิ์ แล้วลองส่งคำสั่งอีกครั้งครับ";
+    }
+    return "HTTP " + status + (rawDetail ? (" (" + rawDetail + ")") : "");
+  }
+
   function fbRequest(method, path, bodyObj, isRetry) {
     var cleanPath = String(path || "").replace(/^\/+|\/+$/g, "");
     var m = String(method || "GET").toUpperCase();
     var payload = bodyObj !== undefined ? sanitizePayload(bodyObj) : undefined;
     return getAuthToken(!!isRetry).then(function (tok) {
+      if (!tok && !isRetry && m !== "GET") {
+        return getAuthToken(true).then(function (freshTok) { return freshTok || ""; });
+      }
+      return tok || "";
+    }).then(function (tok) {
       var url = DB_URL + "/" + cleanPath + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       var opts = { method: m, headers: {} };
       if (payload !== undefined) {
@@ -549,8 +582,8 @@
                 throw retryErr;
               });
             }
-            var detail = (errBody && errBody.error) ? (" (" + errBody.error + ")") : "";
-            throw new Error("HTTP " + res.status + detail);
+            var rawDetail = (errBody && errBody.error) ? String(errBody.error) : "";
+            throw new Error(buildAuthErrorMessage(res.status, rawDetail, tok));
           });
         }
         return res.json().catch(function () { return null; });
@@ -998,6 +1031,39 @@
       adminH3.style.cssText = "margin:16px 0 8px 0;color:#fbbf24;font-size:1.1rem;";
       card.appendChild(adminH3);
 
+      addBtn("ยืนยันตัวตนบัญชี Google ผู้ดูแลระบบ (แก้ปัญหา HTTP 401 หรือโทเคนหมดอายุ)", "#2563eb", function () {
+        statusOut.textContent = "กำลังเปิดหน้าต่างยืนยันตัวตนบัญชี Google ผู้ดูแลระบบ...";
+        announce(statusOut.textContent, "polite");
+        var signInFn = (typeof window !== "undefined" && typeof window.ThaiHistorySignInAdminGoogle === "function")
+          ? window.ThaiHistorySignInAdminGoogle
+          : null;
+        if (!signInFn) {
+          statusOut.textContent = "ไม่พบโมดูลยืนยันตัวตน Google กรุณารีโหลดหน้าเกมแล้วลองใหม่ครับ";
+          announce(statusOut.textContent, "assertive");
+          return;
+        }
+        signInFn().then(function (res) {
+          if (res && res.pendingRedirect) {
+            statusOut.textContent = "กำลังเปลี่ยนหน้าไปยืนยันตัวตน Google ครับ...";
+            announce(statusOut.textContent, "polite");
+            return;
+          }
+          if (res && res.ok) {
+            if (res.uid === SUPER_ADMIN_UID) {
+              statusOut.textContent = "ยืนยันตัวตนบัญชีผู้ดูแลระบบหลักสำเร็จแล้ว (" + (res.email || "Google") + ") พร้อมส่งคำสั่งเซิร์ฟเวอร์ได้ทันทีครับ";
+            } else {
+              statusOut.textContent = "เข้าสู่ระบบด้วย " + (res.email || "บัญชี Google") + " แล้ว แต่บัญชีนี้ไม่ใช่ผู้ดูแลระบบหลัก กรุณาเลือกบัญชีผู้ดูแลระบบหลักครับ";
+            }
+          } else {
+            statusOut.textContent = "ยืนยันตัวตนไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ";
+          }
+          announce(statusOut.textContent, "assertive");
+        }).catch(function (err) {
+          statusOut.textContent = "ยืนยันตัวตนไม่สำเร็จ: " + ((err && err.message) || "กรุณาลองใหม่อีกครั้งครับ");
+          announce(statusOut.textContent, "assertive");
+        });
+      });
+
       addBtn("กวาดขยะเซิร์ฟเวอร์ (ล้างคนออนไลน์ค้าง แชทเก่าเกิน 60 ข้อความ และตลาดเก่า)", "#b45309", function () {
         statusOut.textContent = "กำลังกวาดขยะบนเซิร์ฟเวอร์ กรุณารอสักครู่ครับ...";
         runServerGarbageCleanup().then(function (res) {
@@ -1014,6 +1080,7 @@
           statusOut.textContent = "ส่งคำสั่งรีสตาร์ตและอัปเดตเวอร์ชันเรียบร้อยแล้วครับ";
         }).catch(function (err) {
           statusOut.textContent = "ส่งคำสั่งไม่สำเร็จ: " + ((err && err.message) || "กรุณาตรวจสอบสิทธิ์ผู้ดูแลครับ");
+          announce(statusOut.textContent, "assertive");
         });
       });
 
@@ -1022,6 +1089,7 @@
           statusOut.textContent = "เปิดโหมดปิดปรับปรุงเซิร์ฟเวอร์แล้วครับ";
         }).catch(function (err) {
           statusOut.textContent = "เปิดโหมดปรับปรุงไม่สำเร็จ: " + ((err && err.message) || "");
+          announce(statusOut.textContent, "assertive");
         });
       });
 
@@ -1030,6 +1098,7 @@
           statusOut.textContent = "เปิดเซิร์ฟเวอร์ตามปกติแล้วครับ";
         }).catch(function (err) {
           statusOut.textContent = "ปิดโหมดปรับปรุงไม่สำเร็จ: " + ((err && err.message) || "");
+          announce(statusOut.textContent, "assertive");
         });
       });
     }
@@ -1079,6 +1148,7 @@
     runLocalCleanupKeepSaves: runLocalCleanupKeepSaves,
     runServerGarbageCleanup: runServerGarbageCleanup,
     triggerRemoteRestartAndUpdate: triggerRemoteRestartAndUpdate,
+    buildAuthErrorMessage: buildAuthErrorMessage,
     setMaintenanceMode: setMaintenanceMode,
     handleBroadcastCommand: handleBroadcastCommand,
     openCharacterCreatorModal: openCharacterCreatorModal,

@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "19.1.0";
+  var VERSION = "30.0.0";
   var STORAGE_KEY = "th_historical_depth_v15_7";
 
   // ===== 1. ERA-ACCURATE THAI CURRENCY SYSTEM =====

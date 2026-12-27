@@ -1,3 +1,4 @@
+// Build rev: 30.0.0-deep-bugfix-bundle
 /* THAI HISTORY – LIFE THROUGH TIME (v30.0.0 Service Worker)
  * Scoped strictly to caches prefixed with "thai-history-life-through-time-"
  * so other sites hosted on the same GitHub Pages origin (poltep-edu.github.io)
@@ -142,8 +143,9 @@ self.addEventListener("fetch", function (event) {
 
   var isJson = /\.json(\?|$)/i.test(req.url);
   var isHtmlNav = req.mode === "navigate" || /\.html(\?|$)/i.test(req.url);
+  var isCodeAsset = /\.(?:js|css)(\?|$)/i.test(req.url);
 
-  if (isJson || isHtmlNav) {
+  if (isJson || isHtmlNav || isCodeAsset) {
     event.respondWith(
       fetch(req).then(function (resp) {
         if (resp && resp.status === 200) {

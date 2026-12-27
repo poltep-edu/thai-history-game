@@ -6536,7 +6536,7 @@
       function buildAdminStatsText() {
         var st = loadLocalStats();
         return [
-          "สถิติการใช้งานบนเครื่องนี้ (v19.1.0):",
+          "สถิติการใช้งานบนเครื่องนี้ (v30.0.0):",
           "เปิดหน้าเกม: " + st.page_visit + " ครั้ง | เริ่มเล่นทันที: " + st.play_quick + " ครั้ง | เล่นแบบตั้งค่าเอง: " + st.play_custom + " ครั้ง",
           "เปิดโหมดครู 50 นาที: " + st.open_teacher_mode + " ครั้ง | ขอคำใบ้: " + st.use_hint + " ครั้ง | อ่านออกเสียง: " + st.use_tts + " ครั้ง",
           "เล่นจบถึงหน้าสรุป: " + st.finish_game + " รอบ | คัดลอกใบประเมิน OBEC: " + st.copy_obec_aar + " ครั้ง"
@@ -6623,7 +6623,7 @@
       var bootMs = (typeof performance !== "undefined" && performance.now) ? Math.round(performance.now()) : 0;
       var speedEl = document.getElementById("admin-v8-speed");
       if (speedEl) {
-        speedEl.textContent = "ระบบโหลดเร็ว v19.1.0 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
+        speedEl.textContent = "ระบบโหลดเร็ว v30.0.0 (แยก 5 ส่วนทำงานอิสระ) | เวลาบูตเครื่องยนต์: " + bootMs + " ms | แคช CSS/JS อิสระบนมือถือและคอม";
       }
 
       safeBind("btn-admin-ar-demo", "click", function () {
@@ -8333,7 +8333,7 @@
         }
         if (btnGuardCopy) {
           btnGuardCopy.addEventListener("click", function () {
-            var reportText = "THAI HISTORY v19.1.0 Diagnostic Log:\n" + errorLogs.map(function (e) {
+            var reportText = "THAI HISTORY v30.0.0 Diagnostic Log:\n" + errorLogs.map(function (e) {
               return "[" + e.ts + "] " + e.source + ": " + e.detail;
             }).join("\n");
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -8965,7 +8965,7 @@
           var text = "คีย์ลัดหลักของเกม: กด Alt+W เพื่อถามว่าฉันอยู่ที่ไหน, กด Alt+R เพื่อฟังข้อความล่าสุดซ้ำ, กด Alt+S เพื่อหยุดเสียงอ่านทันที, กด Alt+H เพื่อเปิดดูคีย์ลัดทั้งหมด และกด Escape เพื่อปิดหน้าต่างโต้ตอบครับ";
           if (typeof window.thAccessibleConfirm === "function") {
             window.thAccessibleConfirm({
-              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v14.18)",
+              title: "คีย์ลัดทั้งหมดของเกมประวัติศาสตร์ไทย (v30.0.0)",
               description: text,
               okText: "รับทราบ",
               cancelText: "ปิด"
@@ -9495,7 +9495,7 @@
         if (copyDexBtn) {
           copyDexBtn.addEventListener("click", function () {
             var unlocked = loadUnlockedDex();
-            var txt = "รายงานสมุดสะสมประวัติศาสตร์ไทย (THAI HISTORY – LIFE THROUGH TIME v14.3): สะสมแล้ว " + unlocked.length + "/" + DEX_CATALOG.length + " รายการ (" + Math.round((unlocked.length / DEX_CATALOG.length) * 100) + "%)";
+            var txt = "รายงานสมุดสะสมประวัติศาสตร์ไทย (THAI HISTORY – LIFE THROUGH TIME v30.0.0): สะสมแล้ว " + unlocked.length + "/" + DEX_CATALOG.length + " รายการ (" + Math.round((unlocked.length / DEX_CATALOG.length) * 100) + "%)";
             if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
               navigator.clipboard.writeText(txt).catch(function () {});
             }

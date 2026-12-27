@@ -364,21 +364,85 @@
     } catch (_) {}
     return "";
   };
+  function waitForFirebaseCurrentUser(authObj, timeoutMs) {
+    if (!authObj) return Promise.resolve(null);
+    if (authObj.currentUser) return Promise.resolve(authObj.currentUser);
+    if (typeof authObj.onAuthStateChanged !== "function") return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      var done = false;
+      var unsub = null;
+      var timer = setTimeout(function () {
+        if (!done) {
+          done = true;
+          try { if (typeof unsub === "function") unsub(); } catch (_) {}
+          resolve(authObj.currentUser || null);
+        }
+      }, timeoutMs || 1500);
+      try {
+        unsub = authObj.onAuthStateChanged(function (u) {
+          if (!done) {
+            done = true;
+            clearTimeout(timer);
+            try { if (typeof unsub === "function") unsub(); } catch (_) {}
+            resolve(u || null);
+          }
+        });
+      } catch (_) {
+        clearTimeout(timer);
+        resolve(authObj.currentUser || null);
+      }
+    });
+  }
+
   window.ThaiHistoryGetFreshAdminToken = function (forceRefresh) {
     try {
-      if (window.firebase && window.firebase.auth && window.firebase.apps && window.firebase.apps.length) {
-        var curUser = window.firebase.auth().currentUser;
-        if (curUser && typeof curUser.getIdToken === "function") {
-          return curUser.getIdToken(!!forceRefresh).then(function (fresh) {
-            if (fresh) adminAuthToken = fresh;
-            return fresh || window.ThaiHistoryGetAdminToken() || "";
-          }).catch(function () {
-            return window.ThaiHistoryGetAdminToken() || "";
-          });
-        }
+      var authReadyPromise = null;
+      var syncAuth = (typeof getFirebaseAuthSync === "function") ? getFirebaseAuthSync() : null;
+      if (syncAuth) {
+        authReadyPromise = Promise.resolve(syncAuth);
+      } else if (typeof ensureFirebaseAuthReady === "function") {
+        authReadyPromise = ensureFirebaseAuthReady(DEFAULT_PUBLIC_WEB_API_KEY).catch(function () { return null; });
+      }
+      if (authReadyPromise) {
+        return authReadyPromise.then(function (authObj) {
+          return waitForFirebaseCurrentUser(authObj, 1500);
+        }).then(function (curUser) {
+          if (curUser && typeof curUser.getIdToken === "function") {
+            return curUser.getIdToken(!!forceRefresh).then(function (fresh) {
+              if (fresh) adminAuthToken = fresh;
+              return fresh || window.ThaiHistoryGetAdminToken() || "";
+            }).catch(function () {
+              return window.ThaiHistoryGetAdminToken() || "";
+            });
+          }
+          return window.ThaiHistoryGetAdminToken() || "";
+        }).catch(function () {
+          return window.ThaiHistoryGetAdminToken() || "";
+        });
       }
     } catch (_) {}
     return Promise.resolve(window.ThaiHistoryGetAdminToken() || "");
+  };
+
+  window.ThaiHistorySignInAdminGoogle = function () {
+    return ensureFirebaseAuthReady(DEFAULT_PUBLIC_WEB_API_KEY).then(function (auth) {
+      var provider = new window.firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      return auth.signInWithPopup(provider).catch(function (err) {
+        if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+          try { sessionStorage.setItem("th_admin_google_pending_redirect", "1"); } catch (_) {}
+          return auth.signInWithRedirect(provider);
+        }
+        throw err;
+      });
+    }).then(function (result) {
+      if (!result || !result.user) return { ok: false, pendingRedirect: true };
+      return result.user.getIdToken(true).then(function (token) {
+        adminAuthToken = token;
+        adminAuthEmail = result.user.email || "";
+        return { ok: true, uid: result.user.uid || "", email: adminAuthEmail, token: token };
+      });
+    });
   };
   var adminAuthEmail = "";
   window.__clearAdminAuthToken = function () {
@@ -1651,7 +1715,7 @@
     }
     var st = getEl("admin-liveops-status");
     if (!adminAuthToken) {
-      if (st) st.textContent = "กรุณาเข้าสู่ระบบผู้ดูแลผ่าน Firebase Auth ก่อนบันทึกข้อมูลสาธารณะ (ระบบ v14.3 ไม่เก็บ Admin Key ใน platform_meta เพื่อความปลอดภัย)";
+      if (st) st.textContent = "กรุณาเข้าสู่ระบบผู้ดูแลผ่าน Firebase Auth ก่อนบันทึกข้อมูลสาธารณะ (ระบบ v30.0.0 ไม่เก็บ Admin Key ใน platform_meta เพื่อความปลอดภัย)";
       announceSR("กรุณาเข้าสู่ระบบผู้ดูแลระบบก่อนบันทึกครับ");
       return;
     }
@@ -3054,7 +3118,7 @@
     var stuName = (stuInp && stuInp.value.trim()) || getPlayerAlias();
     var nowStr = new Date().toLocaleString("th-TH");
     return [
-      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v12.0)",
+      "ใบรับรองและสรุปผลการเรียนรู้รวม - THAI HISTORY (v30.0.0)",
       "ผู้เรียน (รหัส/ชื่อเล่นตามหลัก PDPA): " + stuName,
       "วันที่ออกรายงาน: " + nowStr,
       "ระดับสมรรถนะรวม (OBEC 4 ระดับ): " + stats.obecLevel,

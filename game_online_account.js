@@ -431,7 +431,7 @@
     }).catch(function (err) {
       var msg = String((err && err.message) || "");
       if (msg.indexOf("401") !== -1 || msg.indexOf("403") !== -1) {
-        state.syncStatus = "เซิร์ฟเวอร์ปฏิเสธการเขียน (" + msg + ") กรุณาตรวจสอบกฎ Firebase Rules v15.0 ครับ";
+        state.syncStatus = "เซิร์ฟเวอร์ปฏิเสธการเขียน (" + msg + ") กรุณาตรวจสอบกฎ Firebase Rules v30.0.0 ครับ";
         if (!state.rulesMissingWarned) {
           state.rulesMissingWarned = true;
           if (!silent) announce(state.syncStatus, "assertive");
@@ -556,7 +556,7 @@
         return { ok: true, mode: "register" };
       });
     }).catch(function (err) {
-      announce("ไม่สามารถเชื่อมต่อบัญชีออนไลน์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v15.0 ครับ", "assertive");
+      announce("ไม่สามารถเชื่อมต่อบัญชีออนไลน์ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือกฎ Firebase Rules v30.0.0 ครับ", "assertive");
       return { ok: false, reason: "network_or_rules", detail: String((err && err.message) || "unknown") };
     }).finally(function () {
       state.loginBusy = false;

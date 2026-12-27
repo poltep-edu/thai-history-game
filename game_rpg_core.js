@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "19.1.0";
+  var VERSION = "30.0.0";
   var STORAGE_KEY = "th_rpg_core_v17_0";
   var SUPER_ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
   var FB_DB = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";

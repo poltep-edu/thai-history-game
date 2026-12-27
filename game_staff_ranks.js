@@ -236,7 +236,18 @@
     return rec;
   }
 
-  function fbWrite(method, path, payload, customReq) {
+  function getFreshStaffAdminToken(forceRefresh) {
+    try {
+      if (typeof window !== "undefined" && typeof window.ThaiHistoryGetFreshAdminToken === "function") {
+        return Promise.resolve(window.ThaiHistoryGetFreshAdminToken(!!forceRefresh)).then(function (t) {
+          return typeof t === "string" ? t.trim() : "";
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(getAdminToken());
+  }
+
+  function fbWrite(method, path, payload, customReq, isRetry) {
     if (typeof customReq === "function") {
       try {
         return Promise.resolve(customReq(method, path, payload));
@@ -244,16 +255,26 @@
         return Promise.reject(e);
       }
     }
-    var tok = getAdminToken();
-    if (!tok || typeof fetch !== "function") {
+    if (typeof fetch !== "function") {
       return Promise.resolve({ localOnly: true });
     }
-    var url = FB_BASE + "/" + path + ".json?auth=" + encodeURIComponent(tok);
-    var opts = { method: method, headers: { "Content-Type": "application/json" } };
-    if (payload !== undefined && method !== "DELETE") opts.body = JSON.stringify(payload);
-    return fetch(url, opts).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+    return getFreshStaffAdminToken(!!isRetry).then(function (tok) {
+      if (!tok) return { localOnly: true };
+      var url = FB_BASE + "/" + path + ".json?auth=" + encodeURIComponent(tok);
+      var opts = { method: method, headers: { "Content-Type": "application/json" } };
+      if (payload !== undefined && method !== "DELETE") opts.body = JSON.stringify(payload);
+      return fetch(url, opts).then(function (r) {
+        if (!r.ok) {
+          if (!isRetry && (r.status === 400 || r.status === 401)) {
+            return fbWrite(method, path, payload, null, true);
+          }
+          if (r.status === 401) {
+            throw new Error("โทเคนผู้ดูแลระบบหมดอายุ (HTTP 401) กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลระบบใหม่อีกครั้งครับ");
+          }
+          throw new Error("HTTP " + r.status);
+        }
+        return r.json();
+      });
     });
   }
 

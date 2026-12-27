@@ -23,26 +23,42 @@
     return "";
   }
 
-  function fbFetch(path, useAuth) {
-    var qs = "?t=" + Date.now();
-    var tok = useAuth ? getAdminToken() : "";
-    if (tok) qs += "&auth=" + encodeURIComponent(tok);
-    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000) : null;
-    return fetch(FB_BASE + "/" + path + ".json" + qs, ctrl ? { signal: ctrl.signal } : {})
-      .then(function (r) {
-        if (timer) clearTimeout(timer);
-        if (!r.ok) {
-          var err = new Error("HTTP " + r.status);
-          err.status = r.status;
-          throw err;
-        }
-        return r.json();
-      })
-      .catch(function (e) {
-        if (timer) clearTimeout(timer);
-        throw e;
-      });
+  function getFreshAdminToken(forceRefresh) {
+    try {
+      if (typeof window.ThaiHistoryGetFreshAdminToken === "function") {
+        return Promise.resolve(window.ThaiHistoryGetFreshAdminToken(!!forceRefresh)).then(function (t) {
+          return typeof t === "string" ? t.trim() : "";
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(getAdminToken());
+  }
+
+  function fbFetch(path, useAuth, isRetry) {
+    var tokP = useAuth ? getFreshAdminToken(!!isRetry) : Promise.resolve("");
+    return tokP.then(function (tok) {
+      var qs = "?t=" + Date.now();
+      if (tok) qs += "&auth=" + encodeURIComponent(tok);
+      var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 6000) : null;
+      return fetch(FB_BASE + "/" + path + ".json" + qs, ctrl ? { signal: ctrl.signal } : {})
+        .then(function (r) {
+          if (timer) clearTimeout(timer);
+          if (!r.ok) {
+            if (useAuth && !isRetry && (r.status === 400 || r.status === 401)) {
+              return fbFetch(path, true, true);
+            }
+            var err = new Error(r.status === 401 ? "สิทธิ์ผู้ดูแลระบบหมดอายุ (HTTP 401) กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลระบบใหม่อีกครั้งครับ" : ("HTTP " + r.status));
+            err.status = r.status;
+            throw err;
+          }
+          return r.json();
+        })
+        .catch(function (e) {
+          if (timer) clearTimeout(timer);
+          throw e;
+        });
+    });
   }
 
   function countKeys(obj) {
@@ -290,15 +306,24 @@
   }
 
   // ===== v19.1.0 ADMIN SECURITY, CHAT MODERATION, BAN/MUTE & AUDIT LOG =====
-  function fbAdminWrite(method, path, payload) {
-    var tok = getAdminToken();
-    if (!tok) return Promise.reject(new Error("กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลก่อนใช้งานคำสั่งแอดมินครับ"));
-    var url = FB_BASE + "/" + path + ".json?auth=" + encodeURIComponent(tok);
-    var opts = { method: method, headers: { "Content-Type": "application/json" } };
-    if (payload !== undefined && method !== "DELETE") opts.body = JSON.stringify(payload);
-    return fetch(url, opts).then(function (r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
+  function fbAdminWrite(method, path, payload, isRetry) {
+    return getFreshAdminToken(!!isRetry).then(function (tok) {
+      if (!tok) return Promise.reject(new Error("กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลก่อนใช้งานคำสั่งแอดมินครับ"));
+      var url = FB_BASE + "/" + path + ".json?auth=" + encodeURIComponent(tok);
+      var opts = { method: method, headers: { "Content-Type": "application/json" } };
+      if (payload !== undefined && method !== "DELETE") opts.body = JSON.stringify(payload);
+      return fetch(url, opts).then(function (r) {
+        if (!r.ok) {
+          if (!isRetry && (r.status === 400 || r.status === 401)) {
+            return fbAdminWrite(method, path, payload, true);
+          }
+          if (r.status === 401) {
+            throw new Error("โทเคนผู้ดูแลระบบหมดอายุ (HTTP 401) กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลระบบใหม่อีกครั้งครับ");
+          }
+          throw new Error("HTTP " + r.status);
+        }
+        return r.json();
+      });
     });
   }
 
