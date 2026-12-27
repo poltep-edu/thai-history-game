@@ -2842,6 +2842,10 @@
       cmdInp.value = "";
       if (val) {
         var low = val.toLowerCase();
+        if (val.charAt(0) === "/" && window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.handleSlashCommand === "function") {
+          var rpgWRes = window.ThaiHistoryOnlineRPG.handleSlashCommand(val);
+          if (rpgWRes) { return; }
+        }
         if (val.charAt(0) === "/" && window.ThaiHistoryFishing && typeof window.ThaiHistoryFishing.handleSlashCommand === "function") {
           var fishCmdRes = window.ThaiHistoryFishing.handleSlashCommand(val);
           if (fishCmdRes) { return; }

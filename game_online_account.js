@@ -31,7 +31,8 @@
     "th_friends_v24",
     "th_muted_players_v24",
     "th_homestead_farm_v27",
-    "th_thai_fishing_v29"
+    "th_thai_fishing_v29",
+    "th_online_rpg_dynasty_v30"
   ];
   var LEGACY_KEY_MAP = {
     "th_war_strategy_v14_15": "th_war_strategy_records_v14"

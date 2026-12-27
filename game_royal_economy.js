@@ -11,7 +11,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "29.0.0";
+  var VERSION = "30.0.0";
   var STORAGE_KEY = "th_royal_economy_v23";
 
   var DAYPARTS = [

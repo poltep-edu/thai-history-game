@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v29.0.0 Deep Audit & Full Verification Suite) */
+/* THAI HISTORY – LIFE THROUGH TIME (v30.0.0 Deep Audit & Full Verification Suite) */
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -75,7 +75,7 @@ const DELETED_HTML_SECTIONS = [
   "hub-sub-learning"
 ];
 
-console.log("=== 1. v29.0.0 FILE INVENTORY & ZERO-BLOAT PURGE CHECK ===");
+console.log("=== 1. v30.0.0 FILE INVENTORY & ZERO-BLOAT PURGE CHECK ===");
 for (const f of ACTIVE_JS_FILES) {
   check(`Active file exists: ${f}`, fs.existsSync(path.join(ROOT, f)));
 }
@@ -87,15 +87,15 @@ const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
-check("package.json version is 29.0.0", pkg.version === "29.0.0");
-check("index.html locks publicVersion 1.0 and devVersion 29.0.0",
-  html.includes('publicVersion: "1.0"') && html.includes('devVersion: "29.0.0"'));
-check("sw.js cache version is v29.0.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v29.0.0"'));
+check("package.json version is 30.0.0", pkg.version === "30.0.0");
+check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
+  html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
+check("sw.js cache version is v30.0.0 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v30.0.0"'));
 
 for (const f of ACTIVE_JS_FILES) {
-  check(`index.html loads ${f}?v=29.0.0`, html.includes(`${f}?v=29.0.0`));
-  check(`sw.js caches ./${f}?v=29.0.0`, sw.includes(`./${f}?v=29.0.0`));
+  check(`index.html loads ${f}?v=30.0.0`, html.includes(`${f}?v=30.0.0`));
+  check(`sw.js caches ./${f}?v=30.0.0`, sw.includes(`./${f}?v=30.0.0`));
 }
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -247,7 +247,7 @@ function makeMockEnv(extraWindow = {}) {
 // 2d. game_online_account.js (Clean Cloud Sync Keys without deleted legacy modules)
 {
   const accSrc = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
-  check("Online Account syncs active v29.0.0 keys and removed deleted legacy sync keys",
+  check("Online Account syncs active v30.0.0 keys and removed deleted legacy sync keys",
     accSrc.includes('"th_living_world_v15_3"') &&
     accSrc.includes('"th_rpg_core_v17_0"') &&
     accSrc.includes('"th_geo_explorer_v18_0"') &&
@@ -266,7 +266,7 @@ function makeMockEnv(extraWindow = {}) {
 }
 
 
-// 2f. v29.0.0 Town NPC Wisdom (5 Social Studies Strands, 5 Detective Cases, 3 Era Council Missions, Festival Minigames)
+// 2f. v30.0.0 Town NPC Wisdom (5 Social Studies Strands, 5 Detective Cases, 3 Era Council Missions, Festival Minigames)
 {
   const wisSrc = fs.readFileSync(path.join(ROOT, "game_npc_wisdom.js"), "utf8");
   const ctx = makeMockEnv();
@@ -274,13 +274,13 @@ function makeMockEnv(extraWindow = {}) {
   ctx.window.ThaiHistoryRPG = { addExp: (n) => { expEarned += n; }, getState: () => ({ talismans: 0 }) };
   vm.runInNewContext(wisSrc, ctx);
   const W = ctx.window.ThaiHistoryNpcWisdom;
-  check("v29.0.0 NPC Wisdom exports 5 NPC groups & 20 authentic quests (Religion, Civics/Disability, 3 Era Councils, 6-Region Geography, 5 Detective Cases)",
+  check("v30.0.0 NPC Wisdom exports 5 NPC groups & 20 authentic quests (Religion, Civics/Disability, 3 Era Councils, 6-Region Geography, 5 Detective Cases)",
     W.NPC_GROUPS.length === 5 && W.QUESTS.length === 20);
   const r1 = W.answerQuest("det_case1", "A");
   const r2 = W.answerQuest("det_case1", "A");
-  check("v29.0.0 Solving NPC quest awards real RPG EXP once (no double-farming)",
+  check("v30.0.0 Solving NPC quest awards real RPG EXP once (no double-farming)",
     r1.ok && r1.correct && r1.firstTime && expEarned === 250 && r2.firstTime === false && expEarned === 250);
-  check("v29.0.0 Minigames restored cleanly in #hub-sub-modes & wired in Living World (hotkey Q + /quest)",
+  check("v30.0.0 Minigames restored cleanly in #hub-sub-modes & wired in Living World (hotkey Q + /quest)",
     html.includes('id="btn-open-minigames"') &&
     html.includes('id="btn-view-matching-game"') &&
     fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8").includes('k === "q"') &&
@@ -289,22 +289,22 @@ function makeMockEnv(extraWindow = {}) {
 
 
 {
-  // v29.0.0 PRO AUDIO-GAME UX & ESCAPE HIERARCHY AUDIT
+  // v30.0.0 PRO AUDIO-GAME UX & ESCAPE HIERARCHY AUDIT
   const lwSrc192 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
   const rpgSrc192 = fs.readFileSync(path.join(ROOT, "game_rpg_core.js"), "utf8");
   const wisSrc192 = fs.readFileSync(path.join(ROOT, "game_npc_wisdom.js"), "utf8");
   const geoSrc192 = fs.readFileSync(path.join(ROOT, "game_geo_explorer.js"), "utf8");
   const engSrc192 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
-  check("v29.0.0 Living World removes double-speaking aria-live on #lw-live-region & 30-word stage essay",
+  check("v30.0.0 Living World removes double-speaking aria-live on #lw-live-region & 30-word stage essay",
     !lwSrc192.includes('id="lw-live-region" role="status" aria-live="polite"') &&
     !lwSrc192.includes('aria-roledescription="พื้นที่เดินเล่นสด"') &&
     lwSrc192.includes('aria-label="แผนที่ '));
-  check("v29.0.0 Living World enforces 4-layer Escape (sub-modal -> tab -> indoor -> Shift+Esc exit) & safe focus",
+  check("v30.0.0 Living World enforces 4-layer Escape (sub-modal -> tab -> indoor -> Shift+Esc exit) & safe focus",
     lwSrc192.includes('__thEscConsumedAt') &&
     lwSrc192.includes('if (state.activeTab !== "map")') &&
     lwSrc192.includes('if (ev.shiftKey)') &&
     lwSrc192.includes('getElementById("btn-open-living-world")'));
-  check("v29.0.0 All sub-modals & engine isolate Escape via stopImmediatePropagation & __thEscConsumedAt",
+  check("v30.0.0 All sub-modals & engine isolate Escape via stopImmediatePropagation & __thEscConsumedAt",
     rpgSrc192.includes('stopImmediatePropagation') &&
     wisSrc192.includes('__thEscConsumedAt') &&
     geoSrc192.includes('__thEscConsumedAt') &&
@@ -313,7 +313,7 @@ function makeMockEnv(extraWindow = {}) {
 
 
 {
-  // v29.0.0 DEEP AUDIO-GAME FOCUS, ZERO-FLICKER WALKING & HOTKEY DEDUPE AUDIT
+  // v30.0.0 DEEP AUDIO-GAME FOCUS, ZERO-FLICKER WALKING & HOTKEY DEDUPE AUDIT
   const lwSrc193 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
   const rpgSrc193 = fs.readFileSync(path.join(ROOT, "game_rpg_core.js"), "utf8");
   const wisSrc193 = fs.readFileSync(path.join(ROOT, "game_npc_wisdom.js"), "utf8");
@@ -322,9 +322,9 @@ function makeMockEnv(extraWindow = {}) {
   const onlSrc193 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
   const engSrc193 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
 
-  check("v29.0.0 moveStep() never destroys #lw-walk-stage via renderModal() while walking",
+  check("v30.0.0 moveStep() never destroys #lw-walk-stage via renderModal() while walking",
     !lwSrc193.includes("if (landmark || hereItems.length > 0) {\n      renderModal();"));
-  check("v29.0.0 All 4 sub-modals removed duplicate aria-live feedback & preserve focus across re-render",
+  check("v30.0.0 All 4 sub-modals removed duplicate aria-live feedback & preserve focus across re-render",
     !rpgSrc193.includes('id="th-rpg-feedback" aria-live="polite"') &&
     rpgSrc193.includes("prevFocusSel") &&
     !wisSrc193.includes('role="status" aria-live="polite"') &&
@@ -332,7 +332,7 @@ function makeMockEnv(extraWindow = {}) {
     !geoSrc193.includes('id="th-geo-fb" aria-live="polite"') &&
     geoSrc193.includes("prevGeoSel") &&
     !survSrc193.includes('id="sv-live" role="status" aria-live="polite"'));
-  check("v29.0.0 Global hotkeys deduplicated (Alt+S stop-speech vs Alt+Shift+S status, single Alt+R, Living World M guard)",
+  check("v30.0.0 Global hotkeys deduplicated (Alt+S stop-speech vs Alt+Shift+S status, single Alt+R, Living World M guard)",
     onlSrc193.includes("ev.altKey && ev.shiftKey && !ev.ctrlKey") &&
     engSrc193.includes('var lwOpenM = document.getElementById("lw-modal");') &&
     engSrc193.includes("Alt+R handled once by ThaiHistorySpeechHistory"));
@@ -340,54 +340,54 @@ function makeMockEnv(extraWindow = {}) {
 
 
 {
-  // v29.0.0 LIVE ONLINE MMORPG ENGINE & DARK HORIZON BENCHMARK AUDIT
+  // v30.0.0 LIVE ONLINE MMORPG ENGINE & DARK HORIZON BENCHMARK AUDIT
   const lwSrc20 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
-  check("v29.0.0 Living World wires real-time Firebase /presence, /chat_channels, /admin_broadcast & /world_boss",
+  check("v30.0.0 Living World wires real-time Firebase /presence, /chat_channels, /admin_broadcast & /world_boss",
     lwSrc20.includes("/presence/") &&
     lwSrc20.includes("/chat_channels/") &&
     lwSrc20.includes("/admin_broadcast.json") &&
     lwSrc20.includes("/world_boss.json") &&
     lwSrc20.includes("startLiveOnlineSync()") &&
     lwSrc20.includes("stopLiveOnlineSync()"));
-  check("v29.0.0 Living World includes Dark Horizon pro audio controls (smooth key-hold walk, J stereo target cycler, Z beacon, ,/. buffer, 1-5 hotbar, Shift+W who, Shift+C chat channel)",
+  check("v30.0.0 Living World includes Dark Horizon pro audio controls (smooth key-hold walk, J stereo target cycler, Z beacon, ,/. buffer, 1-5 hotbar, Shift+W who, Shift+C chat channel)",
     lwSrc20.includes("ev.repeat && (nowWalk - liveOnline.lastWalkTs)") &&
     lwSrc20.includes("cycleNearbyTargetStereo()") &&
     lwSrc20.includes("pingLockedBeacon()") &&
     lwSrc20.includes("announceWhosOnline()") &&
     lwSrc20.includes("cycleChatChannel()") &&
     lwSrc20.includes('ev.key === ","'));
-  check("v29.0.0 scanRadar() includes live online players & never calls renderModal() flicker",
+  check("v30.0.0 scanRadar() includes live online players & never calls renderModal() flicker",
     lwSrc20.includes("onlinePlayers: nearPlayers") &&
     !lwSrc20.includes('announce(text, "polite");\n    renderModal();\n    return { ok: true, nearestItem'));
 }
 
 
 {
-  // v29.0.0 TRUE REAL-TIME AUDIO MMORPG ENGINE AUDIT
+  // v30.0.0 TRUE REAL-TIME AUDIO MMORPG ENGINE AUDIT
   const { createRequire } = await import("module"); const _req = createRequire(import.meta.url); const mmo = _req(path.join(ROOT, "game_audio_mmo_engine.js"));
   const onlSrc21 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
   const mmoSrc21 = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
-  check("v29.0.0 game_online.js loads firebase-database-compat.js for true WebSocket realtime",
+  check("v30.0.0 game_online.js loads firebase-database-compat.js for true WebSocket realtime",
     onlSrc21.includes("firebase-database-compat.js"));
-  check("v29.0.0 game_audio_mmo_engine.js wires onDisconnect(), child_added, value, F2 audio menu & StereoPanner",
-    mmo.VERSION === "29.0.0" &&
+  check("v30.0.0 game_audio_mmo_engine.js wires onDisconnect(), child_added, value, F2 audio menu & StereoPanner",
+    mmo.VERSION === "30.0.0" &&
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=29.0.0") &&
-    sw.includes("./game_audio_mmo_engine.js?v=29.0.0"));
+    html.includes("game_audio_mmo_engine.js?v=30.0.0") &&
+    sw.includes("./game_audio_mmo_engine.js?v=30.0.0"));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
   const hStep = mmo.stepHistory(0);
   const bossRes = mmo.strikeWorldBoss();
-  check("v29.0.0 Categorized BGT/NVGT history buffer & live World Boss strike (<= 250 anti-cheat dmg) execute cleanly",
+  check("v30.0.0 Categorized BGT/NVGT history buffer & live World Boss strike (<= 250 anti-cheat dmg) execute cleanly",
     hChat.ok && hChat.category === "chat" && hStep.ok && bossRes.ok && bossRes.dmg >= 90 && bossRes.dmg <= 250);
 }
 
 
 {
-  // v29.0.0 COMPLETE DUAL-BENCHMARK AUDIO MMORPG RUNTIME AUDIT
+  // v30.0.0 COMPLETE DUAL-BENCHMARK AUDIO MMORPG RUNTIME AUDIT
   const { createRequire } = await import("module");
   const _req22 = createRequire(import.meta.url);
   const mmo22 = _req22(path.join(ROOT, "game_audio_mmo_engine.js"));
@@ -397,20 +397,20 @@ function makeMockEnv(extraWindow = {}) {
   const pvpRes = mmo22.createOrJoinPvpDuel();
   const gldRes = mmo22.contributeEraGuild("ayutthaya");
   const ambToggle = mmo22.toggleSpatialAmbience();
-  check("v29.0.0 Co-op Boss Party (+25% synergy EXP), Live Market listing, Live PvP, Era Guild & Spatial Ambience execute cleanly",
-    mmo22.VERSION === "29.0.0" &&
+  check("v30.0.0 Co-op Boss Party (+25% synergy EXP), Live Market listing, Live PvP, Era Guild & Spatial Ambience execute cleanly",
+    mmo22.VERSION === "30.0.0" &&
     pty.ok && pty.code.startsWith("GRP_") && pty.code.length === 39 &&
     bossPartyHit.ok && bossPartyHit.partyBonus === true &&
     mktList.ok && pvpRes.ok && gldRes.ok && gldRes.score === 25 &&
     typeof ambToggle === "boolean");
 }
 
-console.log(failed === 0 ? `\nALL v29.0.0 DEEP AUDIT & VERIFICATION CHECKS PASSED! (${passed}/${passed})` : `\nFAILED CHECKS: ${failed} (Passed: ${passed})`);
+console.log(failed === 0 ? `\nALL v30.0.0 DEEP AUDIT & VERIFICATION CHECKS PASSED! (${passed}/${passed})` : `\nFAILED CHECKS: ${failed} (Passed: ${passed})`);
 
 // ============================================================================
-// v29.0.0 Royal Living Economy + CafeTycoon-Inspired Accessibility Tests
+// v30.0.0 Royal Living Economy + CafeTycoon-Inspired Accessibility Tests
 // ============================================================================
-console.log("\n--- v29.0.0 Royal Economy & Accessibility Verification ---");
+console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
 {
   const econSrc = fs.readFileSync(path.join(ROOT, "game_royal_economy.js"), "utf8");
   const mmoSrc = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
@@ -418,7 +418,7 @@ console.log("\n--- v29.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=29.0.0", idxSrc.includes("game_royal_economy.js?v=29.0.0"));
+  check("v25 index.html loads game_royal_economy.js?v=30.0.0", idxSrc.includes("game_royal_economy.js?v=30.0.0"));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -438,7 +438,7 @@ console.log("\n--- v29.0.0 Royal Economy & Accessibility Verification ---");
   sandbox.globalThis = sandbox;
   vm.runInNewContext(econSrc, sandbox);
   const econ = sandbox.ThaiHistoryRoyalEconomy;
-  check("v25 ThaiHistoryRoyalEconomy loads & exposes v29.0.0", Boolean(econ && econ.version === "29.0.0"));
+  check("v25 ThaiHistoryRoyalEconomy loads & exposes v30.0.0", Boolean(econ && econ.version === "30.0.0"));
   check("v25 Daypart starts at morning & has today news + decree", econ.getDaypart().id === "morning" && econ.getTodayNews().length > 10 && Boolean(econ.getTodayDecree().title));
 
   const hired = econ.hireAssistant("potter");
@@ -473,9 +473,9 @@ console.log("\n--- v29.0.0 Royal Economy & Accessibility Verification ---");
 
 
 // ============================================================================
-// v29.0.0 Security Hardening, Cloud Sync & Veteran Audio-MMORPG Tests
+// v30.0.0 Security Hardening, Cloud Sync & Veteran Audio-MMORPG Tests
 // ============================================================================
-console.log("\n--- v29.0.0 Security, Cloud Sync & Veteran MMO Verification ---");
+console.log("\n--- v30.0.0 Security, Cloud Sync & Veteran MMO Verification ---");
 {
   const mmoSrc = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
   const oaSrc = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
@@ -537,9 +537,9 @@ console.log("\n--- v29.0.0 Security, Cloud Sync & Veteran MMO Verification ---")
 
 
 // ============================================================================
-// v29.0.0 Cross-Platform Matrix (iOS, Android, Windows, macOS, Linux, Thai KB)
+// v30.0.0 Cross-Platform Matrix (iOS, Android, Windows, macOS, Linux, Thai KB)
 // ============================================================================
-console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification ---");
+console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification ---");
 {
   const platSrc = fs.readFileSync(path.join(ROOT, "game_platform_compat.js"), "utf8");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
@@ -547,8 +547,8 @@ console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=29.0.0", idxSrc.includes("game_platform_compat.js?v=29.0.0"));
-  check("v25 sw.js precaches game_platform_compat.js?v=29.0.0", swSrc.includes("game_platform_compat.js?v=29.0.0"));
+  check("v25 index.html loads game_platform_compat.js?v=30.0.0", idxSrc.includes("game_platform_compat.js?v=30.0.0"));
+  check("v25 sw.js precaches game_platform_compat.js?v=30.0.0", swSrc.includes("game_platform_compat.js?v=30.0.0"));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -606,7 +606,7 @@ console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 }
 
 
-// ===== v29.0.0 5-RANK STAFF GOVERNANCE, ANTI-BETRAYAL SECURITY & STABILITY TESTS =====
+// ===== v30.0.0 5-RANK STAFF GOVERNANCE, ANTI-BETRAYAL SECURITY & STABILITY TESTS =====
 {
   const staffSrc = fs.readFileSync(path.join(ROOT, "game_staff_ranks.js"), "utf8");
   const platSrc26 = fs.readFileSync(path.join(ROOT, "game_platform_compat.js"), "utf8");
@@ -697,12 +697,12 @@ console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=29.0.0")
+    html26.includes("game_staff_ranks.js?v=30.0.0")
   );
 }
 
 
-// ===== v29.0.0 STAFF TRANSPARENCY + HOMESTEAD / FARMING / HUNGER / UNIVERSAL SELL-ALL TESTS =====
+// ===== v30.0.0 STAFF TRANSPARENCY + HOMESTEAD / FARMING / HUNGER / UNIVERSAL SELL-ALL TESTS =====
 {
   const staffSrc27 = fs.readFileSync(path.join(ROOT, "game_staff_ranks.js"), "utf8");
   const farmSrc27 = fs.readFileSync(path.join(ROOT, "game_homestead_farm.js"), "utf8");
@@ -788,7 +788,7 @@ console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=29.0.0") &&
+    html27.includes("game_homestead_farm.js?v=30.0.0") &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -796,7 +796,7 @@ console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 }
 
 
-// ===== v29.0.0 DEEP SECURITY (XSS ESCAPING), BLIND AUTH UX & THAI FESTIVAL TESTS =====
+// ===== v30.0.0 DEEP SECURITY (XSS ESCAPING), BLIND AUTH UX & THAI FESTIVAL TESTS =====
 {
   const sr28 = fs.readFileSync(path.join(ROOT, "game_staff_ranks.js"), "utf8");
   const html28 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
@@ -830,7 +830,7 @@ console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 }
 
 
-// ===== v29.0.0 THAI RIVER FISHING, FISH CODEX & MULTI-CHANNEL ARIA ACCESSIBILITY TESTS =====
+// ===== v30.0.0 THAI RIVER FISHING, FISH CODEX & MULTI-CHANNEL ARIA ACCESSIBILITY TESTS =====
 {
   const fishSrc = fs.readFileSync(path.join(ROOT, "game_thai_fishing.js"), "utf8");
   const farmSrc29 = fs.readFileSync(path.join(ROOT, "game_homestead_farm.js"), "utf8");
@@ -840,8 +840,8 @@ console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=29.0.0") &&
-    sw29.includes("./game_thai_fishing.js?v=29.0.0") &&
+    html29.includes("game_thai_fishing.js?v=30.0.0") &&
+    sw29.includes("./game_thai_fishing.js?v=30.0.0") &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -937,6 +937,218 @@ console.log("\n--- v29.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   check("v29 Security & Accessibility: escHtml() neutralizes HTML tags & SR status overview summarizes live stats",
     !escaped.includes("<") && !escaped.includes(">") &&
     overview.includes("สรุปสถานะปัจจุบัน") && overview.includes("สมุดสะสมปลา")
+  );
+}
+
+
+// ===== v30.0.0 UNIFIED ONLINE FANTASY-HISTORICAL RPG, TEACHER NPCs, THAI MARRIAGE (+30% ATK), CHILDREN & DYNASTY TESTS =====
+{
+  const rpgWorldSrc = fs.readFileSync(path.join(ROOT, "game_online_rpg_world.js"), "utf8");
+  const compatSrc30 = fs.readFileSync(path.join(ROOT, "game_platform_compat.js"), "utf8");
+  const html30 = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const sw30 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+  const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
+
+  check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
+    html30.includes("game_online_rpg_world.js?v=30.0.0") &&
+    sw30.includes("./game_online_rpg_world.js?v=30.0.0") &&
+    oaSrc30.includes("th_online_rpg_dynasty_v30") &&
+    html30.includes("btn-open-online-rpg-world") &&
+    html30.includes("btn-quick-online-world")
+  );
+
+  const mem30 = {};
+  const lwMock30 = { gold: 1500, inventory: {} };
+  const sb30 = {
+    navigator: { userAgent: "iPhone", platform: "iPhone", maxTouchPoints: 5, onLine: true },
+    addEventListener: () => {},
+    localStorage: { getItem: (k) => (k in mem30 ? mem30[k] : null), setItem: (k, v) => { mem30[k] = String(v); } },
+    announce: () => {},
+    ThaiHistoryLivingWorld: { getState: () => lwMock30, saveState: () => {} }
+  };
+  sb30.window = sb30; sb30.globalThis = sb30;
+  vm.runInNewContext(compatSrc30, sb30);
+  vm.runInNewContext(rpgWorldSrc, sb30);
+
+  const W = sb30.ThaiHistoryOnlineRPG;
+  const P30 = sb30.ThaiHistoryPlatform;
+  W.resetForTest();
+
+  // 1. Era cities & room-by-room N/S/E/W navigation
+  const mvN = W.moveDirection("north"); // square -> market
+  const mvE = W.moveDirection("east");  // market -> arena
+  const trAyu = W.travelEra("ayutthaya");
+  check("v30 Navigation: 6 Thai historical eras, 8 connected rooms, N/S/E/W walking & era travel work cleanly",
+    Object.keys(W.ERAS).length === 6 && Object.keys(W.ROOMS).length === 8 &&
+    mvN.ok && mvN.room.id === "market" &&
+    mvE.ok && mvE.room.id === "arena" &&
+    trAyu.ok && W.getState().eraId === "ayutthaya"
+  );
+
+  // 2. Teacher NPC historical lesson & online classroom
+  W.enterRoom("academy");
+  const wrongAns = W.studyLesson("ayu_1", 0);
+  const rightAns = W.studyLesson("ayu_1", 1);
+  const classRes = W.openTeacherClassroom("ห้องเรียนประวัติศาสตร์อยุธยา ม.2");
+  check("v30 Teacher NPC: primary-source lesson quiz rewards XP/Gold/Wisdom & opens online classroom",
+    wrongAns.ok === false && rightAns.ok === true && rightAns.xpGained > 0 &&
+    classRes.ok === true && W.getState().classroomOpen === true
+  );
+
+  // 3. 100% Era-Authentic Thai Marriage, +30% ATK online couple buff, exclusive couple items & children
+  W.enterRoom("shrine");
+  const atkSingle = W.getEffectiveAtk();
+  const marRes = W.proposeAndMarry("แม่หญิงการะเกด", true);
+  const atkOnlineCouple = W.getEffectiveAtk();
+  W.setSpouseOnlineStatus(false);
+  const atkOfflineCouple = W.getEffectiveAtk();
+  const childBlockedOffline = W.haveChild("หนูแก้ว", "หญิง");
+  W.setSpouseOnlineStatus(true);
+  const childOnlineOk = W.haveChild("หนูแก้ว", "หญิง");
+  const trainRes = W.trainChildWithTeacher(0);
+  const buyItemRes = W.buyCoupleItem("lantern_home");
+
+  check("v30 Thai Marriage (Ayutthaya 4 steps): +30% ATK when both online, exclusive items & children require both online",
+    marRes.ok && marRes.tradition.steps.length === 4 &&
+    Math.abs(atkOnlineCouple - Math.round(atkSingle * 1.30)) <= 1 && atkOnlineCouple > atkSingle &&
+    atkOfflineCouple === atkSingle &&
+    childBlockedOffline.ok === false &&
+    childOnlineOk.ok === true &&
+    trainRes.ok === true &&
+    buyItemRes.ok === true
+  );
+
+  // 4. Fantasy-Historical Boss combat + Dynasty Inheritance (Death is NEVER wasted)
+  W.enterRoom("arena");
+  const bStart = W.startBossBattle();
+  let bossWon = false;
+  for (let i = 0; i < 20; i++) {
+    const turn = W.useBattleSkill(i % 4 === 3 ? "diamond_armor" : "sword_art");
+    if (turn && turn.victory) { bossWon = true; break; }
+  }
+  const goldBeforeInherit = lwMock30.gold;
+  const inhRes = W.inheritDynasty("สละตำแหน่งให้ทายาทรุ่นที่ 2", 0);
+  check("v30 Fantasy Boss & Dynasty Inheritance: boss victory grants relic, inheritance preserves 80% gold, +10% permanent power & heir name",
+    bStart.ok && bStart.coupleBuffActive === true && bossWon === true &&
+    inhRes.ok && inhRes.generation === 2 && inhRes.heirName === "หนูแก้ว" &&
+    inhRes.dynastyBonusPct === 10 && lwMock30.gold === Math.round(goldBeforeInherit * 0.80) &&
+    W.getState().ancestors.length === 1
+  );
+
+  // 5. Security (XSS escaping) & SR Status Overview
+  const safeStr = W.escHtml('<script>alert(1)</script>');
+  const srOverview30 = P30.getStatusOverviewSentence();
+  check("v30 Security & Accessibility: escHtml() neutralizes XSS & SR status overview includes dynasty generation",
+    !safeStr.includes("<") && srOverview30.includes("รุ่นที่ 2")
+  );
+
+  // 6. 12 Diplomatic Countries + Royal Passport Stamps (0/12 -> 2/12) + Miss Genevieve Caulfield NPC Quest
+  const sailFr = W.sailToCountry("france");
+  const sailUsa = W.sailToCountry("usa");
+  const cfWrong = W.answerCaulfieldQuest(2);
+  const cfRight = W.answerCaulfieldQuest(0);
+  check("v30 12-Country Royal Passport & Miss Genevieve Caulfield (B.E. 2482) NPC quest work cleanly",
+    W.DIPLOMATIC_COUNTRIES.length === 12 &&
+    sailFr.ok && sailFr.isNewStamp === true &&
+    sailUsa.ok && sailUsa.stampCount === 3 &&
+    cfWrong.ok === false && cfRight.ok === true &&
+    cfRight.titleUnlocked.includes("มิสคอล์ฟิลด์")
+  );
+
+  // 7. 4 Historical Orders (Guilds), Safe Thai Gear Forging, Himmapan Pet Companion, Bounty Claim & Anti-Spam/Checksum
+  const ordRes = W.joinOrder("order_thonburi");
+  const forgeRes = W.forgeGear();
+  const petRes = W.adoptPet("pet_naga");
+  const chat1 = W.sendWorldChat("สวัสดีชาวสยามออนไลน์!");
+  const chatSpam = W.sendWorldChat("สแปมข้อความติดกัน!");
+  const bountyRes = W.claimBounty("bounty_voyage");
+  const savedChk = W.getState().checksum;
+  check("v30 Game Director 10/10 Systems: Orders, Safe Forging, Himmapan Pet, Daily Bounty, Anti-Spam & Save Checksum",
+    ordRes.ok && W.getState().orderId === "order_thonburi" &&
+    forgeRes.ok && W.getState().gearLevel === 2 &&
+    petRes.ok && W.getState().petId === "pet_naga" &&
+    chat1.ok === true && chatSpam.ok === false && chatSpam.rateLimited === true &&
+    bountyRes.ok === true && typeof savedChk === "string" && savedChk.startsWith("th30_")
+  );
+
+  // 8. 6 Full Thai Historical Eras (Suvarnabhumi-Lanna & Modern 2569), 4 Playable Classes & Thai Herbal Alchemy
+  const trSuv = W.travelEra("suvarnabhumi");
+  const trMod = W.travelEra("modern2569");
+  const clsMys = W.selectClass("mystic");
+  const clsHeal = W.selectClass("healer");
+  const craftPot = W.craftPotion("potion_yahom");
+  W.getState().hp = 40;
+  const usePot = W.usePotion("potion_yahom");
+  check("v30 10/10 Expansion: 6 eras (incl. Suvarnabhumi & Modern 2569), 4 classes & Thai herbal alchemy work cleanly",
+    trSuv.ok && trMod.ok &&
+    W.PLAYER_CLASSES && Object.keys(W.PLAYER_CLASSES).length === 4 &&
+    clsMys.ok && clsHeal.ok && W.getState().classId === "healer" &&
+    craftPot.ok && usePot.ok && W.getState().hp > 40
+  );
+
+  // 9. 3-Wave Himmapan Dungeon Run
+  W.travelEra("sukhothai");
+  W.enterRoom("arena");
+  W.restInCity();
+  const dStart = W.startDungeonRun();
+  let dungeonWon = false;
+  for (let i = 0; i < 45; i++) {
+    const c = W.getCombat();
+    if (!c.active) break;
+    const sk = (i % 4 === 3) ? "class_ult" : "sword_art";
+    const step = W.useBattleSkill(sk);
+    if (step && step.victory) { dungeonWon = true; break; }
+  }
+  const dEnd = W.getCombat();
+  check("v30 3-Wave Himmapan Dungeon clears all 3 waves (2 minions + era boss) cleanly",
+    dStart.ok && dStart.mode === "dungeon" && dungeonWon === true && dEnd.waveIndex === 2 && dEnd.totalWaves === 3
+  );
+
+  // 10. Real Anti-Tamper Checksum Enforcement & Stat Clamping on loadState()
+  const rawSaved = JSON.parse(mem30["th_online_rpg_dynasty_v30"]);
+  rawSaved.level = 9999;
+  rawSaved.dynastyBonusPct = 99999;
+  mem30["th_online_rpg_dynasty_v30"] = JSON.stringify(rawSaved);
+  W.loadState();
+  check("v30 Anti-Tamper Security: tampered save detected by checksum & extreme stats clamped safely",
+    W.getState().tamperDetected === true &&
+    W.getState().level <= 99 &&
+    W.getState().dynastyBonusPct <= 200
+  );
+
+  // 11. Real Firebase Presence & World Chat Sync Bridge
+  const nowTs = Date.now();
+  sb30.ThaiHistoryOnline = {
+    fbGet: async (pathStr) => {
+      if (pathStr === "presence") {
+        return {
+          p1: { alias: "แม่หญิงการะเกด", era: "ayutthaya", lastSeen: nowTs },
+          p2: { alias: "ขุนแผนออนไลน์", era: "sukhothai", lastSeen: nowTs }
+        };
+      }
+      if (pathStr === "chat_channels/world") {
+        return {
+          c1: { sender: "ขุนแผนออนไลน์", text: "รวมตี้ลงดันเจี้ยนหิมพานต์กันไหม", ts: nowTs }
+        };
+      }
+      return null;
+    },
+    fbPut: async () => true,
+    fbPost: async () => true,
+    getPlayerAlias: () => "ปลื้มผู้พิทักษ์",
+    getClientId: () => "cli_test_30"
+  };
+  lwMock30.gold += 500;
+  W.enterRoom("shrine");
+  W.proposeAndMarry("แม่หญิงการะเกด", false);
+  await W.syncLiveFirebaseOnline();
+  const lo = W.getLiveOnline();
+  check("v30 Real Firebase Bridge: syncs live /presence, auto-verifies spouse online & pulls /chat_channels/world",
+    lo.liveChatConnected === true &&
+    lo.onlinePlayers.length === 2 &&
+    W.getState().marriage.spouseLiveVerified === true &&
+    W.getState().marriage.spouseOnline === true &&
+    W.getState().worldChatLocal.length >= 1
   );
 }
 

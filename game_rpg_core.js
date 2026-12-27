@@ -1036,6 +1036,10 @@
 
     // --- v26.0.0: 5-RANK STAFF GOVERNANCE SLASH COMMANDS ---
     // --- v27.0.0: HOMESTEAD, FARMING, HUNGER & SELL-ALL SLASH COMMANDS ---
+    if (typeof window !== "undefined" && window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.handleSlashCommand === "function") {
+      var rpgWorldRes = window.ThaiHistoryOnlineRPG.handleSlashCommand(text);
+      if (rpgWorldRes) return rpgWorldRes;
+    }
     if (typeof window !== "undefined" && window.ThaiHistoryFishing && typeof window.ThaiHistoryFishing.handleSlashCommand === "function") {
       var fishRes = window.ThaiHistoryFishing.handleSlashCommand(text);
       if (fishRes) return fishRes;

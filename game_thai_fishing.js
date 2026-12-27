@@ -1,4 +1,4 @@
-/* THAI HISTORY – LIFE THROUGH TIME (v29.0.0)
+/* THAI HISTORY – LIFE THROUGH TIME (v30.0.0)
  * Thai Historical River Fishing, Fish Codex & Accessible Tension/Reel Engine
  * - 100% Clean-Room Original Code | 100% Free-to-Play (Zero Pay-to-Win)
  * - 4 Thai Historical Fishing Spots (Sukhothai, Ayutthaya, Thonburi, Rattanakosin)
@@ -10,7 +10,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "29.0.0";
+  var VERSION = "30.0.0";
   var STORAGE_KEY = "th_thai_fishing_v29";
 
   // ===== 1. ESCAPING & SAFE HELPERS =====

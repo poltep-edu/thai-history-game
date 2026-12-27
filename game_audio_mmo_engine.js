@@ -1,5 +1,5 @@
 /* ============================================================================
- * THAI HISTORY - LIFE THROUGH TIME :: Audio MMORPG Real-Time Engine (v29.0.0)
+ * THAI HISTORY - LIFE THROUGH TIME :: Audio MMORPG Real-Time Engine (v30.0.0)
  * 100% Original Clean-Room Architecture for Blind-First & Sighted-Friendly Play
  * Systems:
  *  1. True Real-Time Firebase RTDB WebSocket Sync (onValue / onChildAdded / onDisconnect)
@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "29.0.0";
+  var VERSION = "30.0.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var BACKUP_KEY = "th_rolling_backup_v22";
   var AMBIENCE_PREF_KEY = "th_spatial_ambience_v22";
@@ -1354,6 +1354,7 @@
         { label: "สำนักประวัติศาสตร์ 4 ยุค (ร่วมสมทบคะแนน)", run: function () { openEraGuildSubmenu(); } },
         { label: "บ้านเมือง เศรษฐกิจ และชีวิตประจำวัน (ข่าว/ใบสั่งซื้อ/ผู้ช่วย/คลังหลวง/ทำบุญ/ประชัน/ตำนาน)", run: function () { openRoyalEconomySubmenu(); } },
         { label: "บ้าน ที่ดิน ไร่นา ปลูกผัก ใส่ปุ๋ย ความหิว และขายของทุกชนิด (Shift+F)", run: function () { closeAudioMenu(); if (window.ThaiHistoryHomestead) window.ThaiHistoryHomestead.openPanel(); } },
+        { label: "โลกเกมออนไลน์ RPG แฟนตาซีประวัติศาสตร์ไทย (เดินเมือง ครู NPC แต่งงาน ทายาท - Alt+O)", run: function () { closeAudioMenu(); if (window.ThaiHistoryOnlineRPG) window.ThaiHistoryOnlineRPG.openPanel(); } },
         { label: "ตกปลาลุ่มน้ำประวัติศาสตร์ไทยและสมุดสะสมปลา (Shift+L)", run: function () { closeAudioMenu(); if (window.ThaiHistoryFishing) window.ThaiHistoryFishing.openPanel(); } },
         { label: "ทำเนียบทีมงาน 5 แรงค์ (ตรวจสอบผู้ดูแลอย่างโปร่งใส /stafflist)", run: function () { closeAudioMenu(); if (window.ThaiHistoryStaffRanks) window.ThaiHistoryStaffRanks.openPublicDirectoryModal(); } },
         { label: "สลับช่องแชต (ตอนนี้: " + getChannelLabel() + ")", run: function () {

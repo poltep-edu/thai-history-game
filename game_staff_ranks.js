@@ -26,7 +26,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "29.0.0";
+  var VERSION = "30.0.0";
   var SUPER_ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
   var FB_BASE = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var STORAGE_KEY = "th_staff_roles_v26";

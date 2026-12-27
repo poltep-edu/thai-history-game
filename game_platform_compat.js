@@ -1,5 +1,5 @@
 /* THAI HISTORY - LIFE THROUGH TIME
- * game_platform_compat.js (v29.0.0)
+ * game_platform_compat.js (v30.0.0)
  * 100% Original Universal Cross-Platform Compatibility & Accessibility Shim
  * Supports:
  *  - OS: iOS (iPhone/iPad), Android, Windows, macOS, Linux
@@ -19,7 +19,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "29.0.0";
+  var VERSION = "30.0.0";
   var memFallback = Object.create(null);
   var trackedAudioContexts = [];
   var cachedThaiVoice = null;
@@ -284,7 +284,7 @@
   };
 
 
-  // v29.0.0 Runtime Stability & Anti-Freeze Guard
+  // v30.0.0 Runtime Stability & Anti-Freeze Guard
   var _errBurstCount = 0;
   var _errBurstWindowStart = Date.now();
   function installStabilityGuard() {
@@ -323,13 +323,15 @@
       }
     } catch (_) {}
     var fishingReady = !!(root && root.ThaiHistoryFishing && typeof root.ThaiHistoryFishing.castLine === "function");
+    var onlineRpgReady = !!(root && root.ThaiHistoryOnlineRPG && typeof root.ThaiHistoryOnlineRPG.proposeAndMarry === "function");
     return {
       ok: storageOk && staffReady,
-      version: "29.0.0",
+      version: "30.0.0",
       storageOk: storageOk,
       online: online,
       staffSystemReady: staffReady,
       fishingSystemReady: fishingReady,
+      onlineRpgWorldReady: onlineRpgReady,
       audioState: audioState,
       platform: env
     };
@@ -339,7 +341,7 @@
   api.runStabilitySelfCheck = runStabilitySelfCheck;
   installStabilityGuard();
 
-  // v29.0.0 Blind-Accessible Password Reveal Checkboxes & Live Festival Banner
+  // v30.0.0 Blind-Accessible Password Reveal Checkboxes & Live Festival Banner
   function bindAccessibleAuthHelpers() {
     if (typeof document === "undefined") return;
     function wireToggle(chkId, inputId) {
@@ -366,7 +368,7 @@
     else bindAccessibleAuthHelpers();
   }
 
-  // v29.0.0 Multi-Channel ARIA Live Regions, One-Tap SR Status Summary & Audio aria-pressed Sync
+  // v30.0.0 Multi-Channel ARIA Live Regions, One-Tap SR Status Summary & Audio aria-pressed Sync
   function writeLiveRegion(elId, msg) {
     if (typeof document === "undefined") return false;
     var el = document.getElementById(elId);
@@ -400,6 +402,13 @@
         var fs = root.ThaiHistoryFishing.getState();
         parts.push("เรี่ยวแรงตกปลา " + (fs ? fs.stamina : 100) + "%");
         parts.push("สมุดสะสมปลา " + root.ThaiHistoryFishing.getCodexCount() + "/12 ชนิด");
+      }
+    } catch (_) {}
+    try {
+      if (root.ThaiHistoryOnlineRPG && typeof root.ThaiHistoryOnlineRPG.getState === "function") {
+        var rw = root.ThaiHistoryOnlineRPG.getState();
+        parts.push("ตระกูล" + rw.dynastyName + " รุ่นที่ " + rw.generation + " อายุ " + rw.age + " ปี");
+        if (rw.marriage && rw.marriage.isMarried) parts.push("คู่สมรส " + rw.marriage.spouseName + (rw.marriage.spouseOnline ? " (ออนไลน์ +30% โจมตี)" : " (ออฟไลน์)"));
       }
     } catch (_) {}
     try {
