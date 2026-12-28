@@ -1,0 +1,14 @@
+# Root dependencies and build output
+node_modules/
+dist/
+.env
+.env.local
+.DS_Store
+
+# Dedicated game-server runtime artifacts and secrets (never commit)
+game-server/data/*.sqlite
+game-server/data/*.sqlite-wal
+game-server/data/*.sqlite-shm
+game-server/secrets/*.json
+game-server/.env
+game-server/node_modules/
