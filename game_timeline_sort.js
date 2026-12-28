@@ -1,0 +1,36 @@
+/* เกมเรียงเหตุการณ์: เลือกจากเก่าสุดไปใหม่สุด */
+(function () {
+  "use strict";
+  var EV = [["ประดิษฐ์ลายสือไทยตามศิลาจารึกหลักที่ 1", 1826], ["สถาปนากรุงศรีอยุธยา", 1893], ["สมเด็จพระนเรศวรทรงทำยุทธหัตถี", 2135], ["สถาปนากรุงรัตนโกสินทร์", 2325], ["ทำสนธิสัญญาเบาว์ริง", 2398], ["ประกาศเลิกทาสเด็ดขาด (พระราชบัญญัติเลิกทาส ร.ศ. 124)", 2448], ["เปลี่ยนแปลงการปกครอง", 2475]];
+  function mix(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function init() {
+    var box = document.createElement("details");
+    box.className = "card";
+    box.innerHTML = '<summary>เกมเรียงเหตุการณ์ประวัติศาสตร์</summary><p>เลือกเหตุการณ์จากเก่าสุดไปใหม่สุด</p><div id="ts-a"></div><p id="ts-r" role="status" tabindex="-1"></p><button type="button" class="btn" id="ts-n">เริ่มรอบใหม่</button>';
+    (document.querySelector("main") || document.body).appendChild(box);
+    var a = box.querySelector("#ts-a"), r = box.querySelector("#ts-r");
+    function round() {
+      var set = mix(EV.slice()).slice(0, 4), order = set.slice().sort(function (x, y) { return x[1] - y[1]; }), n = 0, miss = 0;
+      a.textContent = ""; r.textContent = "";
+      set.forEach(function (ev) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "btn"; b.style.minHeight = "44px"; b.style.margin = "4px"; b.textContent = ev[0];
+        b.onclick = function () {
+          if (b.getAttribute("aria-disabled") === "true" || n >= order.length) return;
+          if (ev !== order[n]) { miss++; r.textContent = "ยังไม่ใช่ มีเหตุการณ์ที่เก่ากว่านี้"; return; }
+          n++;
+          b.setAttribute("aria-disabled", "true");
+          b.textContent = n + ". " + ev[0] + " พ.ศ. " + ev[1];
+          r.textContent = n < order.length ? "ถูกต้อง พ.ศ. " + ev[1] + " เลือกลำดับต่อไป" : "เรียงครบแล้ว ตอบพลาด " + miss + " ครั้ง ลองอธิบายว่าเหตุการณ์ใดส่งผลต่อกันอย่างไร";
+        };
+        a.appendChild(b);
+      });
+    }
+    box.querySelector("#ts-n").onclick = function () { round(); a.firstChild.focus(); };
+    round();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();

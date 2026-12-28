@@ -300,6 +300,22 @@
         ".validate": "newData.hasChildren(['roomCode', 'reportedText', 'ts']) && newData.child('roomCode').isString() && newData.child('roomCode').val().length >= 1 && newData.child('roomCode').val().length <= 40 && newData.child('reportedText').isString() && newData.child('reportedText').val().length >= 1 && newData.child('reportedText').val().length <= 300 && newData.child('ts').isNumber() && (!newData.hasChild('reporter') || (newData.child('reporter').isString() && newData.child('reporter').val().length <= 40)) && (!newData.hasChild('reportedSender') || (newData.child('reportedSender').isString() && newData.child('reportedSender').val().length <= 40))"
       }
     },
+    "voice_messages": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === 'rlruYYwU5ZMJiVQYBv61oT87wPo1' || (auth.uid === $uid && (!newData.exists() || (!root.child('banned_users/' + auth.uid).exists() && !root.child('muted_users/' + auth.uid).exists()))))",
+        ".validate": "newData.hasChildren(['name','audio','ts']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('audio').isString() && newData.child('audio').val().beginsWith('data:audio/') && newData.child('audio').val().length <= 200000 && newData.child('ts').isNumber()"
+      }
+    },
+    "detective_rooms": {
+      "$code": {
+        ".read": "auth != null && $code.length === 6",
+        "$uid": {
+          ".write": "auth != null && $code.length === 6 && auth.uid === $uid && !root.child('banned_users/' + auth.uid).exists() && !root.child('muted_users/' + auth.uid).exists()",
+          ".validate": "newData.hasChildren(['role','note','ts']) && newData.child('role').isNumber() && newData.child('role').val() >= 0 && newData.child('role').val() <= 2 && newData.child('note').isString() && newData.child('note').val().length <= 200 && newData.child('ts').isNumber()"
+        }
+      }
+    },
     "player_accounts": {
       ".read": false,
       "$acctKey": {
