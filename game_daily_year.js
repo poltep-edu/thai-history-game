@@ -127,6 +127,10 @@
             else rEl.textContent = text;
           });
           aEl.appendChild(share);
+          var nextBtn = document.getElementById("dy-n");
+          if (nextBtn && typeof nextBtn.focus === "function") {
+            try { nextBtn.focus({ preventScroll: true }); } catch (_) { try { nextBtn.focus(); } catch (__) {} }
+          }
         });
         aEl.appendChild(btn);
         if (idx === 0) firstBtn = btn;
@@ -196,6 +200,9 @@
     rEl.style.marginBottom = "12px";
     bodyWrap.appendChild(rEl);
 
+    var actionGroup = document.createElement("div");
+    actionGroup.className = "btn-group";
+
     var nBtn = document.createElement("button");
     nBtn.id = "dy-n";
     nBtn.type = "button";
@@ -204,7 +211,28 @@
     nBtn.textContent = "ข้อต่อไป";
     nBtn.setAttribute("aria-label", "ไปยังคำถามทายปีประวัติศาสตร์ข้อต่อไป");
     nBtn.addEventListener("click", nextQuestion);
-    bodyWrap.appendChild(nBtn);
+    actionGroup.appendChild(nBtn);
+
+    var closeBtn = document.createElement("button");
+    closeBtn.id = "dy-close";
+    closeBtn.type = "button";
+    closeBtn.className = "btn";
+    closeBtn.style.minHeight = "44px";
+    closeBtn.textContent = "ปิดมินิเกมทายปี";
+    closeBtn.setAttribute("aria-label", "ปิดมินิเกมทายปีประวัติศาสตร์และคืนโฟกัสกลับไปยังหัวข้อ");
+    var closeAndRestoreFocus = function () {
+      details.open = false;
+      try { summary.focus({ preventScroll: true }); } catch (_) { try { summary.focus(); } catch (__) {} }
+    };
+    closeBtn.addEventListener("click", closeAndRestoreFocus);
+    details.addEventListener("keydown", function (ev) {
+      if (ev && ev.key === "Escape" && details.open) {
+        ev.preventDefault();
+        closeAndRestoreFocus();
+      }
+    });
+    actionGroup.appendChild(closeBtn);
+    bodyWrap.appendChild(actionGroup);
 
     details.appendChild(bodyWrap);
     container.appendChild(details);

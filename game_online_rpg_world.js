@@ -714,22 +714,50 @@
 
   loadState();
 
+  function syncRpgZoneAmbience(eraId, roomId) {
+    try {
+      var ra = root.ThaiHistoryRealAudio || root.THRealAudio;
+      if (ra && typeof ra.transitionZoneAmbience === "function") {
+        var ws = root.ThaiHistoryWorldState;
+        var bridge = (ws && ws.ERA_BRIDGE && ws.ERA_BRIDGE[eraId]) || null;
+        ra.transitionZoneAmbience({
+          eraId: bridge ? bridge.lwEraId : eraId,
+          cityId: bridge ? bridge.defaultCityId : (eraId + "_capital"),
+          roomId: roomId || "square",
+          indoor: roomId === "forge" || roomId === "academy" || roomId === "homestead"
+        });
+      }
+    } catch (_) {}
+  }
+
   function publishWorldState(reason, extraActivity) {
     try {
       if (root.ThaiHistoryWorldState && typeof root.ThaiHistoryWorldState.update === "function") {
+        var curSnap = typeof root.ThaiHistoryWorldState.get === "function" ? root.ThaiHistoryWorldState.get() : null;
         var eraObj = ERAS[state.eraId] || ERAS.sukhothai;
         var roomObj = ROOMS[state.roomId] || ROOMS.square;
         var bridge = (root.ThaiHistoryWorldState.ERA_BRIDGE && root.ThaiHistoryWorldState.ERA_BRIDGE[state.eraId]) || null;
-        root.ThaiHistoryWorldState.update({
-          eraId: bridge ? bridge.lwEraId : state.eraId,
+        var targetLwEra = bridge ? bridge.lwEraId : state.eraId;
+        var sameEra = Boolean(curSnap && curSnap.lwEraId === targetLwEra);
+        var patch = {
+          eraId: targetLwEra,
           eraName: eraObj ? eraObj.name : state.eraId,
-          cityId: bridge ? bridge.defaultCityId : (state.eraId + "_capital"),
-          cityName: eraObj ? eraObj.cityName : (bridge ? bridge.defaultCityName : "กรุงสุโขทัย"),
+          cityId: sameEra && curSnap.cityId ? curSnap.cityId : (bridge ? bridge.defaultCityId : (state.eraId + "_capital")),
+          cityName: sameEra && curSnap.cityName ? curSnap.cityName : (eraObj ? eraObj.cityName : (bridge ? bridge.defaultCityName : "กรุงสุโขทัย")),
           roomId: state.roomId || "square",
           roomName: roomObj ? roomObj.name : "จัตุรัสกลางเมือง",
           level: state.level || 1,
           activity: extraActivity || "rpg_online"
-        }, { source: "online_rpg", reason: reason || "sync" });
+        };
+        if (!sameEra) {
+          // Reset cleanly to city center when jumping to a different era so coordinates never stay stale
+          patch.x = 60;
+          patch.y = 60;
+        }
+        root.ThaiHistoryWorldState.update(patch, { source: "online_rpg", reason: reason || "sync" });
+        if (reason === "room" || reason === "city") {
+          syncRpgZoneAmbience(state.eraId, state.roomId);
+        }
       }
     } catch (_) {}
   }
@@ -758,33 +786,41 @@
   }
 
   // ===== 10. REAL FIREBASE PRESENCE & LIVE WORLD CHAT SYNC =====
+  function isMutedWorldSender(alias, uid) {
+    try {
+      if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.isPlayerMuted === "function") {
+        return root.ThaiHistoryAudioMMO.isPlayerMuted(alias, uid);
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function syncLiveFirebaseOnline() {
     try {
       var online = root.ThaiHistoryOnline;
       if (!online || typeof online.fbGet !== "function") return Promise.resolve(liveOnline);
-      var p1 = online.fbGet("presence").then(function (data) {
+      var centralPm = (root.ThaiHistoryWorldState && root.ThaiHistoryWorldState.presence) ? root.ThaiHistoryWorldState.presence : null;
+
+      function applyPresenceRows(rows) {
         var now = Date.now();
         var active = [];
         var details = [];
-        if (data && typeof data === "object") {
-          Object.keys(data).forEach(function (uid) {
-            var rec = data[uid];
-            if (!rec || !rec.alias) return;
-            var recTs = Number(rec.ts || rec.lastSeen || 0);
-            if (!recTs || (now - recTs) < 90 * 1000) {
-              var al = String(rec.alias);
-              active.push(al);
-              var locLbl = (rec.cityName || rec.eraName || rec.era || "") + (rec.roomName ? (" - " + rec.roomName) : (rec.room ? (" - " + rec.room) : ""));
-              details.push({
-                uid: uid,
-                alias: al,
-                cityName: rec.cityName || "",
-                roomName: rec.roomName || "",
-                locationLabel: locLbl || "ในโลกประวัติศาสตร์ไทย"
-              });
-            }
+        (rows || []).forEach(function (rec) {
+          if (!rec || !rec.alias) return;
+          var al = String(rec.alias);
+          active.push(al);
+          var locLbl = rec.locationHidden
+            ? "ซ่อนตำแหน่ง"
+            : ((rec.cityName || rec.eraName || rec.era || "") + (rec.roomName ? (" - " + rec.roomName) : (rec.room ? (" - " + rec.room) : "")));
+          details.push({
+            uid: rec.uid || "",
+            alias: al,
+            cityName: rec.locationHidden ? "ซ่อนตำแหน่ง" : (rec.cityName || ""),
+            roomName: rec.locationHidden ? "" : (rec.roomName || ""),
+            locationHidden: Boolean(rec.locationHidden),
+            locationLabel: locLbl || "ในโลกประวัติศาสตร์ไทย"
           });
-        }
+        });
         liveOnline.onlinePlayers = active;
         liveOnline.onlinePlayerDetails = details;
         liveOnline.lastSyncTs = now;
@@ -798,11 +834,45 @@
             saveState();
           }
         }
-      }).catch(function () {});
+      }
 
-      var p2 = online.fbGet("chat_channels/world").then(function (chatData) {
+      var p1 = (centralPm && typeof centralPm.isStarted === "function" && centralPm.isStarted() && typeof centralPm.getPlayers === "function")
+        ? Promise.resolve(applyPresenceRows(centralPm.getPlayers()))
+        : online.fbGet("presence").then(function (data) {
+            var rows = [];
+            if (centralPm && typeof centralPm.normalizePresenceMap === "function") {
+              rows = centralPm.normalizePresenceMap(data, 90000);
+            } else if (data && typeof data === "object") {
+              var nowTs = Date.now();
+              Object.keys(data).forEach(function (uid) {
+                var entry = data[uid];
+                if (!entry || typeof entry !== "object") return;
+                if (typeof entry.ts === "number" || entry.alias) {
+                  var recTs = Number(entry.ts || entry.lastSeen || 0);
+                  if (!recTs || (nowTs - recTs) < 90000) rows.push(Object.assign({ uid: uid }, entry));
+                } else {
+                  var best = null;
+                  Object.keys(entry).forEach(function (cid) {
+                    var c = entry[cid];
+                    if (c && typeof c === "object" && typeof c.ts === "number" && (nowTs - c.ts) < 90000) {
+                      if (!best || c.ts >= best.ts) best = Object.assign({ uid: uid }, c);
+                    }
+                  });
+                  if (best) rows.push(best);
+                }
+              });
+            }
+            applyPresenceRows(rows);
+          }).catch(function () {});
+
+      var chatFetcher = (typeof online.fbGetQuery === "function")
+        ? online.fbGetQuery("chat_channels/world", 'orderBy="ts"&limitToLast=50')
+        : online.fbGet("chat_channels/world");
+      var p2 = chatFetcher.then(function (chatData) {
         if (chatData && typeof chatData === "object") {
-          var rows = Object.keys(chatData).map(function (k) { return chatData[k]; }).filter(function (x) { return x && x.text; });
+          var rows = Object.keys(chatData).map(function (k) { return chatData[k]; }).filter(function (x) {
+            return x && x.text && !isMutedWorldSender(x.alias || x.sender, x.uid);
+          });
           rows.sort(function (a, b) { return (Number(b.ts) || 0) - (Number(a.ts) || 0); });
           if (rows.length) {
             liveOnline.liveChatConnected = true;
@@ -1449,13 +1519,13 @@
     saveState();
     publishWorldState("greeting", "chatting");
 
-    // Push to real Firebase RTDB via unified 4-channel AudioMMO when available, else fallback to world channel!
+    // Push to real Firebase RTDB via unified 4-channel AudioMMO (with server-enforced chat_rate_limit) when available, else fallback to syncOnlineEvent!
     try {
-      if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.sendChat === "function" && liveOnline.activeChannel && liveOnline.activeChannel !== "world") {
-        root.ThaiHistoryAudioMMO.setChannel(liveOnline.activeChannel);
-        root.ThaiHistoryAudioMMO.sendChat(clean);
-      } else if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.fbPost === "function") {
-        root.ThaiHistoryOnline.fbPost("chat_channels/world", { alias: senderLabel, text: clean, ts: now }).catch(function () {});
+      if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.sendChat === "function") {
+        var targetCh = liveOnline.activeChannel || "world";
+        root.ThaiHistoryAudioMMO.sendChat(clean, targetCh);
+      } else if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.syncOnlineEvent === "function") {
+        root.ThaiHistoryOnline.syncOnlineEvent({ alias: senderLabel, worldChat: clean });
       }
     } catch (_) {}
 

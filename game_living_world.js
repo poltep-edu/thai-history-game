@@ -1001,11 +1001,32 @@
     return { uid: String(uid || ""), alias: String(alias || "ผู้เดินทาง").slice(0, 40), getToken: getTok };
   }
 
+  function syncLivingZoneAmbience(forceFlag) {
+    try {
+      var ra = (typeof window !== "undefined") ? (window.ThaiHistoryRealAudio || window.THRealAudio) : null;
+      if (ra && typeof ra.transitionZoneAmbience === "function") {
+        ra.transitionZoneAmbience({
+          eraId: state.eraId,
+          cityId: state.cityId,
+          roomId: state.indoorRoom || state.districtId || "square",
+          indoor: Boolean(state.indoorRoom),
+          force: Boolean(forceFlag)
+        });
+      }
+    } catch (_) {}
+  }
+
   function publishWorldState(reason, extraActivity) {
     try {
       if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.update === "function") {
         var era = getEra();
         var city = getCity();
+        var sz = (city && city.mapSize) ? city.mapSize : 120;
+        var norm = (typeof window.ThaiHistoryWorldState.normalizeCoordinates === "function")
+          ? window.ThaiHistoryWorldState.normalizeCoordinates(state.posX, state.posY, sz)
+          : { x: Math.max(0, Math.min(sz - 1, Math.round(state.posX || 0))), y: Math.max(0, Math.min(sz - 1, Math.round(state.posY || 0))) };
+        state.posX = norm.x;
+        state.posY = norm.y;
         var roomId = state.indoorRoom || state.districtId || "square";
         var dist = getDistrict(roomId);
         var roomName = state.indoorRoom
@@ -1020,19 +1041,24 @@
           roomName: roomName,
           x: state.posX,
           y: state.posY,
+          mapSize: sz,
           level: state.level,
           activity: extraActivity || (state.indoorRoom ? "indoor" : "walking")
         }, { source: "living_world", reason: reason || "sync" });
+        if (reason === "city" || reason === "room") {
+          syncLivingZoneAmbience(false);
+        }
       }
     } catch (_) {}
   }
 
   function syncToCanonicalLocation(loc) {
     if (!loc || typeof loc !== "object") return { ok: false };
+    var ws = (typeof window !== "undefined" && window.ThaiHistoryWorldState) ? window.ThaiHistoryWorldState : null;
     var targetEraId = loc.eraId || state.eraId;
     try {
-      if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.mapEraForLivingWorld === "function") {
-        targetEraId = window.ThaiHistoryWorldState.mapEraForLivingWorld(targetEraId) || targetEraId;
+      if (ws && typeof ws.mapEraForLivingWorld === "function") {
+        targetEraId = ws.mapEraForLivingWorld(targetEraId) || targetEraId;
       }
     } catch (_) {}
     var targetEra = ERAS.find(function (e) { return e.id === targetEraId; }) || getEra();
@@ -1041,20 +1067,23 @@
     state.eraId = targetEra.id;
     state.cityId = targetCity.id;
     var sz = targetCity.mapSize || 120;
-    if (typeof loc.x === "number" && isFinite(loc.x)) {
-      state.posX = Math.max(0, Math.min(sz - 1, Math.round(loc.x)));
-    } else if (changed) {
-      var sq = getDistrict("square");
-      state.posX = sq ? sq.x : Math.floor(sz / 2);
+    var sq = getDistrict("square");
+    var fallbackX = sq ? sq.x : Math.floor(sz / 2);
+    var fallbackY = sq ? sq.y : Math.floor(sz / 2);
+    var desiredX = (typeof loc.x === "number" && isFinite(loc.x)) ? loc.x : (changed ? fallbackX : state.posX);
+    var desiredY = (typeof loc.y === "number" && isFinite(loc.y)) ? loc.y : (changed ? fallbackY : state.posY);
+    var clamped = (ws && typeof ws.normalizeCoordinates === "function")
+      ? ws.normalizeCoordinates(desiredX, desiredY, sz)
+      : { x: Math.max(0, Math.min(sz - 1, Math.round(desiredX))), y: Math.max(0, Math.min(sz - 1, Math.round(desiredY))) };
+    state.posX = clamped.x;
+    state.posY = clamped.y;
+
+    var mappedRoom = loc.roomId || "square";
+    if (ws && typeof ws.mapRoomForLivingWorld === "function" && !DISTRICTS.some(function (d) { return d.id === mappedRoom; })) {
+      mappedRoom = ws.mapRoomForLivingWorld(mappedRoom);
     }
-    if (typeof loc.y === "number" && isFinite(loc.y)) {
-      state.posY = Math.max(0, Math.min(sz - 1, Math.round(loc.y)));
-    } else if (changed) {
-      var sq2 = getDistrict("square");
-      state.posY = sq2 ? sq2.y : Math.floor(sz / 2);
-    }
-    if (loc.roomId && DISTRICTS.some(function (d) { return d.id === loc.roomId; })) {
-      var dObj = getDistrict(loc.roomId);
+    if (mappedRoom && DISTRICTS.some(function (d) { return d.id === mappedRoom; })) {
+      var dObj = getDistrict(mappedRoom);
       state.districtId = dObj.id;
       state.indoorRoom = dObj.hasDoor && loc.roomName && String(loc.roomName).indexOf("ภายใน") === 0 ? dObj.id : null;
     } else {
@@ -1062,12 +1091,15 @@
       state.indoorRoom = null;
     }
     state.encyclopedia.cities[state.cityId] = true;
-    if (changed) spawnCityGroundItems();
+    if (changed) {
+      spawnCityGroundItems();
+      syncLivingZoneAmbience(true);
+    }
     saveState();
     if (modalEl && modalEl.style.display === "block") {
       updateWalkHudOnly("เชื่อมตำแหน่งมายัง " + targetCity.name + " (" + state.posX + ", " + state.posY + ")");
     }
-    return { ok: true, eraId: state.eraId, cityId: state.cityId, x: state.posX, y: state.posY };
+    return { ok: true, eraId: state.eraId, cityId: state.cityId, roomId: state.districtId, x: state.posX, y: state.posY };
   }
 
   function adjustGold(delta) {
@@ -1136,6 +1168,24 @@
     var era = getEra();
     var roomId = state.indoorRoom || "square";
     var roomName = state.indoorRoom ? getDistrict(state.indoorRoom).name : "จัตุรัสกลางเมือง";
+    var centralPm = (typeof window !== "undefined" && window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.presence)
+      ? window.ThaiHistoryWorldState.presence
+      : null;
+    if (centralPm && typeof centralPm.isStarted === "function" && centralPm.isStarted() && typeof centralPm.writeNow === "function") {
+      centralPm.writeNow({
+        alias: auth.alias,
+        eraId: state.eraId,
+        eraName: era.name,
+        cityId: state.cityId,
+        cityName: city.name,
+        roomId: roomId,
+        roomName: roomName,
+        x: state.posX,
+        y: state.posY,
+        level: state.level
+      }, false);
+      return;
+    }
     var payload = (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.buildPresencePayload === "function")
       ? window.ThaiHistoryWorldState.buildPresencePayload({
           alias: auth.alias,
@@ -1164,9 +1214,10 @@
           locationHidden: false,
           ts: Date.now()
         };
+    var connId = (centralPm && typeof centralPm.getConnectionId === "function") ? centralPm.getConnectionId() : "conn_rest0001";
     auth.getToken().then(function (tok) {
       if (!tok) return;
-      fetch(LIVE_DB_URL + "/presence/" + encodeURIComponent(auth.uid) + ".json?auth=" + encodeURIComponent(tok), {
+      fetch(LIVE_DB_URL + "/presence/" + encodeURIComponent(auth.uid) + "/" + encodeURIComponent(connId) + ".json?auth=" + encodeURIComponent(tok), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
@@ -1174,24 +1225,31 @@
     }).catch(function () {});
   }
 
+  function isMutedSender(alias, uid) {
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.isPlayerMuted === "function") {
+        return window.ThaiHistoryAudioMMO.isPlayerMuted(alias, uid);
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function pollLiveWorldState() {
     if (typeof fetch !== "function") return;
     var auth = getLiveAuth();
     var now = Date.now();
-    // 1. Poll online presence
-    fetch(LIVE_DB_URL + "/presence.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
-      if (!data || typeof data !== "object") return;
-      var active = [];
+    var centralPm = (typeof window !== "undefined" && window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.presence)
+      ? window.ThaiHistoryWorldState.presence
+      : null;
+
+    // 1. Online presence: reuse central Presence Manager cache when active (0 extra RTDB reads!)
+    function applyPresenceList(active) {
       var curCityUids = {};
-      Object.keys(data).forEach(function (uid) {
-        var p = data[uid];
-        if (!p || typeof p.ts !== "number") return;
-        if ((now - p.ts) > 90000) return;
-        p.uid = uid;
-        active.push(p);
-        if (uid !== auth.uid && p.cityId === state.cityId) {
-          curCityUids[uid] = p.alias || "ผู้เล่น";
-          if (!liveOnline.knownCityPlayerUids[uid]) {
+      active.forEach(function (p) {
+        if (!p || !p.uid) return;
+        if (p.uid !== auth.uid && !p.locationHidden && p.cityId === state.cityId) {
+          curCityUids[p.uid] = p.alias || "ผู้เล่น";
+          if (!liveOnline.knownCityPlayerUids[p.uid]) {
             playWorldSfx("radar", 0.3);
             announce((p.alias || "ผู้เล่น") + " เข้าสู่" + getCity().name, "polite");
           }
@@ -1201,13 +1259,45 @@
       liveOnline.knownCityPlayerUids = curCityUids;
       var badge = modalEl ? modalEl.querySelector("#lw-online-count") : null;
       if (badge) badge.textContent = "ออนไลน์ " + Math.max(1, active.length) + " คน";
-    }).catch(function () {});
+    }
 
-    // 2. Poll active live chat channel
+    if (centralPm && typeof centralPm.isStarted === "function" && centralPm.isStarted() && typeof centralPm.getPlayers === "function") {
+      applyPresenceList(centralPm.getPlayers());
+    } else {
+      fetch(LIVE_DB_URL + "/presence.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+        if (!data || typeof data !== "object") return;
+        var active = [];
+        if (centralPm && typeof centralPm.normalizePresenceMap === "function") {
+          active = centralPm.normalizePresenceMap(data, 90000);
+        } else {
+          Object.keys(data).forEach(function (uid) {
+            var entry = data[uid];
+            if (!entry || typeof entry !== "object") return;
+            if (typeof entry.ts === "number") {
+              if ((now - entry.ts) <= 90000) active.push(Object.assign({ uid: uid }, entry));
+            } else {
+              var best = null;
+              Object.keys(entry).forEach(function (cid) {
+                var c = entry[cid];
+                if (c && typeof c === "object" && typeof c.ts === "number" && (now - c.ts) <= 90000) {
+                  if (!best || c.ts >= best.ts) best = Object.assign({ uid: uid }, c);
+                }
+              });
+              if (best) active.push(best);
+            }
+          });
+        }
+        applyPresenceList(active);
+      }).catch(function () {});
+    }
+
+    // 2. Poll active live chat channel (limitToLast=50 + consistent Mute/Block filter)
     var chId = getLiveChannelId();
-    fetch(LIVE_DB_URL + "/chat_channels/" + encodeURIComponent(chId) + ".json?orderBy=%22ts%22&limitToLast=8").then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
+    fetch(LIVE_DB_URL + "/chat_channels/" + encodeURIComponent(chId) + ".json?orderBy=%22ts%22&limitToLast=50").then(function (r) { return r.ok ? r.json() : null; }).then(function (data) {
       if (!data || typeof data !== "object") return;
-      var msgs = Object.keys(data).map(function (k) { return data[k]; }).filter(function (m) { return m && typeof m.ts === "number" && m.text; });
+      var msgs = Object.keys(data).map(function (k) { return data[k]; }).filter(function (m) {
+        return m && typeof m.ts === "number" && m.text && !isMutedSender(m.alias, m.uid);
+      });
       msgs.sort(function (a, b) { return a.ts - b.ts; });
       msgs.forEach(function (m) {
         if (m.ts > liveOnline.lastChatTs) {
@@ -1241,6 +1331,14 @@
   function sendLiveChatMessage(text) {
     var clean = String(text || "").trim().slice(0, 240);
     if (!clean) return { ok: false, message: "พิมพ์ข้อความก่อนส่ง" };
+    if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.sendChat === "function") {
+      var mappedCh = liveOnline.channel === "room" ? "city" : "world";
+      var res = window.ThaiHistoryAudioMMO.sendChat(clean, mappedCh);
+      if (res && res.ok) {
+        updateWalkHudOnly(res.message || clean);
+      }
+      return res;
+    }
     var auth = getLiveAuth();
     var chId = getLiveChannelId();
     var localLine = "[" + getLiveChannelLabel() + "] " + auth.alias + ": " + clean;
@@ -1256,6 +1354,14 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
+      }).then(function (r) {
+        if (r && r.ok) {
+          fetch(LIVE_DB_URL + "/chat_rate_limit/" + encodeURIComponent(auth.uid) + ".json?auth=" + encodeURIComponent(tok), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ".sv": "timestamp" })
+          }).catch(function () {});
+        }
       }).catch(function () {});
     }).catch(function () {});
     return { ok: true, message: localLine };
@@ -2959,7 +3065,7 @@
       '<p style="margin:4px 0 8px 0;font-size:0.95rem;color:#fbbf24;">เลเวล ' + state.level + ' | เหรียญ ' + state.gold + ' | แรง ' + state.energy + '/' + state.maxEnergy + ' | อิ่ม ' + state.hunger + '% | พรโชค ' + state.luckCharges + '</p>',
       festBanner,
       '<div id="lw-live-region" style="padding:10px;background:#1e293b;border-left:4px solid #38bdf8;border-radius:6px;margin-bottom:10px;font-size:0.95rem;">' + escHtml(state.lastLog) + '</div>',
-      '<div id="lw-walk-stage" tabindex="0" role="application" aria-label="แผนที่ ' + escHtml(city.name) + '" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:8px;font-size:0.95rem;color:#bbf7d0;outline:none;"><span aria-hidden="true"><strong>โหมดเดินสด MMORPG:</strong> ลูกศรเดิน | W คนออนไลน์ | A โต้ตอบ | S เรดาร์ | D กระเป๋า | C พิกัด | V ขุดแร่ | K ต่อสู้ | P สกิล | Q ปราชญ์ | L แผนที่จริง | / แชต | ? คีย์ลัด</span></div>',
+      '<div id="lw-walk-stage" tabindex="0" role="region" aria-roledescription="พื้นที่เดินสำรวจด้วยปุ่มลูกศร" aria-label="แผนที่ ' + escHtml(city.name) + '" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:8px;font-size:0.95rem;color:#bbf7d0;outline:none;"><span aria-hidden="true"><strong>โหมดเดินสด MMORPG:</strong> ลูกศรเดิน | W คนออนไลน์ | A โต้ตอบ | S เรดาร์ | D กระเป๋า | C พิกัด | V ขุดแร่ | K ต่อสู้ | P สกิล | Q ปราชญ์ | L แผนที่จริง | / แชต | ? คีย์ลัด</span></div>',
       (function () {
         var rpgSummary = "";
         try {

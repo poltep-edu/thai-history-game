@@ -181,20 +181,32 @@
       .catch(function () { return ""; });
   }
 
+  function reportHealthMetric(ok, latencyMs) {
+    try {
+      var h = (typeof window !== "undefined" && window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.health) ? window.ThaiHistoryWorldState.health : null;
+      if (!h) return;
+      if (ok && typeof h.recordRequestSuccess === "function") h.recordRequestSuccess(latencyMs);
+      else if (!ok && typeof h.recordRequestFailure === "function") h.recordRequestFailure(latencyMs);
+    } catch (_) {}
+  }
+
   function fetchWithTimeout(url, options, timeoutMs) {
     var ms = typeof timeoutMs === "number" ? timeoutMs : 10000;
     var opts = Object.assign({}, options || {});
     var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
     var timer = null;
+    var t0 = Date.now();
     if (ctrl) {
       opts.signal = ctrl.signal;
       timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, ms);
     }
     return fetch(url, opts).then(function (r) {
       if (timer) clearTimeout(timer);
+      reportHealthMetric(Boolean(r && r.ok), Date.now() - t0);
       return r;
     }, function (err) {
       if (timer) clearTimeout(timer);
+      reportHealthMetric(false, Date.now() - t0);
       throw err;
     });
   }
@@ -352,6 +364,7 @@
     var opts = {};
     var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
     var timer = null;
+    var t0 = Date.now();
     if (ctrl) {
       opts.signal = ctrl.signal;
       timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 10000);
@@ -359,11 +372,17 @@
     return fetch(FB_BASE + "/" + path + ".json?t=" + Date.now(), opts)
       .then(function (r) {
         if (timer) clearTimeout(timer);
-        if (!r.ok) throw new Error("HTTP " + r.status);
+        var dt = Date.now() - t0;
+        if (!r.ok) {
+          reportHealthMetric(false, dt);
+          throw new Error("HTTP " + r.status);
+        }
+        reportHealthMetric(true, dt);
         return r.json();
       })
       .catch(function (err) {
         if (timer) clearTimeout(timer);
+        if (!err || String(err.message || "").indexOf("HTTP ") !== 0) reportHealthMetric(false, Date.now() - t0);
         throw err;
       });
   }
@@ -373,6 +392,7 @@
       var opts = {};
       var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
       var timer = null;
+      var t0 = Date.now();
       if (ctrl) {
         opts.signal = ctrl.signal;
         timer = setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 10000);
@@ -381,11 +401,17 @@
       return fetch(FB_BASE + "/" + path + ".json" + qs, opts)
         .then(function (r) {
           if (timer) clearTimeout(timer);
-          if (!r.ok) throw new Error("HTTP " + r.status);
+          var dt = Date.now() - t0;
+          if (!r.ok) {
+            reportHealthMetric(false, dt);
+            throw new Error("HTTP " + r.status);
+          }
+          reportHealthMetric(true, dt);
           return r.json();
         })
         .catch(function (err) {
           if (timer) clearTimeout(timer);
+          if (!err || String(err.message || "").indexOf("HTTP ") !== 0) reportHealthMetric(false, Date.now() - t0);
           throw err;
         });
     });
@@ -811,30 +837,54 @@
     // Heartbeat Presence: ONLY write presence after player has logged into the unified town (never on Auth Screen)
     var postHubNode = getEl("post-login-hub");
     var isPlayerInTown = !!(postHubNode && !postHubNode.hidden && !postHubNode.classList.contains("hidden"));
+    var centralPm = (typeof window !== "undefined" && window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.presence)
+      ? window.ThaiHistoryWorldState.presence
+      : null;
     if (isPlayerInTown) {
-      ensureAnonAuth().then(function (sess) {
-        var uid = (sess && sess.localId) ? sess.localId : "";
-        if (!uid) return;
-        var payload = (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.buildPresencePayload === "function")
-          ? window.ThaiHistoryWorldState.buildPresencePayload({ alias: getPlayerAlias() })
-          : null;
-        if (payload) {
-          fbPatch("presence/" + encodeURIComponent(uid), payload).catch(function () {});
-        }
-      }).catch(function () {});
-    }
-    fbGetPublic("presence").then(function (data) {
-      var count = 0;
-      var now = Date.now();
-      if (data && typeof data === "object") {
-        Object.keys(data).forEach(function (k) {
-          if (data[k] && typeof data[k].ts === "number" && (now - data[k].ts) <= 90000) count++;
-        });
+      if (centralPm && typeof centralPm.isStarted === "function" && centralPm.isStarted() && typeof centralPm.writeNow === "function") {
+        centralPm.writeNow({ alias: getPlayerAlias() }, false);
+      } else {
+        ensureAnonAuth().then(function (sess) {
+          var uid = (sess && sess.localId) ? sess.localId : "";
+          if (!uid) return;
+          var payload = (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.buildPresencePayload === "function")
+            ? window.ThaiHistoryWorldState.buildPresencePayload({ alias: getPlayerAlias() })
+            : null;
+          var connId = (centralPm && typeof centralPm.getConnectionId === "function") ? centralPm.getConnectionId() : "conn_rest0001";
+          if (payload) {
+            fbPatch("presence/" + encodeURIComponent(uid) + "/" + encodeURIComponent(connId), payload).catch(function () {});
+          }
+        }).catch(function () {});
       }
-      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: " + count + " คน (อัปเดตสดภายใน 90 วินาที)";
-    }).catch(function () {
-      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: กำลังตรวจสอบจากเซิร์ฟเวอร์";
-    });
+    }
+    if (centralPm && typeof centralPm.isStarted === "function" && centralPm.isStarted() && typeof centralPm.getPlayers === "function") {
+      var liveCount = centralPm.getPlayers().length;
+      if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: " + liveCount + " คน (อัปเดตสดภายใน 90 วินาที)";
+    } else {
+      fbGetPublic("presence").then(function (data) {
+        var count = 0;
+        if (centralPm && typeof centralPm.normalizePresenceMap === "function") {
+          count = centralPm.normalizePresenceMap(data, 90000).length;
+        } else if (data && typeof data === "object") {
+          var now = Date.now();
+          Object.keys(data).forEach(function (k) {
+            var entry = data[k];
+            if (entry && typeof entry.ts === "number" && (now - entry.ts) <= 90000) {
+              count++;
+            } else if (entry && typeof entry === "object") {
+              var hasFreshConn = Object.keys(entry).some(function (cid) {
+                var c = entry[cid];
+                return c && typeof c.ts === "number" && (now - c.ts) <= 90000;
+              });
+              if (hasFreshConn) count++;
+            }
+          });
+        }
+        if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: " + count + " คน (อัปเดตสดภายใน 90 วินาที)";
+      }).catch(function () {
+        if (presenceEl) presenceEl.textContent = "ผู้เล่นออนไลน์ขณะนี้: กำลังตรวจสอบจากเซิร์ฟเวอร์";
+      });
+    }
 
     // Community Stats & Co-op Milestone
     fbGetPublic("community_stats").then(function (st) {
@@ -1110,14 +1160,24 @@
   // =========================================================================
   // 11-15. SOCIAL: PLAYROOM FREE TABLE & DICE, LIVE POLL, WALL, PEER HELP, GLOSSARY
   // =========================================================================
+  function isMutedChatSender(alias, uid) {
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.isPlayerMuted === "function") {
+        return window.ThaiHistoryAudioMMO.isPlayerMuted(alias, uid);
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function loadFreeTableMessages() {
     var ul = getEl("online-table-messages");
     if (!ul) return;
-    fbGet("free_table").then(function (data) {
+    fbGetQuery("free_table", 'orderBy="ts"&limitToLast=50').then(function (data) {
       if (!data) { ul.innerHTML = "<li>โต๊ะสนทนาเสรีพร้อมแล้ว ลองทักทายหรือทอยลูกเต๋าประวัติศาสตร์ได้เลย!</li>"; return; }
-      var rows = Object.keys(data).map(function (k) { var o = data[k]; o._id = k; return o; });
+      var rows = Object.keys(data).map(function (k) { var o = data[k]; if (o) o._id = k; return o; })
+        .filter(function (r) { return r && r.text && !isMutedChatSender(r.alias, r.uid); });
       rows.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
-      ul.innerHTML = rows.slice(0, 15).map(function (r) {
+      ul.innerHTML = rows.slice(0, 50).map(function (r) {
         return "<li><strong>" + escapeHtml(r.alias) + ":</strong> " + escapeHtml(r.text) + "</li>";
       }).join("");
     }).catch(function () {
@@ -1132,13 +1192,21 @@
     var txt = customText || (inp ? cleanText(inp.value, 180) : "");
     if (!txt) return;
     resolveAuthIdentity().then(function (authInfo) {
+      var myUid = (authInfo && authInfo.uid) ? authInfo.uid : getCurrentAuthUid();
+      var tok = authInfo && authInfo.token ? authInfo.token : undefined;
+      var nowTs = Date.now();
       var payload = {
         alias: String(getPlayerAlias() || "นักเดินทาง").slice(0, 40),
         text: String(txt).slice(0, 240),
-        ts: Date.now(),
-        uid: (authInfo && authInfo.uid) ? authInfo.uid : getCurrentAuthUid()
+        ts: nowTs,
+        uid: myUid
       };
-      return fbPost("free_table", payload, authInfo && authInfo.token ? authInfo.token : undefined);
+      return fbPost("free_table", payload, tok).then(function (res) {
+        if (myUid) {
+          fbPut("chat_rate_limit/" + encodeURIComponent(myUid), { ".sv": "timestamp" }, tok).catch(function () {});
+        }
+        return res;
+      });
     }).then(function () {
       if (inp && !customText) inp.value = "";
       loadFreeTableMessages();
@@ -1148,7 +1216,7 @@
       var statusMsg = isOffline
         ? "ส่งข้อความไม่สำเร็จ ไม่พบสัญญาณอินเทอร์เน็ตครับ"
         : (err && String(err.message || "").indexOf("401") >= 0
-          ? "ส่งข้อความไม่สำเร็จ สิทธิ์การเชื่อมต่อบัญชีหมดอายุหรือถูกจำกัดสิทธิ์แชท กรุณารีเฟรชหน้าแล้วลองใหม่ครับ"
+          ? "ส่งข้อความไม่สำเร็จ เซิร์ฟเวอร์จำกัดความถี่แชต (1 ข้อความต่อ 2 วินาที) หรือสิทธิ์หมดอายุ กรุณารอสักครู่แล้วลองใหม่ครับ"
           : "ส่งข้อความไม่สำเร็จ (" + (err && err.message ? err.message : "เซิร์ฟเวอร์ปฏิเสธคำขอ") + ") กรุณาลองใหม่อีกครั้งครับ");
       announceSR(statusMsg);
     });
@@ -4828,16 +4896,29 @@
       var alias = cleanText(opts.alias || getPlayerAlias() || "ผู้เล่นสยาม", 32) || "ผู้เล่นสยาม";
       var tasks = [];
       if (uid && tok && opts.presence) {
-        var pObj = (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.buildPresencePayload === "function")
-          ? window.ThaiHistoryWorldState.buildPresencePayload({
-              alias: alias,
-              eraId: opts.presence.era || undefined,
-              roomId: opts.presence.room || undefined,
-              activity: cleanText(opts.presence.activity || "online", 40)
-            })
+        var centralPm2 = (typeof window !== "undefined" && window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.presence)
+          ? window.ThaiHistoryWorldState.presence
           : null;
-        if (pObj) {
-          tasks.push(fbPatch("presence/" + encodeURIComponent(uid), pObj, tok).catch(function () { return null; }));
+        if (centralPm2 && typeof centralPm2.isStarted === "function" && centralPm2.isStarted() && typeof centralPm2.writeNow === "function") {
+          centralPm2.writeNow({
+            alias: alias,
+            eraId: opts.presence.era || undefined,
+            roomId: opts.presence.room || undefined,
+            activity: cleanText(opts.presence.activity || "online", 40)
+          }, false);
+        } else {
+          var pObj = (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.buildPresencePayload === "function")
+            ? window.ThaiHistoryWorldState.buildPresencePayload({
+                alias: alias,
+                eraId: opts.presence.era || undefined,
+                roomId: opts.presence.room || undefined,
+                activity: cleanText(opts.presence.activity || "online", 40)
+              })
+            : null;
+          var connId2 = (centralPm2 && typeof centralPm2.getConnectionId === "function") ? centralPm2.getConnectionId() : "conn_rest0001";
+          if (pObj) {
+            tasks.push(fbPatch("presence/" + encodeURIComponent(uid) + "/" + encodeURIComponent(connId2), pObj, tok).catch(function () { return null; }));
+          }
         }
       }
       if (uid && tok && opts.worldChat) {
@@ -4848,7 +4929,10 @@
             text: msg,
             ts: Date.now(),
             uid: uid
-          }, tok).catch(function () { return null; }));
+          }, tok).then(function (r) {
+            fbPut("chat_rate_limit/" + encodeURIComponent(uid), { ".sv": "timestamp" }, tok).catch(function () {});
+            return r;
+          }).catch(function () { return null; }));
         }
       }
       if (uid && tok && typeof opts.leaderboardPoints === "number" && isFinite(opts.leaderboardPoints)) {

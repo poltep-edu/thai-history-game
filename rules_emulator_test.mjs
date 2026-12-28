@@ -272,7 +272,7 @@ async function main() {
     });
 
     // === Group H: v18.0.0 Private UID Saves, Accounts & Inbox Ownership ===
-    await runCase("H.Account", "Owner A reads/writes own player_saves; Stranger B denied both", async () => {
+    await runCase("H.Account", "Owner A reads/writes own player_saves with strictly increasing revision; same revision & rollback & Stranger B denied", async () => {
       await assertSucceeds(set(ref(dbAs(HOST_UID), `player_saves/${HOST_UID}`), {
         accountName: "PlayerA", revision: 1, updatedAt: Date.now(), schemaVersion: 2, snapshot: {}
       }));
@@ -285,16 +285,55 @@ async function main() {
       await assertFails(set(ref(dbAs(HOST_UID), `player_saves/${HOST_UID}`), {
         accountName: "PlayerA", revision: 0, updatedAt: Date.now(), snapshot: {}
       }));
+      // Same revision concurrent overwrite denied
+      await assertFails(set(ref(dbAs(HOST_UID), `player_saves/${HOST_UID}`), {
+        accountName: "PlayerA", revision: 1, updatedAt: Date.now(), snapshot: {}
+      }));
+      // Strictly incremented revision succeeds
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `player_saves/${HOST_UID}`), {
+        accountName: "PlayerA", revision: 2, updatedAt: Date.now(), snapshot: {}
+      }));
     });
 
-    await runCase("H.Inbox", "Stranger can send gift with own fromUid, cannot read or delete owner inbox", async () => {
-      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/gift1`), {
-        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "gold", amount: 25, ts: Date.now()
+    await runCase("H.Inbox", "Normal players blocked from gift/market_sale/reward/gold_transfer/gold; allowed social allowlist only; owner delete preserved", async () => {
+      const now = Date.now();
+      // Financial kinds & gold field must be denied for normal players
+      await assertFails(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/bad_gift`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "gift", gold: 50, text: "free gold", ts: now
       }));
+      await assertFails(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/bad_sale`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "market_sale", gold: 999, text: "fake sale", ts: now
+      }));
+      await assertFails(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/bad_reward`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "reward", text: "fake reward", ts: now
+      }));
+      await assertFails(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/bad_transfer`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "gold_transfer", text: "fake transfer", ts: now
+      }));
+      await assertFails(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/bad_gold_field`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "greeting", gold: 25, text: "smuggled gold", ts: now
+      }));
+      await assertFails(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/bad_long_text`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "greeting", text: "ก".repeat(241), ts: now
+      }));
+      // Social allowlist kinds succeed
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/soc_greet`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "greeting", text: "สวัสดีครับ", ts: now
+      }));
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/soc_friend`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "friend_invite", text: "ขอเป็นเพื่อนครับ", ts: now + 1
+      }));
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/soc_party`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "party_invite", text: "ชวนเข้าปาร์ตี้", ts: now + 2
+      }));
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}/soc_meet`), {
+        fromAlias: "FriendB", fromUid: MEMBER_UID, kind: "meet_invite", text: "ชวนมาเจอกันที่ลานเมือง", ts: now + 3
+      }));
+      // Privacy & ownership
       await assertFails(get(ref(dbAs(MEMBER_UID), `player_inbox/${HOST_UID}`)));
-      await assertFails(remove(ref(dbAs(STRANGER_UID), `player_inbox/${HOST_UID}/gift1`)));
+      await assertFails(remove(ref(dbAs(STRANGER_UID), `player_inbox/${HOST_UID}/soc_greet`)));
       await assertSucceeds(get(ref(dbAs(HOST_UID), `player_inbox/${HOST_UID}`)));
-      await assertSucceeds(remove(ref(dbAs(HOST_UID), `player_inbox/${HOST_UID}/gift1`)));
+      await assertSucceeds(remove(ref(dbAs(HOST_UID), `player_inbox/${HOST_UID}/soc_greet`)));
     });
 
     // === Group I: v18.0.0 Market, PvP & World Boss Integrity ===
@@ -377,19 +416,38 @@ async function main() {
       await assertSucceeds(get(ref(dbAs(ADMIN_UID), `player_accounts/${acctKey}`)));
     });
 
-    await runCase("J.Presence", "Owner writes own presence (incl. locationHidden); stranger cannot spoof another UID", async () => {
+    await runCase("J.Presence", "Multi-tab presence/$uid/$connectionId allows own connections, enforces locationHidden masking, and blocks spoofing", async () => {
       const now = Date.now();
-      await assertSucceeds(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}`), {
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}/conn_tab_0001`), {
         alias: "HostA", eraId: "sukhothai", cityId: "skt_capital", cityName: "กรุงสุโขทัย",
         roomId: "square", roomName: "ลานกลางเมือง", locationHidden: false, x: 70, y: 70, level: 5, ts: now
       }));
-      await assertSucceeds(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}`), {
-        alias: "HostA", eraId: "sukhothai", cityId: "hidden", cityName: "ซ่อนตำแหน่ง",
+      // Second tab of same UID succeeds independently
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}/conn_tab_0002`), {
+        alias: "HostA", eraId: "sukhothai", cityId: "skt_capital", cityName: "กรุงสุโขทัย",
+        roomId: "square", roomName: "ลานกลางเมือง", locationHidden: false, x: 75, y: 70, level: 5, ts: now + 50
+      }));
+      // Valid locationHidden: true requires hidden era/city/room and x=0, y=0
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}/conn_tab_0001`), {
+        alias: "HostA", eraId: "hidden", cityId: "hidden", cityName: "ซ่อนตำแหน่ง",
         roomId: "hidden", roomName: "", locationHidden: true, x: 0, y: 0, level: 5, ts: now + 100
       }));
-      await assertFails(set(ref(dbAs(STRANGER_UID), `presence/${HOST_UID}`), {
+      // locationHidden: true with leaked real coordinates or cityId denied
+      await assertFails(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}/conn_tab_0001`), {
+        alias: "HostA", eraId: "sukhothai", cityId: "skt_capital", cityName: "กรุงสุโขทัย",
+        roomId: "square", roomName: "ลานกลางเมือง", locationHidden: true, x: 70, y: 70, level: 5, ts: now + 120
+      }));
+      // Short invalid connectionId denied
+      await assertFails(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}/bad`), {
+        alias: "HostA", ts: now + 150
+      }));
+      // Stranger cannot spoof another UID's connection
+      await assertFails(set(ref(dbAs(STRANGER_UID), `presence/${HOST_UID}/conn_tab_0001`), {
         alias: "Spoof", ts: now + 200
       }));
+      // Removing only tab 1 leaves tab 2 intact
+      await assertSucceeds(remove(ref(dbAs(HOST_UID), `presence/${HOST_UID}/conn_tab_0001`)));
+      await assertSucceeds(get(ref(dbAs(MEMBER_UID), `presence/${HOST_UID}/conn_tab_0002`)));
     });
 
     await runCase("J.PublicRooms", "Host owns public_rooms entry; stranger cannot overwrite or delete", async () => {
@@ -404,11 +462,18 @@ async function main() {
       await assertFails(remove(ref(dbAs(STRANGER_UID), `public_rooms/${roomKey}`)));
     });
 
-    await runCase("J.Parties", "Party creation, member join, private party chat isolation & non-existent party join denied", async () => {
-      const partyId = "GRP_GRP00112233445566778899AABBCCDDEEFF";
+    await runCase("J.Parties", "Party creation requires ^GRP_GRP[0-9A-F]{32}$ (rejects legacy PTY), enforces chat isolation & blocks ghost party join", async () => {
+      const partyCode = "GRP00112233445566778899AABBCCDDEEFF";
+      const partyId = "GRP_" + partyCode;
+      const badPtyId = "GRP_PTY00112233445566778899AABBCCDDEEFF";
       const now = Date.now();
+      // Legacy GRP_PTY key must be denied
+      await assertFails(set(ref(dbAs(HOST_UID), `parties/${badPtyId}`), {
+        code: "PTY00112233445566778899AABBCCDDEEFF", name: "ทีมรหัสเก่า", hostUid: HOST_UID, visibility: "public", ts: now
+      }));
+      // Valid make35CharCode() key ^GRP_GRP[0-9A-F]{32}$ succeeds
       await assertSucceeds(set(ref(dbAs(HOST_UID), `parties/${partyId}`), {
-        code: "GRP00112233445566778899AABBCCDDEEFF", name: "ทีมสืบคดี", hostUid: HOST_UID, visibility: "private", ts: now
+        code: partyCode, name: "ทีมสืบคดี", hostUid: HOST_UID, visibility: "private", ts: now
       }));
       // Stranger cannot read private party or party chat
       await assertFails(get(ref(dbAs(STRANGER_UID), `parties/${partyId}`)));
@@ -446,8 +511,12 @@ async function main() {
       await assertSucceeds(remove(ref(dbAs(HOST_UID), `friend_requests/${HOST_UID}/${MEMBER_UID}`)));
     });
 
-    await runCase("J.ChatChannels", "Valid world/room channels allow own UID; spoofed UID and illegal channel names denied", async () => {
+    await runCase("J.ChatChannels", "Valid world/room channels allow own UID; spoofed UID, illegal channels & chat_rate_limit spam denied", async () => {
       const now = Date.now();
+      // Reset rate limit timestamp to > 2s ago for clean baseline
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await set(ref(ctx.database(), `chat_rate_limit/${HOST_UID}`), now - 5000);
+      });
       await assertSucceeds(set(ref(dbAs(HOST_UID), "chat_channels/world/msg_w1"), {
         alias: "HostA", text: "สวัสดีโลกสยาม", ts: now, uid: HOST_UID
       }));
@@ -459,6 +528,18 @@ async function main() {
       }));
       await assertFails(set(ref(dbAs(HOST_UID), "chat_channels/admin_secret/msg_bad"), {
         alias: "HostA", text: "ช่องเถื่อน", ts: now, uid: HOST_UID
+      }));
+      // Server-enforced chat_rate_limit blocks rapid spam within 2s on chat_channels
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `chat_rate_limit/${HOST_UID}`), now));
+      await assertFails(set(ref(dbAs(HOST_UID), "chat_channels/world/msg_spam"), {
+        alias: "HostA", text: "สแปมทันที", ts: now + 200, uid: HOST_UID
+      }));
+      // Once rate limit timestamp is >= 2s old, posting succeeds again
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await set(ref(ctx.database(), `chat_rate_limit/${HOST_UID}`), now - 3000);
+      });
+      await assertSucceeds(set(ref(dbAs(HOST_UID), "chat_channels/world/msg_after_cd"), {
+        alias: "HostA", text: "ส่งใหม่หลังครบคูลดาวน์", ts: now + 2500, uid: HOST_UID
       }));
     });
 

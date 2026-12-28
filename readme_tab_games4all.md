@@ -1,127 +1,56 @@
-# THAI HISTORY – LIFE THROUGH TIME (Development Version 19.1.0 | Public Version 1.0)
+# THAI HISTORY – LIFE THROUGH TIME (v30.0.0 | Public Version 1.0)
 
-คู่มือสถาปัตยกรรม ความปลอดภัย การย้ายข้อมูล และการทดสอบสำหรับผู้ดูแลโครงการและคณะกรรมการตรวจรับ (TAB Games for All / 1414Plus)
+คู่มือสถาปัตยกรรม ความปลอดภัย การประหยัดโควตา และการทดสอบสำหรับผู้ดูแลโครงการและคณะกรรมการตรวจรับ (TAB Games for All / 1414Plus)
 
-## 1. ขอบเขตเวอร์ชันและข้อจำกัดของแพลตฟอร์ม
+## 1. ขอบเขตเวอร์ชันและสถาปัตยกรรมปัจจุบัน (v30.0.0)
 
 - Public Version: `1.0` (คงไว้จนกว่า TAB Games for All จะอนุมัติ)
-- Development Version: `19.1.0`
-- สถาปัตยกรรม: GitHub Pages + Vanilla JavaScript (28 โมดูล) + Firebase Realtime Database บนแผน **Spark ฟรีเท่านั้น** (ไม่ใช้ Blaze, ไม่ผูกบัตรเครดิต, ไม่ใช้ Cloud Functions)
+- Development Version: `v30.0.0` (`CACHE_VERSION = CACHE_PREFIX + "v30.0.0"` ใน `sw.js`)
+- สถาปัตยกรรม: Static Web App ล้วนสำหรับ GitHub Pages (HTML, CSS, Vanilla JavaScript จำนวน 40 โมดูลที่โหลดจาก `index.html`) + Firebase Realtime Database บนแผน **Spark ฟรี 0 บาท**
+- ไม่มี `server.js`, ไม่มี Express, ไม่ใช้ Cloud Functions และไม่ผูกบัตรเครดิต (Spark free tier: รองรับสูงสุด 100 การเชื่อมต่อพร้อมกัน, พื้นที่เก็บข้อมูล 1 GB และปริมาณดาวน์โหลด 10 GB ต่อเดือน)
+- ไฟล์เสียงต้นฉบับครบถ้วน: `sounds/real/` (46 ไฟล์) และ `sounds/npc/` (16 ไฟล์)
+- ระบบควบคุม: ปุ่มเดินใช้ลูกศร (`ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`) เท่านั้น ส่วน `W` ดูคนออนไลน์, `A` โจมตี/โต้ตอบไว, `S` สแกนรอบตัว, `D` เปิดกระเป๋าไอเทม
 - สถานะการเชื่อมต่อ TAB 1414Plus / Games for All: ฟังก์ชัน `window.onGames4AllJoinRoom`, `window.onGames4AllRoomEvent`, `window.onGames4AllSendChat` ยังอยู่ในสถานะ **`experimentalCallback: true`** ยังไม่ใช่การเชื่อมต่อ Production API ของ TAB 1414Plus จนกว่าจะมี Integration Contract และผลทดสอบจากระบบปลายทางจริง
 
-## 2. ระบบห้องกลุ่มและรหัสเชิญ 128 บิต (v14.11)
+## 2. ความปลอดภัยบัญชีผู้ใช้ ระบบเซฟ และ Firebase Rules (`firebase_rules_v15_8.json`)
 
-- รูปแบบรหัสเชิญใหม่: สร้างด้วย Web Crypto API (`crypto.getRandomValues(new Uint8Array(16))`) เป็นรูปแบบ `GRP` ตามด้วยเลขฐานสิบหกตัวพิมพ์ใหญ่ 32 ตัวอักษร รวมความยาว **35 ตัวอักษร** (ความสุ่มจริง 128 บิต) และใช้คีย์ใน Firebase เป็น `GRP_<code >` ความยาว **39 ตัวอักษร** (`^GRP_GRP[0-9A-F]{32}$`)
-- กฎความปลอดภัย (`firebase_rules_v15_0.json`):
-  - ปิดการอ่านระดับ `duels` (`.read: false`)
-  - การอ่านห้องส่วนตัวเปิดให้เฉพาะผู้ถือรหัสเชิญ 128 บิตความยาว 39 ตัวอักษร หรือหัวหน้าห้อง (`hostUid`) หรือสมาชิกเดิมที่อยู่ในโหนด `members`
-  - การสร้างห้องใหม่ตรวจว่ารหัสใน Path (`$code`) ตรงกับ `'GRP_' + newData.child('code').val()` เพื่อป้องกันการสร้างห้องด้วย Path ปลอม
-- นโยบาย Bearer Token: ภายใต้แผน Firebase Spark ฟรี ผู้ใดก็ตามที่ถือรหัสเชิญ 35 ตัวอักษรและผ่าน Anonymous Auth สามารถเข้าถึงห้องได้ หากต้องการเพิกถอนสิทธิ์การเข้าถึงห้องอย่างสมบูรณ์ ให้หัวหน้าห้องสร้างห้องใหม่และแจกจ่ายรหัสเชิญใหม่
-- แผนรองรับข้อมูลห้องเก่า (Migration Plan จาก v14.10):
-  - ไม่ลบข้อมูลห้องรุ่นเดิมในฐานข้อมูล Production โดยอัตโนมัติ
-  - หัวหน้าห้องและสมาชิกเดิมที่มี UID อยู่ใน `members` ของห้องรุ่นเดิมยังเข้าอ่านห้องเดิมได้
-  - รหัสห้องรุ่นเดิมที่มีความยาวสั้นกว่า 35 ตัวอักษร (เช่น รหัส 6 ตัวอักษรหรือ 12 ตัวอักษร) ไม่สามารถเปิดให้ผู้ใช้ใหม่ที่ไม่ได้เป็นสมาชิกเดิมเข้าอ่านห้องส่วนตัวได้อีกต่อไป หากต้องการชวนสมาชิกใหม่ให้สร้างห้องใหม่ในรุ่น 14.11
-- การคัดลอกรหัสสำหรับผู้ใช้โปรแกรมอ่านหน้าจอ: ปุ่มคัดลอกคำเชิญจะคัดลอกรหัส 35 ตัวอักษรลงคลิปบอร์ดและประกาศสรุปสั้น ๆ แทนการอ่านอักขระทีละตัว
+- **บัญชีหลักสำหรับซิงก์ข้ามเครื่อง**: ใช้ **Google Sign-In** หรือ **อีเมล/รหัสผ่าน (Firebase Auth)** เก็บเซฟส่วนตัวผูกกับ UID ที่ `player_saves/$uid`
+- **ป้องกันการเขียนเซฟทับข้ามเครื่อง (Concurrent Save Protection)**: กฎ `firebase_rules_v15_8.json` ที่ `player_saves/$uid` บังคับเลข `revision` ต้องเพิ่มขึ้นอย่างเคร่งครัด (`newData.child('revision').val() > data.child('revision').val()`) ร่วมกับระบบ Compare-and-Swap (`fbConditionalUpdate` ผ่าน ETag / `If-Match`) ใน `game_online_account.js` หากพบความขัดแย้งระบบจะสำรองเซฟลงในเครื่อง (`saveRollingBackup()`) และแจ้งเตือนผู้เล่นทันที
+- **สถานะระบบชื่อ+PIN**: ระบบชื่อผู้ใช้ + รหัส PIN (`player_accounts/$acctKey`) เป็น **บัญชีสำรองผูกอุปกรณ์/UID เดิมเท่านั้น** ไม่รับรองการย้ายข้ามเครื่องหาก UID เปลี่ยน และไม่ใช้เป็นหลักฐานยืนยันการแก้ไขเหรียญหรือธุรกรรมสำคัญ ทั้งนี้กฎ `player_accounts/$acctKey` ล็อกการอ่านและเขียนไว้เฉพาะเจ้าของ (`ownerUid === auth.uid`) หรือผู้ดูแลสูงสุด เพื่อไม่ให้ผู้อื่นอ่าน `pinHash`
+- **ปิดช่องโหว่กล่องข้อความเสกเหรียญ (`player_inbox`)**: กฎ `firebase_rules_v15_8.json` ที่ `player_inbox/$targetKey/$giftId` อนุญาตเฉพาะชนิดข้อความสังคมใน Allowlist (`greeting`, `friend_invite`, `party_invite`, `meet_invite`) ปฏิเสธฟิลด์ `gold` (`!newData.hasChild('gold')`) และจำกัดความยาวข้อความไม่เกิน 240 ตัวอักษร ส่วนฝั่งไคลเอนต์ใน `game_audio_mmo_engine.js` และ `game_online_account.js` พักการโอนเหรียญข้ามผู้เล่นไว้ชั่วคราวจนกว่าจะมี Server-authoritative backend
 
-## 3. สิทธิ์ผู้สังเกตการณ์ (Spectator), หัวหน้าห้อง (Host) และการออกจากห้อง
+## 3. ระบบ Presence แบบ Multi-Tab และประหยัดโควตา Spark (`presence/$uid/$connectionId`)
 
-- โหนด `duels/$code/spectators/$uid` ควบคุมสิทธิ์ได้เฉพาะหัวหน้าห้อง (`hostUid`) หรือผู้ดูแลระบบ
-- หัวหน้าห้องมีปุ่มจัดการสมาชิกในหน้าห้องกลุ่มจริง ได้แก่ `กำหนดเป็นผู้สังเกตการณ์`, `ยกเลิกผู้สังเกตการณ์` และ `นำออกจากห้อง`
-- ทั้งการเข้าห้องปกติ (`joinGroupRoomByCode`) และ Experimental Callback (`onGames4AllJoinRoom`) จะตรวจ `room.spectators[uid]` และ `room.members[uid].spectator` ก่อนเขียนข้อมูลสมาชิกเสมอ
-- ป้ายหัวหน้าห้องในหน้าเว็บคำนวณจาก `room.hostUid === memberUid` เท่านั้น ไม่เชื่อค่า `isHost` ที่สมาชิกเขียนเอง และ Firebase Rules ป้องกันไม่ให้สมาชิกทั่วไปเขียน `isHost: true`
-- `toggleGroupReady()` ใช้ `PATCH` แก้เฉพาะฟิลด์ `ready` เพื่อรักษาฟิลด์ `spectator`, `role`, `uid`, `joinedAt`, `active` และซ่อน/ปิดปุ่มพร้อมเล่นสำหรับผู้สังเกตการณ์
-- `leaveGroupRoom()` หยุดการเชื่อมต่อ Realtime Sync (`EventSource` ทั้งห้องและแชท รวมถึงตัวจับเวลา) และส่ง `PATCH` บันทึก `active: false, ready: false, leftAt` ลง Firebase โดยไม่ลบรายการสมาชิก เพื่อป้องกันผู้สังเกตการณ์ลบตัวเองแล้วกลับเข้ามาใหม่เป็นสมาชิกปกติ
-- Firebase Rules ที่ `duels/$code/coop/votes/$uid` บังคับว่าผู้โหวตต้องเป็นสมาชิกที่ `active !== false` และไม่ได้เป็น `spectator` ทั้งใน `members/$uid` และ `spectators/$uid`
+- รวมศูนย์ระบบ Presence ไว้ที่เดียวใน `game_platform_compat.js` (`window.ThaiHistoryWorldState.presence` / `window.ThaiHistoryPresenceManager`) โดย `game_audio_mmo_engine.js`, `game_online.js`, `game_living_world.js` และ `game_online_rpg_world.js` ใช้ร่วมกันโดยไม่สร้าง Listener ซ้ำซ้อน
+- โครงสร้างข้อมูลใหม่ `presence/$uid/$connectionId`:
+  - แต่ละแท็บสร้าง `connectionId` เฉพาะด้วย `crypto.getRandomValues()`
+  - เชื่อม `/.info/connected` ร่วมกับ `ServerValue.TIMESTAMP` และผูก `onDisconnect().remove()` เฉพาะ `presence/$uid/$connectionId` ของแท็บนั้น (ปิด 1 แท็บไม่ทำให้แท็บอื่นของ UID เดียวกันหลุดสถานะออนไลน์)
+  - ฝั่งรับฟังใช้ `child_added`, `child_changed`, `child_removed` แทนการฟัง `on("value")` ทั้งโหนด `/presence` เพื่อประหยัดแบนด์วิดท์บนแผน Spark ฟรี
+  - รวมรายชื่อผู้เล่นออนไลน์ตาม `uid` (ถือว่าออนไลน์เมื่อมีอย่างน้อย 1 connection อัปเดตภายใน 90 วินาที) และเคารพสถานะ `locationHidden: true` ทุกหน้าจอ (กฎบังคับ `eraId`, `cityId`, `roomId` เป็น `'hidden'` และ `x=0, y=0`)
+  - เมื่อการเชื่อมต่อหลุดชั่วคราว จะประกาศสถานะ `กำลังเชื่อมต่อใหม่ (Reconnecting)` ผ่าน `aria-live="polite"` และยกเลิก Listener/Timer ทั้งหมดทันทีเมื่อออกจากระบบ
 
-## 4. โพลล์สด (Live Poll) การย้ายข้อมูลและความเป็นส่วนตัว
+## 4. ระบบแชต ป้องกันสแปม ปาร์ตี้ และ Mute/Block
 
-- โครงสร้างรอบใหม่: `live_poll/rounds/$pollId/votes/$uid` โดยจำกัดสิทธิ์โหวต 1 ครั้งต่อ 1 Anonymous UID ต่อรอบ และบังคับว่า `$pollId` ต้องเป็น `round_1` หรือตรงกับ `live_poll/active_poll_id` ที่ผู้ดูแลกำหนดเท่านั้น (ป้องกันการสร้าง `$pollId` ปลอมไม่จำกัด)
-- การย้ายข้อมูลรุ่นเดิม (v14.9 -> v14.11): ในรอบ `round_1` ฟังก์ชัน `mergeLivePollVotes()` จะรวมคะแนนเก่าจาก `live_poll/votes` กับคะแนนใหม่ใน `live_poll/rounds/round_1/votes` โดยใช้ UID เป็นตัวคัดซ้ำ (หาก UID เดียวกันมีข้อมูลทั้งสองที่ จะยึดคะแนนใน `rounds/round_1` เป็นหลัก) ทำให้คะแนนเก่าไม่สูญหายและไม่นับซ้ำ ส่วนรอบใหม่ (`round_2` เป็นต้นไป) จะนับเฉพาะข้อมูลของรอบนั้น
-- ความเป็นส่วนตัว: เปลี่ยน `live_poll/.read` เป็น `auth != null` (ปิดการอ่านจากผู้ไม่ลงชื่อเข้าใช้) อย่างไรก็ตามต้องระบุตามข้อเท็จจริงว่า Anonymous UID เป็นรหัสนามแฝงแบบคงที่ (Persistent Pseudonymous Identifier) ซึ่งผู้เล่นที่ลงชื่อเข้าใช้รายอื่นสามารถอ่านคู่ UID กับตัวเลือกโหวตได้ จึงไม่ใช่ข้อมูลลับส่วนบุคคล และไม่มีการเก็บอีเมลหรือชื่อจริงในโหนดโหวต
+- **Server-enforced Chat Rate Limit**: กฎ `firebase_rules_v15_8.json` ผูกเงื่อนไข `chat_rate_limit/$uid` (1 ข้อความต่อ 2 วินาที) เข้ากับ `chat_channels`, `free_table` และ `parties/$partyId/chat` ฝั่งไคลเอนต์ส่งอัปเดต `chat_rate_limit/$uid` พร้อม `ServerValue.TIMESTAMP`
+- **จำกัดการอ่านแชต**: ทุกช่องแชตดึงเฉพาะ 50 ข้อความล่าสุด (`limitToLast(50)`) พร้อม `.indexOn: ["ts"]`
+- **Mute/Block สม่ำเสมอ**: ฟังก์ชัน `isPlayerMuted(alias, uid)` กรองทั้งชื่อและ UID ครอบคลุมทุกช่องแชต (โลก, เมือง, ปาร์ตี้, กระซิบ/โต๊ะเสรี) รวมถึงคำเชิญและ `friend_requests`
+- **ปาร์ตี้และรหัส 128 บิต**: `make35CharCode()` ใช้ `crypto.getRandomValues()` สร้างรหัสตามรูปแบบ `^GRP_GRP[0-9A-F]{32}$` บันทึก `public_rooms` และ `parties` แบบ Atomic Multi-Location Update พร้อม `onDisconnect().remove()` ทั้งสองโหนด และแจ้งเตือนสมาชิกอัตโนมัติหากหัวหน้าปาร์ตี้หลุดการเชื่อมต่อหรือยุบห้องเพื่อไม่ให้สมาชิกค้างในห้องผี
 
-## 5. ความถูกต้องของสถิติชุมชนและสำนัก (ETag / If-Match)
+## 5. โหมดฝึกซ้อม (Practice Mode) และข้อจำกัดที่เปิดเผยอย่างตรงไปตรงมา
 
-- `incrementCommunityStat()`, `joinGuildAndContribute()` และ `choice_stats` ใช้คำขอแบบมีเงื่อนไข (`X-Firebase-ETag: true` ร่วมกับ `If-Match`) และลองใหม่อัตโนมัติสูงสุด 5 ครั้งเมื่อเกิด `HTTP 412` เพื่อลดปัญหาการเขียนทับเมื่อมีผู้เล่นหลายคนอัปเดตพร้อมกัน
-- `joinGuildAndContribute()` บันทึกสิทธิ์บริจาคต้อนรับแบบสร้างครั้งเดียวที่ `guild_contributions/$gid/$uid` (`!data.exists()`) ร่วมกับกฎจำกัดการเพิ่มคะแนนใน `guilds/$gid` ไม่เกิน +50 ต่อครั้ง
-- ข้อจำกัดที่ต้องเปิดเผยตรงไปตรงมา: ETag แก้ปัญหาการแข่งขันของคำขอ (Concurrent Overwrite) เท่านั้น ไม่ได้ยืนยันความถูกต้องของคะแนนจากฝั่งเซิร์ฟเวอร์ และ Anonymous UID 1 บัญชีไม่เท่ากับ 1 คนจริง (ผู้ใช้ล้างข้อมูลเบราว์เซอร์เพื่อสร้างบัญชีใหม่ได้) คะแนนสำนัก โพลล์ และสถิติตัวเลือกจึงเป็น **สถิติฝึกซ้อมชุมชนที่ผู้เล่นส่งเอง (Community Practice Statistic)** ไม่ใช่คะแนนสอบรับรอง
+- **กระดานอันดับ (Leaderboard)**, **บอสโลก (World Boss)**, **ลานประลอง PvP** และตลาดกลาง ระบุอย่างชัดเจนว่าเป็น **โหมดฝึกซ้อม (Practice Mode)** เนื่องจากรันบน Static Web App + Firebase Spark ฟรีโดยไม่มี Dedicated Game Server สำหรับตรวจความถูกต้องของคะแนนและธุรกรรมแบบ Server-authoritative
+- **มาตรฐานการเข้าถึง (Accessibility)**: ออกแบบตามแนวทาง **WCAG 2.2 ระดับ AA** มีระบบประกาศกลาง (`window.ThaiHistoryAnnouncer`) ครบ 4 ระดับ (`polite`, `assertive`, `result`, `modal`) โดยยัง **อยู่ระหว่างการทดสอบยืนยันบนอุปกรณ์จริง** (iOS VoiceOver, Android TalkBack, Windows NVDA) ก่อนเผยแพร่สาธารณะ
 
-## 6. แชทกลุ่มและเหตุการณ์ Games4All (duels_chat & Event Whitelist)
+## 6. ชุดทดสอบอัตโนมัติและ GitHub Actions CI
 
-- แยกแชทกลุ่มรุ่นใหม่ไปที่โหนด `duels_chat/$code/$msgId` พร้อม `.indexOn: ["ts"]` และดึงเฉพาะ 50 ข้อความล่าสุดด้วย `orderBy="ts"&limitToLast=50` ทำให้การอัปเดตสมาชิกหรือภารกิจร่วมมือไม่ต้องดาวน์โหลดประวัติแชททั้งหมดซ้ำทุกครั้ง (ยังคงอ่าน `room.chat_stream` รุ่น v14.10 แบบอ่านอย่างเดียวโดยไม่ลบข้อมูลเก่า)
-- แนวทางจัดการหรือเก็บถาวรข้อมูลเก่าโดยไม่ใช้ Cloud Functions: ผู้ดูแลระบบสามารถส่งออก JSON จาก Firebase Console (`duels_chat`) เพื่อสำรองข้อมูลเป็นระยะก่อนล้างห้องที่หมดอายุแล้วด้วยสิทธิ์ Admin UID
-- `onGames4AllRoomEvent()` และกฎ `duels/$code/events/$evId` อนุญาตเฉพาะชนิดเหตุการณ์ใน Whitelist (`sync_ping`, `ready_ack`, `stage_hint`, `cheer`) กำหนด `uid`, `sender`, `ts` จากฝั่งระบบที่เชื่อถือได้ ตรวจขนาดฟิลด์ และปฏิเสธฟิลด์นอก Schema (`$other: false`)
-
-## 7. สถาปัตยกรรมระบบประกาศข้อความกลาง (Central Announcement Dispatcher)
-
-- ระบบประกาศข้อความใช้ตัวจัดการกลาง `window.ThaiHistoryAnnouncer` (ร่วมกับ `window.announce` ใน `game_engine.js` และ `window.ThaiHistoryUIShell` ใน `game_ui_shell.js`) โดยไม่สร้าง Live Region ซ้ำซ้อน (`#th-ui-shell-live` ถูกนำออกแล้ว)
-- คงการแบ่งระดับความสำคัญครบ 4 ช่องทางตามการใช้งานจริง ได้แก่:
-  - `polite` (`#sr-live`) สำหรับข้อมูลทั่วไปและสถานะที่ไม่เร่งด่วน
-  - `assertive` (`#sr-live-assertive` / `#sr-live-assertive-b`) สำหรับคำเตือนและสถานะเร่งด่วน
-  - `result` (`#sr-live-result`) สำหรับผลลัพธ์การตอบคำถามและคะแนนพร้อมระบบล็อกป้องกันข้อความทั่วไปมากลบ
-  - `modal` (`#th-dialog-live`) สำหรับข้อความขณะเปิดหน้าต่างโต้ตอบ
-- ทุกโมดูล (`game_online.js`, `game_social5.js`, `game_thai_lang.js`, `game_story_npc.js`, `game_detective_sources.js`, `game_soundscapes.js`) เรียกผ่านตัวจัดการกลาง พร้อมประวัติฟังซ้ำ (`Alt+R` / `Alt+Shift+R`) และการย้ายโฟกัสหลัง Join/Leave Room และเมื่อเกิด Error
-
-## 8. วิธีรันชุดทดสอบ (Smoke Test, Offline Test และ Firebase Rules Emulator)
-
-### 8.1 Smoke Test และ Node VM Unit Tests
+- **GitHub Actions CI** (`.github/workflows/ci.yml`): รันอัตโนมัติทุก `push` และ `pull_request` บน `main` (แยกจาก GitHub Pages Deploy และไม่แตะฐานข้อมูล Production) ประกอบด้วย:
+  1. ตรวจสอบไวยากรณ์ JS ทุกไฟล์ (`npm run lint`)
+  2. รันชุดตรวจสอบ Smoke Test และ Runtime VM (`node smoke_check.mjs`)
+  3. ติดตั้ง Java 17 และรัน `npm run test:rules` ทดสอบ `firebase_rules_v15_8.json` บน Firebase Local Emulator Suite
+- **วิธีรันในเครื่องพัฒนา** (ต้องมี Node.js 20+ และ Java 17+ สำหรับ Rules Emulator):
 ```bash
+npm run lint
 node smoke_check.mjs
+npm run test:rules
 ```
-ตรวจสอบความสอดคล้องของเวอร์ชัน 14.11, ID ไม่ซ้ำ, การจำลอง Service Worker (`cache.addAll` ผ่าน Fetch Mock, โหมดออนไลน์ 100%ครบ 15 ไฟล์บังคับรวม `./`, `503 JSON` สำหรับไฟล์ JSON), รหัสเชิญ 128 บิต, สิทธิ์ผู้สังเกตการณ์, `toggleGroupReady`, `leaveGroupRoom`, `mergeLivePollVotes`, ETag/412 Retry, Event Whitelist และตัวตรวจภารกิจ 50 นาทีแบบเข้มงวด
-
-### 8.2 Firebase Realtime Database Rules Emulator Test Suite
-ต้องติดตั้ง Node.js 18+, Java 17+ และแพ็กเกจทดสอบก่อนรันในเครื่อง (ไม่เขียนข้อมูลลง Production):
-```bash
-npm install
-npx firebase emulators:exec --only database --project demo-thai-history-game "node rules_emulator_test.mjs"
-```
-
-## 9. รายการตรวจการเข้าถึงด้วยตนเองบนอุปกรณ์จริง (Manual Accessibility Test Checklist)
-
-การผ่าน Smoke Test และ Rules Emulator **ไม่ถือว่าเป็นการผ่านการทดสอบโปรแกรมอ่านหน้าจอบนอุปกรณ์จริง** ต้องทดสอบด้วยตนเองก่อนเผยแพร่สาธารณะ:
-
-- iOS / iPadOS VoiceOver (Safari): ตรวจลำดับปัดหน้าแรก (`#screen-start`), การเข้า-ออกห้องกลุ่ม, ปุ่มคัดลอกรหัสเชิญ 128 บิต (ไม่อ่านอักขระ 35 ตัวทีละตัว), ปุ่มจัดการผู้สังเกตการณ์ของหัวหน้าห้อง, การโหวต Co-op และคีย์ลัด/หน้าต่างโต้ตอบ
-- Android TalkBack (Chrome): ตรวจ Explore by Touch, การประกาศ Live Region ทั้ง 4 ช่องทางไม่พูดซ้ำหรือกลบกัน, การสลับโหมดออนไลน์ 100% และเสียงบรรยากาศ
-- Windows NVDA (Firefox / Chrome): ตรวจคีย์ลัด `Alt+W`, `Alt+R`, `Alt+S`, `Alt+H`, `Escape`, ลำดับโฟกัสหลัง Join/Leave Room และการเล่นร่วมกันระหว่างผู้เล่นตาบอดกับผู้เล่นตาดี
-
-
-## อัปเดตเวอร์ชัน 14.13 ถึง 14.14
-
-- รุ่น 14.13: ปรับโครงสร้างเมนูหลักเป็น 7 หัวข้อแบบไม่ซ้อนทับ ลบข้อความ CSS ที่รบกวนโปรแกรมอ่านหน้าจอ เพิ่ม `game_nav_menu.js` สำหรับปุ่มย้อนกลับและการคืนโฟกัส พร้อมระบบป้องกันการเขียนทับเซฟเดิม
-- รุ่น 14.14: เพิ่ม 2 โมดูลใหม่แยกอิสระ ได้แก่ `game_bot_ai.js` (บอทคู่แข่ง 4 บุคลิก 3 ระดับความยาก สำหรับดวล 1 ต่อ 1 และห้องกลุ่มจำลองเมื่อไม่มีเพื่อนออนไลน์) และ `game_war_strategy.js` (ยุทธศาสตร์สงครามประวัติศาสตร์แบบผลัดตา 14 สมรภูมิตั้งแต่สมัยสุโขทัยถึง พ.ศ. 2569 ครบ 5 ช่วง พร้อมเมือง อาวุธ สัตว์พาหนะ และยานพาหนะประจำยุค) โดยคงแผนฟรี Firebase Spark, กฎความปลอดภัยเดิม และ `publicVersion: "1.0"` ไว้ทั้งหมด
-- รุ่น 14.15: ยกระดับความมันและความตื่นเต้นของโหมดต่อสู้และสงคราม เพิ่มระบบเสียงเอฟเฟกต์สงครามแบบสเตอริโอ (`game_war_combat_sfx.js`), ระบบเลือกอาวุธและพาหนะศึกจริงตามยุค, เกจท่าไม้ตาย, การอ่านท่าบอสแล้วกดยกโล่สวนกลับติดคริติคอล, เหตุการณ์พลิกเกมกลางสนามรบ, ระบบสะสมยศแม่ทัพ และโหมดประลองยุทธ์ดวลอาวุธ 1 ต่อ 1 กับบอท
-- รุ่น 19.1.0: เพิ่ม `game_smart_ai.js` (AI อัจฉริยะเรียนรู้สไตล์การต่อสู้ของผู้เล่นเพื่อแก้ทางจริง + ที่ปรึกษา AI ในเกมแบบออนไลน์ 100%ฟรีและรองรับคีย์ส่วนตัวแบบไม่ฝังในโค้ด) และ `game_farming_sim.js` (ระบบเกษตรกรรมและเพาะปลูกสมจริง 4 แปลง ซื้อเมล็ดพันธุ์ 6 ชนิด เช็กความหิวน้ำ รดน้ำ ใส่ปุ๋ย ถอนหญ้า ไล่แมลง สภาพอากาศ และเก็บเกี่ยวขายตามเกรด)
-
-
-## v19.1.0 Live Online Village Square & Presence System (Spark Free Plan)
-- Added `game_online_village.js` (Module #21): real-time join/leave sound and screen-reader announcements, live online friends roster with current activity, 1-tap cheers, global Village Square chat with 6 blind-friendly quick phrases, community co-op goal, and Alt+L / Alt+V shortcuts.
-- 100% compatible with Firebase RTDB Rules v14.11 on the free Spark plan (0 THB cost, zero Rules changes required).
-
-
-## อัปเดตเวอร์ชัน 19.1.0 (โลกออนไลน์ 100% บน Firebase ฟรี)
-- เพิ่มบัญชีออนไลน์ 100% (`game_online_account.js`, คีย์ลัด Alt+A) ผูกชื่อบัญชีและรหัส PIN เข้ารหัส ซิงก์เซฟข้ามเครื่องอัตโนมัติพร้อมกล่องของขวัญออนไลน์
-- เพิ่มโลกออนไลน์ 100% (`game_online_world.js`, คีย์ลัด Alt+W): บอสโลกช่วยกันตีทั้งเซิร์ฟเวอร์ 4 ตัว ตลาดกลางซื้อขายสินค้าพื้นบ้าน ส่งเบี้ยทองให้เพื่อน และลานดวลสด PvP ระหว่างผู้เล่นจริง
-- เพิ่มกฎความปลอดภัย `firebase_rules_v15_0.json` (คงโครงสร้างเดิมครบ 23 โหนด + เพิ่ม 5 โหนดใหม่สำหรับ v19.1.0)
-
-
-## อัปเดตเวอร์ชัน 19.1.0 (ออนไลน์ 100% เต็มรูปแบบ + ปุ่มแอดมินสั่งอัปเดตทุกเครื่องทันที)
-- ถอดปุ่มและคำอธิบายโหมดออฟไลน์ทั้งหมดออกจากหน้าเกม เชื่อมต่อเซิร์ฟเวอร์ออนไลน์ 100% อัตโนมัติตั้งแต่เปิดหน้าเว็บ
-- เพิ่มปุ่มแอดมิน `สั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องทันที` (`btn-admin-force-update-all`) ส่งคำสั่ง `force_update` ผ่าน `admin_broadcast` ให้ทุกเครื่องบันทึกเซฟขึ้นคลาวด์ ล้างแคชเก่า และรีโหลดเป็นรุ่นล่าสุดอัตโนมัติ
-- เพิ่มปุ่มล้างแคชชั่วคราวในเครื่องโดยคงเซฟหลักไว้บนเซิร์ฟเวอร์ 100% (`btn-acct-clear-local-cache`) ช่วยให้มือถือสเปกไม่แรงเล่นลื่นขึ้น
-
-
-## อัปเดตเวอร์ชัน 19.1.0 (เก็บกวาดโค้ดออฟไลน์เก่าออกทั้งหมดให้เกมเบาลง)
-- ลบฟังก์ชัน ตัวแปร และปุ่มที่ไม่ได้ใช้งานแล้วของโหมดออฟไลน์และหน้ายินยอมเดิมออกจาก `index.html`, `game_engine.js`, `game_online.js` และ `game_online_village.js` อย่างสมบูรณ์
-
-
-## อัปเดตเวอร์ชัน 19.1.0 (แก้หน้าล็อกอิน Google แอดมิน 1 คลิก + อัปเกรดขุนปัญญา AI ออนไลน์)
-- จัดโครงสร้างหน้าศูนย์ควบคุมผู้ดูแลใหม่ ให้ปุ่ม `เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google (กดปุ่มเดียว)` อยู่ด้านบนสุดชัดเจน ไม่ต้องวาง Web API Key เอง และรองรับการคืนสถานะหลัง Redirect บนมือถือ iOS/Android อัตโนมัติ
-- เพิ่มระบบป้องกันก่อนส่งคำสั่งรีสตาร์ททุกเครื่อง หากยังไม่ล็อกอินบัญชี Google แอดมินจะแจ้งเตือนด้วยเสียงและพาโฟกัสไปที่ปุ่มล็อกอิน Google ทันที
-- อัปเกรดขุนปัญญา AI (`game_smart_ai.js`) ให้อ่านสถานะจริงของผู้เล่น (เบี้ยทอง อาวุธ บัญชีออนไลน์ บอสโลก ตลาดกลาง ดวลสด PvP) พร้อมปุ่มถามด่วน 4 ปุ่มสำหรับผู้ใช้ VoiceOver และ NVDA
-
-
-## ภาคผนวก v19.1.0: มาตรฐาน Online-First และข้อจำกัดแผน Firebase Spark
-
-- แผนบริการ: Firebase Spark ฟรี (0 บาท/เดือน) รองรับการเชื่อมต่อพร้อมกันสูงสุด 100 เครื่องตามข้อกำหนดของ Firebase และไม่ใช้ Blaze หรือ Cloud Functions
-- ความปลอดภัยข้อมูล: บัญชี Google Sign-In เก็บเซฟส่วนตัวแบบผูก UID ที่ `player_saves/$uid`, กล่องของขวัญอ่านได้เฉพาะเจ้าของที่ `player_inbox/$targetKey`, ตลาดกลาง (`online_market`) และ PvP (`pvp_duels`) ตรวจสอบเจ้าของและตาผู้เล่นด้วย Rules พร้อมธุรกรรม ETag/If-Match
-- การทดสอบ: ชุด `npm run smoke` และ `npm run test:rules` (ชี้ไปที่ `firebase_rules_v15_0.json`) เป็นการตรวจสอบอัตโนมัติ แยกออกจากการทดสอบบนอุปกรณ์จริง (iPhone VoiceOver, Android TalkBack, Windows NVDA) ซึ่งต้องดำเนินการยืนยันบนเครื่องจริงก่อนเผยแพร่สาธารณะ
+- **หมายเหตุสำคัญหลังอัปเดตกฎ**: ทุกครั้งที่แก้ไข `firebase_rules_v15_8.json` ต้องนำไฟล์ไป **Publish** ใน Firebase Console (Realtime Database -> Rules) เพื่อให้กฎมีผลจริงบนเซิร์ฟเวอร์

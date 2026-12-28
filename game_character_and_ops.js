@@ -334,12 +334,41 @@
   // =========================================================================
   // 2. CHARACTER CREATION & DIRECT-TO-WALK-WORLD FLOW
   // =========================================================================
+  function hasExistingWorldOrCloudSave() {
+    try {
+      var raw = safeGetStorage(WORLD_KEY);
+      var w = parseJsonSafe(raw);
+      if (w && typeof w === "object" && (
+        w.starterBonusApplied === true ||
+        (typeof w.xp === "number" && w.xp > 0) ||
+        (typeof w.level === "number" && w.level > 1) ||
+        (Array.isArray(w.visitedCities) && w.visitedCities.length > 0) ||
+        (typeof w.eraId === "string" && w.eraId.length > 0 && typeof w.gold === "number")
+      )) {
+        return true;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getRevision === "function") {
+        if (Number(window.ThaiHistoryOnlineAccount.getRevision()) > 0) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   function applyCharacterToWorld(profile, isFirstCreation) {
     var era = getEraMeta(profile.eraId);
     var cls = getClassMeta(profile.socialClass);
     var appliedLive = false;
+    if (!isFirstCreation || profile.starterApplied || hasExistingWorldOrCloudSave()) {
+      if (!profile.starterApplied) {
+        profile.starterApplied = true;
+        saveCharacterProfile(profile);
+      }
+      return;
+    }
     try {
-      if (isFirstCreation && !profile.starterApplied && typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.setStartingEraCity === "function") {
+      if (typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.setStartingEraCity === "function") {
         window.ThaiHistoryLivingWorld.setStartingEraCity(era.id, era.cityId, cls.bonusCoins, cls.bonusItem, cls.bonusQty);
         appliedLive = true;
       }
@@ -348,7 +377,7 @@
     try {
       var raw = safeGetStorage(WORLD_KEY);
       var w = parseJsonSafe(raw) || {};
-      if (isFirstCreation && !profile.starterApplied) {
+      if (!w.starterBonusApplied) {
         if (!appliedLive) {
           w.eraId = era.id;
           w.cityId = era.cityId;
@@ -359,11 +388,12 @@
           if (cls.bonusItem && cls.bonusQty > 0) {
             w.inventory[cls.bonusItem] = (Number(w.inventory[cls.bonusItem]) || 0) + cls.bonusQty;
           }
-          safeSetStorage(WORLD_KEY, JSON.stringify(w));
         }
-        profile.starterApplied = true;
-        saveCharacterProfile(profile);
+        w.starterBonusApplied = true;
+        safeSetStorage(WORLD_KEY, JSON.stringify(w));
       }
+      profile.starterApplied = true;
+      saveCharacterProfile(profile);
     } catch (_) {}
   }
 
@@ -374,27 +404,33 @@
     var cleanName = String(input.name || (existing && existing.name) || safeGetStorage("th_online_alias_v1") || "นักเดินทาง").trim().slice(0, 28);
     if (!cleanName) cleanName = "นักเดินทาง";
     var era = getEraMeta(input.eraId || (existing && existing.eraId) || "sukhothai");
-    var cls = getClassMeta(input.socialClass || (existing && existing.socialClass) || "commoner");
+    var cls = getClassMeta(input.socialClass || input.classId || (existing && (existing.socialClass || existing.classId)) || "commoner");
     var tal = getTalentMeta(input.talent || (existing && existing.talent) || "keen_ears");
+    var rawGender = String(input.gender || (existing && existing.gender) || "unspecified").trim().slice(0, 24) || "unspecified";
+    var alreadyHasSave = (existing && !!existing.starterApplied) || input.skipStarterBonus === true || hasExistingWorldOrCloudSave();
 
     var profile = {
       version: VERSION,
       name: cleanName,
+      gender: rawGender,
       eraId: era.id,
       cityId: era.cityId,
       socialClass: cls.id,
+      classId: cls.id,
       talent: tal.id,
       autoEnterWalkWorld: typeof input.autoEnterWalkWorld === "boolean"
         ? input.autoEnterWalkWorld
         : (existing ? existing.autoEnterWalkWorld !== false : true),
-      starterApplied: existing ? !!existing.starterApplied : false,
+      starterApplied: alreadyHasSave,
       createdAt: (existing && existing.createdAt) || Date.now(),
       updatedAt: Date.now()
     };
 
     saveCharacterProfile(profile);
     safeSetStorage("th_online_alias_v1", cleanName);
-    applyCharacterToWorld(profile, isFirst);
+    if (!alreadyHasSave) {
+      applyCharacterToWorld(profile, isFirst);
+    }
 
     var msg = isFirst
       ? ("สร้างตัวละคร " + cleanName + " สาย " + cls.name + " เริ่มต้นที่ " + era.cityName + " เรียบร้อยแล้ว กำลังเข้าสู่โลกเดินเล่นครับ")
@@ -431,11 +467,14 @@
     var cleanName = String(displayName || "").trim().slice(0, 24);
     var profile = loadCharacterProfile();
     if (!profile && cleanName) {
+      var hasCloudOrWorld = hasExistingWorldOrCloudSave();
       var res = createOrUpdateCharacter({
         name: cleanName,
         gender: "female",
+        socialClass: "scholar",
         classId: "scholar",
         eraId: "sukhothai",
+        skipStarterBonus: hasCloudOrWorld,
         autoEnterWalkWorld: false,
         enterWorldNow: false
       });

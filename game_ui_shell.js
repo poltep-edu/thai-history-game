@@ -42,12 +42,19 @@
     var force = !!(opts && opts.force);
     var isCriticalChannel = (channel === "assertive" || channel === "result" || channel === "modal");
     var now = Date.now();
-    // v14.18: 2.5s dedup applies ONLY to identical text on non-critical polite channel;
-    // critical save/warning/error/result/modal or force:true announcements are NEVER dropped.
-    if (!force && !isCriticalChannel) {
-      var gap = typeof minGapMs === "number" ? minGapMs : 2500;
-      if (msg === lastMsgByChannel.polite && (now - lastTimeByChannel.polite) < gap) {
-        return false;
+    // v30.0.0: anti-duplicate guard for polite (2.5s) and rapid duplicate result (600ms) announcements
+    // while never dropping critical assertive/modal or force:true messages.
+    if (!force) {
+      if (!isCriticalChannel) {
+        var gap = typeof minGapMs === "number" ? minGapMs : 2500;
+        if (msg === lastMsgByChannel.polite && (now - lastTimeByChannel.polite) < gap) {
+          return false;
+        }
+      } else if (channel === "result") {
+        var resGap = typeof minGapMs === "number" ? minGapMs : 600;
+        if (msg === lastMsgByChannel.result && (now - lastTimeByChannel.result) < resGap) {
+          return false;
+        }
       }
     }
     lastMsgByChannel[channel] = msg;
@@ -304,6 +311,60 @@
     } catch (_) {}
   }
 
+  var MUTE_ALL_KEY = "th_mute_all_audio_v30";
+  var MASTER_VOL_KEY = "th_master_volume_v30";
+
+  function applyGlobalMute(muted) {
+    var isMuted = !!muted;
+    try {
+      if (window.THRealAudio && typeof window.THRealAudio.setEnabled === "function") {
+        window.THRealAudio.setEnabled(!isMuted);
+      }
+    } catch (_) {}
+    try {
+      if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.setMuted === "function") {
+        window.ThaiHistoryAudioMMO.setMuted(isMuted);
+      }
+    } catch (_) {}
+    try {
+      if (isMuted && window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") {
+        window.speechSynthesis.cancel();
+      }
+    } catch (_) {}
+    try {
+      var btn = document.getElementById("btn-mute-all-audio");
+      if (btn) {
+        btn.setAttribute("aria-pressed", isMuted ? "true" : "false");
+        btn.textContent = isMuted
+          ? "ปิดเสียงเกมทั้งหมด: กำลังปิดเสียงอยู่ (กดเพื่อเปิดเสียง)"
+          : "ปิดเสียงเกมทั้งหมด: กำลังเปิดเสียงอยู่ (กดเพื่อปิดเสียงทั้งหมด)";
+      }
+    } catch (_) {}
+  }
+
+  function applyMasterVolumePercent(pct) {
+    var clamped = Math.max(0, Math.min(100, Math.round(Number(pct))));
+    if (!isFinite(clamped)) clamped = 85;
+    var vol01 = clamped / 100;
+    try {
+      if (window.THRealAudio && typeof window.THRealAudio.setMasterVolume === "function") {
+        window.THRealAudio.setMasterVolume(vol01);
+      }
+    } catch (_) {}
+    try {
+      if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.setMasterVolume === "function") {
+        window.ThaiHistoryAudioMMO.setMasterVolume(vol01);
+      }
+    } catch (_) {}
+    try {
+      var slider = document.getElementById("range-master-volume");
+      if (slider && String(slider.value) !== String(clamped)) slider.value = String(clamped);
+      var lbl = document.getElementById("master-volume-value");
+      if (lbl) lbl.textContent = clamped + "%";
+    } catch (_) {}
+    return clamped;
+  }
+
   window.TH_A11Y_PREFS = {
     isReduceMotion: function () {
       try { return localStorage.getItem(RM_KEY) === "1"; } catch (_) { return false; }
@@ -312,11 +373,35 @@
       try { localStorage.setItem(RM_KEY, enabled ? "1" : "0"); } catch (_) {}
       applyReduceMotion(!!enabled);
     },
+    isAudioMuted: function () {
+      try { return localStorage.getItem(MUTE_ALL_KEY) === "1"; } catch (_) { return false; }
+    },
+    setAudioMuted: function (muted) {
+      var m = !!muted;
+      try { localStorage.setItem(MUTE_ALL_KEY, m ? "1" : "0"); } catch (_) {}
+      applyGlobalMute(m);
+      return m;
+    },
+    getMasterVolumePercent: function () {
+      try {
+        var raw = localStorage.getItem(MASTER_VOL_KEY);
+        if (raw !== null && isFinite(Number(raw))) return Math.max(0, Math.min(100, Math.round(Number(raw))));
+      } catch (_) {}
+      return 85;
+    },
+    setMasterVolumePercent: function (pct) {
+      var val = applyMasterVolumePercent(pct);
+      try { localStorage.setItem(MASTER_VOL_KEY, String(val)); } catch (_) {}
+      return val;
+    },
     mirrorLastMessage: updateLastMessageMirror
   };
 
   if (typeof document !== "undefined" && typeof document.addEventListener === "function") document.addEventListener("DOMContentLoaded", function () {
     applyReduceMotion(window.TH_A11Y_PREFS.isReduceMotion());
+    applyGlobalMute(window.TH_A11Y_PREFS.isAudioMuted());
+    applyMasterVolumePercent(window.TH_A11Y_PREFS.getMasterVolumePercent());
+
     var btn = document.getElementById("btn-toggle-reduce-motion");
     if (btn) {
       btn.addEventListener("click", function () {
@@ -325,8 +410,35 @@
         if (typeof window.announce === "function") {
           window.announce(next ? "เปิดโหมดลดการเคลื่อนไหวหน้าจอแล้ว" : "ปิดโหมดลดการเคลื่อนไหวหน้าจอแล้ว", "polite");
         }
+        try { btn.focus({ preventScroll: true }); } catch (_) {}
       });
     }
+
+    var btnMuteAll = document.getElementById("btn-mute-all-audio");
+    if (btnMuteAll) {
+      btnMuteAll.addEventListener("click", function () {
+        var nextMute = !window.TH_A11Y_PREFS.isAudioMuted();
+        window.TH_A11Y_PREFS.setAudioMuted(nextMute);
+        if (window.ThaiHistoryAnnouncer && typeof window.ThaiHistoryAnnouncer.announce === "function") {
+          window.ThaiHistoryAnnouncer.announce(nextMute ? "ปิดเสียงเอฟเฟกต์และเสียงบรรยากาศทั้งหมดของเกมแล้ว" : "เปิดเสียงเกมกลับมาเรียบร้อยแล้ว", "polite", 0);
+        }
+        try { btnMuteAll.focus({ preventScroll: true }); } catch (_) {}
+      });
+    }
+
+    var volSlider = document.getElementById("range-master-volume");
+    if (volSlider) {
+      volSlider.addEventListener("input", function () {
+        window.TH_A11Y_PREFS.setMasterVolumePercent(volSlider.value);
+      });
+      volSlider.addEventListener("change", function () {
+        var pct = window.TH_A11Y_PREFS.setMasterVolumePercent(volSlider.value);
+        if (window.ThaiHistoryAnnouncer && typeof window.ThaiHistoryAnnouncer.announce === "function") {
+          window.ThaiHistoryAnnouncer.announce("ตั้งระดับเสียงรวมของเกมเป็น " + pct + " เปอร์เซ็นต์", "polite", 0);
+        }
+      });
+    }
+
     var srLive = document.getElementById("sr-live");
     var srAssert = document.getElementById("sr-live-assertive");
     if (typeof MutationObserver === "function") {

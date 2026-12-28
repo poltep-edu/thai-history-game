@@ -25,7 +25,7 @@
   4. External Public APIs (Read-Only, Zero API Keys, Zero Billing):
      CrossRef, OpenAlex, Open Library, Open-Meteo, Frankfurter, REST Countries.
      Firebase Realtime Database operates strictly on the Spark Free Plan (0 THB,
-     up to 100 simultaneous connections per Firebase Spark limits).
+     up to 100 simultaneous connections, 1 GB storage, 10 GB/month download).
   5. AI-Assisted Development Transparency: Developed with AI coding assistance
      under human design, educational curation, historical source verification,
      and accessibility direction. Automated tests verified logic and WebKit audio;
@@ -1002,7 +1002,7 @@
               <div class="btn-group" role="group" aria-label="ปุ่มกิจกรรมหลักในเมืองออนไลน์">
                 <button id="btn-town-npc" type="button" class="btn btn-primary" aria-label="คุยกับ NPC และรับเควสต์ประจำเมือง">คุย NPC / เควสต์</button>
                 <button id="btn-town-market" type="button" class="btn" aria-label="เปิดตลาดกลางออนไลน์ซื้อขายไอเทมกับผู้เล่นอื่น">ตลาดกลางออนไลน์</button>
-                <button id="btn-town-boss" type="button" class="btn" aria-label="ตรวจสอบสถานะและร่วมตีบอสโลกกับผู้เล่นทั้งเซิร์ฟเวอร์">บอสโลก</button>
+                <button id="btn-town-boss" type="button" class="btn" aria-label="ตรวจสอบสถานะและร่วมตีบอสโลก โหมดฝึกซ้อม (Practice Mode) กับผู้เล่นทั้งเซิร์ฟเวอร์">บอสโลก (โหมดฝึกซ้อม)</button>
                 <button id="btn-town-social" type="button" class="btn" aria-label="เปิดหน้าต่างจัดการเพื่อนและปาร์ตี้">เพื่อนและปาร์ตี้</button>
                 <button id="btn-town-bag" type="button" class="btn" aria-label="เปิดกระเป๋าไอเทม คีย์ลัด D ในกระเป๋ากด Shift+Enter อ่านคำอธิบายและกด Enter ใช้งาน">กระเป๋าไอเทม (D)</button>
                 <button id="btn-quick-homestead" type="button" class="btn" aria-label="เปิดระบบบ้านและไร่นาประวัติศาสตร์ไทย">บ้านและไร่นา</button>
@@ -1301,8 +1301,15 @@
               </div>
             </div>
 
-            <div class="scene-box" role="region" aria-label="เสียงบรรยากาศรายยุค" style="margin-bottom:12px;">
-              <h3 style="margin-top:0;">เสียงบรรยากาศรายยุค</h3>
+            <div class="scene-box" role="region" aria-label="ควบคุมเสียงรวมและเสียงบรรยากาศรายยุค" style="margin-bottom:12px;">
+              <h3 style="margin-top:0;">ควบคุมเสียงรวมและเสียงบรรยากาศรายยุค</h3>
+              <div class="btn-group" style="margin-bottom:10px;">
+                <button id="btn-mute-all-audio" type="button" class="btn" aria-pressed="false" style="min-width:44px; min-height:44px;" aria-label="ปิดหรือเปิดเสียงเอฟเฟกต์และเสียงบรรยากาศทั้งหมดของเกม โดยไม่กระทบโปรแกรมอ่านหน้าจอ">ปิดเสียงเกมทั้งหมด: ปิดเสียงอยู่ = ไม่ (กดเพื่อปิดเสียงทั้งหมด)</button>
+              </div>
+              <div class="form-row" style="margin-bottom:10px;">
+                <label for="range-master-volume">ระดับเสียงรวมของเกม (0% ถึง 100%): <span id="master-volume-value">85%</span></label>
+                <input id="range-master-volume" type="range" min="0" max="100" step="5" value="85" aria-label="ปรับระดับเสียงรวมของเกมเป็นเปอร์เซ็นต์" />
+              </div>
               <div class="form-row">
                 <label for="select-soundscape-era">เลือกบรรยากาศยุคสมัย:</label>
                 <select id="select-soundscape-era">
@@ -1317,7 +1324,7 @@
                 <label for="range-soundscape-vol">ระดับเสียงบรรยากาศ (2% ถึง 35%):</label>
                 <input id="range-soundscape-vol" type="range" min="2" max="35" step="1" value="12" />
               </div>
-              <button id="btn-soundscape-toggle" type="button" class="btn" aria-pressed="false">เปิดเสียงบรรยากาศ</button>
+              <button id="btn-soundscape-toggle" type="button" class="btn" aria-pressed="false" style="min-height:44px;">เปิดเสียงบรรยากาศ</button>
               <p id="soundscape-status" class="muted" style="margin:6px 0 0 0;"></p>
             </div>
 
@@ -2618,7 +2625,7 @@
           <h3>1. ความปลอดภัยและข้อมูลส่วนบุคคล (Privacy และ PDPA)</h3>
           <ul class="clean-list">
             <li>เกมทำงานแบบออนไลน์ 100% โดยซิงก์ความก้าวหน้า บัญชีผู้เล่น และคะแนนขึ้นเซิร์ฟเวอร์กลาง Firebase อัตโนมัติเพื่อให้โทรศัพท์เครื่องเล็กไม่หนักเครื่อง โดยไม่เก็บชื่อ-นามสกุลจริง เบอร์โทร ที่อยู่ หรืออีเมล</li>
-            <li>ระบบออนไลน์ 100% (บัญชีข้ามเครื่อง บอสโลก ตลาดกลาง ดวลสด PvP ลานหมู่บ้าน ห้องเล่นกลุ่ม และคลาวด์เซฟ) เชื่อมต่อฐานข้อมูล Firebase Realtime Database (ภูมิภาคสิงคโปร์) โดยส่งเฉพาะชื่อเล่นที่ตั้งเอง รหัส PIN ที่เข้ารหัสแล้ว และข้อมูลความก้าวหน้าในเกมเท่านั้น</li>
+            <li>ระบบบัญชีหลักสำหรับการซิงก์ข้ามเครื่องคือการเข้าสู่ระบบด้วยบัญชี <strong>Google</strong> หรือ <strong>อีเมลและรหัสผ่าน (Firebase Auth)</strong> ส่วนชื่อเล่นพร้อมรหัส PIN เป็นบัญชีสำรองเฉพาะอุปกรณ์หรือ UID เดิมเท่านั้น ไม่รับรองการย้ายข้ามเครื่องหาก UID เปลี่ยน และไม่ใช้ยืนยันการแก้เหรียญหรือธุรกรรมสำคัญ</li>
             <li>ป้องกันช่องโหว่การฝังโค้ดอันตราย (XSS) ด้วยการกรองข้อความผ่านฟังก์ชัน escapeHtml ทุกจุดที่แสดงผล และกำหนดนโยบายความปลอดภัย Content-Security-Policy (CSP) อนุญาตเฉพาะแหล่งข้อมูลที่จำเป็น (เช่น Firebase Auth สำหรับผู้ดูแลและสถิติไม่ระบุตัวตน)</li>
           </ul>
         </div>
@@ -2634,10 +2641,11 @@
         </div>
 
         <div class="box">
-          <h3>3. ระบบออนไลน์ 100% และการบันทึกบนเซิร์ฟเวอร์อย่างปลอดภัย</h3>
+          <h3>3. ระบบออนไลน์ Firebase Spark แผนฟรี 0 บาท และสถานะระบบเศรษฐกิจ</h3>
           <ul class="clean-list">
-            <li>เกมนี้เล่นฟรีไม่มีค่าใช้จ่าย และไม่มีการเก็บข้อมูลส่วนตัวจริงหรือรหัสผ่านของผู้เล่น</li>
-            <li>เกมทำงานแบบออนไลน์ 100% และบันทึกความก้าวหน้าขึ้นเซิร์ฟเวอร์กลางอัตโนมัติ ช่วยลดภาระความจำในเครื่องมือถือและสลับเล่นข้ามเครื่องได้ทันที</li>
+            <li>เกมนี้เล่นฟรีไม่มีค่าใช้จ่าย ใช้งานบน Firebase Realtime Database แผนฟรี Spark 0 บาท (จำกัด 100 การเชื่อมต่อพร้อมกัน, พื้นที่เก็บข้อมูล 1 GB และปริมาณดาวน์โหลด 10 GB ต่อเดือน) และไม่ใช้ Cloud Functions</li>
+            <li>ระบบแข่งขันและเศรษฐกิจข้ามผู้เล่น ได้แก่ <strong>กระดานอันดับ (Leaderboard)</strong>, <strong>บอสโลก (World Boss)</strong>, <strong>ลานประลอง PvP</strong> และตลาดกลาง ระบุชัดเจนว่าเป็น <strong>โหมดฝึกซ้อม (Practice Mode)</strong> จนกว่าจะมี Dedicated Game Server ตรวจสอบฝั่งเซิร์ฟเวอร์ (Server-authoritative) จึงพักการโอนเหรียญผ่านกล่องข้อความไว้ชั่วคราวเพื่อป้องกันการปลอมแปลงเหรียญ</li>
+            <li>การออกแบบการเข้าถึง: ออกแบบตามแนวทางมาตรฐาน WCAG 2.2 ระดับ AA และอยู่ระหว่างทดสอบบนอุปกรณ์จริง (VoiceOver, NVDA, TalkBack)</li>
             <li>ปุ่มค้นคว้าเสริมบางปุ่ม (เฉพาะเมื่อผู้เล่นกดเอง) เชื่อมต่อเฉพาะบริการข้อมูลสาธารณะแบบอ่านอย่างเดียว (Read-Only) ที่อนุญาตให้ใช้งานฟรี ได้แก่ CrossRef, OpenAlex, Open Library, Open-Meteo, Frankfurter และ REST Countries โดยไม่ส่งข้อมูลส่วนตัวของผู้เล่น</li>
           </ul>
           <div class="btn-group" style="margin-top:8px;">
@@ -2757,9 +2765,9 @@
         </div>
 
         <div class="box">
-          <h3>2. กระดานคะแนนนักสำรวจโลกออนไลน์ (Global Leaderboard)</h3>
-          <p id="gps-leaderboard-status" class="muted">กำลังโหลดอันดับคะแนนจากเซิร์ฟเวอร์กลาง...</p>
-          <p id="practice-score-disclaimer" class="muted" style="margin:4px 0 8px 0; font-size:0.9rem;"><strong>คะแนนฝึกฝน:</strong> คะแนนนี้ส่งมาจากอุปกรณ์ผู้เล่น และยังไม่ได้ผ่านการตรวจสอบจากเซิร์ฟเวอร์ จึงใช้เพื่อการฝึกฝน ไม่ใช่ผลการแข่งขันที่ยืนยันความถูกต้อง</p>
+          <h3>2. กระดานคะแนนนักสำรวจโลกออนไลน์ — โหมดฝึกซ้อม (Practice Mode)</h3>
+          <p id="gps-leaderboard-status" class="muted">กำลังโหลดอันดับคะแนนโหมดฝึกซ้อม (Practice Mode) จากเซิร์ฟเวอร์กลาง...</p>
+          <p id="practice-score-disclaimer" class="muted" style="margin:4px 0 8px 0; font-size:0.9rem;"><strong>โหมดฝึกซ้อม (Practice Mode):</strong> คะแนนกระดานอันดับ บอสโลก และ PvP ส่งมาจากอุปกรณ์ผู้เล่นโดยยังไม่มี Dedicated Game Server จึงใช้เพื่อการฝึกฝนและการเรียนรู้ ไม่ใช่ผลการแข่งขันที่ยืนยันความถูกต้อง</p>
           <div class="form-row" style="margin-top:8px;">
             <label for="input-leaderboard-name">ชื่อหรือนามแฝงสำหรับขึ้นกระดานอันดับ (ไม่ใช้ชื่อจริงตามหลัก PDPA):</label>
             <input id="input-leaderboard-name" type="text" maxlength="24" placeholder="เช่น นักเดินทาง99" />
@@ -2922,6 +2930,19 @@
               </div>
             </div>
           </details>
+        </div>
+
+        <div id="admin-health-dashboard-box" class="scene-box" role="region" aria-labelledby="admin-health-heading" style="margin-top:12px;">
+          <h3 id="admin-health-heading">สถานะสุขภาพระบบ (Super Admin Health Dashboard)</h3>
+          <p id="admin-health-privacy-note" class="muted">แสดงเฉพาะตัวเลขรวมเชิงระบบสำหรับผู้ดูแลสูงสุดเท่านั้น ไม่แสดงชื่อจริง อีเมล รหัส UID เต็ม หรือโทเคนใดๆ</p>
+          <p id="admin-health-status" role="status" aria-live="polite" aria-atomic="true" style="font-weight:700; margin-top:6px;">กดปุ่มด้านล่างเพื่อโหลดสถานะสุขภาพระบบล่าสุด (เฉพาะผู้ดูแลสูงสุด)</p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-admin-refresh-health" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="รีเฟรชข้อมูลสถานะสุขภาพระบบสำหรับผู้ดูแลสูงสุด">รีเฟรชสถานะสุขภาพระบบ</button>
+            <button id="btn-admin-copy-health" type="button" class="btn" style="min-width:44px; min-height:44px;" aria-label="คัดลอกสรุปสถานะสุขภาพระบบแบบไม่เปิดเผยข้อมูลส่วนตัว">คัดลอกสรุปสุขภาพระบบ</button>
+          </div>
+          <ul id="admin-health-metrics-list" aria-label="รายการตัวชี้วัดสุขภาพระบบแบบรวม" style="margin-top:10px; line-height:1.7;">
+            <li>ยังไม่ได้โหลดข้อมูลสถานะสุขภาพระบบ</li>
+          </ul>
         </div>
 
         <div class="scene-box" style="margin-top:12px;">
@@ -3089,7 +3110,7 @@
     </main>
 
     <footer role="contentinfo" class="muted" style="text-align:center; font-size:0.9rem; margin-top:16px; padding:10px;">
-      ออกแบบตามแนวทางมาตรฐานการเข้าถึงเว็บ WCAG 2.2 ระดับ AA (รองรับ VoiceOver, NVDA, TalkBack และผู้มีสายตาเลือนราง) | ไม่เก็บข้อมูลส่วนตัวจริงตามหลัก PDPA
+      ออกแบบตามแนวทางมาตรฐาน WCAG 2.2 ระดับ AA และอยู่ระหว่างทดสอบบนอุปกรณ์จริง (VoiceOver, NVDA, TalkBack) | Firebase Spark แผนฟรี 0 บาท (จำกัด 100 การเชื่อมต่อพร้อมกัน, 1 GB พื้นที่, 10 GB ดาวน์โหลดต่อเดือน) | ไม่เก็บข้อมูลส่วนตัวจริงตามหลัก PDPA
     </footer>
 
   </div>

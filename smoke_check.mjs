@@ -1431,6 +1431,297 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     !engSrc.includes('new EventSource(FIREBASE_DB_URL + "/admin_broadcast.json")') &&
     !uiShellSrc.includes("console.warn(")
   );
+
+  // 7. P0 Security Fixes: Inbox Gold Exploit Closure, Party Code ^GRP_GRP[0-9A-F]{32}$, Atomic Party Update, Concurrent Save CAS, Character Params & Truthful Docs
+  const mmoP0Src = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+  const acctP0Src = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
+  const charP0Src = fs.readFileSync(path.join(ROOT, "game_character_and_ops.js"), "utf8");
+  const rulesP0Raw = fs.readFileSync(path.join(ROOT, "firebase_rules_v15_8.json"), "utf8");
+  const rulesP0Obj = JSON.parse(rulesP0Raw);
+  const rulesTestP0Src = fs.readFileSync(path.join(ROOT, "rules_emulator_test.mjs"), "utf8");
+  const readmeP0Src = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+
+  const inboxRule = rulesP0Obj.rules.player_inbox.$targetKey.$giftId;
+  const saveRule = rulesP0Obj.rules.player_saves.$uid;
+  check("P0.1 Firebase Rules: player_inbox enforces social-only allowlist, blocks gold field & max 240 chars; player_saves enforces strict revision >",
+    inboxRule[".write"].includes("!newData.hasChild('gold')") &&
+    inboxRule[".write"].includes("'greeting'") &&
+    inboxRule[".write"].includes("'friend_invite'") &&
+    inboxRule[".write"].includes("'party_invite'") &&
+    inboxRule[".write"].includes("'meet_invite'") &&
+    inboxRule[".validate"].includes("<= 240") &&
+    saveRule[".validate"].includes("newData.child('revision').val() > data.child('revision').val()") &&
+    !saveRule[".validate"].includes("newData.child('revision').val() >= data.child('revision').val()")
+  );
+
+  check("P0.2 Inbox Gold Exploit Closed: game_audio_mmo_engine.js never credits adjustPlayerGold from player_inbox gift/market_sale & pauses cross-player gift honestly",
+    !mmoP0Src.includes('msg.kind === "market_sale"') &&
+    !mmoP0Src.includes('msg.kind === "gift"') &&
+    !mmoP0Src.includes('kind: "market_sale"') &&
+    !mmoP0Src.includes('kind: "gift"') &&
+    !mmoP0Src.includes("adjustPlayerGold(msg.gold)") &&
+    mmoP0Src.includes("ระบบโอนเงินหรือส่งของขวัญข้ามผู้เล่นถูกพักไว้ชั่วคราว")
+  );
+
+  const makeCodeBlock = mmoP0Src.slice(mmoP0Src.indexOf("function make35CharCode()"), mmoP0Src.indexOf("function getPlayerGold()"));
+  const { createRequire: _reqP0Factory } = await import("module");
+  const mmoP0Mod = _reqP0Factory(import.meta.url)(path.join(ROOT, "game_audio_mmo_engine.js"));
+  const ptyP0 = mmoP0Mod.createBossParty("ทีมทดสอบรหัสปาร์ตี้");
+  const giftP0 = mmoP0Mod.sendGiftToPlayer("เพื่อน", 50);
+  check("P0.3 Party Code & Atomic Create: make35CharCode() uses GRP + 32 uppercase hex via getRandomValues (no PTY), createBossParty emits ^GRP_GRP[0-9A-F]{32}$ & uses atomic update()",
+    makeCodeBlock.includes("getRandomValues") &&
+    makeCodeBlock.includes('"GRP"') &&
+    !makeCodeBlock.includes('"PTY"') &&
+    Boolean(ptyP0 && ptyP0.ok && /^GRP_GRP[0-9A-F]{32}$/.test(ptyP0.code)) &&
+    mmoP0Src.includes('updates["public_rooms/" + roomKey]') &&
+    mmoP0Src.includes('updates["parties/" + roomKey]') &&
+    mmoP0Src.includes("rootRef.update(updates)") &&
+    Boolean(giftP0 && giftP0.ok === false && giftP0.paused === true)
+  );
+
+  check("P0.4 Concurrent Save CAS: game_online_account.js checks server revision via fbConditionalUpdate/fbGet & calls saveRollingBackup() on conflict without overwriting",
+    acctP0Src.includes("core.fbConditionalUpdate(savePath") &&
+    acctP0Src.includes("remoteRev > localRev") &&
+    acctP0Src.includes("triggerLocalRollingBackup") &&
+    acctP0Src.includes("saveRollingBackup()") &&
+    acctP0Src.includes("พบข้อมูลเซฟใหม่กว่าจากอุปกรณ์อื่น")
+  );
+
+  // Runtime check of game_character_and_ops.js parameter alignment & no duplicate starter bonus over existing save
+  const charCtx = makeMockEnv();
+  charCtx.localStorage.setItem("th_living_world_v20", JSON.stringify({ eraId: "ayutthaya", cityId: "ayutthaya_capital", gold: 777, xp: 120, level: 3 }));
+  vm.runInNewContext(charP0Src, charCtx);
+  const C = charCtx.window.ThaiHistoryCharAndOps;
+  const postLoginRes = C.onPostLogin("ขุนแผน");
+  const preservedWorld = JSON.parse(charCtx.localStorage.getItem("th_living_world_v20"));
+  check("P0.5 Character Params & Starter Bonus Guard: onPostLogin passes socialClass/classId/gender cleanly and preserves restored Cloud Save without duplicate Starter Bonus",
+    Boolean(postLoginRes && postLoginRes.profile &&
+      postLoginRes.profile.socialClass === "scholar" &&
+      postLoginRes.profile.classId === "scholar" &&
+      postLoginRes.profile.gender === "female" &&
+      postLoginRes.profile.starterApplied === true &&
+      preservedWorld.eraId === "ayutthaya" &&
+      preservedWorld.gold === 777)
+  );
+
+  check("P0.6 Truthful Docs & Updated Rules Tests: Spark limits (100/1 GB/10 GB), WCAG 2.2 AA design-and-testing wording, practice economy note, and updated rules_emulator_test.mjs",
+    readmeP0Src.includes("100 การเชื่อมต่อพร้อมกัน") &&
+    readmeP0Src.includes("1 GB") &&
+    readmeP0Src.includes("10 GB") &&
+    readmeP0Src.includes("ออกแบบตามแนวทางมาตรฐาน WCAG 2.2 ระดับ AA และอยู่ระหว่างทดสอบบนอุปกรณ์จริง") &&
+    readmeP0Src.includes("Server-authoritative") &&
+    html.includes("100 การเชื่อมต่อพร้อมกัน") &&
+    html.includes("1 GB") &&
+    html.includes("10 GB") &&
+    html.includes("ออกแบบตามแนวทางมาตรฐาน WCAG 2.2 ระดับ AA และอยู่ระหว่างทดสอบบนอุปกรณ์จริง") &&
+    html.includes("Server-authoritative") &&
+    rulesTestP0Src.includes("bad_gold_field") &&
+    rulesTestP0Src.includes("GRP_PTY00112233445566778899AABBCCDDEEFF") &&
+    rulesTestP0Src.includes("Same revision concurrent overwrite denied")
+  );
+
+  // 8. P1 Scalability, Multi-Tab Presence, Server Chat Rate Limit, Practice Mode, Docs Sync & GitHub Actions CI
+  const rpgP1Src = fs.readFileSync(path.join(ROOT, "game_online_rpg_world.js"), "utf8");
+  const tabReadmeSrc = fs.readFileSync(path.join(ROOT, "readme_tab_games4all.md"), "utf8");
+  const ciPath = path.join(ROOT, ".github", "workflows", "ci.yml");
+  const ciSrc = fs.existsSync(ciPath) ? fs.readFileSync(ciPath, "utf8") : "";
+
+  const presConnRule = rulesP0Obj.rules.presence && rulesP0Obj.rules.presence.$uid && rulesP0Obj.rules.presence.$uid.$connectionId;
+  const chatChRule = rulesP0Obj.rules.chat_channels.$channelId.$msgId;
+  const freeTableRule = rulesP0Obj.rules.free_table.$entryId;
+  const partyChatRule = rulesP0Obj.rules.parties.$partyId.chat.$msgId;
+
+  const pmNow = Date.now();
+  const normalizedMultiTab = WS.presence.normalizePresenceMap({
+    uid_multi: {
+      conn_tab1: { alias: "ขุนแผน", cityId: "skt_capital", cityName: "กรุงสุโขทัย", x: 10, y: 20, locationHidden: false, ts: pmNow - 120000 },
+      conn_tab2: { alias: "ขุนแผน", cityId: "ayutthaya_capital", cityName: "กรุงศรีอยุธยา", x: 40, y: 50, locationHidden: false, ts: pmNow - 1000 }
+    },
+    uid_hidden: {
+      conn_h1: { alias: "สายลับ", cityId: "skt_capital", cityName: "กรุงสุโขทัย", x: 99, y: 88, locationHidden: true, ts: pmNow - 500 }
+    },
+    uid_stale: {
+      conn_old: { alias: "ออฟไลน์", cityId: "skt_capital", ts: pmNow - 180000 }
+    }
+  }, 90000);
+  const hiddenRow = normalizedMultiTab.find((r) => r.uid === "uid_hidden");
+  const multiRow = normalizedMultiTab.find((r) => r.uid === "uid_multi");
+
+  check("P1.1 Multi-Tab Presence Manager & Rules: presence/$uid/$connectionId, /.info/connected, child_added/changed/removed & locationHidden masking",
+    Boolean(presConnRule && presConnRule[".write"].includes("auth.uid === $uid") && presConnRule[".validate"].includes("locationHidden")) &&
+    platSrc.includes(".info/connected") &&
+    platSrc.includes("generateConnectionId") &&
+    platSrc.includes("child_added") &&
+    platSrc.includes("child_changed") &&
+    platSrc.includes("child_removed") &&
+    platSrc.includes("Reconnecting") &&
+    normalizedMultiTab.length === 2 &&
+    Boolean(multiRow && multiRow.cityId === "ayutthaya_capital" && multiRow.activeConnections === 1) &&
+    Boolean(hiddenRow && hiddenRow.cityId === "hidden" && hiddenRow.x === 0 && hiddenRow.y === 0)
+  );
+
+  const hasDirectPresenceOnValue = [mmoP0Src, onlSrc, lwSrc, rpgP1Src].some((s) =>
+    /ref\(["']presence["']\)[\s\S]{0,60}\.on\(["']value["']/.test(s) || /presRef\.on\(["']value["']/.test(s)
+  );
+  check("P1.2 Zero Full-Node on('value') on /presence across all 4 core online modules & central presence delegation",
+    !hasDirectPresenceOnValue &&
+    mmoP0Src.includes("getCentralPresenceManager") &&
+    onlSrc.includes("ThaiHistoryWorldState.presence") &&
+    lwSrc.includes("ThaiHistoryWorldState.presence") &&
+    rpgP1Src.includes("ThaiHistoryWorldState.presence")
+  );
+
+  check("P1.3 Server-Enforced Chat Rate Limit, limitToLast(50), Mute/Block & Party Host Disconnect Recovery",
+    chatChRule[".write"].includes("chat_rate_limit/") &&
+    freeTableRule[".write"].includes("chat_rate_limit/") &&
+    partyChatRule[".write"].includes("chat_rate_limit/") &&
+    mmoP0Src.includes(".limitToLast(50)") &&
+    onlSrc.includes("limitToLast=50") &&
+    lwSrc.includes("limitToLast=50") &&
+    rpgP1Src.includes("limitToLast=50") &&
+    mmoP0Src.includes("pushRateLimitedChat") &&
+    mmoP0Src.includes("isPlayerMuted(m.alias, m.uid)") &&
+    mmoP0Src.includes("handlePartyDisbandedNotice") &&
+    mmoP0Src.includes('onlineDb.ref("parties/" + roomKey).onDisconnect().remove()') &&
+    acctP0Src.includes("teardownRealtimeOnLogout")
+  );
+
+  check("P1.4 PIN Auth Clarification, Practice Mode Labels & readme_tab_games4all.md Synced to v30.0.0",
+    acctP0Src.includes("ซิงก์ข้ามเครื่องหลัก") &&
+    acctP0Src.includes("บัญชีสำรองผูกอุปกรณ์/UID เดิม") &&
+    mmoP0Src.includes("โหมดฝึกซ้อม (Practice Mode)") &&
+    html.includes("โหมดฝึกซ้อม (Practice Mode)") &&
+    tabReadmeSrc.includes("v30.0.0") &&
+    tabReadmeSrc.includes("firebase_rules_v15_8.json") &&
+    tabReadmeSrc.includes("40 โมดูล") &&
+    tabReadmeSrc.includes("experimentalCallback: true") &&
+    !tabReadmeSrc.includes("19.1.0") &&
+    !tabReadmeSrc.includes("firebase_rules_v15_0.json")
+  );
+
+  check("P1.5 GitHub Actions CI Workflow & Expanded Rules Emulator Tests exist and cover P1 scenarios",
+    fs.existsSync(ciPath) &&
+    ciSrc.includes("actions/setup-java@v4") &&
+    ciSrc.includes("java-version: '17'") &&
+    ciSrc.includes("npm run lint") &&
+    ciSrc.includes("node smoke_check.mjs") &&
+    ciSrc.includes("npm run test:rules") &&
+    rulesTestP0Src.includes("conn_tab_0001") &&
+    rulesTestP0Src.includes("conn_tab_0002") &&
+    rulesTestP0Src.includes("msg_spam")
+  );
+
+  // 9. P2 Super Admin Privacy-Safe Health Dashboard, Seamless Cross-Zone Travel, A11y Polish & Emulator Load Test
+  {
+    const adminDashSrc = fs.readFileSync(path.join(ROOT, "game_admin_dashboard.js"), "utf8");
+    const realAudioSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
+    const uiShellP2Src = fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8");
+    const dyP2Src = fs.readFileSync(path.join(ROOT, "game_daily_year.js"), "utf8");
+    const tsP2Src = fs.readFileSync(path.join(ROOT, "game_timeline_sort.js"), "utf8");
+    const dtP2Src = fs.readFileSync(path.join(ROOT, "game_detective.js"), "utf8");
+    const vcP2Src = fs.readFileSync(path.join(ROOT, "game_voice_chat.js"), "utf8");
+    const loadTestPath = path.join(ROOT, "scripts", "load_test_emulator.mjs");
+    const loadTestSrc = fs.existsSync(loadTestPath) ? fs.readFileSync(loadTestPath, "utf8") : "";
+
+    const adminCtx = makeMockEnv();
+    vm.runInNewContext(adminDashSrc, adminCtx);
+    const adminApi = adminCtx.window.TH_ADMIN_DASHBOARD;
+    const aggNow = Date.now();
+    const aggSample = adminApi.aggregatePresenceHealthSafe({
+      secretUid_999999: {
+        conn_a1: { alias: "RealNameSecret", email: "secret@example.com", eraName: "ยุคสุโขทัย", cityName: "เมืองสุโขทัย", locationHidden: false, ts: aggNow - 1000 },
+        conn_a2: { alias: "RealNameSecret", eraName: "ยุคสุโขทัย", cityName: "เมืองสุโขทัย", locationHidden: false, ts: aggNow - 500 }
+      },
+      secretUid_888888: {
+        conn_b1: { alias: "HiddenPlayer", eraName: "ยุคอยุธยาตอนต้น", cityName: "เกาะเมืองกรุงศรีอยุธยา", locationHidden: true, ts: aggNow - 2000 }
+      }
+    }, aggNow);
+    const aggJson = JSON.stringify(aggSample);
+    WS.health.recordRequestSuccess(42);
+    WS.health.recordRequestFailure(120);
+    WS.health.recordReconnect();
+    WS.health.setSavePending(1);
+    WS.health.recordSaveFailed();
+    WS.health.recordTransactionConflict();
+    const hSnap = WS.health.getSnapshot();
+
+    check("P2.1 Super Admin Privacy-Safe Health Dashboard: UI, Super Admin gate, multi-tab aggregate counts, zero PII, and health telemetry counters",
+      html.includes('id="admin-health-dashboard-box"') &&
+      html.includes('id="btn-admin-refresh-health"') &&
+      html.includes('id="admin-health-metrics-list"') &&
+      adminDashSrc.includes("ThaiHistoryEnsureSuperAdminSession") &&
+      adminDashSrc.includes("restoreButtonFocusSafe") &&
+      aggSample.onlinePlayers === 2 &&
+      aggSample.totalConnections === 3 &&
+      aggSample.byEra["ยุคสุโขทัย"] === 1 &&
+      aggSample.byEra["ซ่อนตำแหน่ง"] === 1 &&
+      !aggJson.includes("RealNameSecret") &&
+      !aggJson.includes("secret@example.com") &&
+      !aggJson.includes("secretUid_") &&
+      hSnap.failedRequests >= 1 &&
+      hSnap.reconnectCount >= 1 &&
+      hSnap.savePending === 1 &&
+      hSnap.saveFailed >= 1 &&
+      hSnap.transactionConflicts >= 1 &&
+      hSnap.appVersion === "30.0.0"
+    );
+
+    const clampedPos = WS.normalizeCoordinates(-25, 999, 120);
+    const zKey = WS.resolveZoneKey({ eraId: "ayutthaya_early", cityId: "aye_capital", roomId: "market" });
+    check("P2.2 Seamless Cross-Zone Travel & Smooth Ambient Audio: canonical coordinates, zone chat listener teardown, and existing sounds/real crossfade",
+      clampedPos.x === 0 &&
+      clampedPos.y === 119 &&
+      zKey === "ayutthaya_early::aye_capital::market" &&
+      lwSrc.includes("normalizeCoordinates") &&
+      lwSrc.includes("syncLivingZoneAmbience") &&
+      rpgP1Src.includes("syncRpgZoneAmbience") &&
+      mmoP0Src.includes("clearTimeout(rt.walkSyncTimer)") &&
+      mmoP0Src.includes("detachChatListener();\n            attachChatListener();") &&
+      realAudioSrc.includes("transitionZoneAmbience") &&
+      realAudioSrc.includes('setAmbienceLayer("city"') &&
+      realAudioSrc.includes('setAmbienceLayer("river"') &&
+      realAudioSrc.includes('setAmbienceLayer("forest"')
+    );
+
+    const allCheckedFiles = ["index.html", "sw.js", ...fs.readdirSync(ROOT).filter((f) => /^game_.*\.js$/.test(f))];
+    const filesWithRoleApp = allCheckedFiles.filter((f) => {
+      const content = fs.readFileSync(path.join(ROOT, f), "utf8");
+      return /role\s*=\s*["']application["']/i.test(content);
+    });
+    check("P2.3 Advanced Accessibility Polish: ZERO role=application, Mute-All & Master Volume controls, anti-duplicate aria-live, and focus return on all 4 minigames",
+      filesWithRoleApp.length === 0 &&
+      lwSrc.includes('role="region" aria-roledescription="พื้นที่เดินสำรวจด้วยปุ่มลูกศร"') &&
+      html.includes('id="btn-mute-all-audio"') &&
+      html.includes('id="range-master-volume"') &&
+      uiShellP2Src.includes("setAudioMuted") &&
+      uiShellP2Src.includes("setMasterVolumePercent") &&
+      uiShellP2Src.includes('channel === "result"') &&
+      dyP2Src.includes("closeAndRestoreFocus") &&
+      tsP2Src.includes("closeAndRestoreFocus") &&
+      dtP2Src.includes("closeAndRestoreFocus") &&
+      vcP2Src.includes("closeAndRestoreFocus")
+    );
+
+    const realFiles = fs.readdirSync(path.join(ROOT, "sounds", "real"));
+    const npcFiles = fs.readdirSync(path.join(ROOT, "sounds", "npc"));
+    check("P2.4 Emulator Load Test Guard, Backup/Rollback Docs, Single npm Policy & Iron Rules Intact",
+      fs.existsSync(loadTestPath) &&
+      loadTestSrc.includes("PRODUCTION_GUARD") &&
+      loadTestSrc.includes("DEFAULT_TIERS = [10, 25, 50, 75, 100]") &&
+      loadTestSrc.includes("demo-thai-history-game") &&
+      readmeP0Src.includes("ชุดที่ 1 (P0") &&
+      readmeP0Src.includes("ชุดที่ 2 (P1") &&
+      readmeP0Src.includes("ชุดที่ 3 (P2") &&
+      readmeP0Src.includes("คู่มือสำรองและย้อนกลับ (Backup & Rollback)") &&
+      readmeP0Src.includes("git revert") &&
+      readmeP0Src.includes("นโยบาย Package Manager และ Lockfile เดียว (npm)") &&
+      ciSrc.includes("scripts/load_test_emulator.mjs --self-test") &&
+      ciSrc.includes("npm ci") &&
+      realFiles.length === 47 &&
+      npcFiles.length === 16 &&
+      !fs.existsSync(path.join(ROOT, "server.js"))
+    );
+  }
 }
 
 console.log('=== FINAL TOTALS: PASSED=' + passed + ' FAILED=' + failed + ' ===');

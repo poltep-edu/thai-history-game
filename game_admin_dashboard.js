@@ -198,6 +198,179 @@
     });
   }
 
+  // =========================================================================
+  // v30.0.0 SUPER ADMIN PRIVACY-SAFE SYSTEM HEALTH DASHBOARD (ZERO PII)
+  // Aggregates counts only: NEVER outputs real names, emails, full UIDs, or tokens.
+  // =========================================================================
+  var HEALTH_ACTIVE_TTL_MS = 90000;
+
+  function aggregatePresenceHealthSafe(presenceObj, nowMs) {
+    var out = {
+      onlinePlayers: 0,
+      totalConnections: 0,
+      byEra: Object.create(null),
+      byCity: Object.create(null)
+    };
+    if (!presenceObj || typeof presenceObj !== "object") return out;
+    var now = typeof nowMs === "number" ? nowMs : Date.now();
+    var uids = Object.keys(presenceObj);
+    for (var i = 0; i < uids.length; i++) {
+      var node = presenceObj[uids[i]];
+      if (!node || typeof node !== "object") continue;
+
+      var bestRec = null;
+      var connCount = 0;
+      var legacyTs = (typeof node.ts === "number") ? node.ts : ((typeof node.lastSeen === "number") ? node.lastSeen : 0);
+      if (legacyTs > 0) {
+        if ((now - legacyTs) <= HEALTH_ACTIVE_TTL_MS) {
+          connCount = 1;
+          bestRec = node;
+        }
+      } else {
+        var cKeys = Object.keys(node);
+        for (var j = 0; j < cKeys.length; j++) {
+          var c = node[cKeys[j]];
+          if (!c || typeof c !== "object") continue;
+          var cTs = (typeof c.ts === "number") ? c.ts : ((typeof c.lastSeen === "number") ? c.lastSeen : 0);
+          if (cTs > 0 && (now - cTs) <= HEALTH_ACTIVE_TTL_MS) {
+            connCount += 1;
+            if (!bestRec || cTs >= Number(bestRec.ts || bestRec.lastSeen || 0)) {
+              bestRec = c;
+            }
+          }
+        }
+      }
+
+      if (connCount > 0 && bestRec) {
+        out.onlinePlayers += 1;
+        out.totalConnections += connCount;
+        var hiddenLoc = Boolean(bestRec.locationHidden === true || bestRec.cityId === "hidden" || bestRec.eraId === "hidden");
+        var eraLabel = hiddenLoc ? "ซ่อนตำแหน่ง" : String(bestRec.eraName || bestRec.eraId || "ไม่ระบุยุค").replace(/[\r\n]/g, " ").slice(0, 48);
+        var cityLabel = hiddenLoc ? "ซ่อนตำแหน่ง" : String(bestRec.cityName || bestRec.cityId || "ไม่ระบุเมือง").replace(/[\r\n]/g, " ").slice(0, 48);
+        out.byEra[eraLabel] = (out.byEra[eraLabel] || 0) + 1;
+        out.byCity[cityLabel] = (out.byCity[cityLabel] || 0) + 1;
+      }
+    }
+    return out;
+  }
+
+  function formatBreakdownMap(mapObj, emptyText) {
+    var keys = Object.keys(mapObj || {});
+    if (!keys.length) return emptyText || "ยังไม่มีผู้เล่นออนไลน์";
+    keys.sort(function (a, b) { return (mapObj[b] || 0) - (mapObj[a] || 0); });
+    return keys.slice(0, 10).map(function (k) { return k + " " + mapObj[k] + " คน"; }).join(", ");
+  }
+
+  function restoreButtonFocusSafe(btnEl) {
+    if (!btnEl || typeof btnEl.focus !== "function") return;
+    try {
+      btnEl.focus({ preventScroll: true });
+    } catch (_) {
+      try { btnEl.focus(); } catch (__) {}
+    }
+  }
+
+  function loadSystemHealthDashboard(options) {
+    var opts = (options && typeof options === "object") ? options : {};
+    var statusEl = el("admin-health-status");
+    var listEl = el("admin-health-metrics-list");
+    var refreshBtn = opts.triggerEl || el("btn-admin-refresh-health");
+
+    var verifySuperAdmin = function () {
+      if (typeof window.ThaiHistoryEnsureSuperAdminSession === "function") {
+        return window.ThaiHistoryEnsureSuperAdminSession({
+          interactive: opts.interactive === true,
+          actionLabel: "ดูสถานะสุขภาพระบบ"
+        });
+      }
+      return Promise.resolve({
+        ok: false,
+        reason: "missing_gate",
+        message: "ไม่พบระบบตรวจสอบสิทธิ์ผู้ดูแลสูงสุด (Super Admin) ไม่สามารถเข้าถึงหน้าสถานะสุขภาพระบบได้"
+      });
+    };
+
+    if (statusEl) statusEl.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและดึงสถานะสุขภาพระบบ...";
+    return verifySuperAdmin().then(function (authRes) {
+      if (!authRes || !authRes.ok) {
+        var denyMsg = (authRes && authRes.message) ? String(authRes.message) : "เฉพาะผู้ดูแลสูงสุด (Super Admin) เท่านั้นที่สามารถดูสถานะสุขภาพระบบได้ครับ";
+        if (statusEl) statusEl.textContent = denyMsg;
+        renderTextList(listEl, [], "ล็อกการเข้าถึง: กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดก่อนจึงจะดูสถานะสุขภาพระบบได้");
+        announce(denyMsg, "assertive");
+        restoreButtonFocusSafe(refreshBtn);
+        return { ok: false, denied: true, reason: (authRes && authRes.reason) || "not_super_admin" };
+      }
+
+      var tStart = Date.now();
+      return Promise.all([
+        fbFetch("presence", true).catch(function () { return null; }),
+        fbFetch("public_rooms", true).catch(function () { return null; }),
+        fbFetch("parties", true).catch(function () { return null; })
+      ]).then(function (vals) {
+        var probeLatencyMs = Math.max(0, Date.now() - tStart);
+        var presAgg = aggregatePresenceHealthSafe(vals[0], Date.now());
+        var roomsCount = countKeys(vals[1]);
+        var partiesCount = countKeys(vals[2]);
+
+        var localHealth = null;
+        try {
+          if (window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.health && typeof window.ThaiHistoryWorldState.health.getSnapshot === "function") {
+            localHealth = window.ThaiHistoryWorldState.health.getSnapshot();
+          }
+        } catch (_) {}
+
+        var pmConnected = localHealth ? localHealth.firebaseConnected : false;
+        var pmReconnecting = localHealth ? localHealth.firebaseReconnecting : false;
+        var fbStatusText = pmConnected
+          ? "เชื่อมต่อ Firebase เรียลไทม์ปกติ (Connected)"
+          : (pmReconnecting ? "กำลังเชื่อมต่อใหม่ (Reconnecting)" : "โหมด REST ปกติ / ยังไม่เปิด WebSocket");
+        var avgLatencyText = (localHealth && typeof localHealth.avgLatencyMs === "number")
+          ? (probeLatencyMs + " ms (เฉลี่ยล่าสุด " + localHealth.avgLatencyMs + " ms)")
+          : (probeLatencyMs + " ms");
+        var appVer = (localHealth && localHealth.appVersion)
+          ? localHealth.appVersion
+          : ((window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.version) ? window.THAI_HISTORY_VERSION.version : "30.0.0");
+
+        var lines = [
+          "จำนวนผู้เล่นออนไลน์ปัจจุบัน (90 วินาทีล่าสุด): " + presAgg.onlinePlayers + " คน",
+          "จำนวนการเชื่อมต่อทั้งหมด (Active Connections รวมหลายแท็บ): " + presAgg.totalConnections + " การเชื่อมต่อ",
+          "ผู้เล่นแยกตามยุค: " + formatBreakdownMap(presAgg.byEra, "ยังไม่มีผู้เล่นออนไลน์"),
+          "ผู้เล่นแยกตามเมือง: " + formatBreakdownMap(presAgg.byCity, "ยังไม่มีผู้เล่นออนไลน์"),
+          "สถานะการเชื่อมต่อ Firebase: " + fbStatusText,
+          "ความหน่วงโดยประมาณ (Latency): " + avgLatencyText,
+          "จำนวนคำขอที่ล้มเหลว (Failed Requests): " + (localHealth ? localHealth.failedRequests : 0) + " ครั้ง (จากทั้งหมด " + (localHealth ? localHealth.totalRequests : 0) + " คำขอ)",
+          "จำนวนครั้งที่เชื่อมต่อใหม่ (Reconnects): " + (localHealth ? localHealth.reconnectCount : 0) + " ครั้ง",
+          "สถานะการซิงก์เซฟ (Save Pending / Save Failed / Transaction Conflicts): รอส่ง " + (localHealth ? localHealth.savePending : 0) + " | ล้มเหลว " + (localHealth ? localHealth.saveFailed : 0) + " | ชนเวอร์ชันเซฟ " + (localHealth ? localHealth.transactionConflicts : 0) + " ครั้ง",
+          "จำนวนห้องเล่นและปาร์ตี้ที่เปิดอยู่: ห้องเล่น " + roomsCount + " ห้อง | ปาร์ตี้ " + partiesCount + " กลุ่ม",
+          "เวอร์ชันเกมที่ทำงานอยู่: v" + appVer
+        ];
+
+        renderTextList(listEl, lines, "ยังไม่มีข้อมูลสถานะสุขภาพระบบ");
+        var stamp = new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        if (statusEl) statusEl.textContent = "อัปเดตสถานะสุขภาพระบบแล้วเมื่อเวลา " + stamp + " น. (เฉพาะตัวเลขรวม ไม่เปิดเผยข้อมูลส่วนตัว)";
+        window.__thLastHealthSummaryText = lines.join("\n");
+        announce("อัปเดตสถานะสุขภาพระบบแล้ว ผู้เล่นออนไลน์ " + presAgg.onlinePlayers + " คน การเชื่อมต่อ " + presAgg.totalConnections + " จุด ความหน่วง " + probeLatencyMs + " มิลลิวินาที", "polite");
+        restoreButtonFocusSafe(refreshBtn);
+        return {
+          ok: true,
+          onlinePlayers: presAgg.onlinePlayers,
+          totalConnections: presAgg.totalConnections,
+          roomsCount: roomsCount,
+          partiesCount: partiesCount,
+          latencyMs: probeLatencyMs,
+          appVersion: appVer,
+          lines: lines
+        };
+      }).catch(function () {
+        var errMsg = "โหลดสถานะสุขภาพระบบไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองกดรีเฟรชใหม่อีกครั้ง";
+        if (statusEl) statusEl.textContent = errMsg;
+        announce(errMsg, "assertive");
+        restoreButtonFocusSafe(refreshBtn);
+        return { ok: false, reason: "fetch_failed" };
+      });
+    });
+  }
+
   function loadModerationReports() {
     var ul = el("admin-mod-report-list");
     var st = el("admin-reports-status");
@@ -288,6 +461,34 @@
       });
     }
 
+    var bHealthRefresh = el("btn-admin-refresh-health");
+    if (bHealthRefresh) {
+      bHealthRefresh.addEventListener("click", function () {
+        loadSystemHealthDashboard({ interactive: false, triggerEl: bHealthRefresh });
+      });
+    }
+
+    var bHealthCopy = el("btn-admin-copy-health");
+    if (bHealthCopy) {
+      bHealthCopy.addEventListener("click", function () {
+        var txt = window.__thLastHealthSummaryText || "";
+        if (!txt) {
+          announce("กรุณากดปุ่มรีเฟรชสถานะสุขภาพระบบก่อนคัดลอกครับ", "polite");
+          restoreButtonFocusSafe(bHealthCopy);
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            announce("คัดลอกสรุปสถานะสุขภาพระบบแบบไม่เปิดเผยข้อมูลส่วนตัวเรียบร้อยแล้ว", "polite");
+            restoreButtonFocusSafe(bHealthCopy);
+          }).catch(function () {
+            announce("คัดลอกไม่สำเร็จ กรุณาอ่านจากรายการบนหน้าจอครับ", "polite");
+            restoreButtonFocusSafe(bHealthCopy);
+          });
+        }
+      });
+    }
+
     var bMod = el("btn-admin-load-mod-reports");
     if (bMod) bMod.addEventListener("click", loadModerationReports);
 
@@ -297,6 +498,8 @@
 
   window.TH_ADMIN_DASHBOARD = {
     loadLiveStats: loadLiveStats,
+    loadSystemHealthDashboard: loadSystemHealthDashboard,
+    aggregatePresenceHealthSafe: aggregatePresenceHealthSafe,
     loadModerationReports: loadModerationReports,
     loadCloudBugReports: loadCloudBugReportsSafe
   };

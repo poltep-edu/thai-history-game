@@ -16,10 +16,28 @@
       box.setAttribute("hidden", "");
       box.setAttribute("aria-hidden", "true");
     }
-    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ข้อความเสียงกลุ่ม</summary><p>ผู้เล่นออนไลน์ทุกคนฟังได้ อย่าบอกข้อมูลส่วนตัว (ความยาวไม่เกิน 15 วินาที และลบข้อความเก่าเกิน 24 ชั่วโมงอัตโนมัติเมื่อกดโหลด)</p><div class="btn-group"><button type="button" class="btn" id="vc-rec" aria-label="เริ่มหรือหยุดอัดเสียงข้อความกลุ่ม" style="min-height:44px;">เริ่มอัดเสียง</button> <button type="button" class="btn" id="vc-send" aria-label="ส่งข้อความเสียงกลุ่ม" aria-disabled="true" style="min-height:44px;">ส่ง</button> <button type="button" class="btn" id="vc-cancel" aria-label="ยกเลิกการอัดเสียง" aria-disabled="true" style="min-height:44px;">ยกเลิก</button> <button type="button" class="btn" id="vc-load" aria-label="โหลดข้อความเสียงกลุ่มและลบข้อความเก่าเกิน 24 ชั่วโมง" style="min-height:44px;">โหลดข้อความ</button> <button type="button" class="btn" id="vc-del" aria-label="ลบข้อความเสียงของฉัน" style="min-height:44px;">ลบข้อความของฉัน</button></div><p id="vc-status" role="status" aria-live="polite" aria-atomic="true"></p><ul id="vc-list" aria-label="รายการข้อความเสียงกลุ่ม"></ul>';
+    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ข้อความเสียงกลุ่ม</summary><p>ผู้เล่นออนไลน์ทุกคนฟังได้ อย่าบอกข้อมูลส่วนตัว (ความยาวไม่เกิน 15 วินาที และลบข้อความเก่าเกิน 24 ชั่วโมงอัตโนมัติเมื่อกดโหลด)</p><div class="btn-group"><button type="button" class="btn" id="vc-rec" aria-label="เริ่มหรือหยุดอัดเสียงข้อความกลุ่ม" style="min-height:44px;">เริ่มอัดเสียง</button> <button type="button" class="btn" id="vc-send" aria-label="ส่งข้อความเสียงกลุ่ม" aria-disabled="true" style="min-height:44px;">ส่ง</button> <button type="button" class="btn" id="vc-cancel" aria-label="ยกเลิกการอัดเสียง" aria-disabled="true" style="min-height:44px;">ยกเลิก</button> <button type="button" class="btn" id="vc-load" aria-label="โหลดข้อความเสียงกลุ่มและลบข้อความเก่าเกิน 24 ชั่วโมง" style="min-height:44px;">โหลดข้อความ</button> <button type="button" class="btn" id="vc-del" aria-label="ลบข้อความเสียงของฉัน" style="min-height:44px;">ลบข้อความของฉัน</button> <button type="button" class="btn" id="vc-close" aria-label="ปิดหน้าต่างข้อความเสียงกลุ่มและคืนโฟกัสกลับไปยังหัวข้อ" style="min-height:44px;">ปิด</button></div><p id="vc-status" role="status" aria-live="polite" aria-atomic="true"></p><ul id="vc-list" aria-label="รายการข้อความเสียงกลุ่ม"></ul>';
     host.appendChild(box);
+    var summaryEl = box.querySelector("summary");
     var $ = function (id) { return box.querySelector("#vc-" + id); };
     var rec = null, clip = "", timer = null, cancelled = false, recBusy = false, sendBusy = false;
+    function focusSafe(el) {
+      if (el && typeof el.focus === "function") {
+        try { el.focus({ preventScroll: true }); } catch (_) { try { el.focus(); } catch (__) {} }
+      }
+    }
+    function closeAndRestoreFocus() {
+      if (rec) { cancelled = true; stop(); }
+      box.open = false;
+      focusSafe(summaryEl);
+    }
+    if ($("close")) $("close").onclick = closeAndRestoreFocus;
+    box.addEventListener("keydown", function (ev) {
+      if (ev && ev.key === "Escape" && box.open) {
+        ev.preventDefault();
+        closeAndRestoreFocus();
+      }
+    });
     function say(t) { $("status").textContent = t; }
     function setAriaDisabled(btn, flag) {
       if (!btn) return;
@@ -108,6 +126,7 @@
     $("cancel").onclick = function () {
       if (!clip && !rec) { say("ยังไม่มีเสียงที่อัดไว้ให้ยกเลิกครับ"); return; }
       if (rec) { cancelled = true; stop(); } else { clip = ""; say("ยกเลิกแล้ว"); ready(); }
+      focusSafe($("rec"));
     };
     $("send").onclick = function () {
       if (sendBusy) return;
@@ -116,6 +135,7 @@
       if (audio.length > LIMIT || !/^data:audio\//.test(audio)) {
         clip = ""; ready();
         say("ไฟล์เสียงใหญ่เกินขีดจำกัดที่อนุญาต กรุณาอัดใหม่ให้สั้นลง");
+        focusSafe($("rec"));
         return;
       }
       sendBusy = true;
@@ -125,6 +145,7 @@
         try { name = localStorage.getItem("th_online_alias_v1") || ""; } catch (_) {}
         return core.fbPut("voice_messages/" + uid, { name: (name || "ผู้เล่น").slice(0, 40), audio: audio, ts: Date.now() }, tok).then(function () {
           clip = ""; sendBusy = false; ready(); say("ส่งข้อความเสียงเรียบร้อยแล้ว");
+          focusSafe($("load"));
         });
       });
       setTimeout(function () { sendBusy = false; ready(); }, 3000);

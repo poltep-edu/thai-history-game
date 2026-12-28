@@ -417,6 +417,8 @@
     }
   }
 
+  var currentZoneAmbienceKey = "";
+
   function updateEnvironmentAmbience(env) {
     if (!env) return;
     // Layer real recorded river, campfire, rain, and wind simultaneously with spatial pan
@@ -424,6 +426,33 @@
     setAmbienceLayer("wind", env.weather === "cold_wind" ? 0.75 : (env.weather === "storm" ? 0.9 : 0), -0.2);
     setAmbienceLayer("fire", env.campfireLit ? 0.7 : 0, 0.35);
     setAmbienceLayer("river", env.nearWater ? 0.65 : 0, -0.45);
+  }
+
+  function transitionZoneAmbience(zoneInfo) {
+    if (!zoneInfo || typeof zoneInfo !== "object") return false;
+    var eraId = String(zoneInfo.eraId || "sukhothai").toLowerCase();
+    var cityId = String(zoneInfo.cityId || "").toLowerCase();
+    var roomId = String(zoneInfo.roomId || "square").toLowerCase();
+    var indoor = Boolean(zoneInfo.indoor);
+    var zoneKey = eraId + "::" + cityId + "::" + roomId + "::" + (indoor ? "in" : "out");
+    if (zoneKey === currentZoneAmbienceKey && !zoneInfo.force) return true;
+    currentZoneAmbienceKey = zoneKey;
+
+    if (!settings.enabled) return false;
+
+    // Smooth crossfade using ONLY existing sounds/real/amb_*.mp3 files (never creates/modifies audio files)
+    var isRiverZone = (roomId === "river" || roomId === "pier" || roomId === "port" || cityId.indexOf("bangkaja") >= 0 || cityId.indexOf("thb") >= 0 || cityId.indexOf("ayutthaya") >= 0 || Boolean(zoneInfo.nearWater));
+    var isForgeOrFire = (roomId === "forge" || roomId === "workshop" || roomId === "shrine");
+    var isForestOrRuins = (roomId === "ruins" || roomId === "dungeon" || roomId === "homestead" || eraId === "suvarnabhumi" || eraId === "sukhothai");
+    var isCityZone = (roomId === "market" || roomId === "square" || roomId === "palace" || eraId.indexOf("rattanakosin") >= 0 || eraId.indexOf("modern") >= 0);
+
+    var damp = indoor ? 0.45 : 1.0;
+    setAmbienceLayer("city", isCityZone ? (0.48 * damp) : 0, 0.1);
+    setAmbienceLayer("river", isRiverZone ? (0.55 * damp) : 0, -0.35);
+    setAmbienceLayer("forest", (isForestOrRuins && !isCityZone) ? (0.52 * damp) : (isForestOrRuins ? (0.24 * damp) : 0), 0.25);
+    setAmbienceLayer("fire", isForgeOrFire ? (0.58 * damp) : 0, 0.3);
+    setAmbienceLayer("wind", (!indoor && (roomId === "ruins" || roomId === "dungeon" || roomId === "arena")) ? 0.35 : 0, -0.2);
+    return true;
   }
 
   // ===== OPT-IN MOBILE SHAKE / MOTION CONTROLLER (OFF BY DEFAULT FOR VOICEOVER SAFETY) =====
@@ -608,6 +637,8 @@
     setAmbienceLayer: setAmbienceLayer,
     stopAllAmbience: stopAllAmbience,
     updateEnvironmentAmbience: updateEnvironmentAmbience,
+    transitionZoneAmbience: transitionZoneAmbience,
+    getCurrentZoneAmbienceKey: function () { return currentZoneAmbienceKey; },
     motion: {
       isEnabled: function () { return !!settings.motionEnabled; },
       setEnabled: setMotionEnabled,

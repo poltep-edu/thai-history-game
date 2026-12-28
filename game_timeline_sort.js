@@ -19,9 +19,23 @@
       box.setAttribute("hidden", "");
       box.setAttribute("aria-hidden", "true");
     }
-    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">เกมเรียงเหตุการณ์ประวัติศาสตร์</summary><p>เลือกเหตุการณ์จากเก่าสุดไปใหม่สุด</p><div id="ts-a" role="group" aria-label="ตัวเลือกเหตุการณ์ประวัติศาสตร์ให้เรียงลำดับ"></div><p id="ts-r" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p><button type="button" class="btn" id="ts-n" style="min-height:44px;" aria-label="เริ่มเกมเรียงเหตุการณ์ประวัติศาสตร์รอบใหม่">เริ่มรอบใหม่</button>';
+    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">เกมเรียงเหตุการณ์ประวัติศาสตร์</summary><p>เลือกเหตุการณ์จากเก่าสุดไปใหม่สุด</p><div id="ts-a" role="group" aria-label="ตัวเลือกเหตุการณ์ประวัติศาสตร์ให้เรียงลำดับ"></div><p id="ts-r" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p><div class="btn-group"><button type="button" class="btn btn-primary" id="ts-n" style="min-height:44px;" aria-label="เริ่มเกมเรียงเหตุการณ์ประวัติศาสตร์รอบใหม่">เริ่มรอบใหม่</button> <button type="button" class="btn" id="ts-close" style="min-height:44px;" aria-label="ปิดเกมเรียงเหตุการณ์ประวัติศาสตร์และคืนโฟกัสกลับไปยังหัวข้อ">ปิดมินิเกม</button></div>';
     host.appendChild(box);
-    var a = box.querySelector("#ts-a"), r = box.querySelector("#ts-r");
+    var summaryEl = box.querySelector("summary");
+    var a = box.querySelector("#ts-a"), r = box.querySelector("#ts-r"), nextBtn = box.querySelector("#ts-n"), closeBtn = box.querySelector("#ts-close");
+    function closeAndRestoreFocus() {
+      box.open = false;
+      if (summaryEl && typeof summaryEl.focus === "function") {
+        try { summaryEl.focus({ preventScroll: true }); } catch (_) { try { summaryEl.focus(); } catch (__) {} }
+      }
+    }
+    if (closeBtn) closeBtn.onclick = closeAndRestoreFocus;
+    box.addEventListener("keydown", function (ev) {
+      if (ev && ev.key === "Escape" && box.open) {
+        ev.preventDefault();
+        closeAndRestoreFocus();
+      }
+    });
     function round() {
       var set = mix(EV.slice()).slice(0, 4), order = set.slice().sort(function (x, y) { return x[1] - y[1]; }), n = 0, miss = 0;
       a.textContent = ""; r.textContent = "";
@@ -36,12 +50,19 @@
           b.setAttribute("aria-disabled", "true");
           b.textContent = n + ". " + ev[0] + " พ.ศ. " + ev[1];
           b.setAttribute("aria-label", "เรียงลำดับที่ " + n + " แล้ว " + ev[0] + " พ.ศ. " + ev[1]);
-          r.textContent = n < order.length ? "ถูกต้อง พ.ศ. " + ev[1] + " เลือกลำดับต่อไป" : "เรียงครบแล้ว ตอบพลาด " + miss + " ครั้ง ลองอธิบายว่าเหตุการณ์ใดส่งผลต่อกันอย่างไร";
+          if (n < order.length) {
+            r.textContent = "ถูกต้อง พ.ศ. " + ev[1] + " เลือกลำดับต่อไป";
+          } else {
+            r.textContent = "เรียงครบแล้ว ตอบพลาด " + miss + " ครั้ง ลองอธิบายว่าเหตุการณ์ใดส่งผลต่อกันอย่างไร";
+            if (nextBtn && typeof nextBtn.focus === "function") {
+              try { nextBtn.focus({ preventScroll: true }); } catch (_) { try { nextBtn.focus(); } catch (__) {} }
+            }
+          }
         };
         a.appendChild(b);
       });
     }
-    box.querySelector("#ts-n").onclick = function () { round(); if (a.firstChild && typeof a.firstChild.focus === "function") a.firstChild.focus(); };
+    nextBtn.onclick = function () { round(); if (a.firstChild && typeof a.firstChild.focus === "function") a.firstChild.focus(); };
     round();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

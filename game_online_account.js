@@ -458,9 +458,14 @@
     var btnLogout = getEl("btn-acct-logout");
     var btnSyncNow = getEl("btn-acct-sync-now");
 
+    var providerLabel = (state.authProvider === "google")
+      ? "Google (ซิงก์ข้ามเครื่องหลัก)"
+      : (state.authProvider === "email"
+          ? "อีเมล/รหัสผ่าน (ซิงก์ข้ามเครื่องหลัก)"
+          : "ชื่อ+PIN (บัญชีสำรองผูกอุปกรณ์/UID เดิม ไม่รับรองการย้ายข้ามอุปกรณ์)");
     var line = state.loggedIn
-      ? ("บัญชีออนไลน์ 100%: " + state.accountName + " | ซิงก์คลาวด์อัตโนมัติล่าสุด " + formatTime(state.lastSyncedAt) + " | กล่องของขวัญ " + state.inboxItems.length + " รายการ")
-      : state.syncStatus;
+      ? ("บัญชีออนไลน์ [" + providerLabel + "]: " + state.accountName + " | ซิงก์คลาวด์ล่าสุด " + formatTime(state.lastSyncedAt) + " | กล่องข้อความ " + state.inboxItems.length + " รายการ")
+      : (state.syncStatus || "แนะนำเข้าสู่ระบบด้วย Google หรืออีเมล/รหัสผ่านเพื่อซิงก์เซฟข้ามเครื่องอย่างเสถียร (ชื่อ+PIN เป็นบัญชีสำรองเฉพาะอุปกรณ์เดิม)");
 
     if (statusEl) statusEl.textContent = line;
     if (stripEl) stripEl.textContent = line;
@@ -475,16 +480,17 @@
 
     if (inboxEl) {
       if (!state.loggedIn) {
-        inboxEl.innerHTML = "<li>กรุณาล็อกอินบัญชีออนไลน์ก่อนเพื่อรับเงินจากตลาดกลางและของขวัญจากเพื่อน</li>";
+        inboxEl.innerHTML = "<li>กรุณาเข้าสู่ระบบด้วยบัญชี Google หรืออีเมล/รหัสผ่านก่อน เพื่อเปิดกล่องข้อความสังคมและซิงก์เซฟข้ามเครื่อง</li>";
       } else if (state.inboxItems.length === 0) {
-        inboxEl.innerHTML = "<li>ยังไม่มีของขวัญหรือรายได้จากตลาดกลางค้างรับในตอนนี้</li>";
+        inboxEl.innerHTML = "<li>ยังไม่มีข้อความทักทายหรือคำชวนค้างอ่านในตอนนี้</li>";
       } else {
         inboxEl.innerHTML = state.inboxItems.map(function (it) {
-          var desc = it.kind === "gold"
-            ? ("เบี้ยทอง " + Number(it.amount || 0) + " เบี้ย (" + escapeHtml(it.note || "จากเพื่อน") + ")")
-            : (escapeHtml(it.itemName || "ของขวัญ") + " x" + Number(it.qty || 1) + " (" + escapeHtml(it.note || "จากเพื่อน") + ")");
+          var isAdminGrant = it.fromUid === "rlruYYwU5ZMJiVQYBv61oT87wPo1" && (it.kind === "gm_gold" || it.kind === "gm_gift");
+          var desc = isAdminGrant && it.kind === "gm_gold"
+            ? ("เบี้ยชดเชยจากผู้ดูแล " + Number(it.amount || 0) + " เบี้ย (" + escapeHtml(it.note || "จากทีมงาน") + ")")
+            : (escapeHtml(it.note || it.itemName || "ข้อความทักทาย/คำชวน"));
           return "<li><span>จาก " + escapeHtml(it.fromAlias) + ": " + desc + " </span>" +
-            "<button type=\"button\" class=\"btn btn-primary btn-claim-inbox\" data-gift-id=\"" + escapeHtml(it.id) + "\">กดรับเข้าตัวทันที</button></li>";
+            "<button type=\"button\" class=\"btn btn-primary btn-claim-inbox\" data-gift-id=\"" + escapeHtml(it.id) + "\">" + (isAdminGrant ? "กดรับจากผู้ดูแล" : "อ่านและลบข้อความ") + "</button></li>";
         }).join("");
       }
     }
@@ -518,6 +524,33 @@
     return state.acctKey;
   }
 
+  function triggerLocalRollingBackup(localSnap, localRev, remoteRev) {
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.saveRollingBackup === "function") {
+        window.ThaiHistoryAudioMMO.saveRollingBackup();
+      }
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem("th_cloud_conflict_backup_v1", JSON.stringify({
+          savedAt: Date.now(),
+          localRevision: Number(localRev) || 0,
+          remoteRevision: Number(remoteRev) || 0,
+          accountName: state.accountName || "",
+          snapshot: localSnap || {}
+        }));
+      }
+    } catch (_) {}
+  }
+
+  function getHealthTracker() {
+    try {
+      return (typeof window !== "undefined" && window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.health) ? window.ThaiHistoryWorldState.health : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function pushCloudSaveNow(silent) {
     if (!state.loggedIn || !state.acctKey || !state.pinHash) return Promise.resolve(false);
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -529,14 +562,18 @@
     var core = getOnlineCore();
     if (!core || typeof core.fbPut !== "function") return Promise.resolve(false);
 
+    var health = getHealthTracker();
     if (state.syncInFlight) {
       state.syncQueued = true;
+      if (health && typeof health.setSavePending === "function") health.setSavePending(2);
       return Promise.resolve(false);
     }
     state.syncInFlight = true;
+    if (health && typeof health.setSavePending === "function") health.setSavePending(1);
 
     var snap = collectFullGameSnapshot();
-    var nextRev = (Number(state.revision) || 0) + 1;
+    var localRev = Number(state.revision) || 0;
+    var nextRev = localRev + 1;
     var uid = getCurrentUidSafe();
     var payload = {
       accountName: state.accountName,
@@ -571,30 +608,91 @@
       }
       var savePath = getCloudSavePath();
       var tokenArg = (isFirebaseAuthenticatedUser() && state.googleIdToken) ? state.googleIdToken : undefined;
-      if (typeof core.fbGet === "function" && Object.keys(snap).length === 0) {
+      var isPlayerSaveNode = savePath.indexOf("player_saves/") === 0;
+
+      // Compare-and-Swap (ETag / If-Match) for player_saves to prevent stale device overwriting newer cloud revision
+      if (isPlayerSaveNode && typeof core.fbConditionalUpdate === "function") {
+        return core.fbConditionalUpdate(savePath, function (remote) {
+          if (remote && typeof remote === "object") {
+            var remoteRev = Number(remote.revision) || 0;
+            if (Object.keys(snap).length === 0 && remote.snapshot && Object.keys(remote.snapshot).length > 0) {
+              return { __abort: true, reason: "hydrate_remote", remote: remote };
+            }
+            if (remoteRev > localRev) {
+              return { __abort: true, reason: "revision_conflict", remoteRevision: remoteRev, remote: remote };
+            }
+            nextRev = Math.max(localRev, remoteRev) + 1;
+          } else {
+            nextRev = Math.max(1, localRev + 1);
+          }
+          payload.revision = nextRev;
+          payload.updatedAt = Date.now();
+          if (finalUid) payload.ownerUid = finalUid;
+          return payload;
+        }, { authToken: tokenArg, maxRetries: 4 }).then(function (res) {
+          if (res && res.aborted && res.reason === "hydrate_remote" && res.value) {
+            state.revision = Math.max(Number(res.value.revision) || 1, state.revision);
+            applyFullGameSnapshot(res.value.snapshot);
+            return { ok: true, hydrated: true, revision: state.revision };
+          }
+          if (res && res.aborted && res.reason === "revision_conflict") {
+            var rRev = Number((res.value && res.value.revision) || 0);
+            return { ok: false, conflict: true, remoteRevision: rRev };
+          }
+          if (res && res.ok) {
+            var committedRev = Number((res.value && res.value.revision) || nextRev) || nextRev;
+            return { ok: true, revision: committedRev };
+          }
+          throw new Error("CONDITIONAL_UPDATE_FAILED");
+        });
+      }
+
+      // Fallback pre-check via fbGet when fbConditionalUpdate is unavailable
+      if (typeof core.fbGet === "function" && (isPlayerSaveNode || Object.keys(snap).length === 0)) {
         return core.fbGet(savePath, tokenArg).then(function (remote) {
-          if (remote && remote.snapshot && Object.keys(remote.snapshot).length > 0) {
-            state.revision = Math.max(Number(remote.revision) || 1, state.revision);
-            applyFullGameSnapshot(remote.snapshot);
-            return true;
+          if (remote && typeof remote === "object") {
+            var remoteRev = Number(remote.revision) || 0;
+            if (Object.keys(snap).length === 0 && remote.snapshot && Object.keys(remote.snapshot).length > 0) {
+              state.revision = Math.max(remoteRev || 1, state.revision);
+              applyFullGameSnapshot(remote.snapshot);
+              return { ok: true, hydrated: true, revision: state.revision };
+            }
+            if (isPlayerSaveNode && remoteRev > localRev) {
+              return { ok: false, conflict: true, remoteRevision: remoteRev };
+            }
+            nextRev = Math.max(localRev, remoteRev) + 1;
+            payload.revision = nextRev;
           }
           if (finalUid) payload.ownerUid = finalUid;
-          return core.fbPut(savePath, payload, tokenArg).then(function () { return true; });
+          return core.fbPut(savePath, payload, tokenArg).then(function () { return { ok: true, revision: nextRev }; });
         });
       }
       if (finalUid) payload.ownerUid = finalUid;
-      return core.fbPut(savePath, payload, tokenArg).then(function () { return true; });
+      return core.fbPut(savePath, payload, tokenArg).then(function () { return { ok: true, revision: nextRev }; });
     });
 
-    return writeOp.then(function () {
-      state.revision = nextRev;
+    return writeOp.then(function (res) {
+      if (res && res.conflict) {
+        var rRev = Number(res.remoteRevision) || (localRev + 1);
+        triggerLocalRollingBackup(snap, localRev, rRev);
+        if (health && typeof health.recordTransactionConflict === "function") health.recordTransactionConflict();
+        state.syncStatus = "พบข้อมูลเซฟใหม่กว่าจากอุปกรณ์อื่น (ชุดที่ " + rRev + " เทียบกับเครื่องนี้ชุดที่ " + localRev + ") ระบบได้สำรองเซฟไว้ในเครื่องแล้ว และยังไม่เขียนทับขึ้น Cloud ครับ";
+        playA11yCue("sync_fail");
+        renderAccountUI();
+        announce(state.syncStatus, "assertive");
+        return false;
+      }
+      state.revision = (res && res.revision) ? Number(res.revision) : nextRev;
       state.lastSyncedAt = Date.now();
+      state.syncStatus = "";
+      if (health && typeof health.recordSaveSuccess === "function") health.recordSaveSuccess();
       saveSessionLocal();
       renderAccountUI();
       playA11yCue("sync_ok");
       if (!silent) announce("เซิร์ฟเวอร์ยืนยันการซิงก์ข้อมูลชุดที่ " + state.revision + " เรียบร้อยแล้วครับ", "polite");
       return true;
     }).catch(function (err) {
+      if (health && typeof health.recordSaveFailed === "function") health.recordSaveFailed();
       var msg = String((err && err.message) || "");
       if (msg.indexOf("401") !== -1 || msg.indexOf("403") !== -1) {
         state.syncStatus = "เซิร์ฟเวอร์ปฏิเสธการเขียน (" + msg + ") กรุณาตรวจสอบกฎ Firebase Rules v30.0.0 ครับ";
@@ -611,6 +709,7 @@
       return false;
     }).finally(function () {
       state.syncInFlight = false;
+      if (health && typeof health.setSavePending === "function") health.setSavePending(state.syncQueued ? 1 : 0);
       if (state.syncQueued) {
         state.syncQueued = false;
         setTimeout(function () { pushCloudSaveNow(true); }, 300);
@@ -739,7 +838,7 @@
         }
         saveSessionLocal();
         refreshInbox();
-        announce("สมัครและผูกบัญชีออนไลน์ " + name + " สำเร็จแล้ว! ข้อมูลทุกอย่างจะซิงก์อัตโนมัติบนเซิร์ฟเวอร์ ย้ายเครื่องเล่นต่อได้ทันทีครับ", "assertive");
+        announce("สร้างบัญชีสำรองชื่อ+PIN " + name + " สำเร็จแล้ว (หมายเหตุ: ชื่อ+PIN ผูกกับอุปกรณ์/UID เดิม ไม่รับรองการย้ายข้ามเครื่อง และไม่ใช้ยืนยันธุรกรรมเหรียญ หากต้องการซิงก์ข้ามเครื่องอย่างปลอดภัยแนะนำเข้าสู่ระบบด้วยบัญชี Google หรืออีเมล/รหัสผ่านครับ)", "assertive");
         if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
           window.ThaiHistoryOnlineVillage.onPlayerLogin();
         }
@@ -783,12 +882,13 @@
             list.push({
               id: id,
               fromAlias: row.fromAlias || "เพื่อนในเกม",
-              kind: row.kind || "gold",
-              amount: Number(row.amount) || 0,
+              fromUid: row.fromUid || "",
+              kind: row.kind || "greeting",
+              amount: Number(row.amount || row.gold) || 0,
               itemId: row.itemId || "",
               itemName: row.itemName || "",
               qty: Number(row.qty) || 1,
-              note: row.note || "",
+              note: row.note || row.text || "",
               ts: Number(row.ts) || 0
             });
           }
@@ -810,29 +910,25 @@
     var core = getOnlineCore();
     if (!core || typeof core.fbPut !== "function") return Promise.resolve(false);
 
-    // Mark claimed on Firebase first to prevent double claim
+    // Mark read/removed on Firebase first; only verified Super Admin GM payouts can credit gold
     return core.fbPut("player_inbox/" + getInboxTargetKey() + "/" + giftId, null).then(function () {
-      if (found.kind === "gold") {
+      var isVerifiedAdminGrant = found.fromUid === "rlruYYwU5ZMJiVQYBv61oT87wPo1" && (found.kind === "gm_gold" || found.kind === "gm_gift");
+      if (isVerifiedAdminGrant && found.kind === "gm_gold" && found.amount > 0) {
         if (window.ThaiHistoryPlayerHub && typeof window.ThaiHistoryPlayerHub.awardReward === "function") {
-          window.ThaiHistoryPlayerHub.awardReward(Math.max(1, found.amount), 2, "รับเบี้ยทองจากกล่องของขวัญออนไลน์");
+          window.ThaiHistoryPlayerHub.awardReward(Math.max(1, found.amount), 2, "รับเบี้ยชดเชยจากผู้ดูแลระบบ");
         }
-        announce("รับเบี้ยทอง " + found.amount + " เบี้ย จาก " + found.fromAlias + " เข้ากระเป๋าเรียบร้อยแล้วครับ", "assertive");
+        announce("รับเบี้ยชดเชยจากผู้ดูแลระบบเรียบร้อยแล้วครับ", "assertive");
+      } else if (isVerifiedAdminGrant && found.kind === "gm_gift") {
+        announce("รับจดหมายจากผู้ดูแลระบบเรียบร้อยแล้วครับ", "assertive");
       } else {
-        // Credit honor + gold value or pantry
-        if (window.ThaiHistoryPlayerHub && typeof window.ThaiHistoryPlayerHub.awardReward === "function") {
-          window.ThaiHistoryPlayerHub.awardReward(20, 5, "รับของขวัญ " + found.itemName + " จากเพื่อน");
-        }
-        announce("รับของขวัญ " + found.itemName + " จาก " + found.fromAlias + " เรียบร้อยแล้วครับ", "assertive");
-      }
-      if (window.ThaiHistoryCombatSFX && typeof window.ThaiHistoryCombatSFX.playHealChime === "function") {
-        window.ThaiHistoryCombatSFX.playHealChime();
+        announce("อ่านและลบข้อความจาก " + found.fromAlias + " เรียบร้อยแล้วครับ (ระบบโอนเงินข้ามผู้เล่นถูกพักไว้ชั่วคราวจึงไม่มีการเพิ่มเหรียญจากกล่องข้อความ)", "polite");
       }
       state.inboxItems = state.inboxItems.filter(function (x) { return x.id !== giftId; });
       renderAccountUI();
       scheduleAutoSync();
       return true;
     }).catch(function () {
-      announce("ไม่สามารถรับของขวัญได้ในขณะนี้ กรุณาลองใหม่ครับ", "assertive");
+      announce("ไม่สามารถจัดการข้อความได้ในขณะนี้ กรุณาลองใหม่ครับ", "assertive");
       return false;
     });
   }
@@ -855,8 +951,26 @@
     return core.fbPost("player_inbox/" + targetKey, entry).then(function () { return true; }).catch(function () { return false; });
   }
 
+  function teardownRealtimeOnLogout() {
+    if (state.syncTimer) {
+      try { clearTimeout(state.syncTimer); } catch (_) {}
+      state.syncTimer = null;
+    }
+    try {
+      if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.stopRealtime === "function") {
+        window.ThaiHistoryAudioMMO.stopRealtime();
+      }
+    } catch (_) {}
+    try {
+      if (window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.presence && typeof window.ThaiHistoryWorldState.presence.stop === "function") {
+        window.ThaiHistoryWorldState.presence.stop(true);
+      }
+    } catch (_) {}
+  }
+
   function finalizeLogout(syncedOk) {
     var wasFirebaseAuth = isFirebaseAuthProvider(state.authProvider);
+    teardownRealtimeOnLogout();
     state.loggedIn = false;
     state.accountName = "";
     state.acctKey = "";
@@ -879,8 +993,8 @@
     renderAccountUI();
     announce(
       syncedOk
-        ? "เซิร์ฟเวอร์ยืนยันการซิงก์ข้อมูลล่าสุดและออกจากบัญชีออนไลน์เรียบร้อยแล้วครับ"
-        : "ออกจากบัญชีออนไลน์แล้ว (หมายเหตุ: ข้อมูลรอบล่าสุดยังไม่ถูกส่งขึ้นเซิร์ฟเวอร์)",
+        ? "เซิร์ฟเวอร์ยืนยันการซิงก์ข้อมูลล่าสุด ปิดการเชื่อมต่อสด และออกจากบัญชีออนไลน์เรียบร้อยแล้วครับ"
+        : "ปิดการเชื่อมต่อสดและออกจากบัญชีออนไลน์แล้ว (หมายเหตุ: ข้อมูลรอบล่าสุดยังไม่ถูกส่งขึ้นเซิร์ฟเวอร์)",
       "assertive"
     );
     return { ok: true, synced: !!syncedOk };
@@ -1174,8 +1288,8 @@
         ev.preventDefault();
         announce(
           state.loggedIn
-            ? ("บัญชีออนไลน์ 100% ชื่อ " + state.accountName + " ซิงก์ล่าสุดเวลา " + formatTime(state.lastSyncedAt) + " มีของขวัญรอรับ " + state.inboxItems.length + " รายการ")
-            : "ยังไม่ได้ล็อกอินบัญชีออนไลน์ 100% กด Alt+W เพื่อเปิดหน้าโลกออนไลน์และผูกชื่อกับรหัส PIN 4 ถึง 6 หลักได้ทันที",
+            ? ("บัญชีออนไลน์ ชื่อ " + state.accountName + " (" + (isFirebaseAuthenticatedUser() ? "ซิงก์ข้ามเครื่องผ่าน Firebase Auth" : "บัญชีสำรองชื่อ+PIN ผูกอุปกรณ์") + ") ซิงก์ล่าสุดเวลา " + formatTime(state.lastSyncedAt) + " มีข้อความค้างอ่าน " + state.inboxItems.length + " รายการ")
+            : "ยังไม่ได้เข้าสู่ระบบ แนะนำเข้าสู่ระบบด้วยบัญชี Google หรืออีเมล/รหัสผ่านเพื่อซิงก์เซฟข้ามเครื่องอย่างปลอดภัยครับ",
           "assertive"
         );
       }
@@ -1298,6 +1412,7 @@
 
   function clearAutoResumeOnLogout() {
     try {
+      teardownRealtimeOnLogout();
       localStorage.setItem("th_explicit_logout_v16", "1");
       state.loggedIn = false;
       state.googleIdToken = "";
