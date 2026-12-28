@@ -689,6 +689,11 @@
         if (bundle.uid) state.ownerUid = bundle.uid;
         state.lastSyncedAt = existing.updatedAt || Date.now();
         saveSessionLocal();
+        try {
+          if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.saveRollingBackup === "function") {
+            window.ThaiHistoryAudioMMO.saveRollingBackup();
+          }
+        } catch (_) {}
         var count = applyFullGameSnapshot(existing.snapshot);
         renderAccountUI();
         refreshInbox();
@@ -696,6 +701,11 @@
         if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
           window.ThaiHistoryOnlineVillage.onPlayerLogin();
         }
+        try {
+          if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+            window.dispatchEvent(new CustomEvent("th-google-login-complete", { detail: { ok: true, mode: "login", name: state.accountName } }));
+          }
+        } catch (_) {}
         return { ok: true, mode: "login", restoredCount: count };
       }
 
@@ -733,6 +743,11 @@
         if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
           window.ThaiHistoryOnlineVillage.onPlayerLogin();
         }
+        try {
+          if (typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+            window.dispatchEvent(new CustomEvent("th-google-login-complete", { detail: { ok: true, mode: "register", name: name } }));
+          }
+        } catch (_) {}
         return { ok: true, mode: "register" };
       });
     }).catch(function (err) {
@@ -938,6 +953,11 @@
           state.revision = Number(existing.revision) || 1;
           state.lastSyncedAt = existing.updatedAt || Date.now();
           saveSessionLocal();
+          try {
+            if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.saveRollingBackup === "function") {
+              window.ThaiHistoryAudioMMO.saveRollingBackup();
+            }
+          } catch (_) {}
           var count = applyFullGameSnapshot(existing.snapshot);
           renderAccountUI();
           refreshInbox();

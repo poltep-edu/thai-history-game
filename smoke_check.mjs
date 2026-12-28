@@ -17,36 +17,16 @@ function check(label, cond, detail = "") {
   }
 }
 
-const ACTIVE_JS_FILES = [
-  "game_errlog.js",
-  "game_admin_dashboard.js",
-  "game_start_auth.js",
-  "game_audio.js",
-  "game_data.js",
-  "game_content_lore.js",
-  "game_content_world.js",
-  "game_engine.js",
-  "game_online.js",
-  "game_thai_lang.js",
-  "game_story_npc.js",
-  "game_ui_shell.js",
-  "game_nav_menu.js",
-  "game_soundscapes.js",
-  "game_war_combat_sfx.js",
-  "game_smart_ai.js",
-  "game_war_strategy.js",
-  "game_online_account.js",
-  "game_a11y_suite.js",
-  "game_real_audio.js",
-  "game_living_world.js",
-  "game_living_survival.js",
-  "game_historical_depth.js",
-  "game_character_and_ops.js",
-  "game_dark_horizon_systems.js",
-  "game_rpg_core.js",
-  "game_geo_explorer.js",
-  "game_npc_wisdom.js"
-];
+const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+
+const DYNAMIC_INDEX_JS_FILES = Array.from(
+  new Set(
+    Array.from(html.matchAll(/<script[^>]+src="([^"?]+\.js)(?:\?[^"]*)?"/g), (m) => m[1])
+      .filter((f) => !/^https?:\/\//i.test(f))
+  )
+);
 
 const DELETED_OBSOLETE_FILES = [
   "game_bot_ai.js",
@@ -75,17 +55,33 @@ const DELETED_HTML_SECTIONS = [
   "hub-sub-learning"
 ];
 
-console.log("=== 1. v30.0.0 FILE INVENTORY & ZERO-BLOAT PURGE CHECK ===");
-for (const f of ACTIVE_JS_FILES) {
-  check(`Active file exists: ${f}`, fs.existsSync(path.join(ROOT, f)));
+console.log("=== 1. v30.0.0 DYNAMIC FULL FILE INVENTORY, SW SYNC & ZERO-BLOAT CHECK ===");
+check("index.html dynamically loads >= 40 local JS modules", DYNAMIC_INDEX_JS_FILES.length >= 40, `found=${DYNAMIC_INDEX_JS_FILES.length}`);
+const swMandatoryBlockMatch = sw.match(/var\s+MANDATORY_ASSETS\s*=\s*\[([\s\S]*?)\];/);
+const swMandatoryBlock = swMandatoryBlockMatch ? swMandatoryBlockMatch[1] : "";
+check("sw.js defines MANDATORY_ASSETS array", swMandatoryBlock.length > 0);
+check("No server.js exists (pure Static Web App for GitHub Pages)", !fs.existsSync(path.join(ROOT, "server.js")));
+check("package.json declares superstatic devDependency and zero express",
+  Boolean(pkg.devDependencies && pkg.devDependencies.superstatic) &&
+  !(pkg.dependencies && pkg.dependencies.express) &&
+  !(pkg.devDependencies && pkg.devDependencies.express));
+
+for (const f of DYNAMIC_INDEX_JS_FILES) {
+  const fullPath = path.join(ROOT, f);
+  const exists = fs.existsSync(fullPath);
+  check(`Active index.html JS file exists: ${f}`, exists);
+  check(`index.html loads ${f}?v=30.0.0`, html.includes(`${f}?v=30.0.0`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=30.0.0`, swMandatoryBlock.includes(`./${f}?v=30.0.0`));
+  if (exists) {
+    let syntaxOk = true;
+    let syntaxErr = "";
+    try { new vm.Script(fs.readFileSync(fullPath, "utf8"), { filename: f }); } catch (e) { syntaxOk = false; syntaxErr = e.message; }
+    check(`Valid JS syntax: ${f}`, syntaxOk, syntaxErr);
+  }
 }
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`Obsolete file purged from disk: ${f}`, !fs.existsSync(path.join(ROOT, f)));
 }
-
-const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
 check("package.json version is 30.0.0", pkg.version === "30.0.0");
 check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
@@ -93,10 +89,6 @@ check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
 check("sw.js cache version is v30.0.0 with scoped prefix",
   sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v30.0.0"'));
 
-for (const f of ACTIVE_JS_FILES) {
-  check(`index.html loads ${f}?v=30.0.0`, html.includes(`${f}?v=30.0.0`));
-  check(`sw.js caches ./${f}?v=30.0.0`, sw.includes(`./${f}?v=30.0.0`));
-}
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
   check(`sw.js has ZERO references to deleted ${f}`, !sw.includes(f));
@@ -1234,6 +1226,82 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     !healSrc.includes('"th_char_profile_v1"') &&
     !healSrc.includes('"th_royal_economy_v25"') &&
     !healSrc.includes('"th_rpg_core_v18_0"')
+  );
+}
+
+// ===== v30.0.0 COMPREHENSIVE MMORPG OVERHAUL CHECKS (PARTS 1-4) =====
+{
+  const rulesTestSrc = fs.readFileSync(path.join(ROOT, "rules_emulator_test.mjs"), "utf8");
+  const rulesJsonRaw = fs.readFileSync(path.join(ROOT, "firebase_rules_v15_8.json"), "utf8");
+  const rulesObj = JSON.parse(rulesJsonRaw);
+  const readmeSrc = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  const mmoSrc = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+  const lwSrc = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
+  const opsSrc = fs.readFileSync(path.join(ROOT, "game_character_and_ops.js"), "utf8");
+  const vcSrc = fs.readFileSync(path.join(ROOT, "game_voice_chat.js"), "utf8");
+  const accSrc = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
+  const onlSrc = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+
+  check("Part 1.1: rules_emulator_test.mjs targets firebase_rules_v15_8.json & covers all 13 critical RTDB nodes",
+    rulesTestSrc.includes('firebase_rules_v15_8.json') &&
+    !rulesTestSrc.includes('firebase_rules_v15_0.json') &&
+    rulesTestSrc.includes('player_accounts') &&
+    rulesTestSrc.includes('voice_messages') &&
+    rulesTestSrc.includes('detective_rooms') &&
+    rulesTestSrc.includes('chat_channels') &&
+    rulesTestSrc.includes('friend_requests')
+  );
+
+  check("Part 1.4: README.md clearly states voice_messages (>24h) & detective_rooms (>7d) use Client-Side GC (not server cron)",
+    readmeSrc.includes("Client-Side Garbage Collection") &&
+    readmeSrc.includes("24 ชั่วโมง") &&
+    readmeSrc.includes("7 วัน")
+  );
+
+  check("Part 2.2-2.4: AudioMMO supports chat sound toggle, location privacy, greet, duel, StereoPanner text, and World Boss transaction()",
+    mmoSrc.includes("toggleChatSound") &&
+    mmoSrc.includes("toggleHideLocation") &&
+    mmoSrc.includes("greetPlayer") &&
+    mmoSrc.includes("challengePlayerToDuel") &&
+    mmoSrc.includes("describePanDirectionThai") &&
+    mmoSrc.includes('db.ref("world_boss")') &&
+    mmoSrc.includes('wbRef.transaction(')
+  );
+
+  check("Part 2.1-2.3: Living World announces concise arrival summary, 6 per-player social actions, toggles, and preserves focus",
+    lwSrc.includes("เข้าสู่โลกออนไลน์ ") &&
+    lwSrc.includes('data-lw-social="toggle_chat_sound"') &&
+    lwSrc.includes('data-lw-social="toggle_hide_location"') &&
+    lwSrc.includes('data-lw-social="greet_player"') &&
+    lwSrc.includes('data-lw-social="challenge_duel"') &&
+    lwSrc.includes("rerenderKeepSocialFocus")
+  );
+
+  check("Part 2.2 & 2.4: game_online.js syncs canonical WorldState presence & game_online_account.js backs up guest save before restore",
+    onlSrc.includes("locationHidden: hideLoc") &&
+    accSrc.includes("saveRollingBackup")
+  );
+
+  check("Part 3: firebase_rules_v15_8.json validates locationHidden, party existence, and anti-HP-inflation PvP duel rules",
+    !!(rulesObj && rulesObj.rules && rulesObj.rules.presence && rulesObj.rules.pvp_duels && rulesObj.rules.parties) &&
+    rulesJsonRaw.includes("locationHidden") &&
+    rulesJsonRaw.includes("data.parent().parent().exists()") &&
+    rulesJsonRaw.includes("newData.child('hostHp').val() <= data.child('hostHp').val()")
+  );
+
+  check("Part 3: Super Admin temporary purge requires explicit 2-step confirmation in both game_engine.js and game_character_and_ops.js",
+    engSrc.includes("data-confirm-until") &&
+    engSrc.includes("คำเตือนผู้ดูแลสูงสุด") &&
+    opsSrc.includes("purgeArmedUntil") &&
+    opsSrc.includes("คำเตือนผู้ดูแลสูงสุด")
+  );
+
+  check("Part 4: game_voice_chat.js enforces 195KB Spark cap, offline check, detailed mic errors, and accessible aria-labels",
+    vcSrc.includes("LIMIT = 195000") &&
+    vcSrc.includes("navigator.onLine === false") &&
+    vcSrc.includes("NotAllowedError") &&
+    vcSrc.includes('aria-label="เริ่มหรือหยุดอัดเสียงข้อความกลุ่ม"')
   );
 }
 

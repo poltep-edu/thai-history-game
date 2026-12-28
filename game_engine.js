@@ -7159,6 +7159,31 @@
         playAdminRealSfx("garbage", 0.85);
         var btn = document.getElementById("btn-admin-purge-temp-data");
         var st = document.getElementById("admin-ops-status");
+        var nowMs = Date.now();
+        var armedUntil = btn ? Number(btn.getAttribute("data-confirm-until") || 0) : 0;
+        if (btn && armedUntil < nowMs) {
+          var origLabel = btn.getAttribute("data-orig-label") || btn.textContent || "ล้างข้อมูลชั่วคราวทั้งหมด";
+          btn.setAttribute("data-orig-label", origLabel);
+          btn.setAttribute("data-confirm-until", String(nowMs + 15000));
+          btn.textContent = "ยืนยันอีกครั้ง: ลบข้อความเสียงและห้องสืบคดีทั้งหมด (ภายใน 15 วินาที)";
+          var warnMsg = "คำเตือนผู้ดูแลสูงสุด: การกดอีกครั้งจะลบข้อมูลชั่วคราวใน voice_messages และ detective_rooms ทั้งหมดถาวร กดปุ่มนี้อีกครั้งภายใน 15 วินาทีเพื่อยืนยันครับ";
+          if (st) st.textContent = warnMsg;
+          announce(warnMsg, "assertive");
+          try { btn.focus(); } catch (_) {}
+          setTimeout(function () {
+            if (!btn) return;
+            var curUntil = Number(btn.getAttribute("data-confirm-until") || 0);
+            if (curUntil && curUntil <= Date.now()) {
+              btn.removeAttribute("data-confirm-until");
+              btn.textContent = btn.getAttribute("data-orig-label") || origLabel;
+            }
+          }, 15200);
+          return;
+        }
+        if (btn) {
+          btn.removeAttribute("data-confirm-until");
+          if (btn.getAttribute("data-orig-label")) btn.textContent = btn.getAttribute("data-orig-label");
+        }
         if (st) st.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและล้างข้อมูลชั่วคราว (voice_messages & detective_rooms)...";
         ensureAdminGoogleSignedInBeforeBroadcast({ interactive: true }).then(function (sess) {
           if (!sess || !sess.ok) return;

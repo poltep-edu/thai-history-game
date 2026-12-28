@@ -14,7 +14,7 @@ import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebas
 import { ref, get, set, update, remove } from "firebase/database";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const RULES_PATH = path.join(__dirname, "firebase_rules_v15_0.json");
+const RULES_PATH = path.join(__dirname, "firebase_rules_v15_8.json");
 const ADMIN_UID = "rlruYYwU5ZMJiVQYBv61oT87wPo1";
 const HOST_UID = "uid_host_001";
 const MEMBER_UID = "uid_member_002";
@@ -331,6 +331,10 @@ async function main() {
       await assertFails(set(ref(dbAs(STRANGER_UID), "pvp_duels/pvp_1"), { ...activeDuel, hostHp: 0, status: "finished", updatedAt: now + 20 }));
       // Guest cannot play during Host's turn
       await assertFails(set(ref(dbAs(MEMBER_UID), "pvp_duels/pvp_1"), { ...activeDuel, hostHp: 90, turnUid: HOST_UID, updatedAt: now + 20 }));
+      // Stranger cannot join an already active duel (anti-double-duel)
+      await assertFails(set(ref(dbAs(STRANGER_UID), "pvp_duels/pvp_1"), { ...activeDuel, guestUid: STRANGER_UID, guestAlias: "Hijack", updatedAt: now + 22 }));
+      // Host cannot inflate own HP during turn
+      await assertFails(set(ref(dbAs(HOST_UID), "pvp_duels/pvp_1"), { ...activeDuel, hostHp: 250, guestHp: 95, turnAlias: "GuestB", turnUid: MEMBER_UID, updatedAt: now + 24 }));
       // Host plays valid turn and hands turnUid to Guest
       await assertSucceeds(set(ref(dbAs(HOST_UID), "pvp_duels/pvp_1"), { ...activeDuel, guestHp: 95, turnAlias: "GuestB", turnUid: MEMBER_UID, updatedAt: now + 25 }));
     });
@@ -359,6 +363,141 @@ async function main() {
       await assertSucceeds(set(ref(dbAs(HOST_UID), `chat_rate_limit/${HOST_UID}`), now));
       await assertFails(set(ref(dbAs(HOST_UID), `chat_rate_limit/${HOST_UID}`), now + 500));
       await assertSucceeds(set(ref(dbAs(HOST_UID), `chat_rate_limit/${HOST_UID}`), now + 2500));
+    });
+
+    // === Group J: v30.0.0 Full MMORPG Nodes (player_accounts, presence, public_rooms, parties, friend_requests, chat_channels, voice_messages, detective_rooms) ===
+    await runCase("J.PlayerAccounts", "Owner reads/writes own player_accounts; stranger denied reading pinHash or hijacking", async () => {
+      const acctKey = "acct_1234567890abcdef";
+      const rec = { accountName: "Somchai", pinHash: "0123456789abcdef", ownerUid: HOST_UID, updatedAt: Date.now() };
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `player_accounts/${acctKey}`), rec));
+      await assertSucceeds(get(ref(dbAs(HOST_UID), `player_accounts/${acctKey}`)));
+      await assertFails(get(ref(dbAs(STRANGER_UID), `player_accounts/${acctKey}`)));
+      await assertFails(set(ref(dbAs(STRANGER_UID), `player_accounts/${acctKey}`), { ...rec, ownerUid: STRANGER_UID }));
+      await assertFails(set(ref(dbAs(HOST_UID), `player_accounts/${acctKey}`), { ...rec, ownerUid: MEMBER_UID }));
+      await assertSucceeds(get(ref(dbAs(ADMIN_UID), `player_accounts/${acctKey}`)));
+    });
+
+    await runCase("J.Presence", "Owner writes own presence (incl. locationHidden); stranger cannot spoof another UID", async () => {
+      const now = Date.now();
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}`), {
+        alias: "HostA", eraId: "sukhothai", cityId: "skt_capital", cityName: "กรุงสุโขทัย",
+        roomId: "square", roomName: "ลานกลางเมือง", locationHidden: false, x: 70, y: 70, level: 5, ts: now
+      }));
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `presence/${HOST_UID}`), {
+        alias: "HostA", eraId: "sukhothai", cityId: "hidden", cityName: "ซ่อนตำแหน่ง",
+        roomId: "hidden", roomName: "", locationHidden: true, x: 0, y: 0, level: 5, ts: now + 100
+      }));
+      await assertFails(set(ref(dbAs(STRANGER_UID), `presence/${HOST_UID}`), {
+        alias: "Spoof", ts: now + 200
+      }));
+    });
+
+    await runCase("J.PublicRooms", "Host owns public_rooms entry; stranger cannot overwrite or delete", async () => {
+      const roomCode = "GRP11112222333344445555666677778888";
+      const roomKey = "GRP_" + roomCode;
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `public_rooms/${roomKey}`), {
+        code: roomCode, name: "ทีมอยุธยา", hostUid: HOST_UID
+      }));
+      await assertFails(set(ref(dbAs(STRANGER_UID), `public_rooms/${roomKey}`), {
+        code: roomCode, name: "ยึดห้อง", hostUid: STRANGER_UID
+      }));
+      await assertFails(remove(ref(dbAs(STRANGER_UID), `public_rooms/${roomKey}`)));
+    });
+
+    await runCase("J.Parties", "Party creation, member join, private party chat isolation & non-existent party join denied", async () => {
+      const partyId = "GRP_GRP00112233445566778899AABBCCDDEEFF";
+      const now = Date.now();
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `parties/${partyId}`), {
+        code: "GRP00112233445566778899AABBCCDDEEFF", name: "ทีมสืบคดี", hostUid: HOST_UID, visibility: "private", ts: now
+      }));
+      // Stranger cannot read private party or party chat
+      await assertFails(get(ref(dbAs(STRANGER_UID), `parties/${partyId}`)));
+      await assertFails(get(ref(dbAs(STRANGER_UID), `parties/${partyId}/chat`)));
+      // Member joins existing party, cannot join non-existent ghost party
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `parties/${partyId}/members/${MEMBER_UID}`), {
+        uid: MEMBER_UID, alias: "MemberB", joinedAt: now + 10
+      }));
+      await assertFails(set(ref(dbAs(STRANGER_UID), `parties/GRP_GRPFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFE/members/${STRANGER_UID}`), {
+        uid: STRANGER_UID, alias: "Ghost", joinedAt: now + 10
+      }));
+      // Member reads/writes party chat & sets 6-char detectiveCode; stranger denied
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `parties/${partyId}/chat/m1`), {
+        alias: "MemberB", text: "พร้อมลุยคดีแล้ว", ts: now + 20, uid: MEMBER_UID
+      }));
+      await assertFails(set(ref(dbAs(STRANGER_UID), `parties/${partyId}/chat/m2`), {
+        alias: "Stranger", text: "แอบส่ง", ts: now + 25, uid: STRANGER_UID
+      }));
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `parties/${partyId}/detectiveCode`), "AB12CD"));
+    });
+
+    await runCase("J.FriendRequests", "Sender sends friend request; self-request, UID spoof & stranger read denied", async () => {
+      const now = Date.now();
+      await assertSucceeds(set(ref(dbAs(MEMBER_UID), `friend_requests/${HOST_UID}/${MEMBER_UID}`), {
+        fromUid: MEMBER_UID, fromAlias: "MemberB", ts: now
+      }));
+      await assertFails(set(ref(dbAs(MEMBER_UID), `friend_requests/${MEMBER_UID}/${MEMBER_UID}`), {
+        fromUid: MEMBER_UID, fromAlias: "Self", ts: now
+      }));
+      await assertFails(set(ref(dbAs(STRANGER_UID), `friend_requests/${HOST_UID}/${MEMBER_UID}`), {
+        fromUid: MEMBER_UID, fromAlias: "Spoof", ts: now
+      }));
+      await assertFails(get(ref(dbAs(STRANGER_UID), `friend_requests/${HOST_UID}`)));
+      await assertSucceeds(get(ref(dbAs(HOST_UID), `friend_requests/${HOST_UID}`)));
+      await assertSucceeds(remove(ref(dbAs(HOST_UID), `friend_requests/${HOST_UID}/${MEMBER_UID}`)));
+    });
+
+    await runCase("J.ChatChannels", "Valid world/room channels allow own UID; spoofed UID and illegal channel names denied", async () => {
+      const now = Date.now();
+      await assertSucceeds(set(ref(dbAs(HOST_UID), "chat_channels/world/msg_w1"), {
+        alias: "HostA", text: "สวัสดีโลกสยาม", ts: now, uid: HOST_UID
+      }));
+      await assertSucceeds(set(ref(dbAs(HOST_UID), "chat_channels/room_skt_capital/msg_r1"), {
+        alias: "HostA", text: "สวัสดีสุโขทัย", ts: now, uid: HOST_UID
+      }));
+      await assertFails(set(ref(dbAs(HOST_UID), "chat_channels/world/msg_spoof"), {
+        alias: "HostA", text: "ปลอม UID", ts: now, uid: MEMBER_UID
+      }));
+      await assertFails(set(ref(dbAs(HOST_UID), "chat_channels/admin_secret/msg_bad"), {
+        alias: "HostA", text: "ช่องเถื่อน", ts: now, uid: HOST_UID
+      }));
+    });
+
+    await runCase("J.VoiceMessages", "Valid audio <=200KB allowed; oversized/non-audio & deleting fresh message denied; expired >24h GC allowed", async () => {
+      const now = Date.now();
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `voice_messages/${HOST_UID}`), {
+        name: "HostA", audio: "data:audio/webm;base64,AAAA", ts: now
+      }));
+      await assertFails(set(ref(dbAs(HOST_UID), `voice_messages/${HOST_UID}`), {
+        name: "HostA", audio: "https://evil.example/x.mp3", ts: now
+      }));
+      await assertFails(set(ref(dbAs(HOST_UID), `voice_messages/${HOST_UID}`), {
+        name: "HostA", audio: "data:audio/webm;base64," + "A".repeat(200001), ts: now
+      }));
+      // Stranger cannot delete fresh voice message
+      await assertFails(remove(ref(dbAs(STRANGER_UID), `voice_messages/${HOST_UID}`)));
+      // Seed expired voice message (>24h) -> client-side GC by authenticated player succeeds
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await set(ref(ctx.database(), `voice_messages/${MEMBER_UID}`), {
+          name: "OldVoice", audio: "data:audio/webm;base64,BBBB", ts: now - 90000000
+        });
+      });
+      await assertSucceeds(remove(ref(dbAs(STRANGER_UID), `voice_messages/${MEMBER_UID}`)));
+    });
+
+    await runCase("J.DetectiveRooms", "6-char room own note allowed; fresh delete by stranger denied; expired >7d GC allowed; root admin-only", async () => {
+      const now = Date.now();
+      await assertFails(get(ref(dbAs(STRANGER_UID), "detective_rooms")));
+      await assertSucceeds(set(ref(dbAs(HOST_UID), `detective_rooms/AB12CD/${HOST_UID}`), {
+        role: 0, note: "ตรวจพบหลักฐานจารึกสุโขทัย", ts: now
+      }));
+      await assertFails(remove(ref(dbAs(STRANGER_UID), `detective_rooms/AB12CD/${HOST_UID}`)));
+      await testEnv.withSecurityRulesDisabled(async (ctx) => {
+        await set(ref(ctx.database(), `detective_rooms/AB12CD/${MEMBER_UID}`), {
+          role: 1, note: "บันทึกเก่าเกิน 7 วัน", ts: now - 700000000
+        });
+      });
+      await assertSucceeds(remove(ref(dbAs(STRANGER_UID), `detective_rooms/AB12CD/${MEMBER_UID}`)));
+      await assertSucceeds(get(ref(dbAs(ADMIN_UID), "detective_rooms")));
     });
   } finally {
     await testEnv.cleanup();

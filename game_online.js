@@ -4051,6 +4051,10 @@
       announceSR("บันทึกชื่อ " + name + " เรียบร้อยแล้วครับ");
       if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.onPostLogin === "function") {
         window.ThaiHistoryCharAndOps.onPostLogin(name);
+      } else if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.openWorld === "function") {
+        setTimeout(function () {
+          try { window.ThaiHistoryLivingWorld.openWorld(); } catch (_) {}
+        }, 120);
       }
 
       if (connectNow) {
@@ -4109,11 +4113,24 @@
       var alias = cleanText(opts.alias || getPlayerAlias() || "ผู้เล่นสยาม", 32) || "ผู้เล่นสยาม";
       var tasks = [];
       if (uid && tok && opts.presence) {
+        var wsNow = (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.get === "function")
+          ? window.ThaiHistoryWorldState.get()
+          : null;
+        var hideLoc = !!(typeof window !== "undefined" && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.isLocationHidden === "function" && window.ThaiHistoryAudioMMO.isLocationHidden());
         var pObj = {
           alias: alias,
-          era: cleanText(opts.presence.era || "sukhothai", 32),
-          room: cleanText(opts.presence.room || "square", 32),
-          activity: cleanText(opts.presence.activity || "online", 40),
+          era: cleanText((wsNow && wsNow.eraId) || opts.presence.era || "sukhothai", 32),
+          eraId: cleanText((wsNow && wsNow.eraId) || opts.presence.era || "sukhothai", 32),
+          eraName: hideLoc ? "ซ่อนตำแหน่ง" : cleanText((wsNow && wsNow.eraName) || "", 80),
+          cityId: hideLoc ? "private" : cleanText((wsNow && wsNow.cityId) || "", 40),
+          cityName: hideLoc ? "ซ่อนตำแหน่ง" : cleanText((wsNow && wsNow.cityName) || "", 80),
+          room: hideLoc ? "private" : cleanText((wsNow && wsNow.roomId) || opts.presence.room || "square", 32),
+          roomId: hideLoc ? "private" : cleanText((wsNow && wsNow.roomId) || opts.presence.room || "square", 40),
+          roomName: hideLoc ? "ส่วนตัว" : cleanText((wsNow && wsNow.roomName) || "", 80),
+          x: hideLoc ? 0 : Math.max(0, Math.min(2000, Number((wsNow && wsNow.x) || 0) || 0)),
+          y: hideLoc ? 0 : Math.max(0, Math.min(2000, Number((wsNow && wsNow.y) || 0) || 0)),
+          activity: cleanText(opts.presence.activity || (wsNow && wsNow.activity) || "online", 40),
+          locationHidden: hideLoc,
           ts: Date.now()
         };
         tasks.push(fbPut("presence/" + encodeURIComponent(uid), pObj, tok).catch(function () { return null; }));

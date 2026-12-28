@@ -1203,18 +1203,39 @@
         });
       });
 
-      addBtn("ล้างข้อมูลชั่วคราวทั้งหมด (ข้อความเสียง voice_messages & ทีมสืบคดี detective_rooms)", "#9f1239", function () {
+      var purgeOrigLabel = "ล้างข้อมูลชั่วคราวทั้งหมด (ข้อความเสียง voice_messages & ทีมสืบคดี detective_rooms)";
+      var purgeArmedUntil = 0;
+      var purgeBtn = addBtn(purgeOrigLabel, "#9f1239", function () {
         playOpsRealSfx("garbage", 0.85);
+        var nowMs = Date.now();
+        if (purgeArmedUntil < nowMs) {
+          purgeArmedUntil = nowMs + 15000;
+          purgeBtn.textContent = "ยืนยันอีกครั้ง: ลบข้อความเสียงและห้องสืบคดีทั้งหมด (ภายใน 15 วินาที)";
+          statusOut.textContent = "คำเตือนผู้ดูแลสูงสุด: การกดอีกครั้งจะลบข้อมูล voice_messages และ detective_rooms ทั้งหมดถาวร กดปุ่มนี้อีกครั้งภายใน 15 วินาทีเพื่อยืนยันครับ";
+          announce(statusOut.textContent, "assertive");
+          try { purgeBtn.focus(); } catch (_) {}
+          setTimeout(function () {
+            if (purgeArmedUntil && purgeArmedUntil <= Date.now()) {
+              purgeArmedUntil = 0;
+              purgeBtn.textContent = purgeOrigLabel;
+            }
+          }, 15200);
+          return;
+        }
+        purgeArmedUntil = 0;
+        purgeBtn.textContent = purgeOrigLabel;
         statusOut.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและล้างข้อมูลชั่วคราว (voice_messages & detective_rooms)...";
         ensureSuperAdminForOps(statusOut).then(function (sess) {
           if (!sess || !sess.ok) return;
           return purgeTempVoiceAndDetectiveData().then(function (res) {
             if (res && res.pendingRedirect) return;
             statusOut.textContent = (res && res.summary) || "ล้างข้อมูลชั่วคราวเรียบร้อยแล้วครับ";
+            try { purgeBtn.focus(); } catch (_) {}
           });
         }).catch(function (err) {
           statusOut.textContent = "ล้างข้อมูลชั่วคราวไม่สำเร็จ: " + ((err && err.message) || "กรุณาตรวจสอบสิทธิ์ผู้ดูแลสูงสุดครับ");
           announce(statusOut.textContent, "assertive");
+          try { purgeBtn.focus(); } catch (_) {}
         });
       });
 
