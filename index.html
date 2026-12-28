@@ -2813,6 +2813,7 @@
             <button id="btn-admin-force-update-all" type="button" class="btn btn-primary">สั่งอัปเดตและรีสตาร์ทเกมทุกเครื่องทันที</button>
             <button id="btn-admin-restart-game" type="button" class="btn">รีสตาร์ทพร้อมนับถอยหลัง</button>
             <button id="btn-admin-clear-junk" type="button" class="btn">ล้างแคชและขยะระบบ</button>
+            <button id="btn-admin-purge-temp-data" type="button" class="btn">ล้างข้อมูลชั่วคราวทั้งหมด (ข้อความเสียง &amp; ทีมสืบคดี)</button>
             <button id="btn-admin-factory-reset" type="button" class="btn">รีเซ็ตข้อมูลเฉพาะเครื่องนี้ (ยืนยัน 2 ครั้ง)</button>
           </div>
           <div class="form-row" style="margin-top:10px;">
@@ -2940,23 +2941,32 @@
       <button id="btn-quick-safe-exit" type="button" class="btn">บันทึกและออกจากเกม</button>
     </div>
 
-    <details id="th-history-log-details" class="card" style="margin:10px auto; padding:10px 14px;">
-      <summary style="cursor:pointer; font-weight:700;">ประวัติข้อความที่ผ่านมา (15 รายการล่าสุด)</summary>
-      <p class="muted" style="margin:6px 0;">เรียงข้อความใหม่สุดไว้ด้านบน เผื่อเสียงอ่านหน้าจอถูกขัดจังหวะจะได้ปัดอ่านทวนได้ทันที</p>
-      <ol id="th-message-history-log" reversed style="margin:6px 0 0 0; padding-left:22px;"></ol>
-    </details>
+    <section id="th-history-log-region" class="card" role="region" aria-labelledby="th-history-log-heading" style="margin:10px auto; padding:10px 14px;">
+      <h2 id="th-history-log-heading" class="sr-only">ประวัติข้อความที่ผ่านมา</h2>
+      <details id="th-history-log-details">
+        <summary id="th-history-log-summary" aria-label="เปิดหรือปิดประวัติข้อความที่ผ่านมา 15 รายการล่าสุด" style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">ประวัติข้อความที่ผ่านมา (15 รายการล่าสุด)</summary>
+        <p id="th-history-log-desc" class="muted" style="margin:6px 0;">เรียงข้อความใหม่สุดไว้ด้านบน เผื่อเสียงอ่านหน้าจอถูกขัดจังหวะจะได้ปัดอ่านทวนได้ทันที</p>
+        <ol id="th-message-history-log" reversed aria-label="รายการประวัติข้อความที่ผ่านมา 15 รายการล่าสุด" aria-describedby="th-history-log-desc" style="margin:6px 0 0 0; padding-left:22px;">
+          <li>ยังไม่มีประวัติข้อความในรอบนี้</li>
+        </ol>
+      </details>
+    </section>
 
-    <details id="th-quick-feedback-details" class="card" style="margin:10px auto; padding:10px 14px;">
-      <summary style="cursor:pointer; font-weight:700;">ส่งความคิดเห็นถึงผู้พัฒนา (อะไรดี อะไรยาก เจอปัญหาอะไร)</summary>
-      <form id="th-quick-feedback-form" style="margin-top:8px;">
-        <label for="th-quick-feedback-input" style="display:block; font-weight:700; margin-bottom:6px;">พิมพ์ข้อเสนอแนะหรือปัญหาที่พบ (ส่งตรงถึงผู้พัฒนา ไม่เก็บชื่อจริง)</label>
-        <textarea id="th-quick-feedback-input" rows="3" maxlength="500" style="width:100%; padding:10px; border-radius:10px; border:1px solid var(--border, #555); background:var(--bg, #0b0e14); color:var(--text, #fff); font-size:1rem; box-sizing:border-box;"></textarea>
-        <div class="btn-group" style="margin-top:8px;">
-          <button id="btn-quick-feedback-send" type="submit" class="btn btn-primary">ส่งความคิดเห็น</button>
-        </div>
-        <p id="th-quick-feedback-status" class="muted" style="margin:6px 0 0 0;"></p>
-      </form>
-    </details>
+    <section id="th-quick-feedback-region" class="card" role="region" aria-labelledby="th-quick-feedback-heading" style="margin:10px auto; padding:10px 14px;">
+      <h2 id="th-quick-feedback-heading" class="sr-only">ช่องแสดงความคิดเห็นถึงผู้พัฒนา</h2>
+      <details id="th-quick-feedback-details">
+        <summary id="th-quick-feedback-summary" aria-label="เปิดหรือปิดช่องแสดงความคิดเห็นถึงผู้พัฒนา" style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">ส่งความคิดเห็นถึงผู้พัฒนา (อะไรดี อะไรยาก เจอปัญหาอะไร)</summary>
+        <form id="th-quick-feedback-form" aria-labelledby="th-quick-feedback-heading" novalidate style="margin-top:8px;">
+          <label id="th-quick-feedback-label" for="th-quick-feedback-input" style="display:block; font-weight:700; margin-bottom:6px;">พิมพ์ข้อเสนอแนะหรือปัญหาที่พบ (ส่งตรงถึงผู้พัฒนา ไม่เก็บชื่อจริง)</label>
+          <p id="th-quick-feedback-hint" class="muted" style="margin:0 0 6px 0;">กรอกอย่างน้อย 3 ตัวอักษร สูงสุด 500 ตัวอักษร</p>
+          <textarea id="th-quick-feedback-input" name="developer_feedback" rows="3" minlength="3" maxlength="500" required aria-required="true" aria-label="ช่องแสดงความคิดเห็นถึงผู้พัฒนา" aria-describedby="th-quick-feedback-hint th-quick-feedback-status" placeholder="พิมพ์ข้อเสนอแนะหรือปัญหาที่พบ..." style="width:100%; min-height:88px; padding:10px; border-radius:10px; border:1px solid var(--border, #555); background:var(--bg, #0b0e14); color:var(--text, #fff); font-size:1rem; box-sizing:border-box;"></textarea>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-quick-feedback-send" type="submit" class="btn btn-primary" aria-label="ส่งความคิดเห็นถึงผู้พัฒนา" style="min-height:44px;">ส่งความคิดเห็น</button>
+          </div>
+          <p id="th-quick-feedback-status" class="muted" role="status" aria-live="polite" aria-atomic="true" style="margin:6px 0 0 0;"></p>
+        </form>
+      </details>
+    </section>
 
 
     <footer role="contentinfo" class="muted" style="text-align:center; font-size:0.9rem; margin-top:16px; padding:10px;">

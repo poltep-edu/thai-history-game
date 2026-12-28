@@ -7155,6 +7155,45 @@
         });
       });
 
+      rebindClean("btn-admin-purge-temp-data", function () {
+        playAdminRealSfx("garbage", 0.85);
+        var btn = document.getElementById("btn-admin-purge-temp-data");
+        var st = document.getElementById("admin-ops-status");
+        if (st) st.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและล้างข้อมูลชั่วคราว (voice_messages & detective_rooms)...";
+        ensureAdminGoogleSignedInBeforeBroadcast({ interactive: true }).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          var purgeP;
+          if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.purgeTempVoiceAndDetectiveData === "function") {
+            purgeP = window.ThaiHistoryCharAndOps.purgeTempVoiceAndDetectiveData();
+          } else {
+            var base = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
+            var qs = sess.token ? ("?auth=" + encodeURIComponent(sess.token)) : "";
+            purgeP = Promise.all([
+              fetch(base + "/voice_messages.json" + qs, { method: "DELETE" }),
+              fetch(base + "/detective_rooms.json" + qs, { method: "DELETE" })
+            ]).then(function (resList) {
+              if (!resList[0].ok || !resList[1].ok) throw new Error("HTTP " + (!resList[0].ok ? resList[0].status : resList[1].status));
+              return { ok: true, summary: "ล้างข้อมูลชั่วคราวใน voice_messages และ detective_rooms ทั้งหมดบนเซิร์ฟเวอร์เรียบร้อยแล้วครับ" };
+            });
+          }
+          return purgeP.then(function (res) {
+            var okMsg = (res && res.summary) || "ล้างข้อมูลชั่วคราวใน voice_messages และ detective_rooms ทั้งหมดเรียบร้อยแล้วครับ";
+            if (st) st.textContent = okMsg;
+            announce(okMsg, "assertive");
+            if (btn && typeof btn.focus === "function" && document.activeElement === document.body) {
+              try { btn.focus(); } catch (_) {}
+            }
+          });
+        }).catch(function (err) {
+          var failMsg = "ล้างข้อมูลชั่วคราวไม่สำเร็จ: " + ((err && err.message) || "กรุณาตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและกฎ Firebase Rules ครับ");
+          if (st) st.textContent = failMsg;
+          announce(failMsg, "assertive");
+          if (btn && typeof btn.focus === "function" && document.activeElement === document.body) {
+            try { btn.focus(); } catch (_) {}
+          }
+        });
+      });
+
       // =========================================================================
       // 2. EPIC 12-COUNTRY GPS TIME-TRAVEL VOYAGE ENGINE
       // =========================================================================
@@ -8725,12 +8764,18 @@
           historyItems.unshift(entry);
           if (historyItems.length > 15) historyItems.pop();
           if (logEl) {
-            logEl.innerHTML = "";
-            historyItems.forEach(function (item) {
-              var li = document.createElement("li");
-              li.textContent = item;
-              logEl.appendChild(li);
-            });
+            logEl.textContent = "";
+            if (!historyItems.length) {
+              var emptyLi = document.createElement("li");
+              emptyLi.textContent = "ยังไม่มีประวัติข้อความในรอบนี้";
+              logEl.appendChild(emptyLi);
+            } else {
+              historyItems.forEach(function (item) {
+                var li = document.createElement("li");
+                li.textContent = item;
+                logEl.appendChild(li);
+              });
+            }
           }
         };
         window.getPastMessagesLog = function () { return historyItems.slice(); };
@@ -8857,24 +8902,41 @@
         var fbForm = document.getElementById("th-quick-feedback-form");
         var fbInput = document.getElementById("th-quick-feedback-input");
         var fbStatus = document.getElementById("th-quick-feedback-status");
+        var fbSendBtn = document.getElementById("btn-quick-feedback-send");
+        var fbSending = false;
         if (fbForm && fbInput) {
+          fbInput.addEventListener("input", function () {
+            if (fbInput.getAttribute("aria-invalid") === "true" && String(fbInput.value || "").trim().length >= 3) {
+              fbInput.removeAttribute("aria-invalid");
+            }
+          });
           fbForm.addEventListener("submit", function (ev) {
             ev.preventDefault();
+            if (fbSending) return;
             var txt = String(fbInput.value || "").trim();
             if (txt.length < 3) {
               var errM = "กรุณาพิมพ์ความคิดเห็นอย่างน้อย 3 ตัวอักษรก่อนส่งครับ";
+              fbInput.setAttribute("aria-invalid", "true");
               if (fbStatus) fbStatus.textContent = window.thApplyPoliteParticle(errM);
               announce(errM, "assertive");
+              try { fbInput.focus(); } catch (_) {}
               return;
+            }
+            fbInput.removeAttribute("aria-invalid");
+            fbSending = true;
+            if (fbSendBtn) {
+              fbSendBtn.setAttribute("aria-busy", "true");
+              fbSendBtn.setAttribute("aria-disabled", "true");
             }
             var payload = {
               alias: (function () { try { return localStorage.getItem("th_online_alias_v1") || "ผู้เล่น"; } catch (_) { return "ผู้เล่น"; } })(),
+              msg: txt.slice(0, 500),
               text: txt.slice(0, 500),
-              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "14.18",
+              version: (window.THAI_HISTORY_VERSION && window.THAI_HISTORY_VERSION.devVersion) || "30.0.0",
               type: "quick_feedback",
               ts: Date.now()
             };
-            // Online-only v19.1.0: allow authenticated anonymous feedback directly
+            // Online-only v30.0.0: allow authenticated anonymous feedback directly
             if (fbStatus) fbStatus.textContent = "กำลังส่งความคิดเห็น...";
             var authP = (window.ThaiHistoryFirebaseAuth && typeof window.ThaiHistoryFirebaseAuth.ensureAnonAuth === "function")
               ? window.ThaiHistoryFirebaseAuth.ensureAnonAuth()
@@ -8898,6 +8960,15 @@
               var offM = "ยังส่งออนไลน์ไม่สำเร็จในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้งครับ";
               if (fbStatus) fbStatus.textContent = window.thApplyPoliteParticle(offM);
               announce(offM, "assertive");
+            }).finally(function () {
+              fbSending = false;
+              if (fbSendBtn) {
+                fbSendBtn.removeAttribute("aria-busy");
+                fbSendBtn.removeAttribute("aria-disabled");
+                if (document.activeElement === document.body) {
+                  try { fbSendBtn.focus(); } catch (_) {}
+                }
+              }
             });
           });
         }
@@ -9626,12 +9697,17 @@
         if (qfForm) {
           qfForm.addEventListener("submit", function (ev) {
             var inp = document.getElementById("th-quick-feedback-input");
+            var stEl = document.getElementById("th-quick-feedback-status");
+            var sendBtn = document.getElementById("btn-quick-feedback-send");
             if (inp) inp.value = window.ThaiHistorySecurityGuard.sanitizeText(inp.value, 500);
             var rl = window.ThaiHistorySecurityGuard.checkRateLimit("quick_feedback", 3000);
             if (!rl.allowed) {
               ev.preventDefault();
               ev.stopImmediatePropagation();
-              if (typeof announce === "function") announce("กรุณารอสักครู่ก่อนส่งความคิดเห็นอีกครั้งครับ", "assertive");
+              var waitMsg = "กรุณารอสักครู่ก่อนส่งความคิดเห็นอีกครั้งครับ";
+              if (stEl) stEl.textContent = waitMsg;
+              if (typeof announce === "function") announce(waitMsg, "assertive");
+              if (sendBtn && typeof sendBtn.focus === "function") { try { sendBtn.focus(); } catch (_) {} }
             }
           }, true);
         }

@@ -718,6 +718,32 @@
     });
   }
 
+  function purgeTempVoiceAndDetectiveData(customFetcher) {
+    var req = typeof customFetcher === "function" ? customFetcher : fbRequest;
+    var runPurge = function () {
+      return Promise.all([
+        req("DELETE", "voice_messages"),
+        req("DELETE", "detective_rooms")
+      ]).then(function () {
+        var summary = "ล้างข้อมูลชั่วคราวใน voice_messages และ detective_rooms ทั้งหมดบนเซิร์ฟเวอร์เรียบร้อยแล้วครับ";
+        if (typeof customFetcher !== "function") {
+          logAdminOp("purge_temp_voice_detective", "voice_messages,detective_rooms", summary);
+        }
+        playOpsRealSfx("garbage", 0.85);
+        announce(summary, "assertive");
+        return { ok: true, cleared: ["voice_messages", "detective_rooms"], summary: summary };
+      });
+    };
+    if (typeof customFetcher !== "function" && typeof window !== "undefined" && typeof window.ThaiHistoryEnsureSuperAdminSession === "function") {
+      return window.ThaiHistoryEnsureSuperAdminSession({ interactive: true }).then(function (sess) {
+        if (sess && sess.pendingRedirect) return { ok: false, pendingRedirect: true, message: sess.message };
+        if (!sess || !sess.ok) throw new Error((sess && sess.message) || "กรุณายืนยันตัวตนบัญชี Google ผู้ดูแลสูงสุดก่อนล้างข้อมูลชั่วคราวครับ");
+        return runPurge();
+      });
+    }
+    return runPurge();
+  }
+
   function triggerRemoteRestartAndUpdate(notice, customFetcher) {
     var req = typeof customFetcher === "function" ? customFetcher : fbRequest;
     var msg = String(notice || "ผู้ดูแลระบบกำลังอัปเดตเวอร์ชันใหม่ ระบบจะบันทึกเซฟและรีโหลดหน้าเกมอัตโนมัติใน 3 วินาทีครับ").trim().slice(0, 220);
@@ -1177,6 +1203,21 @@
         });
       });
 
+      addBtn("ล้างข้อมูลชั่วคราวทั้งหมด (ข้อความเสียง voice_messages & ทีมสืบคดี detective_rooms)", "#9f1239", function () {
+        playOpsRealSfx("garbage", 0.85);
+        statusOut.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและล้างข้อมูลชั่วคราว (voice_messages & detective_rooms)...";
+        ensureSuperAdminForOps(statusOut).then(function (sess) {
+          if (!sess || !sess.ok) return;
+          return purgeTempVoiceAndDetectiveData().then(function (res) {
+            if (res && res.pendingRedirect) return;
+            statusOut.textContent = (res && res.summary) || "ล้างข้อมูลชั่วคราวเรียบร้อยแล้วครับ";
+          });
+        }).catch(function (err) {
+          statusOut.textContent = "ล้างข้อมูลชั่วคราวไม่สำเร็จ: " + ((err && err.message) || "กรุณาตรวจสอบสิทธิ์ผู้ดูแลสูงสุดครับ");
+          announce(statusOut.textContent, "assertive");
+        });
+      });
+
       addBtn("สั่งรีสตาร์ตและบังคับอัปเดตเวอร์ชันผู้เล่นทุกคน (บันทึกเซฟอัตโนมัติก่อนรีโหลด)", "#dc2626", function () {
         playOpsRealSfx("restart", 0.85);
         statusOut.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและส่งคำสั่งรีสตาร์ตถึงผู้เล่นทุกคน...";
@@ -1267,6 +1308,7 @@
     runSelfHeal: runSelfHeal,
     runLocalCleanupKeepSaves: runLocalCleanupKeepSaves,
     runServerGarbageCleanup: runServerGarbageCleanup,
+    purgeTempVoiceAndDetectiveData: purgeTempVoiceAndDetectiveData,
     triggerRemoteRestartAndUpdate: triggerRemoteRestartAndUpdate,
     buildAuthErrorMessage: buildAuthErrorMessage,
     setMaintenanceMode: setMaintenanceMode,

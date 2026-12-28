@@ -1,6 +1,7 @@
-/* ภารกิจทีมสืบคดีประวัติศาสตร์: 3 บทบาท ถือหลักฐานคนละชิ้น */
+/* ภารกิจทีมสืบคดีประวัติศาสตร์: 3 บทบาท ถือหลักฐานคนละชิ้น (ลบบันทึกเก่าเกิน 7 วันอัตโนมัติ) */
 (function () {
   "use strict";
+  var MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 วัน
   var CASES = [
     { clues: ["ก่อนหน้านั้น การค้าต่างประเทศถูกควบคุมโดยพระคลังสินค้าของหลวง", "ข้อตกลงกำหนดภาษีสินค้าขาเข้าไว้ร้อยละ 3", "คนในบังคับของต่างชาติคู่สัญญาได้สิทธิขึ้นศาลกงสุลของตน"],
       answer: "สนธิสัญญาเบาว์ริง พ.ศ. 2398", others: ["การเลิกทาสในรัชกาลที่ 5", "การเปลี่ยนแปลงการปกครอง พ.ศ. 2475"],
@@ -15,7 +16,7 @@
   function init() {
     var box = document.createElement("details");
     box.className = "card";
-    box.innerHTML = '<summary>ภารกิจทีมสืบคดีประวัติศาสตร์</summary><p>เล่น 3 คน ใช้รหัสห้องเดียวกัน แต่เลือกบทบาทต่างกัน เล่าหลักฐานของตนให้ทีมฟังแล้วช่วยกันสรุป</p><label>รหัสห้อง 6 ตัว <input id="dt-code" maxlength="6" autocomplete="off" autocapitalize="characters"></label> <button type="button" class="btn" id="dt-new">สร้างรหัสใหม่</button> <button type="button" class="btn" id="dt-share">ชวนเพื่อน</button><p><label>บทบาท <select id="dt-role"><option value="0">นักจดหมายเหตุ</option><option value="1">นักสำรวจ</option><option value="2">นักวิเคราะห์</option></select></label> <button type="button" class="btn" id="dt-open">เปิดหลักฐาน</button></p><p id="dt-clue" tabindex="-1"></p><div id="dt-game" hidden><label>บันทึกถึงทีม <input id="dt-note" maxlength="200"></label> <button type="button" class="btn" id="dt-send">ส่งบันทึก</button> <button type="button" class="btn" id="dt-load">อ่านบันทึกทีม</button><ul id="dt-list"></ul><p id="dt-q">ทีมสรุปว่าหลักฐานชี้ไปที่เรื่องใด</p><div id="dt-ans" role="group" aria-labelledby="dt-q"></div></div><p id="dt-status" role="status"></p>';
+    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ภารกิจทีมสืบคดีประวัติศาสตร์</summary><p>เล่น 3 คน ใช้รหัสห้องเดียวกัน แต่เลือกบทบาทต่างกัน เล่าหลักฐานของตนให้ทีมฟังแล้วช่วยกันสรุป (บันทึกที่เก่าเกิน 7 วันจะถูกลบอัตโนมัติ)</p><label>รหัสห้อง 6 ตัว <input id="dt-code" maxlength="6" autocomplete="off" autocapitalize="characters"></label> <button type="button" class="btn" id="dt-new" style="min-height:44px;">สร้างรหัสใหม่</button> <button type="button" class="btn" id="dt-share" style="min-height:44px;">ชวนเพื่อน</button><p><label>บทบาท <select id="dt-role"><option value="0">นักจดหมายเหตุ</option><option value="1">นักสำรวจ</option><option value="2">นักวิเคราะห์</option></select></label> <button type="button" class="btn" id="dt-open" style="min-height:44px;">เปิดหลักฐาน</button></p><p id="dt-clue" tabindex="-1"></p><div id="dt-game" hidden><label>บันทึกถึงทีม <input id="dt-note" maxlength="200"></label> <button type="button" class="btn" id="dt-send" style="min-height:44px;">ส่งบันทึก</button> <button type="button" class="btn" id="dt-load" style="min-height:44px;">อ่านบันทึกทีม</button> <button type="button" class="btn" id="dt-del" style="min-height:44px;">ลบบันทึกของฉัน</button><ul id="dt-list" aria-label="รายการบันทึกจากทีมสืบคดี"></ul><p id="dt-q">ทีมสรุปว่าหลักฐานชี้ไปที่เรื่องใด</p><div id="dt-ans" role="group" aria-labelledby="dt-q"></div></div><p id="dt-status" role="status" aria-live="polite" aria-atomic="true"></p>';
     (document.querySelector("main") || document.body).appendChild(box);
     var $ = function (id) { return box.querySelector("#dt-" + id); };
     var room = "", role = 0;
@@ -76,18 +77,50 @@
         return core.fbPut("detective_rooms/" + room + "/" + uid, { role: role, note: note, ts: Date.now() }, tok).then(function () { say("ส่งบันทึกแล้ว"); });
       });
     };
+    $("del").onclick = function () {
+      if (!room) { say("กรุณาเปิดหลักฐานของห้องก่อนลบบันทึกครับ"); return; }
+      online(function (core, uid, tok) {
+        return core.fbPut("detective_rooms/" + room + "/" + uid, null, tok).then(function () {
+          $("note").value = "";
+          say("ลบบันทึกของคุณเรียบร้อยแล้ว กดอ่านบันทึกทีมเพื่ออัปเดตรายการ");
+        });
+      });
+    };
     $("load").onclick = function () {
+      if (!room) { say("กรุณาเปิดหลักฐานของห้องก่อนอ่านบันทึกทีมครับ"); return; }
+      say("กำลังโหลดและตรวจสอบบันทึกเก่า...");
       online(function (core, uid, tok) {
         return core.fbGet("detective_rooms/" + room, tok).then(function (all) {
           var names = ["นักจดหมายเหตุ", "นักสำรวจ", "นักวิเคราะห์"];
+          var now = Date.now();
+          var items = [];
+          var deleteTasks = [];
+          var expiredCount = 0;
+          Object.keys(all || {}).forEach(function (k) {
+            var m = all[k];
+            var ts = (m && typeof m.ts === "number") ? m.ts : Number(m && m.ts);
+            var isExpired = !m || !isFinite(ts) || ts <= 0 || (now - ts) > MAX_AGE_MS;
+            if (isExpired) {
+              expiredCount++;
+              deleteTasks.push(
+                core.fbPut("detective_rooms/" + room + "/" + encodeURIComponent(k), null, tok).catch(function () { return false; })
+              );
+              return;
+            }
+            if (typeof m.note === "string") items.push(m);
+          });
+          items.sort(function (a, b) { return Number(b.ts) - Number(a.ts); });
           $("list").textContent = "";
-          var items = Object.keys(all || {}).map(function (k) { return all[k]; });
           items.forEach(function (m) {
             var li = document.createElement("li");
-            li.textContent = names[m.role] + ": " + m.note;
+            li.textContent = (names[m.role] || "สมาชิกทีม") + ": " + m.note;
             $("list").appendChild(li);
           });
-          say("มีบันทึกจากทีม " + items.length + " ข้อความ");
+          var cleanupNote = expiredCount > 0 ? " (ลบบันทึกเก่าเกิน 7 วันอัตโนมัติ " + expiredCount + " รายการ)" : "";
+          say("มีบันทึกจากทีม " + items.length + " ข้อความ" + cleanupNote);
+          if (deleteTasks.length) {
+            return Promise.all(deleteTasks);
+          }
         });
       });
     };
