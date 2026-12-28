@@ -124,6 +124,35 @@
         });
       });
     };
+    function openWithCode(roomCode, autoOpenClue) {
+      var clean = String(roomCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      if (clean.length !== 6) {
+        var abc2 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        clean = "";
+        for (var j = 0; j < 6; j++) clean += abc2[Math.floor(Math.random() * abc2.length)];
+      }
+      box.open = true;
+      reset();
+      $("code").value = clean;
+      if (autoOpenClue !== false) {
+        $("open").click();
+      } else {
+        say("เปิดห้องสืบคดีร่วมกับปาร์ตี้ รหัสห้องคือ " + clean.split("").join(" "));
+        try { $("code").focus(); } catch (_) {}
+      }
+      try { box.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (_) {}
+      return { ok: true, code: clean };
+    }
+    window.ThaiHistoryDetective = {
+      openWithCode: openWithCode,
+      getCurrentCode: function () { return room || String(($("code") && $("code").value) || "").trim().toUpperCase(); },
+      generateCode: function () {
+        var abc3 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", out = "";
+        for (var k = 0; k < 6; k++) out += abc3[Math.floor(Math.random() * abc3.length)];
+        return out;
+      }
+    };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
+

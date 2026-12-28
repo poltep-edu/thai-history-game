@@ -107,13 +107,36 @@
     return { ok: true, muted: mutedPlayers.slice(), message: msg };
   }
 
-  function addFriend(name) {
+  var PRESENCE_TTL_MS = 90000; // 90 วินาที ตามแผนประหยัดโควตา Spark 0 บาท
+  var WALK_SYNC_DEBOUNCE_MS = 1200; // หน่วง 1.2 วินาทีหลังหยุดเดินด้วยลูกศร
+  var FRIEND_UID_MAP_KEY = "th_friend_uids_v30";
+  var friendUidMap = {};
+  try {
+    if (typeof localStorage !== "undefined") {
+      var parsedFm = JSON.parse(localStorage.getItem(FRIEND_UID_MAP_KEY) || "{}");
+      if (parsedFm && typeof parsedFm === "object") friendUidMap = parsedFm;
+    }
+  } catch (_) {}
+
+  function saveFriendListStorage() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(FRIENDS_KEY, JSON.stringify(friendList));
+        localStorage.setItem(FRIEND_UID_MAP_KEY, JSON.stringify(friendUidMap));
+      }
+    } catch (_) {}
+  }
+
+  function addFriend(name, uid) {
     var clean = sanitizeInput(name, 40);
     if (!clean) return { ok: false, message: "ระบุชื่อเพื่อนที่ต้องการเพิ่ม" };
     if (friendList.indexOf(clean) < 0) {
       friendList.push(clean);
-      try { if (typeof localStorage !== "undefined") localStorage.setItem(FRIENDS_KEY, JSON.stringify(friendList)); } catch (_) {}
     }
+    if (uid && typeof uid === "string") {
+      friendUidMap[clean.toLowerCase()] = String(uid).slice(0, 128);
+    }
+    saveFriendListStorage();
     sfx.menuSelect();
     var msg = "เพิ่ม " + clean + " ในรายชื่อเพื่อนแล้ว";
     speak(msg, "polite");
@@ -123,9 +146,16 @@
   function removeFriend(name) {
     var clean = sanitizeInput(name, 40);
     var idx = friendList.indexOf(clean);
+    if (idx < 0) {
+      var low = clean.toLowerCase();
+      for (var fi = 0; fi < friendList.length; fi++) {
+        if (String(friendList[fi] || "").toLowerCase() === low) { idx = fi; break; }
+      }
+    }
     if (idx >= 0) {
-      friendList.splice(idx, 1);
-      try { if (typeof localStorage !== "undefined") localStorage.setItem(FRIENDS_KEY, JSON.stringify(friendList)); } catch (_) {}
+      var removed = friendList.splice(idx, 1)[0];
+      if (removed) delete friendUidMap[String(removed).toLowerCase()];
+      saveFriendListStorage();
     }
     sfx.menuSelect();
     var msg = "ลบ " + clean + " ออกจากรายชื่อเพื่อนแล้ว";
@@ -624,26 +654,72 @@
   }
 
   // =========================================================================
-  // 3. REAL-TIME FIREBASE WEBSOCKET ENGINE (ALL LIVE MULTIPLAYER SYSTEMS)
+  // 3. REAL-TIME FIREBASE WEBSOCKET ENGINE (UNIFIED WORLD, SOCIAL, HARDENED)
   // =========================================================================
   var rt = {
     started: false,
     mode: "idle",
-    activeChannel: "world",
+    activeChannel: "world", // world | city | party | whisper | (legacy: era | help)
+    whisperTarget: "",
     players: [],
     knownCityUids: {},
     worldBoss: null,
     marketListings: [],
     parties: [],
     myPartyCode: "",
+    myPartyData: null,
     duels: [],
     guildScores: {},
+    incomingFriendRequests: [],
+    incomingMeetInvites: [],
+    incomingPartyInvites: [],
+    chatLogs: { world: [], city: [], party: [], whisper: [] },
+    latestChatText: "",
     lastBroadcastTs: 0,
     unsubs: [],
     chatRef: null,
     chatCb: null,
+    partyRef: null,
+    partyCb: null,
+    partyChatRef: null,
+    partyChatCb: null,
+    walkSyncTimer: null,
+    pruneTimer: null,
+    heartbeatTimer: null,
+    lastPresencePushTs: 0,
+    cachedIdToken: "",
+    pendingMarketTx: {},
+    pendingDuelTx: false,
+    uiListeners: [],
     startedAt: Date.now()
   };
+
+  function emitUiEvent(eventType, detail) {
+    for (var i = 0; i < rt.uiListeners.length; i++) {
+      try { rt.uiListeners[i](eventType, detail || {}); } catch (_) {}
+    }
+  }
+
+  function subscribeUiEvents(fn) {
+    if (typeof fn !== "function") return function () {};
+    rt.uiListeners.push(fn);
+    return function () {
+      rt.uiListeners = rt.uiListeners.filter(function (f) { return f !== fn; });
+    };
+  }
+
+  function playSpatialPlayerCue(kind, pan) {
+    var safePan = Math.max(-0.9, Math.min(0.9, Number(pan) || 0));
+    try {
+      if (kind === "join") sfx.playerJoin(safePan);
+      else sfx.playerLeave(safePan);
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
+        window.THRealAudio.playRealSfx(kind === "join" ? "online" : "offline", { volume: 0.45, pan: safePan });
+      }
+    } catch (_) {}
+  }
 
   function getAuthContext() {
     var uid = "", alias = "ผู้เดินทาง", acctKey = "guest";
@@ -664,29 +740,137 @@
     return { uid: String(uid || ""), alias: String(alias || "ผู้เดินทาง").slice(0, 40), acctKey: acctKey };
   }
 
-  function getWorldSnapshot() {
+  function refreshCachedToken() {
     try {
-      if (typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.getState === "function") {
-        return window.ThaiHistoryLivingWorld.getState();
+      if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.getIdToken === "function") {
+        Promise.resolve(window.ThaiHistoryOnlineAccount.getIdToken()).then(function (t) {
+          if (t) rt.cachedIdToken = String(t);
+        }).catch(function () {});
+        return;
+      }
+      if (typeof window !== "undefined" && window.firebase && typeof window.firebase.auth === "function" && window.firebase.auth().currentUser) {
+        window.firebase.auth().currentUser.getIdToken().then(function (t) {
+          if (t) rt.cachedIdToken = String(t);
+        }).catch(function () {});
       }
     } catch (_) {}
-    return { eraId: "sukhothai", cityId: "sukhothai_capital", posX: 50, posY: 50, level: 1, gold: 100, inventory: {} };
   }
 
-  function getChannelPath() {
-    if (rt.activeChannel === "era") {
-      var st = getWorldSnapshot();
-      var eid = String(st.eraId || "sukhothai").toLowerCase().replace(/[^a-z_]/g, "");
+  function getWorldSnapshot() {
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.get === "function") {
+        var ws = window.ThaiHistoryWorldState.get();
+        return {
+          eraId: ws.eraId || "sukhothai",
+          eraName: ws.eraName || "ยุคสุโขทัย",
+          cityId: ws.cityId || "sukhothai_capital",
+          cityName: ws.cityName || "กรุงสุโขทัย",
+          roomId: ws.roomId || "square",
+          roomName: ws.roomName || "จัตุรัสกลางเมือง",
+          posX: Number(ws.x || 50),
+          posY: Number(ws.y || 50),
+          x: Number(ws.x || 50),
+          y: Number(ws.y || 50),
+          level: Number(ws.level || 1),
+          activity: ws.activity || "exploring"
+        };
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.getState === "function") {
+        var lw = window.ThaiHistoryLivingWorld.getState();
+        return {
+          eraId: lw.eraId || "sukhothai",
+          eraName: lw.eraId || "ยุคสุโขทัย",
+          cityId: lw.cityId || "sukhothai_capital",
+          cityName: lw.cityId || "กรุงสุโขทัย",
+          roomId: lw.indoorRoom || lw.districtId || "square",
+          roomName: lw.indoorRoom || lw.districtId || "จัตุรัสกลางเมือง",
+          posX: Number(lw.posX || 50),
+          posY: Number(lw.posY || 50),
+          x: Number(lw.posX || 50),
+          y: Number(lw.posY || 50),
+          level: Number(lw.level || 1),
+          activity: "exploring"
+        };
+      }
+    } catch (_) {}
+    return { eraId: "sukhothai", eraName: "ยุคสุโขทัย", cityId: "sukhothai_capital", cityName: "กรุงสุโขทัย", roomId: "square", roomName: "จัตุรัสกลางเมือง", posX: 50, posY: 50, x: 50, y: 50, level: 1, activity: "exploring" };
+  }
+
+  function formatPlayerLocation(p) {
+    if (!p || typeof p !== "object") return "กรุงสุโขทัย";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.formatLocation === "function") {
+        return window.ThaiHistoryWorldState.formatLocation(p);
+      }
+    } catch (_) {}
+    var c = p.cityName || p.cityId || "กรุงสุโขทัย";
+    var r = p.roomName || p.roomId || "";
+    return r ? (c + " — " + r) : c;
+  }
+
+  function isSamePlayerLocation(other, mine) {
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.isSameLocation === "function") {
+        return window.ThaiHistoryWorldState.isSameLocation(other, mine);
+      }
+    } catch (_) {}
+    return Boolean(other && mine && other.cityId && mine.cityId && other.cityId === mine.cityId);
+  }
+
+  function getChannelPath(explicitCh) {
+    var ch = explicitCh || rt.activeChannel;
+    var st = getWorldSnapshot();
+    if (ch === "city") {
+      var cid = String(st.cityId || st.eraId || "sukhothai").toLowerCase().replace(/[^a-z0-9_]/g, "");
+      return "chat_channels/room_" + (cid || "sukhothai_capital");
+    }
+    if (ch === "era") {
+      var eid = String(st.eraId || "sukhothai").toLowerCase().replace(/[^a-z0-9_]/g, "");
       return "chat_channels/era_" + (eid || "sukhothai");
     }
-    if (rt.activeChannel === "help") return "chat_channels/help";
+    if (ch === "party") {
+      return rt.myPartyCode ? ("parties/" + rt.myPartyCode + "/chat") : "";
+    }
+    if (ch === "help") return "chat_channels/help";
     return "chat_channels/world";
   }
 
-  function getChannelLabel() {
-    if (rt.activeChannel === "era") return "ยุคนี้";
-    if (rt.activeChannel === "help") return "ช่วยเหลือ";
+  function getChannelLabel(explicitCh) {
+    var ch = explicitCh || rt.activeChannel;
+    if (ch === "city") {
+      var st = getWorldSnapshot();
+      return "เมืองนี้ (" + (st.cityName || "เมืองปัจจุบัน") + ")";
+    }
+    if (ch === "party") return "ปาร์ตี้";
+    if (ch === "whisper") return rt.whisperTarget ? ("กระซิบถึง " + rt.whisperTarget) : "ส่วนตัว/กระซิบ";
+    if (ch === "era") return "ยุคนี้";
+    if (ch === "help") return "ช่วยเหลือ";
     return "โลก";
+  }
+
+  function recordChatMessage(channelKey, entry) {
+    var bucket = (channelKey === "city" || channelKey === "party" || channelKey === "whisper") ? channelKey : "world";
+    var arr = rt.chatLogs[bucket];
+    if (!Array.isArray(arr)) arr = rt.chatLogs[bucket] = [];
+    arr.push(entry);
+    if (arr.length > 30) arr.shift();
+    rt.latestChatText = entry.formatted || (entry.alias + ": " + entry.text);
+    emitUiEvent("chat", { channel: bucket, entry: entry });
+  }
+
+  function getChatLog(channelKey) {
+    var bucket = (channelKey === "city" || channelKey === "party" || channelKey === "whisper") ? channelKey : "world";
+    return (rt.chatLogs[bucket] || []).slice();
+  }
+
+  function repeatLatestChatMessage() {
+    var msg = rt.latestChatText || lastSpokenText;
+    if (!msg) {
+      speak("ยังไม่มีข้อความแชตล่าสุดครับ", "polite");
+      return { ok: false, message: "ยังไม่มีข้อความแชตล่าสุดครับ" };
+    }
+    speak("ข้อความล่าสุด: " + msg, "polite");
+    return { ok: true, message: msg };
   }
 
   function getDb() {
@@ -708,19 +892,26 @@
 
   function attachChatListener() {
     detachChatListener();
+    if (rt.activeChannel === "party" || rt.activeChannel === "whisper") return;
     var db = getDb();
     if (!db) return;
     var path = getChannelPath();
+    if (!path) return;
     var myUid = getAuthContext().uid;
+    var chSnap = rt.activeChannel === "city" ? "city" : "world";
     var listenStart = Date.now();
-    var ref = db.ref(path).limitToLast(1);
+    var ref = db.ref(path).limitToLast(10);
     var cb = function (snap) {
       var m = snap.val();
       if (!m || !m.text || typeof m.ts !== "number") return;
-      if (m.ts < listenStart - 3000) return;
-      if (m.uid && m.uid === myUid) return;
       if (isPlayerMuted(m.alias)) return;
-      var line = "[" + getChannelLabel() + "] " + sanitizeInput(m.alias || "ผู้เล่น", 40) + ": " + sanitizeInput(m.text, 240);
+      var safeAlias = sanitizeInput(m.alias || "ผู้เล่น", 40);
+      var safeText = sanitizeInput(m.text, 240);
+      var line = "[" + getChannelLabel(chSnap) + "] " + safeAlias + ": " + safeText;
+      var isLiveNew = m.ts >= listenStart - 3000;
+      recordChatMessage(chSnap, { alias: safeAlias, text: safeText, ts: m.ts, uid: m.uid || "", formatted: line });
+      if (!isLiveNew) return;
+      if (m.uid && m.uid === myUid) return;
       sfx.chatPing();
       pushHistory("chat", line);
       speak(line, "polite");
@@ -730,34 +921,178 @@
     rt.chatCb = cb;
   }
 
+  function detachPartyListeners() {
+    if (rt.partyRef && rt.partyCb) {
+      try { rt.partyRef.off("value", rt.partyCb); } catch (_) {}
+    }
+    if (rt.partyChatRef && rt.partyChatCb) {
+      try { rt.partyChatRef.off("child_added", rt.partyChatCb); } catch (_) {}
+    }
+    rt.partyRef = null;
+    rt.partyCb = null;
+    rt.partyChatRef = null;
+    rt.partyChatCb = null;
+  }
+
+  function attachPartyListeners(partyCode) {
+    detachPartyListeners();
+    var db = getDb();
+    if (!db || !partyCode) return;
+    var myUid = getAuthContext().uid;
+    var pRef = db.ref("parties/" + partyCode);
+    var pCb = function (snap) {
+      var val = snap.val();
+      if (!val) return;
+      rt.myPartyData = val;
+      emitUiEvent("party", { party: val });
+    };
+    pRef.on("value", pCb);
+    rt.partyRef = pRef;
+    rt.partyCb = pCb;
+
+    var listenStart = Date.now();
+    var pcRef = db.ref("parties/" + partyCode + "/chat").limitToLast(12);
+    var pcCb = function (snap) {
+      var m = snap.val();
+      if (!m || !m.text || typeof m.ts !== "number") return;
+      if (isPlayerMuted(m.alias)) return;
+      var safeAlias = sanitizeInput(m.alias || "สมาชิกปาร์ตี้", 40);
+      var safeText = sanitizeInput(m.text, 240);
+      var line = "[ปาร์ตี้] " + safeAlias + ": " + safeText;
+      recordChatMessage("party", { alias: safeAlias, text: safeText, ts: m.ts, uid: m.uid || "", formatted: line });
+      if (m.ts < listenStart - 3000) return;
+      if (m.uid && m.uid === myUid) return;
+      sfx.chatPing();
+      pushHistory("chat", line);
+      speak(line, "polite");
+    };
+    pcRef.on("child_added", pcCb);
+    rt.partyChatRef = pcRef;
+    rt.partyChatCb = pcCb;
+  }
+
   function updateOnlineBadge() {
     try {
       var el = typeof document !== "undefined" ? document.getElementById("lw-online-count") : null;
       if (el) el.textContent = "ออนไลน์สด " + Math.max(1, rt.players.length) + " คน" + (rt.myPartyCode ? " (ในปาร์ตี้)" : "");
     } catch (_) {}
+    emitUiEvent("presence", { players: rt.players.slice() });
   }
 
-  function syncMyPresenceNow() {
+  function syncMyPresenceNow(forceImmediate) {
+    if (rt.walkSyncTimer && typeof clearTimeout === "function") {
+      clearTimeout(rt.walkSyncTimer);
+      rt.walkSyncTimer = null;
+    }
     var db = getDb();
     var auth = getAuthContext();
-    if (!db || !auth.uid) return;
+    if (!auth.uid) return { ok: false, reason: "no_auth" };
+    var now = Date.now();
+    if (!forceImmediate && (now - rt.lastPresencePushTs) < 400) return { ok: true, throttled: true };
+    rt.lastPresencePushTs = now;
+    refreshCachedToken();
     var st = getWorldSnapshot();
     var payload = {
       alias: auth.alias,
       eraId: st.eraId || "sukhothai",
+      eraName: st.eraName || "ยุคสุโขทัย",
       cityId: st.cityId || "sukhothai_capital",
-      x: Number(st.posX || 0),
-      y: Number(st.posY || 0),
+      cityName: st.cityName || "กรุงสุโขทัย",
+      roomId: st.roomId || "square",
+      roomName: st.roomName || "จัตุรัสกลางเมือง",
+      x: Number(st.posX || st.x || 0),
+      y: Number(st.posY || st.y || 0),
       level: Number(st.level || 1),
       party: rt.myPartyCode || "",
-      ts: Date.now()
+      activity: st.activity || "exploring",
+      ts: now
     };
+    if (db) {
+      try {
+        var myRef = db.ref("presence/" + auth.uid);
+        myRef.onDisconnect().remove().catch(function () {});
+        myRef.set(payload).catch(function () {});
+        return { ok: true, mode: "ws", payload: payload };
+      } catch (_) {}
+    }
+    return { ok: false, mode: "offline", payload: payload };
+  }
+
+  function scheduleWalkPresenceSync(delayMs) {
+    var ms = typeof delayMs === "number" ? Math.max(200, delayMs) : WALK_SYNC_DEBOUNCE_MS;
+    if (rt.walkSyncTimer && typeof clearTimeout === "function") {
+      clearTimeout(rt.walkSyncTimer);
+    }
+    if (typeof setTimeout === "function") {
+      rt.walkSyncTimer = setTimeout(function () {
+        rt.walkSyncTimer = null;
+        syncMyPresenceNow(true);
+      }, ms);
+    }
+  }
+
+  function pruneStalePresenceLocal() {
+    var now = Date.now();
+    var st = getWorldSnapshot();
+    var auth = getAuthContext();
+    var beforeLen = rt.players.length;
+    var kept = [];
+    var nextCityUids = {};
+    rt.players.forEach(function (p) {
+      if (!p || typeof p.ts !== "number" || (now - p.ts) > PRESENCE_TTL_MS) return;
+      kept.push(p);
+      if (p.uid !== auth.uid && isSamePlayerLocation(p, st)) {
+        nextCityUids[p.uid] = sanitizeInput(p.alias || "ผู้เล่น", 40);
+      }
+    });
+    if (kept.length !== beforeLen) {
+      Object.keys(rt.knownCityUids).forEach(function (oldUid) {
+        if (!nextCityUids[oldUid] && (now - rt.startedAt) > 2500) {
+          playSpatialPlayerCue("leave", 0);
+          var lMsg = rt.knownCityUids[oldUid] + " ออกจาก" + (st.cityName || "เมืองนี้") + "แล้ว";
+          pushHistory("system", lMsg);
+          speak(lMsg, "polite");
+        }
+      });
+      rt.players = kept;
+      rt.knownCityUids = nextCityUids;
+      updateOnlineBadge();
+    }
+  }
+
+  function cleanupPresenceOnPageHide() {
+    var auth = getAuthContext();
+    if (!auth.uid) return;
     try {
-      var myRef = db.ref("presence/" + auth.uid);
-      myRef.onDisconnect().remove().catch(function () {});
-      myRef.set(payload).catch(function () {});
+      var db = getDb();
+      if (db) db.ref("presence/" + auth.uid).remove().catch(function () {});
+    } catch (_) {}
+    try {
+      if (typeof fetch === "function" && rt.cachedIdToken) {
+        fetch(DB_URL + "/presence/" + encodeURIComponent(auth.uid) + ".json?auth=" + encodeURIComponent(rt.cachedIdToken), {
+          method: "DELETE",
+          keepalive: true
+        }).catch(function () {});
+      }
     } catch (_) {}
   }
+
+  // Subscribe to Single Source of Truth (ThaiHistoryWorldState)
+  function bindWorldStateBridge() {
+    if (typeof window === "undefined" || !window.ThaiHistoryWorldState || typeof window.ThaiHistoryWorldState.subscribe !== "function") return;
+    window.ThaiHistoryWorldState.subscribe(function (snap, meta) {
+      if (!meta) return;
+      if (meta.reason === "walk") {
+        scheduleWalkPresenceSync(WALK_SYNC_DEBOUNCE_MS);
+      } else if (meta.reason === "city" || meta.reason === "room" || meta.reason === "greeting" || meta.reason === "party" || meta.reason === "activity") {
+        syncMyPresenceNow(true);
+        if (rt.activeChannel === "city" && (meta.reason === "city" || meta.reason === "room")) {
+          attachChatListener();
+        }
+      }
+    });
+  }
+  bindWorldStateBridge();
 
   function make35CharCode() {
     var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -766,45 +1101,374 @@
     return out.slice(0, 35);
   }
 
-  // --- LIVE CO-OP BOSS PARTY (/public_rooms/GRP_<35-char>) ---
+  // --- PLAYER GOLD BRIDGE (FOR HARDENED MARKET & REWARDS) ---
+  function getPlayerGold() {
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.getState === "function") {
+        var lw = window.ThaiHistoryLivingWorld.getState();
+        if (lw && typeof lw.gold === "number") return lw.gold;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.gameState && typeof window.gameState.money === "number") {
+        return window.gameState.money;
+      }
+    } catch (_) {}
+    return 500; // Fallback in isolated unit tests without LivingWorld mounted
+  }
+
+  function adjustPlayerGold(delta) {
+    var d = Math.round(Number(delta) || 0);
+    if (!d) return getPlayerGold();
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.adjustGold === "function") {
+        return window.ThaiHistoryLivingWorld.adjustGold(d);
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.gameState && typeof window.gameState.money === "number") {
+        window.gameState.money = Math.max(0, window.gameState.money + d);
+        return window.gameState.money;
+      }
+    } catch (_) {}
+    return Math.max(0, getPlayerGold() + d);
+  }
+
+  function findOnlinePlayer(targetNameOrUid) {
+    var q = String(targetNameOrUid || "").trim();
+    if (!q) return null;
+    var low = q.toLowerCase();
+    return rt.players.find(function (p) {
+      return (p.uid && p.uid === q) || (p.alias && String(p.alias).toLowerCase() === low);
+    }) || null;
+  }
+
+  // --- PHASE 3.1: FRIENDS SYSTEM (REQUEST, ACCEPT/DECLINE, ONLINE STATUS, TRAVEL, MEET INVITE) ---
+  function sendFriendRequest(targetNameOrUid) {
+    var rl = checkRateLimit("friend_req", 1500);
+    if (!rl.ok) return { ok: false, message: "ส่งคำขอเร็วเกินไป รอสักครู่" };
+    var auth = getAuthContext();
+    var target = findOnlinePlayer(targetNameOrUid);
+    var targetUid = target ? target.uid : (friendUidMap[String(targetNameOrUid || "").trim().toLowerCase()] || "");
+    var targetAlias = target ? sanitizeInput(target.alias, 40) : sanitizeInput(targetNameOrUid, 40);
+    if (!targetAlias) {
+      speak("กรุณาระบุชื่อผู้เล่นที่ต้องการส่งคำขอเป็นเพื่อน", "polite");
+      return { ok: false, message: "ไม่พบชื่อผู้เล่น" };
+    }
+    if (targetUid && targetUid === auth.uid) {
+      speak("ไม่สามารถส่งคำขอเป็นเพื่อนถึงตัวเองได้ครับ", "polite");
+      return { ok: false, message: "ส่งถึงตัวเองไม่ได้" };
+    }
+    var db = getDb();
+    if (db && auth.uid && targetUid) {
+      var now = Date.now();
+      db.ref("friend_requests/" + targetUid + "/" + auth.uid).set({
+        fromUid: auth.uid,
+        fromAlias: auth.alias,
+        ts: now
+      }).catch(function () {});
+      db.ref("player_inbox/" + targetUid).push({
+        fromUid: auth.uid,
+        fromAlias: auth.alias,
+        kind: "friend_request",
+        text: "ส่งคำขอเป็นเพื่อนกับคุณ (กดรับคำขอในแท็บเพื่อนได้เลย)",
+        ts: now
+      }).catch(function () {});
+    }
+    sfx.menuSelect();
+    var msg = targetUid
+      ? ("ส่งคำขอเป็นเพื่อนไปยัง " + targetAlias + " แล้ว")
+      : ("บันทึกคำขอถึง " + targetAlias + " (ผู้เล่นต้องออนไลน์เพื่อให้ระบบส่งคำขอแบบสด)");
+    pushHistory("system", msg);
+    speak(msg, "polite");
+    return { ok: true, targetUid: targetUid, targetAlias: targetAlias, message: msg };
+  }
+
+  function acceptFriendRequest(fromUidOrAlias) {
+    var q = String(fromUidOrAlias || "").trim();
+    var req = rt.incomingFriendRequests.find(function (r) {
+      return r.fromUid === q || (r.fromAlias && r.fromAlias.toLowerCase() === q.toLowerCase());
+    });
+    if (!req) {
+      speak("ไม่พบคำขอเป็นเพื่อนรายการนี้แล้ว", "polite");
+      return { ok: false, message: "ไม่พบคำขอ" };
+    }
+    addFriend(req.fromAlias, req.fromUid);
+    rt.incomingFriendRequests = rt.incomingFriendRequests.filter(function (r) { return r.fromUid !== req.fromUid; });
+    var auth = getAuthContext();
+    var db = getDb();
+    if (db && auth.uid) {
+      db.ref("friend_requests/" + auth.uid + "/" + req.fromUid).remove().catch(function () {});
+      if (req.fromUid) {
+        db.ref("player_inbox/" + req.fromUid).push({
+          fromUid: auth.uid,
+          fromAlias: auth.alias,
+          kind: "friend_accept",
+          text: "ตอบรับคำขอเป็นเพื่อนของคุณแล้ว!",
+          ts: Date.now()
+        }).catch(function () {});
+      }
+    }
+    sfx.friendOnline();
+    var msg = "ตอบรับ " + req.fromAlias + " เป็นเพื่อนเรียบร้อยแล้ว";
+    pushHistory("system", msg);
+    speak(msg, "assertive");
+    emitUiEvent("friends", {});
+    return { ok: true, friend: req.fromAlias, message: msg };
+  }
+
+  function declineFriendRequest(fromUidOrAlias) {
+    var q = String(fromUidOrAlias || "").trim();
+    var req = rt.incomingFriendRequests.find(function (r) {
+      return r.fromUid === q || (r.fromAlias && r.fromAlias.toLowerCase() === q.toLowerCase());
+    });
+    if (!req) return { ok: false, message: "ไม่พบคำขอ" };
+    rt.incomingFriendRequests = rt.incomingFriendRequests.filter(function (r) { return r.fromUid !== req.fromUid; });
+    var auth = getAuthContext();
+    var db = getDb();
+    if (db && auth.uid && req.fromUid) {
+      db.ref("friend_requests/" + auth.uid + "/" + req.fromUid).remove().catch(function () {});
+    }
+    sfx.menuBack();
+    var msg = "ปฏิเสธคำขอเป็นเพื่อนจาก " + req.fromAlias + " แล้ว";
+    speak(msg, "polite");
+    emitUiEvent("friends", {});
+    return { ok: true, message: msg };
+  }
+
+  function getFriendsWithStatus() {
+    var now = Date.now();
+    return friendList.map(function (alias) {
+      var low = String(alias || "").toLowerCase();
+      var mappedUid = friendUidMap[low] || "";
+      var live = rt.players.find(function (p) {
+        if (!p || (typeof p.ts === "number" && (now - p.ts) > PRESENCE_TTL_MS)) return false;
+        return (mappedUid && p.uid === mappedUid) || (p.alias && String(p.alias).toLowerCase() === low);
+      });
+      if (live) {
+        if (live.uid && !mappedUid) {
+          friendUidMap[low] = live.uid;
+          saveFriendListStorage();
+        }
+        var locLabel = formatPlayerLocation(live);
+        return {
+          alias: alias,
+          name: alias,
+          uid: live.uid || mappedUid,
+          online: true,
+          eraId: live.eraId || "sukhothai",
+          eraName: live.eraName || "",
+          cityId: live.cityId || "skt_capital",
+          cityName: live.cityName || live.cityId || "เมืองสุโขทัย",
+          roomId: live.roomId || "square",
+          roomName: live.roomName || "ลานกลางเมือง",
+          locationLabel: locLabel,
+          locationText: locLabel,
+          x: Number(live.x || 70),
+          y: Number(live.y || 70)
+        };
+      }
+      return {
+        alias: alias,
+        name: alias,
+        uid: mappedUid,
+        online: false,
+        eraId: "",
+        eraName: "",
+        cityId: "",
+        cityName: "",
+        roomId: "",
+        roomName: "",
+        locationLabel: "ออฟไลน์",
+        locationText: "ออฟไลน์",
+        x: 0,
+        y: 0
+      };
+    });
+  }
+
+  function travelToLocationDirect(loc, labelPrefix) {
+    if (!loc || typeof loc !== "object") return { ok: false, message: "ไม่พบข้อมูลปลายทาง" };
+    var targetEra = loc.eraId || "sukhothai";
+    var targetCity = loc.cityId || "";
+    var targetRoom = loc.roomId || "square";
+    var tx = typeof loc.x === "number" ? loc.x : 50;
+    var ty = typeof loc.y === "number" ? loc.y : 50;
+
+    if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.update === "function") {
+      window.ThaiHistoryWorldState.update({
+        eraId: targetEra,
+        eraName: loc.eraName || undefined,
+        cityId: targetCity || undefined,
+        cityName: loc.cityName || undefined,
+        roomId: targetRoom,
+        roomName: loc.roomName || undefined,
+        x: tx,
+        y: ty,
+        activity: "meeting_friend"
+      }, { source: "audio_mmo", reason: "city" });
+    }
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.syncToCanonicalLocation === "function") {
+        window.ThaiHistoryLivingWorld.syncToCanonicalLocation({ eraId: targetEra, cityId: targetCity, roomId: targetRoom, x: tx, y: ty });
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.syncToCanonicalLocation === "function") {
+        window.ThaiHistoryOnlineRPG.syncToCanonicalLocation({ eraId: targetEra, roomId: targetRoom });
+      }
+    } catch (_) {}
+    syncMyPresenceNow(true);
+    sfx.partyFanfare();
+    var destText = formatPlayerLocation(loc);
+    var msg = (labelPrefix || "เดินทางมาพบเพื่อนที่ ") + destText + " เรียบร้อยแล้ว!";
+    pushHistory("system", msg);
+    speak(msg, "assertive");
+    return { ok: true, location: destText, message: msg };
+  }
+
+  function travelToFriend(friendNameOrUid) {
+    var list = getFriendsWithStatus();
+    var q = String(friendNameOrUid || "").trim().toLowerCase();
+    var f = list.find(function (x) { return (x.uid && x.uid.toLowerCase() === q) || x.alias.toLowerCase() === q; });
+    if (!f) {
+      var liveP = findOnlinePlayer(friendNameOrUid);
+      if (liveP) return travelToLocationDirect(liveP, "เดินทางไปหา " + liveP.alias + " ที่ ");
+      speak("ไม่พบเพื่อนชื่อนี้", "polite");
+      return { ok: false, message: "ไม่พบเพื่อน" };
+    }
+    if (!f.online) {
+      speak(f.alias + " ออฟไลน์อยู่ในขณะนี้", "polite");
+      return { ok: false, message: "เพื่อนออฟไลน์อยู่" };
+    }
+    return travelToLocationDirect(f, "เดินทางไปหาเพื่อน " + f.alias + " ที่ ");
+  }
+
+  function inviteFriendToMeet(friendNameOrUid) {
+    var rl = checkRateLimit("meet_invite", 2000);
+    if (!rl.ok) return { ok: false, message: "ส่งคำชวนเร็วเกินไป รอสักครู่" };
+    var target = findOnlinePlayer(friendNameOrUid);
+    if (!target || !target.uid) {
+      speak("ไม่พบเพื่อนออนไลน์ชื่อ " + sanitizeInput(friendNameOrUid, 40), "polite");
+      return { ok: false, message: "เพื่อนไม่ได้ออนไลน์" };
+    }
+    var auth = getAuthContext();
+    var st = getWorldSnapshot();
+    var locText = formatPlayerLocation(st);
+    var db = getDb();
+    if (db && auth.uid) {
+      db.ref("player_inbox/" + target.uid).push({
+        fromUid: auth.uid,
+        fromAlias: auth.alias,
+        kind: "meet_invite",
+        eraId: st.eraId,
+        eraName: st.eraName,
+        cityId: st.cityId,
+        cityName: st.cityName,
+        roomId: st.roomId,
+        roomName: st.roomName,
+        x: st.posX,
+        y: st.posY,
+        text: "ชวนคุณมาพบกันที่ " + locText,
+        ts: Date.now()
+      }).catch(function () {});
+    }
+    sfx.menuSelect();
+    var msg = "ส่งคำชวนให้ " + target.alias + " มาพบกันที่ " + locText + " แล้ว";
+    pushHistory("system", msg);
+    speak(msg, "polite");
+    return { ok: true, message: msg };
+  }
+
+  function acceptMeetInvite(inviteId) {
+    var inv = rt.incomingMeetInvites.find(function (i) { return i.id === inviteId; }) || rt.incomingMeetInvites[0];
+    if (!inv) { speak("ไม่พบคำชวนพบปะแล้ว", "polite"); return { ok: false }; }
+    rt.incomingMeetInvites = rt.incomingMeetInvites.filter(function (i) { return i.id !== inv.id; });
+    emitUiEvent("friends", {});
+    return travelToLocationDirect(inv, "ตอบรับคำชวนของ " + inv.fromAlias + " เดินทางมาที่ ");
+  }
+
+  // --- PHASE 3.2: LIVE CO-OP PARTY (/public_rooms + /parties/$partyId) ---
   function createBossParty(partyName) {
     var auth = getAuthContext();
-    var name = String(partyName || ("ปาร์ตี้พิชิตบอสของ " + auth.alias)).trim().slice(0, 80);
+    var name = sanitizeInput(partyName || ("ปาร์ตี้พิชิตบอสของ " + auth.alias), 80);
     var code = make35CharCode();
     var roomKey = "GRP_" + code;
+    var hostUid = auth.uid || "local_host";
+    var now = Date.now();
     var payload = {
       code: code,
       name: name,
-      hostUid: auth.uid || "local_host",
+      hostUid: hostUid,
       hostAlias: auth.alias,
       members: [auth.alias],
-      ts: Date.now()
+      ts: now
     };
+    var partyDoc = {
+      code: code,
+      roomKey: roomKey,
+      name: name,
+      hostUid: hostUid,
+      hostAlias: auth.alias,
+      visibility: "public",
+      detectiveCode: "",
+      missionId: "",
+      members: {},
+      updatedAt: now
+    };
+    partyDoc.members[hostUid] = { uid: hostUid, alias: auth.alias, joinedAt: now };
     rt.myPartyCode = roomKey;
+    rt.myPartyData = partyDoc;
+    if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.update === "function") {
+      window.ThaiHistoryWorldState.update({ partyCode: roomKey }, { source: "audio_mmo", reason: "party" });
+    }
     var db = getDb();
     if (db && auth.uid) {
       db.ref("public_rooms/" + roomKey).set(payload).catch(function () {});
+      db.ref("parties/" + roomKey).set(partyDoc).catch(function () {});
       try { db.ref("public_rooms/" + roomKey).onDisconnect().remove().catch(function () {}); } catch (_) {}
-      syncMyPresenceNow();
+      attachPartyListeners(roomKey);
+      syncMyPresenceNow(true);
     }
     sfx.partyFanfare();
-    var msg = "ตั้งปาร์ตี้สู้บอส \"" + name + "\" สำเร็จ! สมาชิกในปาร์ตี้รับโบนัส EXP +25% เมื่อตีบอสโลก";
+    var msg = "ตั้งปาร์ตี้ \"" + name + "\" สำเร็จ! ชวนเพื่อนออนไลน์และรับโบนัส EXP +25% เมื่อตีบอสโลก";
     pushHistory("system", msg);
     speak(msg, "assertive");
     updateOnlineBadge();
+    emitUiEvent("party", { party: partyDoc });
     return { ok: true, code: roomKey, name: name, message: msg };
   }
 
-  function joinBossParty(roomKey) {
+  function joinBossParty(roomKey, fallbackName) {
     var found = rt.parties.find(function (p) { return p._key === roomKey; });
-    if (!found) { speak("ไม่พบปาร์ตี้นี้แล้ว", "polite"); return { ok: false }; }
+    if (!found && !fallbackName) { speak("ไม่พบปาร์ตี้นี้แล้ว", "polite"); return { ok: false }; }
+    var auth = getAuthContext();
+    var myUid = auth.uid || "local_member";
     rt.myPartyCode = roomKey;
-    syncMyPresenceNow();
+    var pName = found ? found.name : sanitizeInput(fallbackName, 80);
+    var hostAlias = found ? (found.hostAlias || "หัวหน้าทีม") : "หัวหน้าทีม";
+    var db = getDb();
+    if (db && auth.uid) {
+      db.ref("parties/" + roomKey + "/members/" + auth.uid).set({
+        uid: auth.uid,
+        alias: auth.alias,
+        joinedAt: Date.now()
+      }).catch(function () {});
+      attachPartyListeners(roomKey);
+    } else {
+      if (!rt.myPartyData) rt.myPartyData = { roomKey: roomKey, name: pName, hostAlias: hostAlias, members: {} };
+      rt.myPartyData.members[myUid] = { uid: myUid, alias: auth.alias, joinedAt: Date.now() };
+    }
+    if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.update === "function") {
+      window.ThaiHistoryWorldState.update({ partyCode: roomKey }, { source: "audio_mmo", reason: "party" });
+    }
+    syncMyPresenceNow(true);
     sfx.partyFanfare();
-    var msg = "เข้าร่วมปาร์ตี้ \"" + found.name + "\" ของ " + (found.hostAlias || "หัวหน้าทีม") + " แล้ว (รับโบนัสตีบอส +25% EXP)";
+    var msg = "เข้าร่วมปาร์ตี้ \"" + pName + "\" ของ " + hostAlias + " แล้ว (รับโบนัสตีบอส +25% EXP และคุยช่องปาร์ตี้ได้ทันที)";
     pushHistory("system", msg);
     speak(msg, "assertive");
     updateOnlineBadge();
+    emitUiEvent("party", { party: rt.myPartyData });
     return { ok: true, code: roomKey, message: msg };
   }
 
@@ -812,29 +1476,160 @@
     if (!rt.myPartyCode) { speak("คุณยังไม่ได้อยู่ในปาร์ตี้", "polite"); return { ok: false }; }
     var db = getDb();
     var auth = getAuthContext();
-    var mine = rt.parties.find(function (p) { return p._key === rt.myPartyCode && p.hostUid === auth.uid; });
-    if (db && mine) {
-      db.ref("public_rooms/" + rt.myPartyCode).remove().catch(function () {});
+    var oldCode = rt.myPartyCode;
+    var isHost = (rt.myPartyData && rt.myPartyData.hostUid === auth.uid) || rt.parties.some(function (p) { return p._key === oldCode && p.hostUid === auth.uid; });
+    if (db && auth.uid) {
+      if (isHost) {
+        db.ref("public_rooms/" + oldCode).remove().catch(function () {});
+        db.ref("parties/" + oldCode).remove().catch(function () {});
+      } else {
+        db.ref("parties/" + oldCode + "/members/" + auth.uid).remove().catch(function () {});
+      }
     }
+    detachPartyListeners();
     rt.myPartyCode = "";
-    syncMyPresenceNow();
+    rt.myPartyData = null;
+    if (rt.activeChannel === "party") {
+      rt.activeChannel = "world";
+      attachChatListener();
+    }
+    if (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.update === "function") {
+      window.ThaiHistoryWorldState.update({ partyCode: "" }, { source: "audio_mmo", reason: "party" });
+    }
+    syncMyPresenceNow(true);
     sfx.menuBack();
-    speak("ออกจากปาร์ตี้สู้บอสแล้ว", "polite");
+    speak("ออกจากปาร์ตี้แล้ว", "polite");
     updateOnlineBadge();
+    emitUiEvent("party", { party: null });
     return { ok: true };
   }
 
-  // --- LIVE CROSS-PLAYER MARKET & AUCTION (/online_market) ---
+  function inviteFriendToParty(targetNameOrUid) {
+    var rl = checkRateLimit("party_inv", 1500);
+    if (!rl.ok) return { ok: false, message: "ส่งคำเชิญเร็วเกินไป รอสักครู่" };
+    if (!rt.myPartyCode) {
+      createBossParty();
+    }
+    var target = findOnlinePlayer(targetNameOrUid);
+    if (!target || !target.uid) {
+      speak("ไม่พบเพื่อนออนไลน์ชื่อ " + sanitizeInput(targetNameOrUid, 40), "polite");
+      return { ok: false, message: "ไม่พบเพื่อนออนไลน์" };
+    }
+    var auth = getAuthContext();
+    var pName = (rt.myPartyData && rt.myPartyData.name) || ("ปาร์ตี้ของ " + auth.alias);
+    var db = getDb();
+    if (db && auth.uid) {
+      db.ref("player_inbox/" + target.uid).push({
+        fromUid: auth.uid,
+        fromAlias: auth.alias,
+        kind: "party_invite",
+        partyCode: rt.myPartyCode,
+        partyName: pName,
+        text: "เชิญคุณเข้าร่วมปาร์ตี้ \"" + pName + "\"",
+        ts: Date.now()
+      }).catch(function () {});
+    }
+    sfx.menuSelect();
+    var msg = "ส่งคำเชิญเข้าปาร์ตี้ให้ " + target.alias + " แล้ว";
+    pushHistory("system", msg);
+    speak(msg, "polite");
+    return { ok: true, partyCode: rt.myPartyCode, message: msg };
+  }
+
+  function acceptPartyInvite(inviteId) {
+    var inv = rt.incomingPartyInvites.find(function (i) { return i.id === inviteId; }) || rt.incomingPartyInvites[0];
+    if (!inv || !inv.partyCode) { speak("ไม่พบคำเชิญปาร์ตี้แล้ว", "polite"); return { ok: false }; }
+    rt.incomingPartyInvites = rt.incomingPartyInvites.filter(function (i) { return i.id !== inv.id; });
+    emitUiEvent("party", {});
+    return joinBossParty(inv.partyCode, inv.partyName || ("ปาร์ตี้ของ " + inv.fromAlias));
+  }
+
+  function declinePartyInvite(inviteId) {
+    var inv = rt.incomingPartyInvites.find(function (i) { return i.id === inviteId; }) || rt.incomingPartyInvites[0];
+    if (!inv) return { ok: false };
+    rt.incomingPartyInvites = rt.incomingPartyInvites.filter(function (i) { return i.id !== inv.id; });
+    sfx.menuBack();
+    speak("ปฏิเสธคำเชิญเข้าปาร์ตี้ของ " + inv.fromAlias + " แล้ว", "polite");
+    emitUiEvent("party", {});
+    return { ok: true };
+  }
+
+  function getPartyMembers() {
+    if (!rt.myPartyCode) return [];
+    var now = Date.now();
+    var hostUid = (rt.myPartyData && rt.myPartyData.hostUid) || "";
+    var raw = [];
+    var map = (rt.myPartyData && rt.myPartyData.members && typeof rt.myPartyData.members === "object") ? rt.myPartyData.members : null;
+    if (map && !Array.isArray(map)) {
+      raw = Object.keys(map).map(function (uid) { return map[uid]; }).filter(function (m) { return m && m.alias; });
+    } else {
+      raw = rt.players.filter(function (p) { return p.party === rt.myPartyCode; }).map(function (p) { return { uid: p.uid, alias: p.alias }; });
+    }
+    if (!raw.length) {
+      var auth = getAuthContext();
+      raw = [{ uid: auth.uid || "local", alias: auth.alias }];
+    }
+    return raw.map(function (m) {
+      var live = rt.players.find(function (p) {
+        return p && p.uid === m.uid && (typeof p.ts !== "number" || (now - p.ts) <= PRESENCE_TTL_MS);
+      });
+      var loc = live ? formatPlayerLocation(live) : "ออฟไลน์";
+      return {
+        uid: m.uid,
+        alias: m.alias,
+        isHost: !!(hostUid && m.uid === hostUid),
+        online: !!live,
+        locationLabel: loc,
+        locationText: loc
+      };
+    });
+  }
+
+  function openPartyCoopDetective(explicitCode) {
+    if (!rt.myPartyCode) {
+      createBossParty();
+    }
+    var code = String(explicitCode || (rt.myPartyData && rt.myPartyData.detectiveCode) || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (code.length !== 6) {
+      if (typeof window !== "undefined" && window.ThaiHistoryDetective && typeof window.ThaiHistoryDetective.generateCode === "function") {
+        code = window.ThaiHistoryDetective.generateCode();
+      } else {
+        var abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        code = "";
+        for (var i = 0; i < 6; i++) code += abc[Math.floor(Math.random() * abc.length)];
+      }
+    }
+    if (rt.myPartyData) rt.myPartyData.detectiveCode = code;
+    var db = getDb();
+    var auth = getAuthContext();
+    if (db && auth.uid && rt.myPartyCode) {
+      db.ref("parties/" + rt.myPartyCode + "/detectiveCode").set(code).catch(function () {});
+    }
+    sendPartyChat("เปิดห้องสืบคดีประวัติศาสตร์ร่วมกัน รหัสห้อง " + code + " กดปุ่มเข้าห้องสืบคดีปาร์ตี้ได้เลย!");
+    if (typeof window !== "undefined" && window.ThaiHistoryDetective && typeof window.ThaiHistoryDetective.openWithCode === "function") {
+      try {
+        if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.closeWorld === "function") {
+          window.ThaiHistoryLivingWorld.closeWorld();
+        }
+      } catch (_) {}
+      window.ThaiHistoryDetective.openWithCode(code, true);
+    }
+    var msg = "เชื่อมห้องสืบคดีประวัติศาสตร์ปาร์ตี้ รหัส " + code + " เรียบร้อยแล้ว";
+    speak(msg, "assertive");
+    return { ok: true, code: code, message: msg };
+  }
+
+  // --- PHASE 4.1: HARDENED LIVE CROSS-PLAYER MARKET (/online_market with Atomic Transaction) ---
   function listItemOnMarket(itemId, itemName, price) {
     var auth = getAuthContext();
-    var p = Math.max(10, Math.min(500000, Math.floor(Number(price || 100))));
+    var p = Math.max(5, Math.min(500000, Math.floor(Number(price || 100))));
     var id = "mkt_" + Date.now() + "_" + Math.floor(Math.random() * 999);
     var payload = {
       sellerAlias: auth.alias,
       sellerUid: auth.uid || "local",
       sellerAcctKey: auth.acctKey,
-      itemId: String(itemId || "relic_jade").slice(0, 40),
-      itemName: String(itemName || "ของดีประจำยุค").slice(0, 60),
+      itemId: sanitizeInput(itemId || "relic_jade", 40),
+      itemName: sanitizeInput(itemName || "ของดีประจำยุค", 60),
       price: p,
       status: "open",
       ts: Date.now()
@@ -854,9 +1649,15 @@
   function buyMarketListing(listingId) {
     var auth = getAuthContext();
     var item = rt.marketListings.find(function (x) { return x._id === listingId; });
-    if (!item || item.status !== "open") { speak("สินค้านี้ถูกซื้อไปแล้ว", "polite"); return { ok: false }; }
+    if (!item || item.status !== "open") {
+      speak("สินค้านี้ถูกซื้อไปแล้วหรือไม่พร้อมขาย", "polite");
+      return { ok: false, alreadySold: true, message: "สินค้านี้ถูกซื้อไปแล้ว" };
+    }
+    if (rt.pendingMarketTx[listingId]) {
+      speak("กำลังตรวจสอบรายการซื้อนี้อยู่ กรุณารอสักครู่", "polite");
+      return { ok: false, pending: true, message: "กำลังทำรายการอยู่" };
+    }
     if (item.sellerUid === auth.uid) {
-      // Cancel own listing
       var dbC = getDb();
       if (dbC && auth.uid) dbC.ref("online_market/" + listingId).remove().catch(function () {});
       rt.marketListings = rt.marketListings.filter(function (x) { return x._id !== listingId; });
@@ -864,47 +1665,160 @@
       speak("ยกเลิกรายการขาย " + item.itemName + " ของคุณแล้ว", "polite");
       return { ok: true, cancelled: true };
     }
+    var price = Math.max(0, Number(item.price || 0));
+    var myGold = getPlayerGold();
+    if (myGold < price) {
+      sfx.errorBuzz();
+      var lowGold = "เหรียญไม่พอซื้อ " + item.itemName + " (ต้องการ " + price + " เหรียญ แต่คุณมี " + myGold + " เหรียญ)";
+      speak(lowGold, "assertive");
+      return { ok: false, insufficientGold: true, message: lowGold };
+    }
     var db = getDb();
     if (db && auth.uid) {
-      db.ref("online_market/" + listingId).update({
-        status: "sold",
-        buyerUid: auth.uid,
-        buyerAlias: auth.alias,
-        soldAt: Date.now()
-      }).catch(function () {});
-      if (item.sellerUid) {
-        db.ref("player_inbox/" + item.sellerUid).push({
-          fromUid: auth.uid,
-          fromAlias: auth.alias,
-          kind: "market_sale",
-          text: "ซื้อ " + item.itemName + " ของคุณในราคา " + item.price + " เหรียญแล้ว!",
-          ts: Date.now()
-        }).catch(function () {});
+      rt.pendingMarketTx[listingId] = true;
+      var ref = db.ref("online_market/" + listingId);
+      if (typeof ref.transaction === "function") {
+        ref.transaction(function (current) {
+          if (!current) return current;
+          if (current.status !== "open" || current.buyerUid || current.sellerUid === auth.uid) {
+            return; // Abort transaction: already sold or invalid!
+          }
+          return Object.assign({}, current, {
+            status: "sold",
+            buyerUid: auth.uid,
+            buyerAlias: auth.alias,
+            soldAt: Date.now()
+          });
+        }, function (err, committed) {
+          delete rt.pendingMarketTx[listingId];
+          if (err || !committed) {
+            sfx.errorBuzz();
+            var failMsg = "ขออภัย สินค้า " + item.itemName + " มีผู้เล่นอื่นซื้อตัดหน้าไปแล้ว ระบบไม่หักเหรียญของคุณ";
+            pushHistory("system", failMsg);
+            speak(failMsg, "assertive");
+            return;
+          }
+          adjustPlayerGold(-price);
+          rt.marketListings = rt.marketListings.filter(function (x) { return x._id !== listingId; });
+          if (item.sellerUid) {
+            db.ref("player_inbox/" + item.sellerUid).push({
+              fromUid: auth.uid,
+              fromAlias: auth.alias,
+              kind: "market_sale",
+              gold: price,
+              text: "ซื้อ " + item.itemName + " ของคุณในราคา " + price + " เหรียญแล้ว!",
+              ts: Date.now()
+            }).catch(function () {});
+          }
+          sfx.coins();
+          var okMsg = "ซื้อ " + item.itemName + " จาก " + item.sellerAlias + " ราคา " + price + " เหรียญสำเร็จ!";
+          pushHistory("system", okMsg);
+          speak(okMsg, "assertive");
+        });
+        return { ok: true, pendingTransaction: true, message: "กำลังยืนยันการซื้อ " + item.itemName + " แบบป้องกันซื้อซ้ำ..." };
       }
+      delete rt.pendingMarketTx[listingId];
     }
+    // Offline / unit-test atomic lock
+    item.status = "sold";
+    item.buyerUid = auth.uid || "local_buyer";
+    adjustPlayerGold(-price);
     rt.marketListings = rt.marketListings.filter(function (x) { return x._id !== listingId; });
     sfx.coins();
-    var msg = "ซื้อ " + item.itemName + " จาก " + item.sellerAlias + " ราคา " + item.price + " เหรียญสำเร็จ!";
+    var msg = "ซื้อ " + item.itemName + " จาก " + item.sellerAlias + " ราคา " + price + " เหรียญสำเร็จ!";
     pushHistory("system", msg);
     speak(msg, "assertive");
     return { ok: true, message: msg };
   }
 
-  // --- LIVE TURN-BASED PVP DUEL ARENA (/pvp_duels) ---
+  // --- PHASE 4.1: HARDENED LIVE PVP DUEL ARENA (/pvp_duels with Anti-Double-Duel & Atomic Transaction) ---
+  function findMyActiveDuel(uid) {
+    var myId = uid || "local";
+    return rt.duels.find(function (d) {
+      if (!d || (d.status !== "waiting" && d.status !== "active")) return false;
+      return d.hostUid === myId || d.guestUid === myId;
+    }) || null;
+  }
+
+  function isHostCurrentlyOnline(hostUid) {
+    if (!hostUid || hostUid === "local") return true;
+    var db = getDb();
+    if (!db && rt.players.length === 0) return true; // Isolated offline test mode
+    var now = Date.now();
+    return rt.players.some(function (p) {
+      return p && p.uid === hostUid && (!p.ts || (now - p.ts) <= PRESENCE_TTL_MS);
+    });
+  }
+
+  function cancelOrLeavePvpDuel() {
+    var auth = getAuthContext();
+    var myDuel = findMyActiveDuel(auth.uid);
+    if (!myDuel) { speak("คุณยังไม่ได้อยู่ในห้องดวล PvP", "polite"); return { ok: false }; }
+    var db = getDb();
+    if (db && auth.uid && myDuel.hostUid === auth.uid && myDuel.status === "waiting") {
+      db.ref("pvp_duels/" + myDuel._id).remove().catch(function () {});
+    }
+    rt.duels = rt.duels.filter(function (d) { return d._id !== myDuel._id; });
+    sfx.menuBack();
+    var msg = "ยกเลิกห้องดวล PvP แล้ว";
+    speak(msg, "polite");
+    return { ok: true, message: msg };
+  }
+
   function createOrJoinPvpDuel() {
     var auth = getAuthContext();
+    var myId = auth.uid || "local";
+    var existingMine = findMyActiveDuel(myId);
+    if (existingMine) {
+      sfx.errorBuzz();
+      var busyMsg = "คุณมีห้องดวล PvP ค้างอยู่แล้ว (" + (existingMine.status === "active" ? "กำลังดวลอยู่" : "รอผู้ท้าชิง") + ") ไม่สามารถเปิดหรือรับคำท้าซ้อนได้";
+      speak(busyMsg, "assertive");
+      return { ok: false, alreadyInDuel: true, duelId: existingMine._id, message: busyMsg };
+    }
+    if (rt.pendingDuelTx) {
+      return { ok: false, pending: true, message: "กำลังเชื่อมต่อห้องดวลอยู่ กรุณารอสักครู่" };
+    }
     var db = getDb();
-    var openDuel = rt.duels.find(function (d) { return d.status === "waiting" && d.hostUid !== auth.uid; });
+    var openDuel = rt.duels.find(function (d) {
+      return d && d.status === "waiting" && d.hostUid !== myId && !d.guestUid && isHostCurrentlyOnline(d.hostUid);
+    });
     if (openDuel) {
       if (db && auth.uid) {
-        db.ref("pvp_duels/" + openDuel._id).update({
-          status: "active",
-          guestUid: auth.uid,
-          guestAlias: auth.alias,
-          guestHp: 200,
-          updatedAt: Math.max(Date.now(), Number(openDuel.updatedAt || 0) + 10)
-        }).catch(function () {});
+        var dRef = db.ref("pvp_duels/" + openDuel._id);
+        if (typeof dRef.transaction === "function") {
+          rt.pendingDuelTx = true;
+          dRef.transaction(function (cur) {
+            if (!cur) return cur;
+            if (cur.status !== "waiting" || cur.guestUid || cur.hostUid === auth.uid) {
+              return; // Abort: someone else already joined!
+            }
+            return Object.assign({}, cur, {
+              status: "active",
+              guestUid: auth.uid,
+              guestAlias: auth.alias,
+              guestHp: 200,
+              turnUid: cur.hostUid,
+              updatedAt: Math.max(Date.now(), Number(cur.updatedAt || 0) + 10)
+            });
+          }, function (err, committed) {
+            rt.pendingDuelTx = false;
+            if (err || !committed) {
+              sfx.errorBuzz();
+              speak("ห้องดวลนี้มีผู้เล่นอื่นเข้าร่วมตัดหน้าไปแล้ว กรุณากดลองใหม่อีกครั้ง", "assertive");
+              return;
+            }
+            sfx.bossRoar();
+            var jOk = "เข้าร่วมดวลสด PvP กับ " + (openDuel.hostAlias || "คู่ต่อสู้") + " สำเร็จ!";
+            pushHistory("combat", jOk);
+            speak(jOk, "assertive");
+          });
+          return { ok: true, joined: true, pendingTransaction: true, duelId: openDuel._id, message: "กำลังยืนยันเข้าดวล PvP แบบป้องกันดวลซ้อน..." };
+        }
       }
+      openDuel.status = "active";
+      openDuel.guestUid = myId;
+      openDuel.guestAlias = auth.alias;
+      openDuel.guestHp = 200;
       sfx.bossRoar();
       var jMsg = "เข้าร่วมดวลสด PvP กับ " + (openDuel.hostAlias || "คู่ต่อสู้") + " แล้ว!";
       pushHistory("combat", jMsg);
@@ -914,16 +1828,19 @@
     var duelId = "duel_" + Date.now();
     var payload = {
       id: duelId,
-      hostUid: auth.uid || "local",
+      hostUid: myId,
       hostAlias: auth.alias,
       hostHp: 200,
-      turnUid: auth.uid || "local",
+      turnUid: myId,
       status: "waiting",
       updatedAt: Date.now()
     };
     if (db && auth.uid) {
-      db.ref("pvp_duels/" + duelId).set(payload).catch(function () {});
+      var newRef = db.ref("pvp_duels/" + duelId);
+      try { newRef.onDisconnect().remove().catch(function () {}); } catch (_) {}
+      newRef.set(payload).catch(function () {});
     }
+    rt.duels.unshift(Object.assign({ _id: duelId }, payload));
     sfx.partyFanfare();
     var cMsg = "เปิดลานประลอง PvP สดรอผู้ท้าชิงแล้ว (ห้อง " + duelId.slice(-4) + ")";
     pushHistory("combat", cMsg);
@@ -956,7 +1873,7 @@
     var tName = String(targetName || "").trim();
     var amt = Math.max(10, Math.min(10000, Math.floor(Number(amount || 50))));
     var auth = getAuthContext();
-    var target = rt.players.find(function (p) { return p.alias && p.alias.toLowerCase() === tName.toLowerCase(); });
+    var target = findOnlinePlayer(tName);
     if (!target || !target.uid) { speak("ไม่พบผู้เล่นออนไลน์ชื่อ " + tName, "polite"); return { ok: false }; }
     var db = getDb();
     if (db && auth.uid) {
@@ -984,7 +1901,7 @@
       pushHistory("system", fest);
     }
     if (rt.started) {
-      syncMyPresenceNow();
+      syncMyPresenceNow(true);
       return { ok: true, mode: rt.mode };
     }
     var db = getDb();
@@ -999,8 +1916,8 @@
     rt.startedAt = Date.now();
     var auth = getAuthContext();
 
-    // 1. Live Presence + onDisconnect()
-    syncMyPresenceNow();
+    // 1. Live Presence + onDisconnect() + 90s Prune + Spatial Stereo Join/Leave
+    syncMyPresenceNow(true);
     var presRef = db.ref("presence");
     var presCb = function (snap) {
       var data = snap.val() || {};
@@ -1010,30 +1927,31 @@
       var nextCityUids = {};
       Object.keys(data).forEach(function (uid) {
         var p = data[uid];
-        if (!p || typeof p.ts !== "number" || (now - p.ts) > 120000) return;
+        if (!p || typeof p.ts !== "number" || (now - p.ts) > PRESENCE_TTL_MS) return;
         p.uid = uid;
         active.push(p);
         var pAlias = sanitizeInput(p.alias || "ผู้เล่น", 40);
         if (uid !== auth.uid && friendList.indexOf(pAlias) >= 0 && !knownOnlineNames[pAlias]) {
           knownOnlineNames[pAlias] = true;
           sfx.friendOnline();
-          speak("เพื่อนของคุณ " + pAlias + " ออนไลน์แล้ว", "polite");
+          speak("เพื่อนของคุณ " + pAlias + " ออนไลน์ที่ " + formatPlayerLocation(p), "polite");
         }
-        if (uid !== auth.uid && p.cityId === st.cityId) {
-          nextCityUids[uid] = p.alias || "ผู้เล่น";
-          if (!rt.knownCityUids[uid] && (now - rt.startedAt) > 2500) {
-            var dx = Number(p.x || 0) - Number(st.posX || 0);
-            sfx.playerJoin(Math.max(-0.9, Math.min(0.9, dx / 25)));
-            var jMsg = (p.alias || "ผู้เล่น") + " เข้าเมืองนี้แล้ว";
+        if (uid !== auth.uid && isSamePlayerLocation(p, st)) {
+          nextCityUids[uid] = pAlias;
+          if (!rt.knownCityUids[uid] && (now - rt.startedAt) > 2000) {
+            var dx = Number(p.x || 0) - Number(st.posX || st.x || 0);
+            var pan = Math.max(-0.9, Math.min(0.9, dx / 25));
+            playSpatialPlayerCue("join", pan);
+            var jMsg = pAlias + " เข้ามาที่" + (st.cityName || "เมืองนี้") + "แล้ว";
             pushHistory("system", jMsg);
             speak(jMsg, "polite");
           }
         }
       });
       Object.keys(rt.knownCityUids).forEach(function (oldUid) {
-        if (!nextCityUids[oldUid] && (now - rt.startedAt) > 2500) {
-          sfx.playerLeave(0);
-          var lMsg = rt.knownCityUids[oldUid] + " ออกจากเมืองนี้แล้ว";
+        if (!nextCityUids[oldUid] && (now - rt.startedAt) > 2000) {
+          playSpatialPlayerCue("leave", 0);
+          var lMsg = rt.knownCityUids[oldUid] + " ออกจาก" + (st.cityName || "เมืองนี้") + "แล้ว";
           pushHistory("system", lMsg);
           speak(lMsg, "polite");
         }
@@ -1044,6 +1962,14 @@
     };
     presRef.on("value", presCb);
     rt.unsubs.push(function () { presRef.off("value", presCb); });
+
+    // Periodic local 90s prune (0 Firebase reads) + gentle 35s keepalive heartbeat (Spark friendly)
+    if (typeof setInterval === "function") {
+      rt.pruneTimer = setInterval(pruneStalePresenceLocal, 15000);
+      rt.heartbeatTimer = setInterval(function () {
+        if (rt.started) syncMyPresenceNow(true);
+      }, 35000);
+    }
 
     // 2. Live Chat
     attachChatListener();
@@ -1071,24 +1997,102 @@
     wbRef.on("value", wbCb);
     rt.unsubs.push(function () { wbRef.off("value", wbCb); });
 
-    // 5. Live Private Whispers / Gifts / Sales Inbox
+    // 5. Live Private Whispers / Gifts / Sales / Friend & Party Invites Inbox
     if (auth.uid) {
-      var inboxRef = db.ref("player_inbox/" + auth.uid).limitToLast(1);
+      var inboxRef = db.ref("player_inbox/" + auth.uid).limitToLast(5);
       var inboxStart = Date.now();
       var inboxCb = function (snap) {
         var msg = snap.val();
-        if (!msg || typeof msg.ts !== "number" || msg.ts < inboxStart - 3000) return;
+        if (!msg || typeof msg.ts !== "number" || msg.ts < inboxStart - 5000) return;
         var from = sanitizeInput(msg.fromAlias || msg.from || "เพื่อน", 40);
         if (msg.kind !== "market_sale" && isPlayerMuted(from)) return;
-        var txt = sanitizeInput(msg.text || msg.title || "ส่งของขวัญให้คุณ", 200);
+        var txt = sanitizeInput(msg.text || msg.title || "ส่งข้อความถึงคุณ", 200);
+        if (msg.kind === "friend_accept") {
+          addFriend(from, msg.fromUid || "");
+          sfx.friendOnline();
+          var faLine = from + " ตอบรับเป็นเพื่อนกับคุณแล้ว!";
+          pushHistory("system", faLine);
+          speak(faLine, "polite");
+          emitUiEvent("friends", {});
+          return;
+        }
+        if (msg.kind === "meet_invite") {
+          rt.incomingMeetInvites.unshift({
+            id: snap.key || ("mi_" + msg.ts),
+            fromUid: msg.fromUid || "",
+            fromAlias: from,
+            eraId: msg.eraId || "sukhothai",
+            eraName: msg.eraName || "",
+            cityId: msg.cityId || "sukhothai_capital",
+            cityName: msg.cityName || "",
+            roomId: msg.roomId || "square",
+            roomName: msg.roomName || "",
+            x: Number(msg.x || 50),
+            y: Number(msg.y || 50),
+            ts: msg.ts
+          });
+          if (rt.incomingMeetInvites.length > 5) rt.incomingMeetInvites.length = 5;
+          sfx.friendOnline();
+          var miLine = "คำชวนพบปะจาก " + from + ": " + txt;
+          pushHistory("whisper", miLine);
+          speak(miLine, "polite");
+          emitUiEvent("friends", {});
+          return;
+        }
+        if (msg.kind === "party_invite" && msg.partyCode) {
+          rt.incomingPartyInvites.unshift({
+            id: snap.key || ("pi_" + msg.ts),
+            fromUid: msg.fromUid || "",
+            fromAlias: from,
+            partyCode: msg.partyCode,
+            partyName: sanitizeInput(msg.partyName || ("ปาร์ตี้ของ " + from), 80),
+            ts: msg.ts
+          });
+          if (rt.incomingPartyInvites.length > 5) rt.incomingPartyInvites.length = 5;
+          sfx.partyFanfare();
+          var piLine = "คำเชิญเข้าปาร์ตี้จาก " + from + ": " + txt;
+          pushHistory("whisper", piLine);
+          speak(piLine, "polite");
+          emitUiEvent("party", {});
+          return;
+        }
+        if (msg.kind === "market_sale" && typeof msg.gold === "number" && msg.gold > 0) {
+          adjustPlayerGold(msg.gold);
+        }
+        if (msg.kind === "gift" && typeof msg.gold === "number" && msg.gold > 0) {
+          adjustPlayerGold(msg.gold);
+        }
         var line = (msg.kind === "market_sale" ? "ขายของสำเร็จ! " : "กระซิบจาก ") + from + ": " + txt;
         if (msg.kind === "market_sale" || msg.kind === "gift") sfx.coins();
         else sfx.whisperPing();
+        recordChatMessage("whisper", { alias: from, text: txt, ts: msg.ts, uid: msg.fromUid || "", formatted: line });
         pushHistory("whisper", line);
-        speak(line, "assertive");
+        speak(line, "polite");
       };
       inboxRef.on("child_added", inboxCb);
       rt.unsubs.push(function () { inboxRef.off("child_added", inboxCb); });
+
+      // 5b. Live Friend Requests (/friend_requests/$uid)
+      var frRef = db.ref("friend_requests/" + auth.uid);
+      var frCb = function (snap) {
+        var data = snap.val() || {};
+        var reqs = [];
+        Object.keys(data).forEach(function (fromUid) {
+          var r = data[fromUid];
+          if (r && r.fromAlias) {
+            reqs.push({ fromUid: fromUid, fromAlias: sanitizeInput(r.fromAlias, 40), ts: Number(r.ts || Date.now()) });
+          }
+        });
+        var prevCount = rt.incomingFriendRequests.length;
+        rt.incomingFriendRequests = reqs;
+        if (reqs.length > prevCount && (Date.now() - rt.startedAt) > 2000) {
+          sfx.friendOnline();
+          speak("มีคำขอเป็นเพื่อนใหม่จาก " + reqs[reqs.length - 1].fromAlias, "polite");
+        }
+        emitUiEvent("friends", { requests: reqs });
+      };
+      frRef.on("value", frCb);
+      rt.unsubs.push(function () { frRef.off("value", frCb); });
     }
 
     // 6. Live Online Market
@@ -1115,6 +2119,7 @@
         if (rm && rm.name && rm.code) { rm._key = k; arr.push(rm); }
       });
       rt.parties = arr;
+      emitUiEvent("party", { parties: arr });
     };
     prRef.on("value", prCb);
     rt.unsubs.push(function () { prRef.off("value", prCb); });
@@ -1145,6 +2150,10 @@
   function stopRealtime() {
     stopSpatialAmbience();
     detachChatListener();
+    detachPartyListeners();
+    if (rt.walkSyncTimer && typeof clearTimeout === "function") { clearTimeout(rt.walkSyncTimer); rt.walkSyncTimer = null; }
+    if (rt.pruneTimer && typeof clearInterval === "function") { clearInterval(rt.pruneTimer); rt.pruneTimer = null; }
+    if (rt.heartbeatTimer && typeof clearInterval === "function") { clearInterval(rt.heartbeatTimer); rt.heartbeatTimer = null; }
     rt.unsubs.forEach(function (fn) { try { fn(); } catch (_) {} });
     rt.unsubs = [];
     var db = getDb();
@@ -1161,24 +2170,27 @@
     if (!msg) return { ok: false, message: "ข้อความปาร์ตี้ว่าง" };
     if (!rt.myPartyCode) {
       sfx.errorBuzz();
-      speak("คุณยังไม่ได้อยู่ในปาร์ตี้สู้บอส", "polite");
+      speak("คุณยังไม่ได้อยู่ในปาร์ตี้ กรุณาสร้างหรือเข้าร่วมปาร์ตี้ก่อน", "polite");
       return { ok: false, message: "ไม่ได้อยู่ในปาร์ตี้" };
     }
     var rl = checkRateLimit("party_chat", 1000);
     if (!rl.ok) { sfx.errorBuzz(); return { ok: false, message: "พิมพ์เร็วเกินไป รอสักครู่" }; }
     var auth = getAuthContext();
     var db = getDb();
-    if (db) {
+    var now = Date.now();
+    if (db && auth.uid) {
       try {
-        db.ref("public_rooms/" + rt.myPartyCode + "/chat").push({
-          uid: auth.uid, alias: sanitizeInput(auth.alias, 40), text: msg, ts: Date.now()
-        });
+        db.ref("parties/" + rt.myPartyCode + "/chat").push({
+          uid: auth.uid, alias: sanitizeInput(auth.alias, 40), text: msg, ts: now
+        }).catch(function () {});
       } catch (_) {}
     }
-    pushHistory("chat", "[ปาร์ตี้] " + auth.alias + ": " + msg);
+    var line = "[ปาร์ตี้] " + auth.alias + ": " + msg;
+    recordChatMessage("party", { alias: auth.alias, text: msg, ts: now, uid: auth.uid, formatted: line });
+    pushHistory("chat", line);
     sfx.menuTick(0.25);
-    speak("[ปาร์ตี้] " + auth.alias + ": " + msg, "polite");
-    return { ok: true };
+    speak(line, "polite");
+    return { ok: true, message: line };
   }
 
   function strikeWorldBossSkill(skillType) {
@@ -1217,25 +2229,37 @@
     return strikeWorldBoss();
   }
 
-  function sendChat(text) {
+  function sendChat(text, explicitChannel) {
+    var ch = explicitChannel || rt.activeChannel;
+    if (ch === "party") return sendPartyChat(text);
+    if (ch === "whisper") {
+      if (!rt.whisperTarget) {
+        speak("กรุณาเลือกเพื่อนที่จะกระซิบก่อน หรือพิมพ์ /w ชื่อ ข้อความ", "polite");
+        return { ok: false, message: "ยังไม่ได้เลือกผู้รับกระซิบ" };
+      }
+      return sendWhisper(rt.whisperTarget, text);
+    }
     var clean = sanitizeInput(text, 240);
     if (!clean) return { ok: false, message: "พิมพ์ข้อความก่อนส่ง" };
     var rl = checkRateLimit("chat", 1200);
     if (!rl.ok) { sfx.errorBuzz(); speak("ส่งแชตถี่เกินไป รอสักครู่", "polite"); return { ok: false, message: "ส่งแชตถี่เกินไป" }; }
     var auth = getAuthContext();
-    var line = "[" + getChannelLabel() + "] " + auth.alias + ": " + clean;
+    var now = Date.now();
+    var line = "[" + getChannelLabel(ch) + "] " + auth.alias + ": " + clean;
+    recordChatMessage(ch === "city" ? "city" : "world", { alias: auth.alias, text: clean, ts: now, uid: auth.uid, formatted: line });
     pushHistory("chat", line);
     speak(line, "polite");
     var db = getDb();
-    if (db && auth.uid) {
-      db.ref(getChannelPath()).push({
+    var path = getChannelPath(ch);
+    if (db && auth.uid && path) {
+      db.ref(path).push({
         alias: auth.alias,
         text: clean,
-        ts: Date.now(),
+        ts: now,
         uid: auth.uid
       }).catch(function () {});
     }
-    return { ok: true, message: line };
+    return { ok: true, channel: ch, message: line };
   }
 
   function sendWhisper(targetName, text) {
@@ -1247,20 +2271,23 @@
     var clean = String(text || "").trim().slice(0, 200);
     if (!tName || !clean) { speak("วิธีใช้: /w ชื่อผู้เล่น ข้อความ", "polite"); return { ok: false }; }
     var auth = getAuthContext();
-    var target = rt.players.find(function (p) { return p.alias && p.alias.toLowerCase() === tName.toLowerCase(); });
+    var target = findOnlinePlayer(tName);
     if (!target || !target.uid) { speak("ไม่พบผู้เล่นออนไลน์ชื่อ " + tName, "polite"); return { ok: false }; }
+    rt.whisperTarget = target.alias;
     var db = getDb();
+    var now = Date.now();
     if (db && auth.uid) {
       db.ref("player_inbox/" + target.uid).push({
         fromUid: auth.uid,
         fromAlias: auth.alias,
         kind: "whisper",
         text: clean,
-        ts: Date.now()
+        ts: now
       }).catch(function () {});
     }
     var out = "กระซิบถึง " + target.alias + ": " + clean;
     sfx.whisperPing();
+    recordChatMessage("whisper", { alias: auth.alias, to: target.alias, text: clean, ts: now, uid: auth.uid, formatted: out });
     pushHistory("whisper", out);
     speak(out, "polite");
     return { ok: true, message: out };
@@ -1342,11 +2369,14 @@
 
   function buildRootMenu() {
     var bossLabel = rt.worldBoss ? ("บอสโลก: " + rt.worldBoss.name + " (" + rt.worldBoss.hp + "/" + rt.worldBoss.maxHp + ")") : "บอสโลกร่วมเซิร์ฟเวอร์ (โจมตีสด)";
-    var partyLabel = rt.myPartyCode ? ("ปาร์ตี้สู้บอส (อยู่ในทีมแล้ว | เปิดดู " + rt.parties.length + " ทีม)") : ("ปาร์ตี้สู้บอสด้วยกัน (" + rt.parties.length + " ทีมเปิดรับ)");
+    var partyLabel = rt.myPartyCode ? ("ปาร์ตี้และภารกิจร่วมทีม (สมาชิก " + getPartyMembers().length + " คน)") : ("ปาร์ตี้และภารกิจร่วมทีม (" + rt.parties.length + " ทีมเปิดรับ)");
+    var reqBadge = rt.incomingFriendRequests.length + rt.incomingMeetInvites.length;
+    var friendLabel = "เพื่อนออนไลน์และคำขอเป็นเพื่อน (" + friendList.length + " คน" + (reqBadge ? (", รอตอบรับ " + reqBadge) : "") + ")";
     return {
       title: "เมนูเกมออนไลน์ (v" + VERSION + ")",
       items: [
         { label: "คนออนไลน์และส่องโปรไฟล์ (" + Math.max(1, rt.players.length) + " คน)", run: function () { openOnlinePlayersSubmenu(); } },
+        { label: friendLabel, run: function () { openFriendsSubmenu(); } },
         { label: partyLabel, run: function () { openPartySubmenu(); } },
         { label: bossLabel, run: function () { openWorldBossSubmenu(); } },
         { label: "ตลาดประมูลสดข้ามผู้เล่น (" + rt.marketListings.length + " รายการ)", run: function () { openMarketSubmenu(); } },
@@ -1357,15 +2387,16 @@
         { label: "โลกเกมออนไลน์ RPG แฟนตาซีประวัติศาสตร์ไทย (เดินเมือง ครู NPC แต่งงาน ทายาท - Alt+O)", run: function () { closeAudioMenu(); if (window.ThaiHistoryOnlineRPG) window.ThaiHistoryOnlineRPG.openPanel(); } },
         { label: "ตกปลาลุ่มน้ำประวัติศาสตร์ไทยและสมุดสะสมปลา (Shift+L)", run: function () { closeAudioMenu(); if (window.ThaiHistoryFishing) window.ThaiHistoryFishing.openPanel(); } },
         { label: "ทำเนียบทีมงาน 5 แรงค์ (ตรวจสอบผู้ดูแลอย่างโปร่งใส /stafflist)", run: function () { closeAudioMenu(); if (window.ThaiHistoryStaffRanks) window.ThaiHistoryStaffRanks.openPublicDirectoryModal(); } },
-        { label: "สลับช่องแชต (ตอนนี้: " + getChannelLabel() + ")", run: function () {
-            var order = ["world", "era", "help"];
-            rt.activeChannel = order[(order.indexOf(rt.activeChannel) + 1) % order.length];
-            attachChatListener();
+        { label: "สลับช่องแชต 4 ช่อง (ตอนนี้: " + getChannelLabel() + ")", run: function () {
+            var order = ["world", "city", "party", "whisper"];
+            var nextIdx = (order.indexOf(rt.activeChannel) + 1) % order.length;
+            api.setChannel(order[nextIdx]);
             sfx.menuSelect();
             speak("เปลี่ยนเป็นช่องแชต " + getChannelLabel(), "polite");
             menuStack[menuStack.length - 1] = buildRootMenu();
             renderAudioMenu();
         } },
+        { label: "อ่านข้อความแชตล่าสุดซ้ำ", run: function () { repeatLatestChatMessage(); } },
         { label: "เสียงสภาพแวดล้อมเฉพาะจุด: " + (ambienceState.enabled ? "เปิด" : "ปิด"), run: function () {
             toggleSpatialAmbience();
             menuStack[menuStack.length - 1] = buildRootMenu();
@@ -1380,12 +2411,16 @@
   function openOnlinePlayersSubmenu() {
     var items = rt.players.length > 0 ? rt.players.map(function (p) {
       return {
-        label: (p.alias || "ผู้เล่น") + " Lv." + (p.level || 1) + " (" + (p.cityId || "เมืองหลัก") + " " + (p.x || 0) + "," + (p.y || 0) + ")" + (p.party ? " [มีปาร์ตี้]" : ""),
+        label: (p.alias || "ผู้เล่น") + " Lv." + (p.level || 1) + " — " + formatPlayerLocation(p) + (p.party ? " [มีปาร์ตี้]" : ""),
         run: function () {
           sfx.menuSelect();
           pushSubmenu("โปรไฟล์ของ " + (p.alias || "ผู้เล่น"), [
-            { label: "ส่งของขวัญ 50 เหรียญให้ " + (p.alias || "ผู้เล่น"), run: function () { sendGiftToPlayer(p.alias, 50); } },
-            { label: "วิธีกระซิบส่วนตัว (พิมพ์ /w " + (p.alias || "") + " ข้อความ)", run: function () { speak("กดปุ่มทับแล้วพิมพ์ /w " + (p.alias || "") + " ตามด้วยข้อความ", "polite"); } }
+            { label: "ส่งคำขอเป็นเพื่อนกับ " + (p.alias || "ผู้เล่น"), run: function () { sendFriendRequest(p.uid || p.alias); } },
+            { label: "เดินทางไปพบ " + (p.alias || "ผู้เล่น") + " ที่ " + formatPlayerLocation(p), run: function () { travelToFriend(p.uid || p.alias); closeAudioMenu(true); } },
+            { label: "ชวน " + (p.alias || "ผู้เล่น") + " มาพบที่เมืองนี้", run: function () { inviteFriendToMeet(p.uid || p.alias); } },
+            { label: "เชิญ " + (p.alias || "ผู้เล่น") + " เข้าปาร์ตี้", run: function () { inviteFriendToParty(p.uid || p.alias); } },
+            { label: "ตั้งเป็นผู้รับแชตส่วนตัว (กระซิบ)", run: function () { rt.whisperTarget = p.alias || ""; api.setChannel("whisper"); speak("ตั้งช่องแชตส่วนตัวถึง " + rt.whisperTarget + " แล้ว", "polite"); } },
+            { label: "ส่งของขวัญ 50 เหรียญให้ " + (p.alias || "ผู้เล่น"), run: function () { sendGiftToPlayer(p.alias, 50); } }
           ]);
         }
       };
@@ -1393,12 +2428,66 @@
     pushSubmenu("ผู้เล่นออนไลน์ตอนนี้", items);
   }
 
+  function openFriendsSubmenu() {
+    var items = [];
+    rt.incomingFriendRequests.forEach(function (req) {
+      items.push({
+        label: "[คำขอเพื่อนใหม่] ตอบรับ " + req.fromAlias + " เป็นเพื่อน",
+        run: function () { acceptFriendRequest(req.fromUid); stepBackMenu(); }
+      });
+      items.push({
+        label: "[ปฏิเสธ] คำขอเป็นเพื่อนจาก " + req.fromAlias,
+        run: function () { declineFriendRequest(req.fromUid); stepBackMenu(); }
+      });
+    });
+    rt.incomingMeetInvites.forEach(function (inv) {
+      items.push({
+        label: "[คำชวนพบปะ] ไปพบ " + inv.fromAlias + " ที่ " + formatPlayerLocation(inv),
+        run: function () { acceptMeetInvite(inv.id); closeAudioMenu(true); }
+      });
+    });
+    var friends = getFriendsWithStatus();
+    if (friends.length === 0) {
+      items.push({ label: "ยังไม่มีเพื่อนในรายชื่อ (เลือกผู้เล่นออนไลน์เพื่อส่งคำขอเป็นเพื่อนได้)", run: function () { sfx.menuBack(); } });
+    } else {
+      friends.forEach(function (f) {
+        items.push({
+          label: f.alias + " — " + (f.online ? ("ออนไลน์ที่ " + f.locationLabel) : "ออฟไลน์"),
+          run: function () {
+            pushSubmenu("เพื่อน: " + f.alias, [
+              { label: "เดินทางไปเมือง/ห้องของ " + f.alias, run: function () { travelToFriend(f.alias); closeAudioMenu(true); } },
+              { label: "ชวน " + f.alias + " มาพบที่เมืองนี้", run: function () { inviteFriendToMeet(f.alias); } },
+              { label: "เชิญ " + f.alias + " เข้าปาร์ตี้", run: function () { inviteFriendToParty(f.alias); } },
+              { label: "คุยแชตส่วนตัว (กระซิบ) กับ " + f.alias, run: function () { rt.whisperTarget = f.alias; api.setChannel("whisper"); speak("สลับเป็นช่องกระซิบถึง " + f.alias + " แล้ว", "polite"); } },
+              { label: "ลบ " + f.alias + " ออกจากรายชื่อเพื่อน", run: function () { removeFriend(f.alias); stepBackMenu(); } }
+            ]);
+          }
+        });
+      });
+    }
+    pushSubmenu("เพื่อนออนไลน์และคำชวน", items);
+  }
+
   function openPartySubmenu() {
-    var items = [
-      { label: "สร้างปาร์ตี้สู้บอสใหม่ (รับโบนัส EXP +25%)", run: function () { createBossParty(); stepBackMenu(); } }
-    ];
+    var items = [];
+    rt.incomingPartyInvites.forEach(function (inv) {
+      items.push({
+        label: "[คำเชิญเข้าปาร์ตี้] ตอบรับปาร์ตี้ \"" + inv.partyName + "\" ของ " + inv.fromAlias,
+        run: function () { acceptPartyInvite(inv.id); stepBackMenu(); }
+      });
+      items.push({
+        label: "[ปฏิเสธ] คำเชิญปาร์ตี้ของ " + inv.fromAlias,
+        run: function () { declinePartyInvite(inv.id); stepBackMenu(); }
+      });
+    });
     if (rt.myPartyCode) {
+      var mems = getPartyMembers();
+      items.push({ label: "สมาชิกในปาร์ตี้ (" + mems.length + " คน): " + mems.map(function (m) { return m.alias; }).join(", "), run: function () { speak("สมาชิกปาร์ตี้ตอนนี้: " + mems.map(function (m) { return m.alias; }).join(", "), "polite"); } });
+      items.push({ label: "เปิด/เข้าร่วมห้องสืบคดีประวัติศาสตร์ร่วมกับปาร์ตี้ (Co-op)", run: function () { closeAudioMenu(true); openPartyCoopDetective(); } });
+      items.push({ label: "สลับเป็นช่องแชตปาร์ตี้", run: function () { api.setChannel("party"); speak("สลับเป็นช่องแชตปาร์ตี้แล้ว", "polite"); closeAudioMenu(true); } });
       items.push({ label: "ออกจากปาร์ตี้ปัจจุบัน", run: function () { leaveBossParty(); stepBackMenu(); } });
+    } else {
+      items.push({ label: "สร้างปาร์ตี้ใหม่ (รับโบนัส EXP +25% และเล่นสืบคดีร่วมกัน)", run: function () { createBossParty(); stepBackMenu(); } });
     }
     rt.parties.forEach(function (rm) {
       items.push({
@@ -1406,7 +2495,7 @@
         run: function () { joinBossParty(rm._key); stepBackMenu(); }
       });
     });
-    pushSubmenu("ปาร์ตี้สู้บอสด้วยกัน", items);
+    pushSubmenu("ปาร์ตี้และภารกิจร่วมทีม", items);
   }
 
   function openWorldBossSubmenu() {
@@ -1628,7 +2717,7 @@
       '<div style="max-width:640px;margin:0 auto;">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
       '<h2 style="margin:0;color:#fbbf24;font-size:1.25rem;">' + escHtml(cur.title) + "</h2>" +
-      '<button type="button" id="th-am-back" style="min-height:42px;padding:6px 14px;border-radius:8px;background:#7f1d1d;color:#fff;border:none;font-weight:700;cursor:pointer;">ย้อนกลับ (Esc)</button>' +
+      '<button type="button" id="th-am-back" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#7f1d1d;color:#fff;border:none;font-weight:700;cursor:pointer;">ย้อนกลับ (Esc)</button>' +
       "</div>" +
       '<div role="menu">' + rows + "</div>" +
       "</div>";
@@ -1748,6 +2837,9 @@
     startRealtime: startRealtime,
     stopRealtime: stopRealtime,
     syncMyPresenceNow: syncMyPresenceNow,
+    scheduleWalkPresenceSync: scheduleWalkPresenceSync,
+    pruneStalePresenceLocal: pruneStalePresenceLocal,
+    formatPlayerLocation: formatPlayerLocation,
     sendChat: sendChat,
     sendWhisper: sendWhisper,
     sendGiftToPlayer: sendGiftToPlayer,
@@ -1755,9 +2847,27 @@
     createBossParty: createBossParty,
     joinBossParty: joinBossParty,
     leaveBossParty: leaveBossParty,
+    inviteFriendToParty: inviteFriendToParty,
+    acceptPartyInvite: acceptPartyInvite,
+    declinePartyInvite: declinePartyInvite,
+    getPartyMembers: getPartyMembers,
+    getMyPartyCode: function () { return rt.myPartyCode; },
+    getMyPartyData: function () { return rt.myPartyData; },
+    openPartyCoopDetective: openPartyCoopDetective,
+    sendFriendRequest: sendFriendRequest,
+    acceptFriendRequest: acceptFriendRequest,
+    declineFriendRequest: declineFriendRequest,
+    getPendingFriendRequests: function () { return rt.incomingFriendRequests.slice(); },
+    getPendingMeetInvites: function () { return rt.incomingMeetInvites.slice(); },
+    getPendingPartyInvites: function () { return rt.incomingPartyInvites.slice(); },
+    getFriendsWithStatus: getFriendsWithStatus,
+    travelToFriend: travelToFriend,
+    inviteFriendToMeet: inviteFriendToMeet,
+    acceptMeetInvite: acceptMeetInvite,
     listItemOnMarket: listItemOnMarket,
     buyMarketListing: buyMarketListing,
     createOrJoinPvpDuel: createOrJoinPvpDuel,
+    cancelOrLeavePvpDuel: cancelOrLeavePvpDuel,
     contributeEraGuild: contributeEraGuild,
     toggleSpatialAmbience: toggleSpatialAmbience,
     emitZoneAmbiencePulse: emitZoneAmbiencePulse,
@@ -1768,6 +2878,11 @@
     saveRollingBackup: saveRollingBackup,
     restoreRollingBackup: restoreRollingBackup,
     sendPartyChat: sendPartyChat,
+    getChatLog: getChatLog,
+    repeatLatestChatMessage: repeatLatestChatMessage,
+    getWhisperTarget: function () { return rt.whisperTarget; },
+    setWhisperTarget: function (name) { rt.whisperTarget = sanitizeInput(name, 40); emitUiEvent("chat", {}); return rt.whisperTarget; },
+    subscribeUiEvents: subscribeUiEvents,
     strikeWorldBossSkill: strikeWorldBossSkill,
     isPlayerMuted: isPlayerMuted,
     mutePlayer: mutePlayer,
@@ -1799,10 +2914,13 @@
     openRoyalEconomyMenu: openRoyalEconomyMenu,
     closeAudioMenu: closeAudioMenu,
     isMenuOpen: function () { return menuOpen; },
+    getActiveChannel: function () { return rt.activeChannel; },
+    getChannelLabel: getChannelLabel,
     setChannel: function (ch) {
-      if (ch === "world" || ch === "era" || ch === "help") {
+      if (ch === "world" || ch === "city" || ch === "party" || ch === "whisper" || ch === "era" || ch === "help") {
         rt.activeChannel = ch;
         attachChatListener();
+        emitUiEvent("chat", { channel: ch });
       }
       return getChannelLabel();
     }
@@ -1811,6 +2929,8 @@
   if (typeof window !== "undefined") {
     window.ThaiHistoryAudioMMO = api;
     try {
+      window.addEventListener("pagehide", cleanupPresenceOnPageHide);
+      window.addEventListener("beforeunload", cleanupPresenceOnPageHide);
       window.addEventListener("offline", function () {
         sfx.errorBuzz();
         speak("สัญญาณอินเทอร์เน็ตขาดชั่วคราว เกมจะสลับดูแลเซฟในเครื่องและเชื่อมต่อให้อัตโนมัติเมื่อเน็ตกลับมา", "assertive");

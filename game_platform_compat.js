@@ -442,6 +442,207 @@
     });
   }
 
+  // =========================================================================
+  // v30.0.0 SINGLE SOURCE OF TRUTH: UNIFIED ONLINE WORLD STATE
+  // Shared by game_living_world.js, game_online_rpg_world.js, game_audio_mmo_engine.js
+  // =========================================================================
+  var WORLD_STATE_KEY = "th_unified_world_state_v30";
+  var ERA_BRIDGE = {
+    suvarnabhumi:        { eraName: "ยุคสุวรรณภูมิ-ล้านนา",   lwEraId: "sukhothai",           rpgEraId: "suvarnabhumi",  defaultCityId: "skt_capital",      defaultCityName: "เมืองสุโขทัย" },
+    sukhothai:           { eraName: "ยุคสุโขทัย",              lwEraId: "sukhothai",           rpgEraId: "sukhothai",     defaultCityId: "skt_capital",      defaultCityName: "เมืองสุโขทัย" },
+    ayutthaya:           { eraName: "ยุคอยุธยา",               lwEraId: "ayutthaya_early",     rpgEraId: "ayutthaya",     defaultCityId: "aye_capital",      defaultCityName: "เกาะเมืองกรุงศรีอยุธยา" },
+    ayutthaya_early:     { eraName: "ยุคอยุธยาตอนต้น",         lwEraId: "ayutthaya_early",     rpgEraId: "ayutthaya",     defaultCityId: "aye_capital",      defaultCityName: "เกาะเมืองกรุงศรีอยุธยา" },
+    ayutthaya_mid:       { eraName: "ยุคอยุธยาตอนกลาง",        lwEraId: "ayutthaya_mid",       rpgEraId: "ayutthaya",     defaultCityId: "aym_bangkaja",     defaultCityName: "ท่าเรือบางกะจะ กรุงศรีอยุธยา" },
+    ayutthaya_late:      { eraName: "ยุคอยุธยาตอนปลาย",        lwEraId: "ayutthaya_late",      rpgEraId: "ayutthaya",     defaultCityId: "ayl_paphalueang",  defaultCityName: "ย่านป่าผ้าเหลือง กรุงศรีอยุธยา" },
+    thonburi:            { eraName: "ยุคกรุงธนบุรี",           lwEraId: "thonburi",            rpgEraId: "thonburi",      defaultCityId: "thb_capital",      defaultCityName: "กรุงธนบุรี (พระราชวังเดิม)" },
+    rattanakosin:        { eraName: "ยุครัตนโกสินทร์",         lwEraId: "rattanakosin_early",  rpgEraId: "rattanakosin",  defaultCityId: "rte_phranakhon",   defaultCityName: "พระนคร (ท่าเตียน-สำเพ็ง)" },
+    rattanakosin_early:  { eraName: "ยุครัตนโกสินทร์ตอนต้น",   lwEraId: "rattanakosin_early",  rpgEraId: "rattanakosin",  defaultCityId: "rte_phranakhon",   defaultCityName: "พระนคร (ท่าเตียน-สำเพ็ง)" },
+    rattanakosin_reform: { eraName: "ยุครัตนโกสินทร์ปฏิรูป",   lwEraId: "rattanakosin_reform", rpgEraId: "rattanakosin",  defaultCityId: "rtr_charoenkrung", defaultCityName: "พระนคร (ถนนเจริญกรุง-หัวลำโพง)" },
+    modern:              { eraName: "ยุคสมัยใหม่และปัจจุบัน",  lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" },
+    modern_early:        { eraName: "ยุคไทยสมัยใหม่",          lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" },
+    modern_digital:      { eraName: "ยุคไทยร่วมสมัย 2569",     lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" },
+    modern2569:          { eraName: "ยุคไทยสมัยใหม่-2569",     lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" }
+  };
+
+  var ROOM_BRIDGE = {
+    square:    { roomName: "ลานกลางเมือง",            rpgRoomId: "square" },
+    market:    { roomName: "เรือนตลาดและร้านค้าอุปกรณ์", rpgRoomId: "market" },
+    pier:      { roomName: "ท่าน้ำลุ่มน้ำไทย",        rpgRoomId: "pier" },
+    river:     { roomName: "ท่าน้ำและริมแม่น้ำ",      rpgRoomId: "pier" },
+    port:      { roomName: "ท่าเรือสำเภา",            rpgRoomId: "port" },
+    homestead: { roomName: "เรือนและไร่นา",           rpgRoomId: "homestead" },
+    academy:   { roomName: "สำนักอาจารย์",            rpgRoomId: "academy" },
+    temple:    { roomName: "ศาลาวัด ศาลเจ้า และศูนย์เรียนรู้", rpgRoomId: "academy" },
+    arena:     { roomName: "ลานประลอง",               rpgRoomId: "arena" },
+    shrine:    { roomName: "เรือนหอและศาลบรรพชน",     rpgRoomId: "shrine" },
+    workshop:  { roomName: "โรงช่าง โรงตีเหล็ก และครัวไฟ", rpgRoomId: "market" },
+    stable:    { roomName: "โรงคอกพาหนะ",             rpgRoomId: "square" },
+    ruins:     { roomName: "โบราณสถาน",               rpgRoomId: "arena" }
+  };
+
+  var canonicalWorld = {
+    eraId: "sukhothai",
+    eraName: "ยุคสุโขทัย",
+    lwEraId: "sukhothai",
+    rpgEraId: "sukhothai",
+    cityId: "skt_capital",
+    cityName: "เมืองสุโขทัย",
+    roomId: "square",
+    roomName: "ลานกลางเมือง",
+    x: 70,
+    y: 70,
+    activity: "exploring",
+    alias: "ผู้เดินทาง",
+    level: 1,
+    partyCode: "",
+    updatedAt: Date.now()
+  };
+
+  try {
+    var savedWorldRaw = safeStorageGet(WORLD_STATE_KEY);
+    if (savedWorldRaw) {
+      var parsedW = JSON.parse(savedWorldRaw);
+      if (parsedW && typeof parsedW === "object") {
+        Object.keys(canonicalWorld).forEach(function (k) {
+          if (parsedW[k] !== undefined && parsedW[k] !== null) canonicalWorld[k] = parsedW[k];
+        });
+      }
+    }
+  } catch (_) {}
+
+  var worldSubscribers = [];
+
+  function resolveEraBridge(eraId) {
+    var key = String(eraId || "sukhothai").trim();
+    return ERA_BRIDGE[key] || ERA_BRIDGE.sukhothai;
+  }
+
+  function resolveRoomBridge(roomId) {
+    var key = String(roomId || "square").trim();
+    return ROOM_BRIDGE[key] || { roomName: key || "จัตุรัสกลางเมือง", rpgRoomId: "square" };
+  }
+
+  function getWorldStateSnapshot() {
+    return Object.assign({}, canonicalWorld);
+  }
+
+  function updateWorldState(patch, meta) {
+    var p = (patch && typeof patch === "object") ? patch : {};
+    var m = (meta && typeof meta === "object") ? meta : {};
+    var changed = false;
+
+    if (p.eraId && typeof p.eraId === "string") {
+      var eb = resolveEraBridge(p.eraId);
+      if (canonicalWorld.eraId !== p.eraId) changed = true;
+      canonicalWorld.eraId = p.eraId;
+      canonicalWorld.eraName = String(p.eraName || eb.eraName);
+      canonicalWorld.lwEraId = eb.lwEraId;
+      canonicalWorld.rpgEraId = eb.rpgEraId;
+      if (!p.cityId && m.source === "online_rpg") {
+        canonicalWorld.cityId = eb.defaultCityId;
+        canonicalWorld.cityName = String(p.cityName || eb.defaultCityName);
+      }
+    } else if (p.eraName && typeof p.eraName === "string") {
+      canonicalWorld.eraName = p.eraName;
+    }
+
+    if (p.cityId && typeof p.cityId === "string") {
+      if (canonicalWorld.cityId !== p.cityId) changed = true;
+      canonicalWorld.cityId = p.cityId;
+    }
+    if (p.cityName && typeof p.cityName === "string") {
+      canonicalWorld.cityName = p.cityName;
+    }
+
+    if (p.roomId && typeof p.roomId === "string") {
+      var rb = resolveRoomBridge(p.roomId);
+      if (canonicalWorld.roomId !== p.roomId) changed = true;
+      canonicalWorld.roomId = p.roomId;
+      canonicalWorld.roomName = String(p.roomName || rb.roomName);
+    } else if (p.roomName && typeof p.roomName === "string") {
+      canonicalWorld.roomName = p.roomName;
+    }
+
+    if (typeof p.x === "number" && isFinite(p.x)) {
+      var nx = Math.round(p.x);
+      if (canonicalWorld.x !== nx) changed = true;
+      canonicalWorld.x = nx;
+    }
+    if (typeof p.y === "number" && isFinite(p.y)) {
+      var ny = Math.round(p.y);
+      if (canonicalWorld.y !== ny) changed = true;
+      canonicalWorld.y = ny;
+    }
+    if (typeof p.activity === "string" && p.activity) {
+      if (canonicalWorld.activity !== p.activity) changed = true;
+      canonicalWorld.activity = p.activity.slice(0, 40);
+    }
+    if (typeof p.alias === "string" && p.alias.trim()) {
+      canonicalWorld.alias = p.alias.trim().slice(0, 40);
+    }
+    if (typeof p.level === "number" && isFinite(p.level) && p.level >= 1) {
+      canonicalWorld.level = Math.floor(p.level);
+    }
+    if (typeof p.partyCode === "string") {
+      if (canonicalWorld.partyCode !== p.partyCode) changed = true;
+      canonicalWorld.partyCode = p.partyCode.slice(0, 64);
+    }
+
+    canonicalWorld.updatedAt = Date.now();
+    try { safeStorageSet(WORLD_STATE_KEY, JSON.stringify(canonicalWorld)); } catch (_) {}
+
+    var snap = getWorldStateSnapshot();
+    var info = { source: m.source || "unknown", reason: m.reason || "update", changed: changed };
+    for (var i = 0; i < worldSubscribers.length; i++) {
+      try { worldSubscribers[i](snap, info); } catch (_) {}
+    }
+    return snap;
+  }
+
+  function subscribeWorldState(fn) {
+    if (typeof fn !== "function") return function () {};
+    worldSubscribers.push(fn);
+    return function () {
+      worldSubscribers = worldSubscribers.filter(function (f) { return f !== fn; });
+    };
+  }
+
+  function isSameCanonicalLocation(a, b) {
+    if (!a || !b) return false;
+    if (a.cityId && b.cityId && a.cityId === b.cityId) return true;
+    var aEra = resolveEraBridge(a.eraId || a.era).rpgEraId;
+    var bEra = resolveEraBridge(b.eraId || b.era).rpgEraId;
+    var aRoom = resolveRoomBridge(a.roomId || a.room || "square").rpgRoomId;
+    var bRoom = resolveRoomBridge(b.roomId || b.room || "square").rpgRoomId;
+    return aEra === bEra && aRoom === bRoom;
+  }
+
+  function formatCanonicalLocation(loc) {
+    if (!loc || typeof loc !== "object") return "กรุงสุโขทัย — จัตุรัสกลางเมือง";
+    var eb = resolveEraBridge(loc.eraId || loc.era);
+    var rb = resolveRoomBridge(loc.roomId || loc.room || "square");
+    var city = loc.cityName || eb.defaultCityName || eb.eraName;
+    var room = loc.roomName || rb.roomName;
+    return city + (room ? (" — " + room) : "");
+  }
+
+  var worldStateApi = {
+    VERSION: VERSION,
+    ERA_BRIDGE: ERA_BRIDGE,
+    ROOM_BRIDGE: ROOM_BRIDGE,
+    get: getWorldStateSnapshot,
+    update: updateWorldState,
+    subscribe: subscribeWorldState,
+    isSameLocation: isSameCanonicalLocation,
+    formatLocation: formatCanonicalLocation,
+    mapEraForLivingWorld: function (eraId) { return resolveEraBridge(eraId).lwEraId; },
+    mapEraForOnlineRpg: function (eraId) { return resolveEraBridge(eraId).rpgEraId; },
+    mapRoomForOnlineRpg: function (roomId) { return resolveRoomBridge(roomId).rpgRoomId; }
+  };
+
+  root.ThaiHistoryWorldState = worldStateApi;
+  api.worldState = worldStateApi;
   root.ThaiHistoryPlatform = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
+

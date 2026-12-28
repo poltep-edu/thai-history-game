@@ -604,6 +604,8 @@
 
   var liveOnline = {
     onlinePlayers: [],
+    onlinePlayerDetails: [],
+    activeChannel: "world",
     lastSyncTs: 0,
     liveChatConnected: false
   };
@@ -712,6 +714,49 @@
 
   loadState();
 
+  function publishWorldState(reason, extraActivity) {
+    try {
+      if (root.ThaiHistoryWorldState && typeof root.ThaiHistoryWorldState.update === "function") {
+        var eraObj = ERAS[state.eraId] || ERAS.sukhothai;
+        var roomObj = ROOMS[state.roomId] || ROOMS.square;
+        var bridge = (root.ThaiHistoryWorldState.ERA_BRIDGE && root.ThaiHistoryWorldState.ERA_BRIDGE[state.eraId]) || null;
+        root.ThaiHistoryWorldState.update({
+          eraId: bridge ? bridge.lwEraId : state.eraId,
+          eraName: eraObj ? eraObj.name : state.eraId,
+          cityId: bridge ? bridge.defaultCityId : (state.eraId + "_capital"),
+          cityName: eraObj ? eraObj.cityName : (bridge ? bridge.defaultCityName : "กรุงสุโขทัย"),
+          roomId: state.roomId || "square",
+          roomName: roomObj ? roomObj.name : "จัตุรัสกลางเมือง",
+          level: state.level || 1,
+          activity: extraActivity || "rpg_online"
+        }, { source: "online_rpg", reason: reason || "sync" });
+      }
+    } catch (_) {}
+  }
+
+  function syncToCanonicalLocation(loc) {
+    if (!loc || typeof loc !== "object") return { ok: false };
+    var mappedEra = state.eraId;
+    var mappedRoom = state.roomId;
+    try {
+      if (root.ThaiHistoryWorldState) {
+        if (loc.eraId && typeof root.ThaiHistoryWorldState.mapEraForOnlineRpg === "function") {
+          mappedEra = root.ThaiHistoryWorldState.mapEraForOnlineRpg(loc.eraId) || mappedEra;
+        }
+        if (loc.roomId && typeof root.ThaiHistoryWorldState.mapRoomForOnlineRpg === "function") {
+          mappedRoom = root.ThaiHistoryWorldState.mapRoomForOnlineRpg(loc.roomId) || mappedRoom;
+        }
+      }
+    } catch (_) {}
+    if (ERAS[mappedEra]) state.eraId = mappedEra;
+    if (ROOMS[mappedRoom]) state.roomId = mappedRoom;
+    enforceStateBounds(state);
+    state.version = VERSION;
+    state.checksum = computeChecksum(state);
+    safeWriteStorage(STORAGE_KEY, JSON.stringify(state));
+    return { ok: true, eraId: state.eraId, roomId: state.roomId };
+  }
+
   // ===== 10. REAL FIREBASE PRESENCE & LIVE WORLD CHAT SYNC =====
   function syncLiveFirebaseOnline() {
     try {
@@ -720,15 +765,28 @@
       var p1 = online.fbGet("presence").then(function (data) {
         var now = Date.now();
         var active = [];
+        var details = [];
         if (data && typeof data === "object") {
           Object.keys(data).forEach(function (uid) {
             var rec = data[uid];
-            if (rec && rec.alias && (!rec.ts || (now - Number(rec.ts)) < 5 * 60 * 1000)) {
-              active.push(String(rec.alias));
+            if (!rec || !rec.alias) return;
+            var recTs = Number(rec.ts || rec.lastSeen || 0);
+            if (!recTs || (now - recTs) < 90 * 1000) {
+              var al = String(rec.alias);
+              active.push(al);
+              var locLbl = (rec.cityName || rec.eraName || rec.era || "") + (rec.roomName ? (" - " + rec.roomName) : (rec.room ? (" - " + rec.room) : ""));
+              details.push({
+                uid: uid,
+                alias: al,
+                cityName: rec.cityName || "",
+                roomName: rec.roomName || "",
+                locationLabel: locLbl || "ในโลกประวัติศาสตร์ไทย"
+              });
             }
           });
         }
         liveOnline.onlinePlayers = active;
+        liveOnline.onlinePlayerDetails = details;
         liveOnline.lastSyncTs = now;
         // Real online spouse presence auto-check!
         if (state.marriage.isMarried && state.marriage.spouseName) {
@@ -1066,6 +1124,7 @@
     state.roomId = roomId;
     combat.active = false;
     saveState();
+    publishWorldState("room", "rpg_room");
     var msg = "เดินมาถึง " + ROOMS[roomId].name + " แห่ง" + ERAS[state.eraId].cityName + " แล้วครับ - " + ROOMS[roomId].desc;
     combat.lastMsg = msg;
     announceResult(msg);
@@ -1079,6 +1138,7 @@
     state.roomId = "square";
     combat.active = false;
     saveState();
+    publishWorldState("city", "rpg_era_travel");
     var msg = "เดินทางข้ามกาลเวลามาถึง " + ERAS[eraId].cityName + " (" + ERAS[eraId].audioMood + ") แล้วครับ";
     combat.lastMsg = msg;
     playSfx("bell_temple");
@@ -1387,15 +1447,19 @@
     if (state.worldChatLocal.length > 15) state.worldChatLocal.length = 15;
     state.bountyProgress.chatsSent = (state.bountyProgress.chatsSent || 0) + 1;
     saveState();
+    publishWorldState("greeting", "chatting");
 
-    // Push to real Firebase RTDB world chat when connected!
+    // Push to real Firebase RTDB via unified 4-channel AudioMMO when available, else fallback to world channel!
     try {
-      if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.fbPost === "function") {
+      if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.sendChat === "function" && liveOnline.activeChannel && liveOnline.activeChannel !== "world") {
+        root.ThaiHistoryAudioMMO.setChannel(liveOnline.activeChannel);
+        root.ThaiHistoryAudioMMO.sendChat(clean);
+      } else if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.fbPost === "function") {
         root.ThaiHistoryOnline.fbPost("chat_channels/world", { alias: senderLabel, text: clean, ts: now }).catch(function () {});
       }
     } catch (_) {}
 
-    announcePolite("ส่งข้อความแชตโลกออนไลน์แล้ว: " + clean);
+    announcePolite("ส่งข้อความแชตออนไลน์แล้ว: " + clean);
     return { ok: true, message: "ส่งแชตโลกแล้วครับ" };
   }
 
@@ -1459,7 +1523,17 @@
       else if (e.key === "ArrowRight") { e.preventDefault(); moveDirection("east"); renderModal("live"); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); moveDirection("west"); renderModal("live"); }
       else if (!e.shiftKey && !e.ctrlKey && !e.altKey) {
-        if (lk === "w") { e.preventDefault(); syncLiveFirebaseOnline().then(function () { announceResult("ผู้เล่นออนไลน์ขณะนี้ " + liveOnline.onlinePlayers.length + " คน: " + (liveOnline.onlinePlayers.join(", ") || "คุณเป็นคนแรก")); }); }
+        if (lk === "w") {
+          e.preventDefault();
+          syncLiveFirebaseOnline().then(function () {
+            var detailed = (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.getOnlinePlayers === "function" && root.ThaiHistoryAudioMMO.getOnlinePlayers().length)
+              ? root.ThaiHistoryAudioMMO.getOnlinePlayers().map(function (p) { return (p.alias || "ผู้เล่น") + " (" + (p.cityName || p.eraName || "กำลังเดินทาง") + (p.roomName ? (" - " + p.roomName) : "") + ")"; })
+              : (liveOnline.onlinePlayerDetails.length
+                ? liveOnline.onlinePlayerDetails.map(function (d) { return d.alias + " (" + d.locationLabel + ")"; })
+                : liveOnline.onlinePlayers);
+            announceResult("ผู้เล่นออนไลน์ขณะนี้ " + Math.max(1, detailed.length) + " คน: " + (detailed.join(", ") || "คุณเป็นคนแรก"));
+          });
+        }
         else if (lk === "a") { e.preventDefault(); if (combat.active) { useBattleSkill("sword_art"); } else { startBossBattle(); } renderModal("live"); }
         else if (lk === "s") { e.preventDefault(); announceResult("ตำแหน่งปัจจุบัน: " + ROOMS[state.roomId].name + " แห่ง" + ERAS[state.eraId].cityName + " | " + ROOMS[state.roomId].desc); }
         else if (lk === "d") { e.preventDefault(); var potSummary = Object.keys(POTIONS).map(function (pid) { return POTIONS[pid].name + " (" + (state.potions[pid] || 0) + " ชิ้น): " + POTIONS[pid].desc; }).join(" | "); playWorldSfx("item_inspect"); announceResult("กระเป๋ายาและไอเทม (กด Shift+Enter บนปุ่มไอเทมเพื่อฟังคำอธิบาย กด Enter เพื่อใช้): " + potSummary); }
@@ -1496,8 +1570,19 @@
       ? (state.marriage.spouseName + (state.marriage.spouseOnline ? (state.marriage.spouseLiveVerified ? " (ออนไลน์จริงบนเซิร์ฟเวอร์: +30% โจมตี!)" : " (ออนไลน์พร้อมกัน: +30% โจมตี!)") : " (ออฟไลน์)"))
       : "ยังโสด";
 
-    var onlineCountTxt = liveOnline.onlinePlayers.length
-      ? ("ออนไลน์ขณะนี้ " + liveOnline.onlinePlayers.length + " คน (" + liveOnline.onlinePlayers.slice(0, 5).join(", ") + ")")
+    var unifiedOnline = [];
+    try {
+      if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.getOnlinePlayers === "function") {
+        unifiedOnline = root.ThaiHistoryAudioMMO.getOnlinePlayers() || [];
+      }
+    } catch (_) {}
+    var onlineLabels = unifiedOnline.length
+      ? unifiedOnline.map(function (p) { return (p.alias || "ผู้เล่น") + " (" + (p.cityName || p.eraName || "เดินทาง") + (p.roomName ? (" - " + p.roomName) : "") + ")"; })
+      : (liveOnline.onlinePlayerDetails.length
+        ? liveOnline.onlinePlayerDetails.map(function (d) { return d.alias + " (" + d.locationLabel + ")"; })
+        : liveOnline.onlinePlayers);
+    var onlineCountTxt = onlineLabels.length
+      ? ("ออนไลน์ขณะนี้ " + onlineLabels.length + " คน (" + onlineLabels.slice(0, 5).join(", ") + ")")
       : "เชื่อมต่อเซิร์ฟเวอร์ออนไลน์พร้อมเล่น";
 
     var exitBtns = Object.keys(room.exits).map(function (dir) {
@@ -1637,9 +1722,19 @@
       roomSection = marrySection + '<h4>บุตรและทายาทสืบสกุล</h4><ul style="padding-left:20px;">' + childrenHtml + '</ul><div class="btn-group" style="margin:8px 0;"><button type="button" class="btn" data-rw-act="inherit" data-val="0" style="min-height:44px; font-size:16px;">ประกอบพิธีสืบทอดตระกูลทันที (รุ่นที่ ' + (state.generation + 1) + ' พลังถาวร +' + Math.min(100, state.dynastyBonusPct + 10) + '%)</button></div><h4>พงศาวดารบรรพชน</h4><ul style="padding-left:20px;">' + ancestorsHtml + '</ul>';
     }
 
-    var chatHtml = state.worldChatLocal.slice(0, 6).map(function (c) {
-      return '<li><strong>' + escHtml(c.sender) + ':</strong> ' + escHtml(c.text) + '</li>';
-    }).join("");
+    var mmoRef = root.ThaiHistoryAudioMMO || null;
+    var activeCh = liveOnline.activeChannel || "world";
+    var chLabels = { world: "โลก", city: "เมือง/ห้องนี้", party: "ปาร์ตี้", whisper: "ส่วนตัว" };
+    var chRows = (mmoRef && typeof mmoRef.getChatLog === "function" && mmoRef.getChatLog(activeCh).length)
+      ? mmoRef.getChatLog(activeCh).slice(-8).reverse().map(function (m) { return { sender: m.alias || "ผู้เล่น", text: m.text || "" }; })
+      : state.worldChatLocal.slice(0, 8);
+    var chatHtml = chRows.length
+      ? chRows.map(function (c) { return '<li><strong>' + escHtml(c.sender) + ':</strong> ' + escHtml(c.text) + '</li>'; }).join("")
+      : '<li class="muted">ยังไม่มีข้อความในช่องนี้</li>';
+    var chBtns = ["world", "city", "party", "whisper"].map(function (cid) {
+      var isOn = activeCh === cid;
+      return '<button type="button" class="btn ' + (isOn ? "btn-primary" : "") + '" data-rw-act="setChatChannel" data-val="' + cid + '" aria-pressed="' + (isOn ? "true" : "false") + '" style="min-height:44px; font-size:15px;">' + escHtml(chLabels[cid]) + '</button>';
+    }).join(" ");
 
     var body = m.querySelector("#th-rpg-world-body");
     body.innerHTML =
@@ -1651,7 +1746,10 @@
       '</section>' +
       '<section class="card" style="padding:12px; margin:8px 0;"><h3 style="margin-top:0;">สถานที่ปัจจุบัน: ' + escHtml(room.name) + ' (' + escHtml(era.name) + ')</h3>' + roomSection + '</section>' +
       '<section class="card" style="padding:12px; margin:8px 0;"><h3 style="margin-top:0;">เดินสำรวจเมือง (ลูกศรได้) หรือเลือกสถานที่ (8 แห่ง)</h3><div class="btn-group" style="margin-bottom:8px;">' + exitBtns + '</div><div class="btn-group" style="margin-bottom:8px;">' + lobbyBtns + '</div><h4>เดินทางข้ามยุคประวัติศาสตร์ (6 ยุค)</h4><div class="btn-group">' + eraBtns + '</div></section>' +
-      '<section class="card" style="padding:12px; margin:8px 0;"><h3 style="margin-top:0;">แชตโลกออนไลน์สด (' + (liveOnline.liveChatConnected ? 'เชื่อมต่อ Firebase สด' : 'พร้อมซิงค์ออนไลน์') + ')</h3><div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"><label for="th-world-chat-input" class="sr-only">พิมพ์ข้อความแชตโลก</label><input id="th-world-chat-input" type="text" placeholder="พิมพ์ข้อความคุยในแชตโลก..." style="flex:1; min-height:44px; font-size:16px; padding:6px 10px;" /><button type="button" class="btn btn-primary" data-rw-act="sendChat" style="min-height:44px; font-size:16px;">ส่งแชตโลก</button></div><ul style="padding-left:20px; margin:0;">' + chatHtml + '</ul></section>';
+      '<section class="card" style="padding:12px; margin:8px 0;"><h3 style="margin-top:0;">แชตออนไลน์ 4 ช่อง — ช่องปัจจุบัน: ' + escHtml(chLabels[activeCh] || "โลก") + ' (' + (liveOnline.liveChatConnected ? 'เชื่อมต่อ Firebase สด' : 'พร้อมซิงค์ออนไลน์') + ')</h3>' +
+        '<div class="btn-group" role="group" aria-label="เลือกช่องแชต" style="margin-bottom:8px;">' + chBtns + '<button type="button" class="btn" data-rw-act="repeatLatestChat" style="min-height:44px; font-size:15px;">อ่านข้อความล่าสุดซ้ำ</button></div>' +
+        '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"><label for="th-world-chat-input" class="sr-only">พิมพ์ข้อความแชตออนไลน์</label><input id="th-world-chat-input" type="text" placeholder="พิมพ์ข้อความคุยในช่อง ' + escHtml(chLabels[activeCh] || "โลก") + '..." style="flex:1; min-height:44px; font-size:16px; padding:6px 10px;" /><button type="button" class="btn btn-primary" data-rw-act="sendChat" style="min-height:44px; font-size:16px;">ส่งข้อความ</button></div>' +
+        '<ul id="th-rpg-chat-list" style="padding-left:20px; margin:0;">' + chatHtml + '</ul></section>';
 
     body.querySelectorAll("[data-rw-act]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -1693,6 +1791,21 @@
         else if (act === "haveChild") { var ch = m.querySelector("#th-child-name-input"); haveChild(ch ? ch.value : "", "หญิง"); }
         else if (act === "trainChild") trainChildWithTeacher(Number(val));
         else if (act === "inherit") inheritDynasty("ส่งต่อตระกูลให้ทายาทรุ่นถัดไป", Number(val));
+        else if (act === "setChatChannel") {
+          liveOnline.activeChannel = val || "world";
+          try { if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.setChannel === "function") root.ThaiHistoryAudioMMO.setChannel(liveOnline.activeChannel); } catch (_) {}
+          announcePolite("เปลี่ยนช่องแชตเป็น " + (chLabels[liveOnline.activeChannel] || "โลก"));
+        }
+        else if (act === "repeatLatestChat") {
+          if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.repeatLatestChatMessage === "function") {
+            root.ThaiHistoryAudioMMO.repeatLatestChatMessage();
+          } else if (state.worldChatLocal && state.worldChatLocal.length) {
+            announceResult("ข้อความล่าสุด: " + state.worldChatLocal[0].sender + " พูดว่า " + state.worldChatLocal[0].text);
+          } else {
+            announcePolite("ยังไม่มีข้อความแชตล่าสุดครับ");
+          }
+          return;
+        }
         else if (act === "sendChat") { var ci = m.querySelector("#th-world-chat-input"); if (ci && ci.value) sendWorldChat(ci.value); }
         renderModal();
       });
@@ -1714,7 +1827,13 @@
   function openPanel() {
     var m = ensureModal();
     if (!m) return;
-    syncLiveFirebaseOnline().then(function () { if (!m.hidden) renderModal(); });
+    publishWorldState("activity", "rpg_online");
+    syncLiveFirebaseOnline().then(function () {
+      if (m.hidden) return;
+      var ae = (typeof document !== "undefined") ? document.activeElement : null;
+      var isTyping = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA");
+      if (!isTyping) renderModal();
+    });
     renderModal();
     m.classList.remove("hidden");
     m.hidden = false;
@@ -1798,11 +1917,22 @@
     restInCity: restInCity,
     advanceAge: advanceAge,
     sendWorldChat: sendWorldChat,
+    syncToCanonicalLocation: syncToCanonicalLocation,
+    publishWorldState: publishWorldState,
     handleSlashCommand: handleSlashCommand,
     openPanel: openPanel,
     closePanel: closePanel,
     escHtml: escHtml
   };
+
+  try {
+    if (root.ThaiHistoryWorldState && typeof root.ThaiHistoryWorldState.subscribe === "function") {
+      root.ThaiHistoryWorldState.subscribe(function (loc, meta) {
+        if (!meta || meta.source === "online_rpg") return;
+        syncToCanonicalLocation(loc);
+      });
+    }
+  } catch (_) {}
 
   root.ThaiHistoryOnlineRPG = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
