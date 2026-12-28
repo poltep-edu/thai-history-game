@@ -1029,22 +1029,39 @@
     rt.lastPresencePushTs = now;
     refreshCachedToken();
     var st = getWorldSnapshot();
-    var payload = {
-      alias: auth.alias,
-      eraId: hideLocationEnabled ? "hidden" : (st.eraId || "sukhothai"),
-      eraName: hideLocationEnabled ? "ซ่อนตำแหน่ง" : (st.eraName || "ยุคสุโขทัย"),
-      cityId: hideLocationEnabled ? "hidden" : (st.cityId || "skt_capital"),
-      cityName: hideLocationEnabled ? "ซ่อนตำแหน่ง" : (st.cityName || "กรุงสุโขทัย"),
-      roomId: hideLocationEnabled ? "hidden" : (st.roomId || "square"),
-      roomName: hideLocationEnabled ? "" : (st.roomName || "จัตุรัสกลางเมือง"),
-      locationHidden: Boolean(hideLocationEnabled),
-      x: hideLocationEnabled ? 0 : Number(st.posX || st.x || 0),
-      y: hideLocationEnabled ? 0 : Number(st.posY || st.y || 0),
-      level: Number(st.level || 1),
-      party: rt.myPartyCode || "",
-      activity: st.activity || "exploring",
-      ts: now
-    };
+    var payload = (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.buildPresencePayload === "function")
+      ? window.ThaiHistoryWorldState.buildPresencePayload({
+          alias: auth.alias,
+          eraId: st.eraId || "sukhothai",
+          eraName: st.eraName || "ยุคสุโขทัย",
+          cityId: st.cityId || "skt_capital",
+          cityName: st.cityName || "กรุงสุโขทัย",
+          roomId: st.roomId || "square",
+          roomName: st.roomName || "จัตุรัสกลางเมือง",
+          x: Number(st.posX || st.x || 0),
+          y: Number(st.posY || st.y || 0),
+          level: Number(st.level || 1),
+          party: rt.myPartyCode || "",
+          activity: st.activity || "exploring",
+          locationHidden: Boolean(hideLocationEnabled),
+          ts: now
+        })
+      : {
+          alias: auth.alias,
+          eraId: hideLocationEnabled ? "hidden" : (st.eraId || "sukhothai"),
+          eraName: hideLocationEnabled ? "ซ่อนตำแหน่ง" : (st.eraName || "ยุคสุโขทัย"),
+          cityId: hideLocationEnabled ? "hidden" : (st.cityId || "skt_capital"),
+          cityName: hideLocationEnabled ? "ซ่อนตำแหน่ง" : (st.cityName || "กรุงสุโขทัย"),
+          roomId: hideLocationEnabled ? "hidden" : (st.roomId || "square"),
+          roomName: hideLocationEnabled ? "" : (st.roomName || "จัตุรัสกลางเมือง"),
+          locationHidden: Boolean(hideLocationEnabled),
+          x: hideLocationEnabled ? 0 : Math.max(0, Math.min(1000, Number(st.posX || st.x || 0) || 0)),
+          y: hideLocationEnabled ? 0 : Math.max(0, Math.min(1000, Number(st.posY || st.y || 0) || 0)),
+          level: Math.max(1, Math.min(999, Number(st.level || 1) || 1)),
+          party: rt.myPartyCode || "",
+          activity: st.activity || "exploring",
+          ts: now
+        };
     if (db) {
       try {
         var myRef = db.ref("presence/" + auth.uid);
@@ -3078,6 +3095,8 @@
     adjustMasterVolume: adjustMasterVolume,
     getMasterVolume: function () { return masterVolume; },
     openAudioMenu: openAudioMenu,
+    openMarketMenu: function () { openAudioMenu(); openMarketSubmenu(); },
+    openWorldBossMenu: function () { openAudioMenu(); openWorldBossSubmenu(); },
     openRoyalEconomyMenu: openRoyalEconomyMenu,
     closeAudioMenu: closeAudioMenu,
     isMenuOpen: function () { return menuOpen; },

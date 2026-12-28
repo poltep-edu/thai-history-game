@@ -1319,6 +1319,14 @@
         }
         return { resumed: true, name: savedName, source: "local_session" };
       }
+      var hasPriorSessionMarker = !!(
+        savedName ||
+        localStorage.getItem(SESSION_KEY) ||
+        localStorage.getItem("th_remembered_email_v16")
+      );
+      if (!hasPriorSessionMarker) {
+        return { resumed: false, reason: "no_saved_session" };
+      }
       var core = getOnlineCore();
       if (core && typeof core.ensureFirebaseAuthReady === "function") {
         core.ensureFirebaseAuthReady().then(function () {

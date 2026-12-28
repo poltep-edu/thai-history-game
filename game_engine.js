@@ -7673,10 +7673,16 @@
       }
 
 
+      var firebaseBroadcastPollTimer = null;
+
       function stopFirebaseRealtimeListener() {
         if (firebaseEventSource) {
           try { firebaseEventSource.close(); } catch (_) {}
           firebaseEventSource = null;
+        }
+        if (firebaseBroadcastPollTimer) {
+          try { clearInterval(firebaseBroadcastPollTimer); } catch (_) {}
+          firebaseBroadcastPollTimer = null;
         }
         firebaseConnected = false;
       }
@@ -7703,26 +7709,11 @@
 
       function startFirebaseRealtimeListener() {
         fetchFirebaseBroadcastOnce();
-        if (typeof EventSource === "function" && !firebaseEventSource) {
-          try {
-            firebaseEventSource = new EventSource(FIREBASE_DB_URL + "/admin_broadcast.json");
-            firebaseEventSource.addEventListener("put", function (ev) {
-              try {
-                var parsed = JSON.parse(ev.data);
-                updateFirebaseStatusUI(true, "เชื่อมต่อแบบเรียลไทม์");
-                if (parsed && parsed.data) handleRemoteBroadcastPayload(parsed.data);
-              } catch (e) {}
-            });
-            firebaseEventSource.addEventListener("patch", function (ev) {
-              try {
-                var parsed = JSON.parse(ev.data);
-                if (parsed && parsed.data) handleRemoteBroadcastPayload(parsed.data);
-              } catch (e) {}
-            });
-            firebaseEventSource.onerror = function () {
-              // EventSource auto-reconnects; fallback poll covers strict proxies
-            };
-          } catch (e) {}
+        if (!firebaseBroadcastPollTimer && typeof setInterval === "function") {
+          firebaseBroadcastPollTimer = setInterval(function () {
+            if (typeof document !== "undefined" && document.hidden) return;
+            fetchFirebaseBroadcastOnce();
+          }, 60000);
         }
       }
 

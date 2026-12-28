@@ -1278,8 +1278,9 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     lwSrc.includes("rerenderKeepSocialFocus")
   );
 
-  check("Part 2.2 & 2.4: game_online.js syncs canonical WorldState presence & game_online_account.js backs up guest save before restore",
-    onlSrc.includes("locationHidden: hideLoc") &&
+  check("Part 2.2 & 2.4: game_online.js syncs canonical WorldState presence via buildPresencePayload/fbPatch & game_online_account.js backs up guest save before restore",
+    onlSrc.includes("buildPresencePayload") &&
+    onlSrc.includes('fbPatch("presence/"') &&
     accSrc.includes("saveRollingBackup")
   );
 
@@ -1302,6 +1303,133 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     vcSrc.includes("navigator.onLine === false") &&
     vcSrc.includes("NotAllowedError") &&
     vcSrc.includes('aria-label="เริ่มหรือหยุดอัดเสียงข้อความกลุ่ม"')
+  );
+}
+
+// ===== v30.0.0 ROOT-CAUSE PRESENCE FIX, 3-STEP FLOW & UNIFIED ONLINE TOWN AUDIT =====
+{
+  const platSrc = fs.readFileSync(path.join(ROOT, "game_platform_compat.js"), "utf8");
+  const onlSrc = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+  const lwSrc = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+  const mmoSrc = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+  const authSrc = fs.readFileSync(path.join(ROOT, "game_start_auth.js"), "utf8");
+  const dySrc = fs.readFileSync(path.join(ROOT, "game_daily_year.js"), "utf8");
+  const tsSrc = fs.readFileSync(path.join(ROOT, "game_timeline_sort.js"), "utf8");
+  const dtSrc = fs.readFileSync(path.join(ROOT, "game_detective.js"), "utf8");
+  const vcSrc = fs.readFileSync(path.join(ROOT, "game_voice_chat.js"), "utf8");
+
+  // 1. Zero partial presence overwrite via fbPut("presence/...") anywhere
+  check("Presence Fix: ZERO partial fbPut(\"presence/...\") overwrite exists in game_online.js or game_living_world.js",
+    !onlSrc.includes('fbPut("presence/"') &&
+    !onlSrc.includes("fbPut('presence/'") &&
+    lwSrc.includes('method: "PATCH"') &&
+    lwSrc.includes("buildPresencePayload") &&
+    mmoSrc.includes("buildPresencePayload")
+  );
+
+  // 2. Runtime test of ThaiHistoryWorldState.buildPresencePayload() & isValidCharacterName()
+  const wsCtx = makeMockEnv();
+  vm.runInNewContext(platSrc, wsCtx);
+  const WS = wsCtx.window.ThaiHistoryWorldState;
+  const payload = WS.buildPresencePayload({ alias: "ขุนแผน", x: 1500, y: -5, level: 9999 });
+  const requiredFields = ["alias", "eraId", "eraName", "cityId", "cityName", "roomId", "roomName", "x", "y", "level", "party", "activity", "locationHidden", "ts"];
+  const hasAllFields = requiredFields.every((f) => Object.prototype.hasOwnProperty.call(payload, f));
+  check("Presence Fix: buildPresencePayload() returns all 14 canonical fields clamped to firebase_rules_v15_8.json bounds",
+    hasAllFields &&
+    payload.alias === "ขุนแผน" &&
+    payload.x === 1000 &&
+    payload.y === 0 &&
+    payload.level === 999 &&
+    typeof payload.locationHidden === "boolean" &&
+    typeof payload.ts === "number"
+  );
+  check("Step 2 Name Setup: isValidCharacterName() blocks empty/generic names and accepts valid Thai names",
+    WS.isValidCharacterName("") === false &&
+    WS.isValidCharacterName("นักเดินทางนิรนาม") === false &&
+    WS.isValidCharacterName("ผู้เล่น") === false &&
+    WS.isValidCharacterName("ขุนแผน") === true
+  );
+
+  // 3. Step 1 Clean Auth -> Step 2 Character Name Setup -> Step 3 Unified Online Town (Sections A-E)
+  const postHubIdx = html.indexOf('id="post-login-hub"');
+  const quickPadIdx = html.indexOf('id="th-quick-pad"');
+  const histLogIdx = html.indexOf('id="th-history-log-region"');
+  const fbRegionIdx = html.indexOf('id="th-quick-feedback-region"');
+  const mgHubIdx = html.indexOf('id="th-minigames-hub"');
+  check("Step 1-3 Layout: Auth hides #character-name-setup-box, #post-login-hub, #email-auth-fieldset & all game buttons/minigames",
+    postHubIdx > 0 &&
+    html.includes('id="email-auth-fieldset" class="hidden" hidden aria-hidden="true"') &&
+    html.includes('id="character-name-setup-box" class="scene-box hidden" hidden aria-hidden="true"') &&
+    html.includes('id="post-login-hub" class="hidden" hidden aria-hidden="true"') &&
+    quickPadIdx > postHubIdx &&
+    histLogIdx > postHubIdx &&
+    fbRegionIdx > postHubIdx &&
+    mgHubIdx > postHubIdx
+  );
+
+  check("Step 3 Unified Town: Sections A-E & TH_TOWN_FLOW controller wired cleanly",
+    html.includes('id="town-sec-a"') &&
+    html.includes('id="town-sec-b"') &&
+    html.includes('id="town-sec-c"') &&
+    html.includes('id="town-sec-d"') &&
+    html.includes('id="town-sec-e"') &&
+    html.includes('id="th-extras-drawer"') &&
+    onlSrc.includes("window.TH_TOWN_FLOW =") &&
+    authSrc.includes("window.TH_TOWN_FLOW")
+  );
+
+  // 4. All 4 minigames mount inside #th-minigames-hub & voice_chat uses aria-disabled (no hard disabled)
+  check("Part 4 Minigames: All 4 minigame scripts mount into #th-minigames-hub and use accessible aria-disabled",
+    dySrc.includes('getElementById("th-minigames-hub")') &&
+    tsSrc.includes('getElementById("th-minigames-hub")') &&
+    dtSrc.includes('getElementById("th-minigames-hub")') &&
+    vcSrc.includes('getElementById("th-minigames-hub")') &&
+    !vcSrc.includes('disabled>') &&
+    vcSrc.includes('aria-disabled="true"')
+  );
+
+  // 5. Zero clickable <div onclick> or <span onclick> across index.html and active JS modules
+  let badClickableFound = /<(?:div|span)\b[^>]*\bonclick\s*=/i.test(html);
+  for (const f of DYNAMIC_INDEX_JS_FILES) {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    if (/<(?:div|span)\b[^>]*\bonclick\s*=/i.test(src)) { badClickableFound = true; break; }
+  }
+  check("Part 3 Button Audit: ZERO <div onclick> or <span onclick> across index.html and all active JS modules",
+    !badClickableFound
+  );
+
+  // 6. Preview Zero-Error & Auth Screen Complete Leak-Lock Verification
+  const a11ySrc = fs.readFileSync(path.join(ROOT, "game_a11y_suite.js"), "utf8");
+  const uiShellSrc = fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8");
+  const engSrc = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
+  const a11yHubIdx = html.indexOf('id="th-a11y-tools-hub"');
+  check("Preview Fixes: favicon.ico exists, CSP allows Firebase RTDB WebSockets & Workers, and ZERO inline onclick in index.html",
+    fs.existsSync(path.join(ROOT, "favicon.ico")) &&
+    html.includes("wss://*.firebasedatabase.app") &&
+    html.includes("https://*.firebasedatabase.app") &&
+    html.includes("worker-src 'self' blob:") &&
+    html.includes(".hidden, [hidden] { display: none !important; }") &&
+    !/\sonclick\s*=/i.test(html)
+  );
+  check("Auth Leak Lock: 5 a11y tool buttons mount strictly inside #th-a11y-tools-hub (inside #post-login-hub) and NEVER after #quick-player-name-box",
+    a11yHubIdx > postHubIdx &&
+    a11ySrc.includes('el("th-a11y-tools-hub")') &&
+    !a11ySrc.includes('el("quick-player-name-box")') &&
+    !a11ySrc.includes('insertBefore(bar, startBox.nextSibling)')
+  );
+  check("Auth Leak Lock: All 4 minigame scripts mount strictly inside #th-minigames-hub with ZERO fallback to main/body",
+    !dySrc.includes('querySelector("main")') && !dySrc.includes('document.body;') &&
+    !tsSrc.includes('querySelector("main")') && !tsSrc.includes('document.body;') &&
+    !dtSrc.includes('querySelector("main")') && !dtSrc.includes('document.body;') &&
+    !vcSrc.includes('querySelector("main")') && !vcSrc.includes('document.body;')
+  );
+  check("Preview Zero-Error Runtime: No pre-login presence PATCH, no EventSource SSE error on boot, no console.warn in SW registration",
+    onlSrc.includes("function fbGetPublic(") &&
+    onlSrc.includes("isPlayerInTown") &&
+    onlSrc.includes("syncPreLoginLockedWidgets") &&
+    onlSrc.includes("loadedScriptPromises") &&
+    !engSrc.includes('new EventSource(FIREBASE_DB_URL + "/admin_broadcast.json")') &&
+    !uiShellSrc.includes("console.warn(")
   );
 }
 

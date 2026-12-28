@@ -1133,20 +1133,41 @@
     var auth = getLiveAuth();
     if (!auth.uid) return;
     var city = getCity();
-    var payload = {
-      alias: auth.alias,
-      eraId: state.eraId,
-      cityId: state.cityId,
-      cityName: city.name,
-      x: state.posX,
-      y: state.posY,
-      level: state.level,
-      ts: Date.now()
-    };
+    var era = getEra();
+    var roomId = state.indoorRoom || "square";
+    var roomName = state.indoorRoom ? getDistrict(state.indoorRoom).name : "จัตุรัสกลางเมือง";
+    var payload = (typeof window !== "undefined" && window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.buildPresencePayload === "function")
+      ? window.ThaiHistoryWorldState.buildPresencePayload({
+          alias: auth.alias,
+          eraId: state.eraId,
+          eraName: era.name,
+          cityId: state.cityId,
+          cityName: city.name,
+          roomId: roomId,
+          roomName: roomName,
+          x: state.posX,
+          y: state.posY,
+          level: state.level,
+          ts: Date.now()
+        })
+      : {
+          alias: auth.alias,
+          eraId: state.eraId,
+          eraName: era.name,
+          cityId: state.cityId,
+          cityName: city.name,
+          roomId: roomId,
+          roomName: roomName,
+          x: Math.max(0, Math.min(1000, Number(state.posX || 0) || 0)),
+          y: Math.max(0, Math.min(1000, Number(state.posY || 0) || 0)),
+          level: Math.max(1, Math.min(999, Number(state.level || 1) || 1)),
+          locationHidden: false,
+          ts: Date.now()
+        };
     auth.getToken().then(function (tok) {
       if (!tok) return;
       fetch(LIVE_DB_URL + "/presence/" + encodeURIComponent(auth.uid) + ".json?auth=" + encodeURIComponent(tok), {
-        method: "PUT",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       }).catch(function () {});
@@ -3200,7 +3221,7 @@
       return '<li style="margin-bottom:8px;padding:8px;background:#0f172a;border:1px solid #334155;border-radius:8px;list-style:none;">' +
         '<div><strong>' + escHtml(pName) + '</strong> — ' + escHtml(loc) + '</div>' +
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">' +
-          '<button type="button" data-lw-social="travel_friend" data-val="' + escHtml(pName) + '"' + (isHidden ? ' disabled aria-disabled="true"' : '') + ' aria-label="เดินทางไปเมืองของ ' + escHtml(pName) + '" style="min-height:44px;padding:6px 10px;border-radius:8px;background:' + (isHidden ? '#334155' : '#0284c7') + ';color:#fff;border:none;font-weight:700;cursor:' + (isHidden ? 'not-allowed' : 'pointer') + ';">ไปหาเมืองนี้</button>' +
+          '<button type="button" data-lw-social="travel_friend" data-val="' + escHtml(pName) + '"' + (isHidden ? ' aria-disabled="true"' : '') + ' aria-label="เดินทางไปเมืองของ ' + escHtml(pName) + (isHidden ? ' (ผู้เล่นนี้ซ่อนตำแหน่ง)' : '') + '" style="min-height:44px;padding:6px 10px;border-radius:8px;background:' + (isHidden ? '#334155' : '#0284c7') + ';color:#fff;border:none;font-weight:700;cursor:' + (isHidden ? 'not-allowed' : 'pointer') + ';">ไปหาเมืองนี้</button>' +
           '<button type="button" data-lw-social="greet_player" data-val="' + escHtml(pName) + '" aria-label="ทักทาย ' + escHtml(pName) + '" style="min-height:44px;padding:6px 10px;border-radius:8px;background:#059669;color:#fff;border:none;font-weight:700;cursor:pointer;">ทักทาย</button>' +
           '<button type="button" data-lw-social="send_friend_req" data-val="' + escHtml(pName) + '" aria-label="ส่งคำขอเป็นเพื่อนถึง ' + escHtml(pName) + '" style="min-height:44px;padding:6px 10px;border-radius:8px;background:#0369a1;color:#fff;border:none;font-weight:700;cursor:pointer;">ขอเป็นเพื่อน</button>' +
           '<button type="button" data-lw-social="invite_party" data-val="' + escHtml(pName) + '" aria-label="เชิญ ' + escHtml(pName) + ' เข้าปาร์ตี้" style="min-height:44px;padding:6px 10px;border-radius:8px;background:#7c3aed;color:#fff;border:none;font-weight:700;cursor:pointer;">ชวนปาร์ตี้</button>' +
@@ -3558,9 +3579,40 @@
     updateWalkHudOnly(arrivalSummary);
   }
 
+  function openWorldTab(tabName) {
+    openWorld();
+    var allowed = { map: 1, nav: 1, bag: 1, quests: 1, social: 1, book: 1, era: 1 };
+    if (tabName && allowed[tabName]) {
+      state.activeTab = tabName;
+      renderModal();
+    }
+  }
+
+  function selectEraAndCity(eraId, cityId) {
+    var targetEra = ERAS.find(function (e) { return e.id === eraId; }) || ERAS[0];
+    var targetCity = targetEra.cities.find(function (c) { return c.id === cityId; }) || targetEra.cities[0];
+    state.eraId = targetEra.id;
+    state.cityId = targetCity.id;
+    var mid = Math.floor((targetCity.mapSize || 140) / 2);
+    state.posX = mid;
+    state.posY = mid;
+    state.indoorRoom = null;
+    state.defense.active = false;
+    state.lastLog = "เดินทางมาถึง" + targetCity.name + " (" + targetEra.name + ") พิกัด (" + state.posX + ", " + state.posY + ") เรียบร้อยแล้วครับ";
+    saveState();
+    publishWorldState("city", "travel");
+    if (modalEl && modalEl.style.display === "block") renderModal();
+    announce(state.lastLog, "polite");
+    return { ok: true, eraId: state.eraId, cityId: state.cityId, cityName: targetCity.name, eraName: targetEra.name };
+  }
+
   function closeWorld() {
     stopLiveOnlineSync();
-    try { if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.stopRealtime(); } catch (_) {}
+    var postHubEl = (typeof document !== "undefined") ? document.getElementById("post-login-hub") : null;
+    var stayingLoggedIn = !!(postHubEl && !postHubEl.hasAttribute("hidden") && !postHubEl.classList.contains("hidden"));
+    if (!stayingLoggedIn) {
+      try { if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.stopRealtime(); } catch (_) {}
+    }
     cancelFishing();
     try { if (window.THRealAudio && typeof window.THRealAudio.stopAllAmbience === "function") window.THRealAudio.stopAllAmbience(); } catch (_) {}
     if (modalEl) modalEl.style.display = "none";
@@ -3569,7 +3621,7 @@
     if (mainBtn && typeof mainBtn.focus === "function") {
       try { mainBtn.focus(); } catch (_) {}
     }
-    announce("เมนูหลัก", "polite");
+    announce("กลับสู่หน้าเมืองออนไลน์หลักแล้วครับ", "polite");
   }
 
   function handleKeydown(ev) {
@@ -3952,6 +4004,8 @@
     publishWorldState: publishWorldState,
     reloadState: reloadState,
     openWorld: openWorld,
+    openWorldTab: openWorldTab,
+    selectEraAndCity: selectEraAndCity,
     closeWorld: closeWorld
   };
 

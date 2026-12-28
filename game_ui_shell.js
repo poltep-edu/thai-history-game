@@ -179,6 +179,9 @@
     try {
       if (!("serviceWorker" in navigator)) return;
       if (window.location.protocol !== "https:" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") return;
+      var inEmbeddedFrame = false;
+      try { inEmbeddedFrame = (window.self !== window.top); } catch (_) { inEmbeddedFrame = true; }
+      if (inEmbeddedFrame) return;
 
       navigator.serviceWorker.addEventListener("controllerchange", function () {
         if (__swReloading) return;
@@ -201,8 +204,8 @@
               }
             });
           });
-        }).catch(function (err) {
-          console.warn("[ThaiHistoryUIShell] Service worker registration failed:", err);
+        }).catch(function () {
+          // Silently degrade when browser/sandbox blocks Service Workers
         });
       });
 
@@ -215,8 +218,8 @@
           }).catch(function () { return false; });
         }
       };
-    } catch (err) {
-      console.warn("[ThaiHistoryUIShell] Service worker setup error:", err);
+    } catch (_) {
+      // Ignore restricted Service Worker environments silently
     }
   }
 

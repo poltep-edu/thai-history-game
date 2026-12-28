@@ -4,14 +4,32 @@
   var LIMIT = 195000;
   var MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 ชั่วโมง
   function init() {
+    if (document.getElementById("voice-chat-card")) return;
+    var host = document.getElementById("th-minigames-hub");
+    if (!host) return;
     var box = document.createElement("details");
+    box.id = "voice-chat-card";
     box.className = "card";
-    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ข้อความเสียงกลุ่ม</summary><p>ผู้เล่นออนไลน์ทุกคนฟังได้ อย่าบอกข้อมูลส่วนตัว (ความยาวไม่เกิน 15 วินาที และลบข้อความเก่าเกิน 24 ชั่วโมงอัตโนมัติเมื่อกดโหลด)</p><div class="btn-group"><button type="button" class="btn" id="vc-rec" aria-label="เริ่มหรือหยุดอัดเสียงข้อความกลุ่ม" style="min-height:44px;">เริ่มอัดเสียง</button> <button type="button" class="btn" id="vc-send" aria-label="ส่งข้อความเสียงกลุ่ม" style="min-height:44px;" disabled>ส่ง</button> <button type="button" class="btn" id="vc-cancel" aria-label="ยกเลิกการอัดเสียง" style="min-height:44px;" disabled>ยกเลิก</button> <button type="button" class="btn" id="vc-load" aria-label="โหลดข้อความเสียงกลุ่มและลบข้อความเก่าเกิน 24 ชั่วโมง" style="min-height:44px;">โหลดข้อความ</button> <button type="button" class="btn" id="vc-del" aria-label="ลบข้อความเสียงของฉัน" style="min-height:44px;">ลบข้อความของฉัน</button></div><p id="vc-status" role="status" aria-live="polite" aria-atomic="true"></p><ul id="vc-list" aria-label="รายการข้อความเสียงกลุ่ม"></ul>';
-    (document.querySelector("main") || document.body).appendChild(box);
+    var postHub = document.getElementById("post-login-hub");
+    if (postHub && (postHub.hidden || postHub.classList.contains("hidden"))) {
+      box.classList.add("hidden");
+      box.setAttribute("hidden", "");
+      box.setAttribute("aria-hidden", "true");
+    }
+    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ข้อความเสียงกลุ่ม</summary><p>ผู้เล่นออนไลน์ทุกคนฟังได้ อย่าบอกข้อมูลส่วนตัว (ความยาวไม่เกิน 15 วินาที และลบข้อความเก่าเกิน 24 ชั่วโมงอัตโนมัติเมื่อกดโหลด)</p><div class="btn-group"><button type="button" class="btn" id="vc-rec" aria-label="เริ่มหรือหยุดอัดเสียงข้อความกลุ่ม" style="min-height:44px;">เริ่มอัดเสียง</button> <button type="button" class="btn" id="vc-send" aria-label="ส่งข้อความเสียงกลุ่ม" aria-disabled="true" style="min-height:44px;">ส่ง</button> <button type="button" class="btn" id="vc-cancel" aria-label="ยกเลิกการอัดเสียง" aria-disabled="true" style="min-height:44px;">ยกเลิก</button> <button type="button" class="btn" id="vc-load" aria-label="โหลดข้อความเสียงกลุ่มและลบข้อความเก่าเกิน 24 ชั่วโมง" style="min-height:44px;">โหลดข้อความ</button> <button type="button" class="btn" id="vc-del" aria-label="ลบข้อความเสียงของฉัน" style="min-height:44px;">ลบข้อความของฉัน</button></div><p id="vc-status" role="status" aria-live="polite" aria-atomic="true"></p><ul id="vc-list" aria-label="รายการข้อความเสียงกลุ่ม"></ul>';
+    host.appendChild(box);
     var $ = function (id) { return box.querySelector("#vc-" + id); };
-    var rec = null, clip = "", timer = null, cancelled = false;
+    var rec = null, clip = "", timer = null, cancelled = false, recBusy = false, sendBusy = false;
     function say(t) { $("status").textContent = t; }
-    function ready() { $("send").disabled = !clip; $("cancel").disabled = !clip && !rec; }
+    function setAriaDisabled(btn, flag) {
+      if (!btn) return;
+      if (flag) btn.setAttribute("aria-disabled", "true");
+      else btn.removeAttribute("aria-disabled");
+    }
+    function ready() {
+      setAriaDisabled($("send"), !clip || sendBusy);
+      setAriaDisabled($("cancel"), !clip && !rec);
+    }
     function online(fn) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) {
         say("คุณกำลังออฟไลน์ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่");
@@ -29,12 +47,14 @@
     }
     function stop() { clearTimeout(timer); if (rec && rec.state !== "inactive") rec.stop(); }
     $("rec").onclick = function () {
+      if (recBusy) return;
       if (rec) { stop(); return; }
       if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function" || !window.MediaRecorder) {
         say("เบราว์เซอร์หรืออุปกรณ์นี้ไม่รองรับการอัดเสียง กรุณาใช้แชตข้อความแทน");
         return;
       }
-      $("rec").disabled = true;
+      recBusy = true;
+      setAriaDisabled($("rec"), true);
       navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
         var opt = { audioBitsPerSecond: 32000 }, parts = [];
         if (MediaRecorder.isTypeSupported("audio/mp4")) opt.mimeType = "audio/mp4";
@@ -65,11 +85,14 @@
           fr.readAsDataURL(new Blob(parts, { type: type }));
         };
         rec.start();
-        $("rec").disabled = false; $("rec").textContent = "หยุดอัดเสียง"; ready();
+        recBusy = false;
+        setAriaDisabled($("rec"), false);
+        $("rec").textContent = "หยุดอัดเสียง"; ready();
         say("กำลังอัดเสียง พูดได้สูงสุด 15 วินาที กดปุ่มเดิมเพื่อหยุด");
         timer = setTimeout(stop, 15000);
       }).catch(function (err) {
-        $("rec").disabled = false;
+        recBusy = false;
+        setAriaDisabled($("rec"), false);
         var eName = (err && err.name) ? String(err.name) : "";
         if (eName === "NotAllowedError" || eName === "PermissionDeniedError") {
           say("ไม่ได้รับอนุญาตให้ใช้ไมโครโฟน กรุณาเปิดสิทธิ์ไมโครโฟนในตั้งค่าเบราว์เซอร์แล้วลองใหม่");
@@ -83,25 +106,28 @@
       });
     };
     $("cancel").onclick = function () {
+      if (!clip && !rec) { say("ยังไม่มีเสียงที่อัดไว้ให้ยกเลิกครับ"); return; }
       if (rec) { cancelled = true; stop(); } else { clip = ""; say("ยกเลิกแล้ว"); ready(); }
     };
     $("send").onclick = function () {
+      if (sendBusy) return;
       var audio = clip;
-      if (!audio) return;
+      if (!audio) { say("กรุณากดเริ่มอัดเสียงก่อนส่งข้อความเสียงครับ"); return; }
       if (audio.length > LIMIT || !/^data:audio\//.test(audio)) {
         clip = ""; ready();
         say("ไฟล์เสียงใหญ่เกินขีดจำกัดที่อนุญาต กรุณาอัดใหม่ให้สั้นลง");
         return;
       }
-      $("send").disabled = true;
+      sendBusy = true;
+      ready();
       online(function (core, uid, tok) {
         var name = "";
         try { name = localStorage.getItem("th_online_alias_v1") || ""; } catch (_) {}
         return core.fbPut("voice_messages/" + uid, { name: (name || "ผู้เล่น").slice(0, 40), audio: audio, ts: Date.now() }, tok).then(function () {
-          clip = ""; ready(); say("ส่งข้อความเสียงเรียบร้อยแล้ว");
+          clip = ""; sendBusy = false; ready(); say("ส่งข้อความเสียงเรียบร้อยแล้ว");
         });
       });
-      setTimeout(ready, 3000);
+      setTimeout(function () { sendBusy = false; ready(); }, 3000);
     };
     $("load").onclick = function () {
       say("กำลังโหลดและตรวจสอบข้อความเก่า...");

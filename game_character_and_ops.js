@@ -428,19 +428,23 @@
       announce(healRes.summary, "polite");
     }
 
+    var cleanName = String(displayName || "").trim().slice(0, 24);
     var profile = loadCharacterProfile();
-    if (!profile) {
-      // New player -> open blind-friendly Character Creation modal immediately
-      openCharacterCreatorModal(displayName);
-      return { action: "open_creator", profile: null };
-    }
-
-    if (profile.autoEnterWalkWorld !== false) {
-      // Returning player -> jump directly into the walkable city world
-      setTimeout(function () {
-        enterWalkableWorldNow(profile);
-      }, 120);
-      return { action: "enter_world", profile: profile };
+    if (!profile && cleanName) {
+      var res = createOrUpdateCharacter({
+        name: cleanName,
+        gender: "female",
+        classId: "scholar",
+        eraId: "sukhothai",
+        autoEnterWalkWorld: false,
+        enterWorldNow: false
+      });
+      profile = (res && res.profile) || loadCharacterProfile();
+    } else if (profile && cleanName && profile.name !== cleanName) {
+      profile.name = cleanName;
+      profile.updatedAt = Date.now();
+      saveCharacterProfile(profile);
+      safeSetStorage("th_online_alias_v1", cleanName);
     }
 
     return { action: "stay_hub", profile: profile };

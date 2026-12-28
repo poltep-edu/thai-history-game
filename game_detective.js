@@ -14,10 +14,20 @@
       think: "นักประวัติศาสตร์ยังถกเถียงเรื่องอายุของหลักฐานชิ้นนี้ เราควรตรวจสอบหลักฐานอย่างไร" }
   ];
   function init() {
+    if (document.getElementById("detective-card")) return;
+    var host = document.getElementById("th-minigames-hub");
+    if (!host) return;
     var box = document.createElement("details");
+    box.id = "detective-card";
     box.className = "card";
-    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ภารกิจทีมสืบคดีประวัติศาสตร์</summary><p>เล่น 3 คน ใช้รหัสห้องเดียวกัน แต่เลือกบทบาทต่างกัน เล่าหลักฐานของตนให้ทีมฟังแล้วช่วยกันสรุป (บันทึกที่เก่าเกิน 7 วันจะถูกลบอัตโนมัติ)</p><label>รหัสห้อง 6 ตัว <input id="dt-code" maxlength="6" autocomplete="off" autocapitalize="characters"></label> <button type="button" class="btn" id="dt-new" style="min-height:44px;">สร้างรหัสใหม่</button> <button type="button" class="btn" id="dt-share" style="min-height:44px;">ชวนเพื่อน</button><p><label>บทบาท <select id="dt-role"><option value="0">นักจดหมายเหตุ</option><option value="1">นักสำรวจ</option><option value="2">นักวิเคราะห์</option></select></label> <button type="button" class="btn" id="dt-open" style="min-height:44px;">เปิดหลักฐาน</button></p><p id="dt-clue" tabindex="-1"></p><div id="dt-game" hidden><label>บันทึกถึงทีม <input id="dt-note" maxlength="200"></label> <button type="button" class="btn" id="dt-send" style="min-height:44px;">ส่งบันทึก</button> <button type="button" class="btn" id="dt-load" style="min-height:44px;">อ่านบันทึกทีม</button> <button type="button" class="btn" id="dt-del" style="min-height:44px;">ลบบันทึกของฉัน</button><ul id="dt-list" aria-label="รายการบันทึกจากทีมสืบคดี"></ul><p id="dt-q">ทีมสรุปว่าหลักฐานชี้ไปที่เรื่องใด</p><div id="dt-ans" role="group" aria-labelledby="dt-q"></div></div><p id="dt-status" role="status" aria-live="polite" aria-atomic="true"></p>';
-    (document.querySelector("main") || document.body).appendChild(box);
+    var postHub = document.getElementById("post-login-hub");
+    if (postHub && (postHub.hidden || postHub.classList.contains("hidden"))) {
+      box.classList.add("hidden");
+      box.setAttribute("hidden", "");
+      box.setAttribute("aria-hidden", "true");
+    }
+    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ภารกิจทีมสืบคดีประวัติศาสตร์</summary><p>เล่น 3 คน ใช้รหัสห้องเดียวกัน แต่เลือกบทบาทต่างกัน เล่าหลักฐานของตนให้ทีมฟังแล้วช่วยกันสรุป (บันทึกที่เก่าเกิน 7 วันจะถูกลบอัตโนมัติ)</p><label>รหัสห้อง 6 ตัว <input id="dt-code" maxlength="6" autocomplete="off" autocapitalize="characters"></label> <button type="button" class="btn" id="dt-new" aria-label="สร้างรหัสห้องสืบคดี 6 ตัวใหม่" style="min-height:44px;">สร้างรหัสใหม่</button> <button type="button" class="btn" id="dt-share" aria-label="คัดลอกหรือแชร์รหัสห้องสืบคดีเพื่อชวนเพื่อน" style="min-height:44px;">ชวนเพื่อน</button><p><label>บทบาท <select id="dt-role"><option value="0">นักจดหมายเหตุ</option><option value="1">นักสำรวจ</option><option value="2">นักวิเคราะห์</option></select></label> <button type="button" class="btn" id="dt-open" aria-label="เปิดดูหลักฐานประจำบทบาทในห้องสืบคดีนี้" style="min-height:44px;">เปิดหลักฐาน</button></p><p id="dt-clue" tabindex="-1"></p><div id="dt-game" hidden><label>บันทึกถึงทีม <input id="dt-note" maxlength="200"></label> <button type="button" class="btn" id="dt-send" aria-label="ส่งบันทึกเบาะแสถึงเพื่อนร่วมทีมสืบคดี" style="min-height:44px;">ส่งบันทึก</button> <button type="button" class="btn" id="dt-load" aria-label="โหลดและอ่านบันทึกจากเพื่อนร่วมทีมสืบคดี" style="min-height:44px;">อ่านบันทึกทีม</button> <button type="button" class="btn" id="dt-del" aria-label="ลบบันทึกเบาะแสของคุณออกจากห้องสืบคดีนี้" style="min-height:44px;">ลบบันทึกของฉัน</button><ul id="dt-list" aria-label="รายการบันทึกจากทีมสืบคดี"></ul><p id="dt-q">ทีมสรุปว่าหลักฐานชี้ไปที่เรื่องใด</p><div id="dt-ans" role="group" aria-labelledby="dt-q"></div></div><p id="dt-status" role="status" aria-live="polite" aria-atomic="true"></p>';
+    host.appendChild(box);
     var $ = function (id) { return box.querySelector("#dt-" + id); };
     var room = "", role = 0;
     function say(t) { $("status").textContent = t; }
@@ -63,6 +73,7 @@
       opts.forEach(function (o) {
         var b = document.createElement("button");
         b.type = "button"; b.className = "btn"; b.style.minHeight = "44px"; b.style.margin = "4px"; b.textContent = o;
+        b.setAttribute("aria-label", "ตอบสรุปคดีว่า " + o);
         b.onclick = function () {
           say(o === item.answer ? "ไขคดีสำเร็จ คำตอบคือ " + o + " คำถามชวนคิด: " + item.think : "ยังไม่ใช่ ลองถามหลักฐานจากเพื่อนร่วมทีมอีกครั้ง");
         };
@@ -131,6 +142,8 @@
         clean = "";
         for (var j = 0; j < 6; j++) clean += abc2[Math.floor(Math.random() * abc2.length)];
       }
+      var drawer = document.getElementById("th-extras-drawer");
+      if (drawer && typeof drawer.open === "boolean") drawer.open = true;
       box.open = true;
       reset();
       $("code").value = clean;

@@ -95,6 +95,7 @@
         btn.className = "btn";
         btn.style.minHeight = "44px";
         btn.textContent = choiceText;
+        btn.setAttribute("aria-label", "เลือกคำตอบ " + choiceText + " สำหรับคำถาม " + item.prompt);
         btn.addEventListener("click", function () {
           if (answeredCurrent) return;
           answeredCurrent = true;
@@ -118,6 +119,7 @@
           share.className = "btn";
           share.style.minHeight = "44px";
           share.textContent = "ท้าเพื่อนเล่น";
+          share.setAttribute("aria-label", "ท้าเพื่อนเล่นมินิเกมทายปีประวัติศาสตร์");
           share.addEventListener("click", function () {
             var text = "ฉันตอบประวัติศาสตร์ไทยถูกต่อเนื่อง " + streak + " ข้อ มาลองกัน " + location.href.split("#")[0];
             if (navigator.share) navigator.share({ text: text }).catch(function () {});
@@ -145,16 +147,18 @@
     if (typeof document === "undefined") return null;
     if (document.getElementById("daily-year-card")) return document.getElementById("daily-year-card");
 
-    var container =
-      document.getElementById("main-content") ||
-      document.querySelector("main") ||
-      document.getElementById("app-shell") ||
-      document.body;
+    var container = document.getElementById("th-minigames-hub");
     if (!container) return null;
 
     var details = document.createElement("details");
     details.id = "daily-year-card";
     details.className = "card";
+    var postHub = document.getElementById("post-login-hub");
+    if (postHub && (postHub.hidden || postHub.classList.contains("hidden"))) {
+      details.classList.add("hidden");
+      details.setAttribute("hidden", "");
+      details.setAttribute("aria-hidden", "true");
+    }
 
     var summary = document.createElement("summary");
     summary.textContent = "มินิเกม: ทายปีประวัติศาสตร์";
@@ -198,6 +202,7 @@
     nBtn.className = "btn btn-primary";
     nBtn.style.minHeight = "44px";
     nBtn.textContent = "ข้อต่อไป";
+    nBtn.setAttribute("aria-label", "ไปยังคำถามทายปีประวัติศาสตร์ข้อต่อไป");
     nBtn.addEventListener("click", nextQuestion);
     bodyWrap.appendChild(nBtn);
 

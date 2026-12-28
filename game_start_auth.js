@@ -16,10 +16,88 @@
 
   function el(id) { return document.getElementById(id); }
 
+  var activeEmailMode = "";
+  var googleBusy = false;
+  var emailBusy = false;
+  var resetBusy = false;
+
   function setStatus(msg, prio) {
     var st = el("start-alias-status");
     if (st) st.textContent = msg;
-    if (typeof window.announce === "function") window.announce(msg, prio || "polite");
+    if (typeof window.announce === "function") window.announce(msg, prio || "assertive");
+  }
+
+  function setBusyBtn(btn, busy) {
+    if (!btn) return;
+    if (busy) {
+      btn.setAttribute("aria-disabled", "true");
+      btn.setAttribute("aria-busy", "true");
+    } else {
+      btn.removeAttribute("aria-disabled");
+      btn.removeAttribute("aria-busy");
+    }
+  }
+
+  function setEmailFieldsetMode(mode, moveFocus) {
+    var fs = el("email-auth-fieldset");
+    var btnTogLogin = el("btn-toggle-email-login");
+    var btnTogReg = el("btn-toggle-email-register");
+    var legend = el("email-auth-legend");
+    var aliasWrap = el("start-alias-field-wrap");
+    var btnLogin = el("btn-start-email-login");
+    var btnReg = el("btn-start-email-register");
+    var emailEl = el("start-player-email");
+    if (!fs) return;
+
+    if (!mode || activeEmailMode === mode) {
+      activeEmailMode = "";
+      fs.classList.add("hidden");
+      fs.setAttribute("hidden", "");
+      fs.setAttribute("aria-hidden", "true");
+      if (btnTogLogin) btnTogLogin.setAttribute("aria-expanded", "false");
+      if (btnTogReg) btnTogReg.setAttribute("aria-expanded", "false");
+      return;
+    }
+
+    activeEmailMode = mode;
+    fs.classList.remove("hidden");
+    fs.removeAttribute("hidden");
+    fs.removeAttribute("aria-hidden");
+    if (btnTogLogin) btnTogLogin.setAttribute("aria-expanded", mode === "login" ? "true" : "false");
+    if (btnTogReg) btnTogReg.setAttribute("aria-expanded", mode === "register" ? "true" : "false");
+    if (legend) {
+      legend.textContent = mode === "register"
+        ? "สมัครสมาชิกใหม่ด้วยอีเมลและรหัสผ่าน"
+        : "เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน";
+    }
+    if (aliasWrap) {
+      if (mode === "register") {
+        aliasWrap.classList.remove("hidden");
+        aliasWrap.removeAttribute("hidden");
+        aliasWrap.style.display = "flex";
+      } else {
+        aliasWrap.classList.add("hidden");
+        aliasWrap.setAttribute("hidden", "");
+        aliasWrap.style.display = "none";
+      }
+    }
+    if (btnLogin) {
+      btnLogin.className = mode === "login" ? "btn btn-primary" : "btn";
+    }
+    if (btnReg) {
+      btnReg.className = mode === "register" ? "btn btn-primary" : "btn";
+    }
+    if (moveFocus && emailEl && typeof emailEl.focus === "function") {
+      setTimeout(function () {
+        try { emailEl.focus(); } catch (_) {}
+      }, 40);
+    }
+    setStatus(
+      mode === "register"
+        ? "เปิดฟอร์มสมัครสมาชิกใหม่ด้วยอีเมลแล้ว กรอกอีเมล รหัสผ่าน และชื่อตัวละครได้เลยครับ"
+        : "เปิดฟอร์มเข้าสู่ระบบด้วยอีเมลแล้ว กรอกอีเมลและรหัสผ่านของคุณได้เลยครับ",
+      "polite"
+    );
   }
 
   function isRememberChecked() {
@@ -38,9 +116,16 @@
   }
 
   function enterGameWithName(displayName) {
+    var cleanCandidate = String(displayName || "").trim();
+    if (window.TH_TOWN_FLOW && typeof window.TH_TOWN_FLOW.onAuthenticated === "function") {
+      setTimeout(function () {
+        window.TH_TOWN_FLOW.onAuthenticated(cleanCandidate);
+      }, 60);
+      return;
+    }
     var nameEl = el("start-player-alias");
     var bridgeBtn = el("btn-start-save-alias");
-    if (nameEl && displayName) nameEl.value = displayName;
+    if (nameEl && cleanCandidate) nameEl.value = cleanCandidate;
     if (bridgeBtn && typeof bridgeBtn.click === "function") {
       setTimeout(function () { bridgeBtn.click(); }, 120);
     }
@@ -80,6 +165,10 @@
   }
 
   function handleGoogleLoginClick() {
+    if (googleBusy) {
+      setStatus("กำลังเชื่อมต่อบัญชี Google อยู่ กรุณารอสักครู่ครับ", "polite");
+      return;
+    }
     var btn = el("btn-start-google-login");
     var acct = window.ThaiHistoryOnlineAccount;
     if (!acct || typeof acct.loginWithGoogle !== "function") {
@@ -87,15 +176,17 @@
       return;
     }
     saveRememberPref("");
-    if (btn) btn.disabled = true;
+    googleBusy = true;
+    setBusyBtn(btn, true);
     setStatus("กำลังเปิดหน้าต่างเลือกบัญชี Google / Gmail...", "polite");
     acct.loginWithGoogle().then(function (res) {
-      if (btn) btn.disabled = false;
+      googleBusy = false;
+      setBusyBtn(btn, false);
       if (res && res.ok) {
         var msg = res.mode === "register"
-          ? "สร้างบัญชีด้วย Google (" + res.name + ") สำเร็จแล้ว กำลังเข้าสู่โลกประวัติศาสตร์ครับ"
-          : "เข้าสู่ระบบด้วย Google (" + res.name + ") สำเร็จแล้ว กำลังพาเข้าสู่แผนที่เดินเล่นครับ";
-        setStatus(msg, "polite");
+          ? "สร้างบัญชีด้วย Google (" + res.name + ") สำเร็จแล้ว กำลังพาเข้าสู่โลกประวัติศาสตร์ออนไลน์ครับ"
+          : "เข้าสู่ระบบด้วย Google (" + res.name + ") สำเร็จแล้ว กำลังพาเข้าสู่เมืองออนไลน์ครับ";
+        setStatus(msg, "assertive");
         enterGameWithName(res.name);
       } else if (res && res.reason === "sdk_warming") {
         setStatus("ระบบ Google เตรียมพร้อมเรียบร้อยแล้วครับ กรุณากดปุ่มเข้าสู่ระบบด้วย Google อีกครั้งได้เลย", "assertive");
@@ -107,12 +198,17 @@
         setStatus(formatAuthError(res), "assertive");
       }
     }).catch(function (err) {
-      if (btn) btn.disabled = false;
+      googleBusy = false;
+      setBusyBtn(btn, false);
       setStatus("เกิดข้อผิดพลาดขณะเข้าสู่ระบบด้วย Google [" + ((err && err.message) || "unknown") + "]", "assertive");
     });
   }
 
   function handleEmailAuth(mode) {
+    if (emailBusy) {
+      setStatus("กำลังตรวจสอบข้อมูลบัญชีอีเมลอยู่ กรุณารอสักครู่ครับ", "polite");
+      return;
+    }
     var emailEl = el("start-player-email");
     var passEl = el("start-player-password");
     var nameEl = el("start-player-alias");
@@ -133,9 +229,6 @@
       if (passEl) passEl.focus();
       return;
     }
-    if (mode === "register" && !displayName) {
-      displayName = email.split("@")[0].slice(0, 24);
-    }
 
     var acct = window.ThaiHistoryOnlineAccount;
     var fn = mode === "register"
@@ -147,30 +240,34 @@
     }
 
     saveRememberPref(email);
-    if (btnLogin) btnLogin.disabled = true;
-    if (btnReg) btnReg.disabled = true;
+    emailBusy = true;
+    setBusyBtn(btnLogin, true);
+    setBusyBtn(btnReg, true);
     setStatus(mode === "register" ? "กำลังสมัครบัญชีด้วยอีเมล..." : "กำลังตรวจสอบอีเมลและรหัสผ่าน...", "polite");
 
     var p = mode === "register"
-      ? fn(email, password, displayName, isRememberChecked())
+      ? fn(email, password, displayName || email.split("@")[0].slice(0, 24), isRememberChecked())
       : fn(email, password, isRememberChecked());
 
     p.then(function (res) {
-      if (btnLogin) btnLogin.disabled = false;
-      if (btnReg) btnReg.disabled = false;
+      emailBusy = false;
+      setBusyBtn(btnLogin, false);
+      setBusyBtn(btnReg, false);
       if (res && res.ok) {
         if (passEl) passEl.value = "";
+        var finalCandidate = (mode === "register" && displayName) ? displayName : res.name;
         var msg = mode === "register"
-          ? "สมัครสมาชิกด้วยอีเมลสำเร็จแล้ว ยินดีต้อนรับ " + res.name + " กำลังเข้าสู่หน้าสร้างตัวละครครับ"
-          : "เข้าสู่ระบบด้วยอีเมลสำเร็จแล้ว ยินดีต้อนรับกลับครับ " + res.name;
+          ? "สมัครสมาชิกด้วยอีเมลสำเร็จแล้ว ยินดีต้อนรับครับ"
+          : "เข้าสู่ระบบด้วยอีเมลสำเร็จแล้ว ยินดีต้อนรับกลับครับ " + (finalCandidate || "");
         setStatus(msg, "assertive");
-        enterGameWithName(res.name);
+        enterGameWithName(finalCandidate);
       } else {
         setStatus(formatAuthError(res), "assertive");
       }
     }).catch(function (err) {
-      if (btnLogin) btnLogin.disabled = false;
-      if (btnReg) btnReg.disabled = false;
+      emailBusy = false;
+      setBusyBtn(btnLogin, false);
+      setBusyBtn(btnReg, false);
       setStatus("เกิดข้อผิดพลาดขณะเชื่อมต่อบัญชีอีเมล [" + ((err && err.message) || "unknown") + "]", "assertive");
     });
   }
@@ -196,6 +293,10 @@
   }
 
   function handleSendResetEmail() {
+    if (resetBusy) {
+      setStatus("กำลังส่งลิงก์ตั้งรหัสผ่านใหม่อยู่ กรุณารอสักครู่ครับ", "polite");
+      return;
+    }
     var resetEl = el("reset-email-input");
     var btn = el("btn-send-reset-email");
     var email = resetEl ? String(resetEl.value || "").trim() : "";
@@ -209,23 +310,28 @@
       setStatus("ระบบรีเซ็ตรหัสผ่านกำลังเตรียมพร้อม กรุณารอสักครู่แล้วกดอีกครั้งครับ", "assertive");
       return;
     }
-    if (btn) btn.disabled = true;
+    resetBusy = true;
+    setBusyBtn(btn, true);
     setStatus("กำลังส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมล " + email + "...", "polite");
     acct.sendPasswordReset(email).then(function (res) {
-      if (btn) btn.disabled = false;
+      resetBusy = false;
+      setBusyBtn(btn, false);
       if (res && res.ok) {
         setStatus("ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมล " + email + " เรียบร้อยแล้วครับ กรุณาเปิดกล่องจดหมาย Gmail (หรือกล่องจดหมายขยะ) เพื่อตั้งรหัสผ่านใหม่ได้เลย", "assertive");
       } else {
         setStatus(formatAuthError(res), "assertive");
       }
     }).catch(function (err) {
-      if (btn) btn.disabled = false;
+      resetBusy = false;
+      setBusyBtn(btn, false);
       setStatus("ส่งอีเมลตั้งรหัสผ่านใหม่ไม่สำเร็จ [" + ((err && err.message) || "unknown") + "]", "assertive");
     });
   }
 
   function bindStartAuth() {
     var btnG = el("btn-start-google-login");
+    var btnTogLogin = el("btn-toggle-email-login");
+    var btnTogReg = el("btn-toggle-email-register");
     var btnLogin = el("btn-start-email-login");
     var btnReg = el("btn-start-email-register");
     var btnForgot = el("btn-open-forgot-password");
@@ -242,6 +348,8 @@
     } catch (_) {}
 
     if (btnG) btnG.addEventListener("click", handleGoogleLoginClick);
+    if (btnTogLogin) btnTogLogin.addEventListener("click", function () { setEmailFieldsetMode("login", true); });
+    if (btnTogReg) btnTogReg.addEventListener("click", function () { setEmailFieldsetMode("register", true); });
     if (btnLogin) btnLogin.addEventListener("click", function () { handleEmailAuth("login"); });
     if (btnReg) btnReg.addEventListener("click", function () { handleEmailAuth("register"); });
     if (btnForgot) btnForgot.addEventListener("click", handleForgotPasswordToggle);
@@ -251,7 +359,7 @@
       passEl.addEventListener("keydown", function (e) {
         if (e.key === "Enter") {
           e.preventDefault();
-          handleEmailAuth("login");
+          handleEmailAuth(activeEmailMode === "register" ? "register" : "login");
         }
       });
     }
@@ -269,17 +377,17 @@
 
     window.addEventListener("th-google-login-complete", function (ev) {
       var d = (ev && ev.detail) || {};
-      if (d.ok && d.name) {
-        setStatus("เข้าสู่ระบบ (" + d.name + ") สำเร็จแล้ว กำลังเข้าสู่แผนที่เดินเล่นครับ", "polite");
-        enterGameWithName(d.name);
+      if (d.ok) {
+        setStatus("เข้าสู่ระบบ (" + (d.name || "") + ") สำเร็จแล้ว กำลังเข้าสู่เมืองออนไลน์ครับ", "assertive");
+        enterGameWithName(d.name || "");
       }
     });
 
     window.addEventListener("th-auto-resume-complete", function (ev) {
       var d = (ev && ev.detail) || {};
-      if (d.ok && d.name) {
-        setStatus("จำบัญชีของคุณไว้แล้ว ยินดีต้อนรับกลับครับ " + d.name + " กำลังพาเข้าเล่นต่อจากจุดล่าสุดทันที...", "polite");
-        enterGameWithName(d.name);
+      if (d.ok) {
+        setStatus("จำบัญชีของคุณไว้แล้ว ยินดีต้อนรับกลับครับ " + (d.name || "") + " กำลังพาเข้าเมืองออนไลน์ทันที...", "polite");
+        enterGameWithName(d.name || "");
       }
     });
 
@@ -296,7 +404,8 @@
   window.TH_START_AUTH = {
     handleGoogleLoginClick: handleGoogleLoginClick,
     handleEmailAuth: handleEmailAuth,
-    handleSendResetEmail: handleSendResetEmail
+    handleSendResetEmail: handleSendResetEmail,
+    setEmailFieldsetMode: setEmailFieldsetMode
   };
 
   if (typeof document !== "undefined") {

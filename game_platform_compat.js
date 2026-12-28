@@ -626,6 +626,93 @@
     return city + (room ? (" — " + room) : "");
   }
 
+  var GENERIC_ALIASES = [
+    "นักเดินทางนิรนาม",
+    "ผู้เล่น",
+    "ผู้เล่นสยาม",
+    "ยังไม่ได้ระบุชื่อ",
+    "player",
+    "guest",
+    "anonymous",
+    "unknown"
+  ];
+
+  function isValidCharacterName(rawName) {
+    var clean = String(rawName || "").replace(/[<>\r\n\t]/g, " ").replace(/\s+/g, " ").trim();
+    if (clean.length < 2 || clean.length > 28) return false;
+    var lower = clean.toLowerCase();
+    for (var i = 0; i < GENERIC_ALIASES.length; i++) {
+      if (lower === GENERIC_ALIASES[i].toLowerCase()) return false;
+    }
+    return true;
+  }
+
+  function buildPresencePayload(overrides) {
+    var ov = (overrides && typeof overrides === "object") ? overrides : {};
+    var snap = getWorldStateSnapshot();
+    var hideLoc = false;
+    if (typeof ov.locationHidden === "boolean") {
+      hideLoc = ov.locationHidden;
+    } else {
+      try {
+        if (root && root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.isLocationHidden === "function") {
+          hideLoc = Boolean(root.ThaiHistoryAudioMMO.isLocationHidden());
+        } else {
+          hideLoc = safeStorageGet("th_hide_location_v30") === "1";
+        }
+      } catch (_) {}
+    }
+
+    var savedAlias = "";
+    try { savedAlias = safeStorageGet("th_online_alias_v1") || ""; } catch (_) {}
+    var rawAlias = ov.alias || snap.alias || savedAlias || "นักเดินทางนิรนาม";
+    var cleanAlias = String(rawAlias).replace(/[<>\r\n\t]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40) || "นักเดินทางนิรนาม";
+
+    var lwState = null;
+    try {
+      if (root && root.ThaiHistoryLivingWorld && typeof root.ThaiHistoryLivingWorld.getState === "function") {
+        lwState = root.ThaiHistoryLivingWorld.getState();
+      }
+    } catch (_) {}
+
+    var eraId = String(ov.eraId || snap.eraId || (lwState && lwState.eraId) || "sukhothai").slice(0, 40);
+    var eb = resolveEraBridge(eraId);
+    var eraName = String(ov.eraName || snap.eraName || eb.eraName || "ยุคสุโขทัย").slice(0, 60);
+    var cityId = String(ov.cityId || snap.cityId || (lwState && lwState.cityId) || eb.defaultCityId || "skt_capital").slice(0, 48);
+    var cityName = String(ov.cityName || snap.cityName || eb.defaultCityName || "กรุงสุโขทัย").slice(0, 64);
+    var roomId = String(ov.roomId || snap.roomId || "square").slice(0, 48);
+    var rb = resolveRoomBridge(roomId);
+    var roomName = String(ov.roomName !== undefined ? ov.roomName : (snap.roomName || rb.roomName || "จัตุรัสกลางเมือง")).slice(0, 64);
+
+    var rawX = (typeof ov.x === "number" && isFinite(ov.x)) ? ov.x : ((typeof snap.x === "number" && isFinite(snap.x)) ? snap.x : Number((lwState && lwState.posX) || 70));
+    var rawY = (typeof ov.y === "number" && isFinite(ov.y)) ? ov.y : ((typeof snap.y === "number" && isFinite(snap.y)) ? snap.y : Number((lwState && lwState.posY) || 70));
+    var rawLevel = (typeof ov.level === "number" && isFinite(ov.level)) ? ov.level : ((typeof snap.level === "number" && isFinite(snap.level)) ? snap.level : Number((lwState && lwState.level) || 1));
+
+    var clampedX = Math.max(0, Math.min(1000, Math.round(rawX) || 0));
+    var clampedY = Math.max(0, Math.min(1000, Math.round(rawY) || 0));
+    var clampedLevel = Math.max(1, Math.min(999, Math.floor(rawLevel) || 1));
+    var partyStr = String(ov.party !== undefined ? ov.party : (snap.partyCode || "")).slice(0, 64);
+    var actStr = String(ov.activity || snap.activity || "exploring").slice(0, 40);
+    var tsVal = (typeof ov.ts === "number" && isFinite(ov.ts) && ov.ts > 0) ? ov.ts : Date.now();
+
+    return {
+      alias: cleanAlias,
+      eraId: hideLoc ? "hidden" : eraId,
+      eraName: hideLoc ? "ซ่อนตำแหน่ง" : eraName,
+      cityId: hideLoc ? "hidden" : cityId,
+      cityName: hideLoc ? "ซ่อนตำแหน่ง" : cityName,
+      roomId: hideLoc ? "hidden" : roomId,
+      roomName: hideLoc ? "" : roomName,
+      x: hideLoc ? 0 : clampedX,
+      y: hideLoc ? 0 : clampedY,
+      level: clampedLevel,
+      party: partyStr,
+      activity: actStr,
+      locationHidden: Boolean(hideLoc),
+      ts: tsVal
+    };
+  }
+
   var worldStateApi = {
     VERSION: VERSION,
     ERA_BRIDGE: ERA_BRIDGE,
@@ -635,6 +722,8 @@
     subscribe: subscribeWorldState,
     isSameLocation: isSameCanonicalLocation,
     formatLocation: formatCanonicalLocation,
+    isValidCharacterName: isValidCharacterName,
+    buildPresencePayload: buildPresencePayload,
     mapEraForLivingWorld: function (eraId) { return resolveEraBridge(eraId).lwEraId; },
     mapEraForOnlineRpg: function (eraId) { return resolveEraBridge(eraId).rpgEraId; },
     mapRoomForOnlineRpg: function (roomId) { return resolveRoomBridge(roomId).rpgRoomId; }

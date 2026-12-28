@@ -710,8 +710,7 @@
 
   function injectQuickAccessBar() {
     if (el("th-a11y-quick-bar")) return;
-    var startBox = el("quick-player-name-box");
-    var targetParent = startBox ? startBox.parentNode : document.body;
+    var targetParent = el("th-a11y-tools-hub") || el("th-minigames-hub");
     if (!targetParent) return;
 
     var bar = document.createElement("nav");
@@ -719,12 +718,19 @@
     bar.setAttribute("aria-label", "แถบเครื่องมือช่วยการเข้าถึงด่วน");
     bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;padding:10px;background:rgba(17,27,46,0.92);border:1px solid #355070;border-radius:10px;";
 
+    var postHub = el("post-login-hub");
+    if (postHub && (postHub.hidden || postHub.classList.contains("hidden"))) {
+      bar.classList.add("hidden");
+      bar.setAttribute("hidden", "");
+      bar.setAttribute("aria-hidden", "true");
+    }
+
     var buttons = [
-      { id: "btn-quick-learn-sounds", label: "เรียนรู้เสียงเกม", tab: "sounds" },
-      { id: "btn-quick-log-viewer", label: "อ่านประวัติข้อความ (Alt+G)", tab: "logs" },
-      { id: "btn-quick-platform-guide", label: "คู่มือทุกอุปกรณ์ (Alt+U)", tab: "guide" },
-      { id: "btn-quick-describe-scene", label: "บรรยายฉากตอนนี้ (Alt+E)", action: describeCurrentScene },
-      { id: "btn-quick-service-status", label: "ตรวจสถานะระบบ", tab: "scene" }
+      { id: "btn-quick-learn-sounds", label: "เรียนรู้เสียงเกม", aria: "เปิดคู่มือเรียนรู้เสียงเกมและเสียงแจ้งเตือน", tab: "sounds" },
+      { id: "btn-quick-log-viewer", label: "อ่านประวัติข้อความ (Alt+G)", aria: "เปิดอ่านประวัติข้อความทั้งหมด คีย์ลัด Alt+G", tab: "logs" },
+      { id: "btn-quick-platform-guide", label: "คู่มือทุกอุปกรณ์ (Alt+U)", aria: "เปิดคู่มือการใช้งานทุกอุปกรณ์ คีย์ลัด Alt+U", tab: "guide" },
+      { id: "btn-quick-describe-scene", label: "บรรยายฉากตอนนี้ (Alt+E)", aria: "บรรยายฉากและตำแหน่งปัจจุบัน คีย์ลัด Alt+E", action: describeCurrentScene },
+      { id: "btn-quick-service-status", label: "ตรวจสถานะระบบ", aria: "ตรวจสอบสถานะการเชื่อมต่อและระบบเกม", tab: "scene" }
     ];
 
     buttons.forEach(function (cfg) {
@@ -734,6 +740,7 @@
       b.className = "btn";
       b.style.cssText = "min-height:44px;font-size:0.95rem;";
       b.textContent = cfg.label;
+      b.setAttribute("aria-label", cfg.aria || cfg.label);
       b.addEventListener("click", function () {
         unlockAudioOnce();
         if (cfg.action) cfg.action();
@@ -742,11 +749,7 @@
       bar.appendChild(b);
     });
 
-    if (startBox && startBox.nextSibling) {
-      targetParent.insertBefore(bar, startBox.nextSibling);
-    } else {
-      targetParent.appendChild(bar);
-    }
+    targetParent.appendChild(bar);
   }
 
   function bindGlobalShortcuts() {
