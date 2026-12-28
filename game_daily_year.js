@@ -48,6 +48,14 @@
 
   var currentIndex = 0;
   var streak = 0;
+  var WHY = {
+    ayutthaya_founded: "พระเจ้าอู่ทองทรงสถาปนากรุงศรีอยุธยาเป็นราชธานี",
+    ayutthaya_fall_2: "กรุงศรีอยุธยาเสียแก่กองทัพพม่า",
+    rattanakosin_founded: "รัชกาลที่ 1 ทรงย้ายราชธานีมาฝั่งตะวันออกของแม่น้ำเจ้าพระยา",
+    bowring_treaty: "สยามทำกับอังกฤษในสมัยรัชกาลที่ 4 และเปิดการค้าเสรีมากขึ้น",
+    siamese_revolution_2475: "คณะราษฎรเปลี่ยนการปกครองเป็นระบอบที่พระมหากษัตริย์อยู่ใต้รัฐธรรมนูญ",
+    thonburi_founded: "สมเด็จพระเจ้าตากสินทรงตั้งกรุงธนบุรีหลังกอบกู้เอกราช"
+  };
   var answeredCurrent = false;
 
   function playFeedbackSfx(isCorrect) {
@@ -79,7 +87,8 @@
 
     aEl.innerHTML = "";
     var firstBtn = null;
-    for (var i = 0; i < item.choices.length; i++) {
+    var choices = item.choices.slice().sort(function () { return Math.random() - 0.5; });
+    for (var i = 0; i < choices.length; i++) {
       (function (choiceText, idx) {
         var btn = document.createElement("button");
         btn.type = "button";
@@ -92,7 +101,7 @@
           var isCorrect = choiceText === item.answer;
           var allBtns = aEl.querySelectorAll("button");
           for (var j = 0; j < allBtns.length; j++) {
-            allBtns[j].disabled = true;
+            allBtns[j].setAttribute("aria-disabled", "true");
           }
           if (isCorrect) {
             streak += 1;
@@ -103,10 +112,23 @@
             rEl.textContent = "ยังไม่ถูก คำตอบที่ถูกต้องคือ " + item.answer + " (ตอบถูกต่อเนื่อง 0 ข้อ)";
             playFeedbackSfx(false);
           }
+          if (WHY[item.id]) rEl.textContent += " เกร็ดความรู้: " + WHY[item.id];
+          var share = document.createElement("button");
+          share.type = "button";
+          share.className = "btn";
+          share.style.minHeight = "44px";
+          share.textContent = "ท้าเพื่อนเล่น";
+          share.addEventListener("click", function () {
+            var text = "ฉันตอบประวัติศาสตร์ไทยถูกต่อเนื่อง " + streak + " ข้อ มาลองกัน " + location.href.split("#")[0];
+            if (navigator.share) navigator.share({ text: text }).catch(function () {});
+            else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { rEl.textContent = "คัดลอกข้อความแล้ว"; }, function () { rEl.textContent = text; });
+            else rEl.textContent = text;
+          });
+          aEl.appendChild(share);
         });
         aEl.appendChild(btn);
         if (idx === 0) firstBtn = btn;
-      })(item.choices[i], i);
+      })(choices[i], i);
     }
 
     if (focusFirstChoice && firstBtn && typeof firstBtn.focus === "function") {
