@@ -42,7 +42,8 @@ jobs:
           fi
 
       - name: Validate firebase_rules_v15_8.json syntax
-        run: node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v15_8.json','utf8')); console.log('JSON OK: firebase_rules_v15_8.json');"
+        run: |
+          node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v15_8.json','utf8')); console.log('JSON OK: firebase_rules_v15_8.json');"
 
       - name: Lint JavaScript syntax
         run: npm run lint
