@@ -607,8 +607,578 @@
     onlinePlayerDetails: [],
     activeChannel: "world",
     lastSyncTs: 0,
-    liveChatConnected: false
+    liveChatConnected: false,
+    transportMode: "idle" // "idle" | "connecting" | "vps_connected" | "firebase_fallback"
   };
+
+  // ===== 9B. VPS PRIMARY SERVER CLIENT + GRACEFUL FIREBASE FALLBACK (v30.3.0) =====
+  var VPS_PROTOCOL_VERSION = "30.3.0";
+  var vpsState = {
+    mode: "idle",
+    connected: false,
+    authenticated: false,
+    apiBase: "https://119-59-110-39.sslip.io",
+    wsUrl: "wss://119-59-110-39.sslip.io/ws",
+    ws: null,
+    connectionId: "",
+    player: null,
+    roomPlayers: [],
+    health: null,
+    boss: null,
+    lastError: "",
+    lastAnnouncedMode: "",
+    retryCount: 0,
+    retryTimer: null,
+    pingTimer: null,
+    authTimeoutTimer: null,
+    manualDisconnect: false,
+    connectPromise: null
+  };
+
+  function getVpsConfig() {
+    var raw = (root && root.THAI_HISTORY_VPS_CONFIG && typeof root.THAI_HISTORY_VPS_CONFIG === "object")
+      ? root.THAI_HISTORY_VPS_CONFIG
+      : null;
+    var apiBase = raw && typeof raw.apiBase === "string" ? raw.apiBase.trim().replace(/\/+$/, "") : "https://119-59-110-39.sslip.io";
+    var wsUrl = raw && typeof raw.wsUrl === "string" ? raw.wsUrl.trim() : "wss://119-59-110-39.sslip.io/ws";
+    var enabled = raw ? (raw.enabled !== false) : true;
+    // Security guard: allow strictly HTTPS for REST and WSS for WebSocket
+    var validApi = /^https:\/\/[A-Za-z0-9._-]+(?::\d+)?(?:\/[^\s]*)?$/.test(apiBase);
+    var validWs = /^wss:\/\/[A-Za-z0-9._-]+(?::\d+)?(?:\/[^\s]*)?$/.test(wsUrl);
+    if (!validApi || !validWs) enabled = false;
+    return { apiBase: apiBase, wsUrl: wsUrl, enabled: enabled };
+  }
+
+  function safeZoneSegment(val, fallback) {
+    var clean = String(val || "").trim().replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
+    return clean || (fallback || "square");
+  }
+
+  function getVpsStatusLabel() {
+    if (vpsState.mode === "vps_connected" && vpsState.connected && vpsState.authenticated) {
+      var cnt = Math.max(
+        vpsState.roomPlayers ? vpsState.roomPlayers.length : 0,
+        (vpsState.health && typeof vpsState.health.onlinePlayers === "number") ? vpsState.health.onlinePlayers : 0,
+        1
+      );
+      return "เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ (VPS เรียลไทม์ | ผู้เล่นออนไลน์ " + cnt + " คน)";
+    }
+    if (vpsState.mode === "firebase_fallback") {
+      return "กำลังใช้ระบบสำรอง Firebase (เล่นออนไลน์ต่อได้ทันทีโดยเกมไม่ค้าง)";
+    }
+    if (vpsState.mode === "connecting") {
+      return "กำลังเชื่อมต่อเซิร์ฟเวอร์หลัก VPS...";
+    }
+    return "พร้อมเชื่อมต่อเซิร์ฟเวอร์หลัก VPS (มีระบบสำรอง Firebase อัตโนมัติ)";
+  }
+
+  function syncVpsStatusDom() {
+    var label = getVpsStatusLabel();
+    liveOnline.transportMode = vpsState.mode;
+    if (typeof document === "undefined") return label;
+    try {
+      var townEl = document.getElementById("town-vps-status");
+      if (townEl) {
+        townEl.textContent = "สถานะเซิร์ฟเวอร์ออนไลน์: " + label;
+        townEl.setAttribute("data-vps-mode", vpsState.mode);
+      }
+      if (modalEl) {
+        var modalStatusEl = modalEl.querySelector("#th-rpg-vps-status");
+        if (modalStatusEl) {
+          modalStatusEl.textContent = "สถานะเซิร์ฟเวอร์: " + label;
+          modalStatusEl.setAttribute("data-vps-mode", vpsState.mode);
+        }
+      }
+    } catch (_) {}
+    return label;
+  }
+
+  function setVpsMode(nextMode, errReason, shouldAnnounce) {
+    var prevMode = vpsState.mode;
+    vpsState.mode = nextMode;
+    vpsState.lastError = errReason || "";
+    liveOnline.transportMode = nextMode;
+    var label = syncVpsStatusDom();
+    if (shouldAnnounce && vpsState.lastAnnouncedMode !== nextMode) {
+      vpsState.lastAnnouncedMode = nextMode;
+      if (nextMode === "vps_connected") {
+        announcePolite("เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ พร้อมเล่นออนไลน์แบบเรียลไทม์ครับ");
+      } else if (nextMode === "firebase_fallback") {
+        announcePolite("กำลังใช้ระบบสำรอง Firebase ผู้เล่นยังเล่นออนไลน์ต่อได้ตามปกติครับ");
+      }
+    }
+    return { prevMode: prevMode, mode: nextMode, label: label };
+  }
+
+  function clearVpsTimers() {
+    if (vpsState.pingTimer) { try { clearInterval(vpsState.pingTimer); } catch (_) {} vpsState.pingTimer = null; }
+    if (vpsState.retryTimer) { try { clearTimeout(vpsState.retryTimer); } catch (_) {} vpsState.retryTimer = null; }
+    if (vpsState.authTimeoutTimer) { try { clearTimeout(vpsState.authTimeoutTimer); } catch (_) {} vpsState.authTimeoutTimer = null; }
+  }
+
+  function fetchJsonWithTimeout(url, fetchOpts, timeoutMs) {
+    var fetchFn = (typeof root.fetch === "function") ? root.fetch : (typeof fetch === "function" ? fetch : null);
+    if (!fetchFn) return Promise.reject(new Error("fetch_unavailable"));
+    var ms = Math.max(800, Number(timeoutMs) || 5000);
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var opts = Object.assign({}, fetchOpts || {});
+    if (controller) opts.signal = controller.signal;
+
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        try { if (controller) controller.abort(); } catch (_) {}
+        reject(new Error("timeout"));
+      }, ms);
+
+      Promise.resolve().then(function () {
+        return fetchFn(url, opts);
+      }).then(function (resp) {
+        if (settled) return;
+        if (!resp || typeof resp.json !== "function") {
+          settled = true;
+          clearTimeout(timer);
+          resolve({ ok: Boolean(resp && resp.ok), status: resp ? resp.status : 0, data: null });
+          return;
+        }
+        return resp.json().catch(function () { return null; }).then(function (data) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve({ ok: Boolean(resp.ok), status: Number(resp.status) || 0, data: data });
+        });
+      }).catch(function (err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err || new Error("network_error"));
+      });
+    });
+  }
+
+  function resolveFirebaseIdToken(forceRefresh) {
+    try {
+      if (root.firebase && typeof root.firebase.auth === "function") {
+        var authObj = root.firebase.auth();
+        if (authObj && authObj.currentUser && typeof authObj.currentUser.getIdToken === "function") {
+          return Promise.resolve(authObj.currentUser.getIdToken(!!forceRefresh)).then(function (tok) {
+            return (typeof tok === "string" && tok.trim()) ? tok.trim() : "";
+          }).catch(function () { return ""; });
+        }
+      }
+    } catch (_) {}
+
+    try {
+      if (root.ThaiHistoryOnlineAccount && typeof root.ThaiHistoryOnlineAccount.getIdToken === "function") {
+        var accTok = root.ThaiHistoryOnlineAccount.getIdToken();
+        if (typeof accTok === "string" && accTok.trim()) return Promise.resolve(accTok.trim());
+      }
+    } catch (_) {}
+
+    try {
+      if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.ensureAnonAuth === "function") {
+        return Promise.resolve(root.ThaiHistoryOnline.ensureAnonAuth()).then(function (sess) {
+          return (sess && typeof sess.idToken === "string" && sess.idToken.trim()) ? sess.idToken.trim() : "";
+        }).catch(function () { return ""; });
+      }
+    } catch (_) {}
+
+    return Promise.resolve("");
+  }
+
+  function applyVpsRoomPlayers(players) {
+    var list = Array.isArray(players) ? players : [];
+    var byUid = {};
+    list.forEach(function (p) {
+      if (!p || !p.uid) return;
+      byUid[String(p.uid)] = {
+        uid: String(p.uid),
+        displayName: sanitizeName(p.displayName, "ผู้เล่นออนไลน์"),
+        level: clamp(p.level, 1, 99, 1),
+        locationHidden: Boolean(p.locationHidden),
+        eraId: String(p.eraId || ""),
+        cityId: String(p.cityId || ""),
+        roomId: String(p.roomId || ""),
+        x: clamp(p.x, 0, 1000, 50),
+        y: clamp(p.y, 0, 1000, 50)
+      };
+    });
+    vpsState.roomPlayers = Object.keys(byUid).map(function (u) { return byUid[u]; });
+    if (vpsState.roomPlayers.length) {
+      liveOnline.onlinePlayers = vpsState.roomPlayers.map(function (p) { return p.displayName; });
+      liveOnline.onlinePlayerDetails = vpsState.roomPlayers.map(function (p) {
+        var locTxt = p.locationHidden
+          ? "ซ่อนตำแหน่ง"
+          : ((ERAS[p.eraId] ? ERAS[p.eraId].cityName : p.eraId) + (ROOMS[p.roomId] ? (" - " + ROOMS[p.roomId].name) : ""));
+        return {
+          uid: p.uid,
+          alias: p.displayName,
+          cityName: p.locationHidden ? "ซ่อนตำแหน่ง" : (ERAS[p.eraId] ? ERAS[p.eraId].cityName : p.cityId),
+          roomName: p.locationHidden ? "" : (ROOMS[p.roomId] ? ROOMS[p.roomId].name : p.roomId),
+          locationHidden: p.locationHidden,
+          locationLabel: locTxt || "บนเซิร์ฟเวอร์หลัก VPS"
+        };
+      });
+      liveOnline.lastSyncTs = Date.now();
+      liveOnline.liveChatConnected = true;
+      if (state.marriage.isMarried && state.marriage.spouseName) {
+        var targetLow = state.marriage.spouseName.toLowerCase();
+        var found = liveOnline.onlinePlayers.some(function (al) { return al.toLowerCase().indexOf(targetLow) >= 0; });
+        if (found) {
+          state.marriage.spouseOnline = true;
+          state.marriage.spouseLiveVerified = true;
+          saveState();
+        }
+      }
+    }
+    syncVpsStatusDom();
+  }
+
+  function sendVpsPacket(payload) {
+    if (!payload || typeof payload !== "object") return false;
+    if (!vpsState.ws || vpsState.ws.readyState !== 1) return false;
+    // Allow auth & ping before auth_ok; require authenticated for gameplay packets
+    if (payload.type !== "auth" && payload.type !== "ping" && !vpsState.authenticated) return false;
+    try {
+      vpsState.ws.send(JSON.stringify(payload));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function syncVpsZoneNow() {
+    if (!vpsState.connected || !vpsState.authenticated) return false;
+    return sendVpsPacket({
+      type: "change_zone",
+      eraId: safeZoneSegment(state.eraId, "sukhothai"),
+      cityId: safeZoneSegment(state.eraId + "_capital", "sukhothai_capital"),
+      roomId: safeZoneSegment(state.roomId, "square"),
+      x: 60,
+      y: 60
+    });
+  }
+
+  function activateFirebaseFallback(reason, opts) {
+    if (vpsState.pingTimer) { try { clearInterval(vpsState.pingTimer); } catch (_) {} vpsState.pingTimer = null; }
+    if (vpsState.authTimeoutTimer) { try { clearTimeout(vpsState.authTimeoutTimer); } catch (_) {} vpsState.authTimeoutTimer = null; }
+    if (vpsState.ws) {
+      try { vpsState.ws.close(); } catch (_) {}
+      vpsState.ws = null;
+    }
+    vpsState.connected = false;
+    vpsState.authenticated = false;
+    setVpsMode("firebase_fallback", reason || "vps_unavailable", true);
+
+    var allowRetry = !(opts && opts.noAutoRetry) && !vpsState.manualDisconnect;
+    if (allowRetry && vpsState.retryCount < 3) {
+      vpsState.retryCount += 1;
+      var delayMs = Math.min(60000, 15000 * Math.pow(2, vpsState.retryCount - 1));
+      if (vpsState.retryTimer) { try { clearTimeout(vpsState.retryTimer); } catch (_) {} }
+      vpsState.retryTimer = setTimeout(function () {
+        vpsState.retryTimer = null;
+        if (vpsState.manualDisconnect || vpsState.connected) return;
+        connectVpsServer({ silentFallback: true });
+      }, delayMs);
+    }
+    return { ok: false, mode: "firebase_fallback", fallback: "firebase", reason: reason || "vps_unavailable", statusLabel: getVpsStatusLabel() };
+  }
+
+  function checkVpsHealth(opts) {
+    var cfg = getVpsConfig();
+    if (!cfg.enabled) return Promise.resolve({ ok: false, reason: "disabled" });
+    var timeoutMs = (opts && opts.timeoutMs) ? opts.timeoutMs : 5000;
+    return fetchJsonWithTimeout(cfg.apiBase + "/health", { method: "GET", mode: "cors", cache: "no-store" }, timeoutMs)
+      .then(function (res) {
+        if (res && res.ok && res.data && res.data.status === "ok") {
+          vpsState.health = res.data;
+          return { ok: true, health: res.data };
+        }
+        return { ok: false, reason: "health_not_ok", status: res ? res.status : 0 };
+      })
+      .catch(function (err) {
+        return { ok: false, reason: (err && err.message) ? err.message : "health_unreachable" };
+      });
+  }
+
+  function createVpsSession(idToken, opts) {
+    var cfg = getVpsConfig();
+    if (!cfg.enabled) return Promise.resolve({ ok: false, reason: "disabled" });
+    if (!idToken) return Promise.resolve({ ok: false, reason: "missing_token" });
+    var timeoutMs = (opts && opts.timeoutMs) ? opts.timeoutMs : 5000;
+    return fetchJsonWithTimeout(cfg.apiBase + "/api/session", {
+      method: "POST",
+      mode: "cors",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + idToken
+      },
+      body: "{}"
+    }, timeoutMs).then(function (res) {
+      if (res && res.ok && res.data && res.data.ok) {
+        vpsState.player = res.data.player || null;
+        return { ok: true, session: res.data };
+      }
+      return { ok: false, status: res ? res.status : 0, reason: (res && res.data && res.data.error) ? res.data.error : "session_rejected" };
+    }).catch(function (err) {
+      return { ok: false, reason: (err && err.message) ? err.message : "session_network_error" };
+    });
+  }
+
+  function handleVpsWsMessage(rawData) {
+    var msg = null;
+    try {
+      msg = typeof rawData === "string" ? JSON.parse(rawData) : rawData;
+    } catch (_) {
+      return;
+    }
+    if (!msg || typeof msg !== "object" || typeof msg.type !== "string") return;
+
+    if (msg.type === "auth_ok") {
+      if (vpsState.authTimeoutTimer) { try { clearTimeout(vpsState.authTimeoutTimer); } catch (_) {} vpsState.authTimeoutTimer = null; }
+      vpsState.connected = true;
+      vpsState.authenticated = true;
+      vpsState.connectionId = String(msg.connectionId || "");
+      vpsState.player = msg.player || vpsState.player;
+      vpsState.boss = msg.boss || null;
+      vpsState.retryCount = 0;
+      liveOnline.liveChatConnected = true;
+      applyVpsRoomPlayers(msg.roomPlayers || []);
+      setVpsMode("vps_connected", "", true);
+      syncVpsZoneNow();
+
+      if (vpsState.pingTimer) { try { clearInterval(vpsState.pingTimer); } catch (_) {} }
+      vpsState.pingTimer = setInterval(function () {
+        if (vpsState.connected && vpsState.ws && vpsState.ws.readyState === 1) {
+          sendVpsPacket({ type: "ping" });
+        }
+      }, 25000);
+
+      if (modalEl && !modalEl.hidden) {
+        var ae = (typeof document !== "undefined") ? document.activeElement : null;
+        var isTyping = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA");
+        if (!isTyping) renderModal();
+      }
+      return;
+    }
+
+    if (msg.type === "zone_changed") {
+      if (msg.player) vpsState.player = msg.player;
+      applyVpsRoomPlayers(msg.roomPlayers || []);
+      return;
+    }
+
+    if (msg.type === "player_joined" && msg.player && msg.player.uid) {
+      var nextList = vpsState.roomPlayers.filter(function (p) { return p.uid !== String(msg.player.uid); });
+      nextList.push(msg.player);
+      applyVpsRoomPlayers(nextList);
+      return;
+    }
+
+    if (msg.type === "player_left" && msg.uid) {
+      var afterLeft = vpsState.roomPlayers.filter(function (p) { return p.uid !== String(msg.uid); });
+      applyVpsRoomPlayers(afterLeft);
+      return;
+    }
+
+    if (msg.type === "player_moved" && msg.uid) {
+      vpsState.roomPlayers.forEach(function (p) {
+        if (p.uid === String(msg.uid)) {
+          p.x = clamp(msg.x, 0, 1000, p.x);
+          p.y = clamp(msg.y, 0, 1000, p.y);
+        }
+      });
+      return;
+    }
+
+    if (msg.type === "chat_message" && msg.message) {
+      var sender = sanitizeName(msg.displayName, "ผู้เล่นออนไลน์");
+      var text = sanitizeName(msg.message, "");
+      if (!text || isMutedWorldSender(sender, msg.fromUid)) return;
+      var isDup = state.worldChatLocal.length > 0 &&
+        state.worldChatLocal[0].sender === sender &&
+        state.worldChatLocal[0].text === text;
+      if (!isDup) {
+        state.worldChatLocal.unshift({ sender: sender, text: text, channel: String(msg.channel || "world"), ts: Number(msg.ts) || Date.now() });
+        if (state.worldChatLocal.length > 15) state.worldChatLocal.length = 15;
+        if (modalEl && !modalEl.hidden) {
+          var aeChat = (typeof document !== "undefined") ? document.activeElement : null;
+          var typingNow = aeChat && (aeChat.tagName === "INPUT" || aeChat.tagName === "TEXTAREA");
+          if (!typingNow) renderModal();
+          announcePolite("แชตใหม่จาก " + sender + ": " + text);
+        }
+      }
+      return;
+    }
+
+    if (msg.type === "boss_damaged" || msg.type === "boss_respawned") {
+      vpsState.boss = msg.boss || {
+        id: msg.bossId || "",
+        hp: clamp(msg.hp, 0, 100000, 0),
+        maxHp: clamp(msg.maxHp, 1, 100000, 10000)
+      };
+      return;
+    }
+
+    if (msg.type === "error" && (msg.code === "AUTH_FAILED" || msg.code === "AUTH_TIMEOUT")) {
+      activateFirebaseFallback(msg.code);
+    }
+  }
+
+  function connectVpsServer(opts) {
+    opts = opts || {};
+    var cfg = getVpsConfig();
+    vpsState.apiBase = cfg.apiBase;
+    vpsState.wsUrl = cfg.wsUrl;
+    vpsState.manualDisconnect = false;
+
+    if (!cfg.enabled) {
+      return Promise.resolve(activateFirebaseFallback("vps_disabled", opts));
+    }
+    if (vpsState.connected && vpsState.authenticated && vpsState.ws && vpsState.ws.readyState === 1) {
+      syncVpsStatusDom();
+      return Promise.resolve({ ok: true, mode: "vps_connected", alreadyConnected: true, statusLabel: getVpsStatusLabel() });
+    }
+    if (vpsState.connectPromise) return vpsState.connectPromise;
+
+    setVpsMode("connecting", "", false);
+
+    var p = checkVpsHealth(opts).then(function (healthRes) {
+      if (!healthRes || !healthRes.ok) {
+        return activateFirebaseFallback((healthRes && healthRes.reason) || "health_failed", opts);
+      }
+      return resolveFirebaseIdToken(false).then(function (token) {
+        if (!token) {
+          return activateFirebaseFallback("no_firebase_token", opts);
+        }
+        return createVpsSession(token, opts).then(function (sessRes) {
+          if (!sessRes.ok && sessRes.status === 401) {
+            return resolveFirebaseIdToken(true).then(function (freshTok) {
+              if (!freshTok) return { ok: false, reason: "token_refresh_failed", token: "" };
+              return createVpsSession(freshTok, opts).then(function (r2) {
+                return Object.assign({}, r2, { token: freshTok });
+              });
+            });
+          }
+          return Object.assign({}, sessRes, { token: token });
+        }).then(function (sessFinal) {
+          if (!sessFinal || !sessFinal.ok || !sessFinal.token) {
+            return activateFirebaseFallback((sessFinal && sessFinal.reason) || "session_failed", opts);
+          }
+
+          var WsCtor = (typeof root.WebSocket === "function") ? root.WebSocket : (typeof WebSocket === "function" ? WebSocket : null);
+          if (!WsCtor) {
+            return activateFirebaseFallback("websocket_unsupported", opts);
+          }
+
+          return new Promise(function (resolve) {
+            var settled = false;
+            function finish(result) {
+              if (settled) return;
+              settled = true;
+              resolve(result);
+            }
+
+            try {
+              if (vpsState.ws) { try { vpsState.ws.close(); } catch (_) {} vpsState.ws = null; }
+              // Security: NEVER append Firebase ID token in query string; send it securely inside first WSS message
+              var ws = new WsCtor(cfg.wsUrl);
+              vpsState.ws = ws;
+
+              vpsState.authTimeoutTimer = setTimeout(function () {
+                if (!vpsState.authenticated) {
+                  finish(activateFirebaseFallback("ws_auth_timeout", opts));
+                }
+              }, Math.max(1500, Number(opts.timeoutMs) || 6000));
+
+              ws.onopen = function () {
+                try {
+                  ws.send(JSON.stringify({ type: "auth", token: sessFinal.token }));
+                } catch (_) {
+                  finish(activateFirebaseFallback("ws_auth_send_failed", opts));
+                }
+              };
+
+              ws.onmessage = function (ev) {
+                var data = (ev && ev.data !== undefined) ? ev.data : ev;
+                handleVpsWsMessage(data);
+                if (vpsState.connected && vpsState.authenticated) {
+                  finish({ ok: true, mode: "vps_connected", connectionId: vpsState.connectionId, statusLabel: getVpsStatusLabel() });
+                } else if (vpsState.mode === "firebase_fallback") {
+                  finish({ ok: false, mode: "firebase_fallback", fallback: "firebase", reason: vpsState.lastError, statusLabel: getVpsStatusLabel() });
+                }
+              };
+
+              ws.onerror = function () {
+                if (!vpsState.authenticated) {
+                  finish(activateFirebaseFallback("ws_error", opts));
+                }
+              };
+
+              ws.onclose = function () {
+                if (vpsState.ws === ws) vpsState.ws = null;
+                var wasAuthed = vpsState.authenticated;
+                vpsState.connected = false;
+                vpsState.authenticated = false;
+                if (vpsState.pingTimer) { try { clearInterval(vpsState.pingTimer); } catch (_) {} vpsState.pingTimer = null; }
+                if (!vpsState.manualDisconnect) {
+                  var fb = activateFirebaseFallback(wasAuthed ? "ws_disconnected" : "ws_closed", opts);
+                  finish(fb);
+                } else {
+                  finish({ ok: false, mode: "idle", disconnected: true });
+                }
+              };
+            } catch (_) {
+              finish(activateFirebaseFallback("ws_construct_failed", opts));
+            }
+          });
+        });
+      });
+    }).catch(function (err) {
+      return activateFirebaseFallback((err && err.message) ? err.message : "vps_unexpected_error", opts);
+    }).then(function (finalRes) {
+      vpsState.connectPromise = null;
+      return finalRes;
+    });
+
+    vpsState.connectPromise = p;
+    return p;
+  }
+
+  function disconnectVpsServer() {
+    vpsState.manualDisconnect = true;
+    clearVpsTimers();
+    if (vpsState.ws) {
+      try { vpsState.ws.close(); } catch (_) {}
+      vpsState.ws = null;
+    }
+    vpsState.connected = false;
+    vpsState.authenticated = false;
+    vpsState.connectionId = "";
+    vpsState.retryCount = 0;
+    vpsState.connectPromise = null;
+    setVpsMode("idle", "", false);
+    return { ok: true, mode: "idle" };
+  }
+
+  function getVpsState() {
+    return {
+      protocolVersion: VPS_PROTOCOL_VERSION,
+      mode: vpsState.mode,
+      connected: vpsState.connected,
+      authenticated: vpsState.authenticated,
+      apiBase: vpsState.apiBase,
+      wsUrl: vpsState.wsUrl,
+      connectionId: vpsState.connectionId,
+      roomPlayerCount: vpsState.roomPlayers.length,
+      health: vpsState.health,
+      boss: vpsState.boss,
+      lastError: vpsState.lastError,
+      statusLabel: getVpsStatusLabel()
+    };
+  }
 
   var combat = {
     active: false,
@@ -1195,6 +1765,7 @@
     combat.active = false;
     saveState();
     publishWorldState("room", "rpg_room");
+    syncVpsZoneNow();
     var msg = "เดินมาถึง " + ROOMS[roomId].name + " แห่ง" + ERAS[state.eraId].cityName + " แล้วครับ - " + ROOMS[roomId].desc;
     combat.lastMsg = msg;
     announceResult(msg);
@@ -1209,6 +1780,7 @@
     combat.active = false;
     saveState();
     publishWorldState("city", "rpg_era_travel");
+    syncVpsZoneNow();
     var msg = "เดินทางข้ามกาลเวลามาถึง " + ERAS[eraId].cityName + " (" + ERAS[eraId].audioMood + ") แล้วครับ";
     combat.lastMsg = msg;
     playSfx("bell_temple");
@@ -1519,18 +2091,30 @@
     saveState();
     publishWorldState("greeting", "chatting");
 
-    // Push to real Firebase RTDB via unified 4-channel AudioMMO (with server-enforced chat_rate_limit) when available, else fallback to syncOnlineEvent!
+    // Primary: send via live VPS WebSocket when connected; Graceful Fallback: Firebase RTDB!
+    var sentViaVps = false;
     try {
-      if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.sendChat === "function") {
-        var targetCh = liveOnline.activeChannel || "world";
-        root.ThaiHistoryAudioMMO.sendChat(clean, targetCh);
-      } else if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.syncOnlineEvent === "function") {
-        root.ThaiHistoryOnline.syncOnlineEvent({ alias: senderLabel, worldChat: clean });
+      if (vpsState.connected && vpsState.authenticated) {
+        var vpsChannel = liveOnline.activeChannel || "world";
+        if (vpsChannel === "world" || vpsChannel === "city" || vpsChannel === "party") {
+          sentViaVps = sendVpsPacket({ type: "chat", channel: vpsChannel, message: clean });
+        }
       }
     } catch (_) {}
 
+    if (!sentViaVps) {
+      try {
+        if (root.ThaiHistoryAudioMMO && typeof root.ThaiHistoryAudioMMO.sendChat === "function") {
+          var targetCh = liveOnline.activeChannel || "world";
+          root.ThaiHistoryAudioMMO.sendChat(clean, targetCh);
+        } else if (root.ThaiHistoryOnline && typeof root.ThaiHistoryOnline.syncOnlineEvent === "function") {
+          root.ThaiHistoryOnline.syncOnlineEvent({ alias: senderLabel, worldChat: clean });
+        }
+      } catch (_) {}
+    }
+
     announcePolite("ส่งข้อความแชตออนไลน์แล้ว: " + clean);
-    return { ok: true, message: "ส่งแชตโลกแล้วครับ" };
+    return { ok: true, viaVps: sentViaVps, message: "ส่งแชตโลกแล้วครับ" };
   }
 
   function handleSlashCommand(rawInput) {
@@ -1607,6 +2191,9 @@
         else if (lk === "a") { e.preventDefault(); if (combat.active) { useBattleSkill("sword_art"); } else { startBossBattle(); } renderModal("live"); }
         else if (lk === "s") { e.preventDefault(); announceResult("ตำแหน่งปัจจุบัน: " + ROOMS[state.roomId].name + " แห่ง" + ERAS[state.eraId].cityName + " | " + ROOMS[state.roomId].desc); }
         else if (lk === "d") { e.preventDefault(); var potSummary = Object.keys(POTIONS).map(function (pid) { return POTIONS[pid].name + " (" + (state.potions[pid] || 0) + " ชิ้น): " + POTIONS[pid].desc; }).join(" | "); playWorldSfx("item_inspect"); announceResult("กระเป๋ายาและไอเทม (กด Shift+Enter บนปุ่มไอเทมเพื่อฟังคำอธิบาย กด Enter เพื่อใช้): " + potSummary); }
+        else if (lk === "t") { e.preventDefault(); if (root.ThaiHistoryWorldTime && typeof root.ThaiHistoryWorldTime.announceFullReport === "function") root.ThaiHistoryWorldTime.announceFullReport(); }
+        else if (lk === "k") { e.preventDefault(); if (root.ThaiHistoryCultureHeritage && typeof root.ThaiHistoryCultureHeritage.openEncyclopediaModal === "function") root.ThaiHistoryCultureHeritage.openEncyclopediaModal(e.target); }
+        else if (lk === "n") { e.preventDefault(); if (root.ThaiHistoryCultureHeritage && typeof root.ThaiHistoryCultureHeritage.announceTownCrierNews === "function") root.ThaiHistoryCultureHeritage.announceTownCrierNews({ force: true }); }
       }
     });
     return modalEl;
@@ -1807,7 +2394,17 @@
     }).join(" ");
 
     var body = m.querySelector("#th-rpg-world-body");
+    var vpsStatusLabel = getVpsStatusLabel();
+    var chatTransportTag = (vpsState.connected && vpsState.authenticated)
+      ? "เชื่อมต่อเซิร์ฟเวอร์หลัก VPS สด"
+      : (liveOnline.liveChatConnected ? "ระบบสำรอง Firebase สด" : "พร้อมซิงค์ออนไลน์");
     body.innerHTML =
+      '<section class="card" style="padding:12px; margin:8px 0;" aria-label="สถานะการเชื่อมต่อเซิร์ฟเวอร์ออนไลน์">' +
+        '<p id="th-rpg-vps-status" role="status" aria-live="polite" data-vps-mode="' + escHtml(vpsState.mode) + '" style="margin:0 0 8px 0; font-weight:700;">สถานะเซิร์ฟเวอร์: ' + escHtml(vpsStatusLabel) + '</p>' +
+        '<div class="btn-group">' +
+          '<button type="button" class="btn" data-rw-act="reconnectVps" style="min-height:44px; font-size:15px;">ตรวจสอบและเชื่อมต่อเซิร์ฟเวอร์หลักอีกครั้ง</button>' +
+        '</div>' +
+      '</section>' +
       '<section class="card" style="padding:12px; margin:8px 0;">' +
         '<h3 style="margin-top:0;">สถานะตัวละคร อาชีพ ตระกูล และพาสปอร์ตสยาม</h3>' +
         '<p><strong>[' + escHtml(state.activeTitle) + '] ' + escHtml(state.characterName) + '</strong> | อาชีพ: <strong>' + escHtml(cls.name) + '</strong> | ตระกูล' + escHtml(state.dynastyName) + ' รุ่น ' + state.generation + ' | เลเวล ' + state.level + ' | อายุ ' + state.age + ' ปี</p>' +
@@ -1816,7 +2413,7 @@
       '</section>' +
       '<section class="card" style="padding:12px; margin:8px 0;"><h3 style="margin-top:0;">สถานที่ปัจจุบัน: ' + escHtml(room.name) + ' (' + escHtml(era.name) + ')</h3>' + roomSection + '</section>' +
       '<section class="card" style="padding:12px; margin:8px 0;"><h3 style="margin-top:0;">เดินสำรวจเมือง (ลูกศรได้) หรือเลือกสถานที่ (8 แห่ง)</h3><div class="btn-group" style="margin-bottom:8px;">' + exitBtns + '</div><div class="btn-group" style="margin-bottom:8px;">' + lobbyBtns + '</div><h4>เดินทางข้ามยุคประวัติศาสตร์ (6 ยุค)</h4><div class="btn-group">' + eraBtns + '</div></section>' +
-      '<section class="card" style="padding:12px; margin:8px 0;"><h3 style="margin-top:0;">แชตออนไลน์ 4 ช่อง — ช่องปัจจุบัน: ' + escHtml(chLabels[activeCh] || "โลก") + ' (' + (liveOnline.liveChatConnected ? 'เชื่อมต่อ Firebase สด' : 'พร้อมซิงค์ออนไลน์') + ')</h3>' +
+      '<section class="card" style="padding:12px; margin:8px 0;"><h3 style="margin-top:0;">แชตออนไลน์ 4 ช่อง — ช่องปัจจุบัน: ' + escHtml(chLabels[activeCh] || "โลก") + ' (' + escHtml(chatTransportTag) + ')</h3>' +
         '<div class="btn-group" role="group" aria-label="เลือกช่องแชต" style="margin-bottom:8px;">' + chBtns + '<button type="button" class="btn" data-rw-act="repeatLatestChat" style="min-height:44px; font-size:15px;">อ่านข้อความล่าสุดซ้ำ</button></div>' +
         '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;"><label for="th-world-chat-input" class="sr-only">พิมพ์ข้อความแชตออนไลน์</label><input id="th-world-chat-input" type="text" placeholder="พิมพ์ข้อความคุยในช่อง ' + escHtml(chLabels[activeCh] || "โลก") + '..." style="flex:1; min-height:44px; font-size:16px; padding:6px 10px;" /><button type="button" class="btn btn-primary" data-rw-act="sendChat" style="min-height:44px; font-size:16px;">ส่งข้อความ</button></div>' +
         '<ul id="th-rpg-chat-list" style="padding-left:20px; margin:0;">' + chatHtml + '</ul></section>';
@@ -1834,6 +2431,7 @@
         else if (act === "readCaulfieldHistory") { announceResult("ประวัติหอจดหมายเหตุมิสคอล์ฟิลด์: ก่อตั้ง " + CAULFIELD_HISTORY_FACTS.founded + " | " + CAULFIELD_HISTORY_FACTS.relocations + " | รางวัลเกียรติยศ: " + CAULFIELD_HISTORY_FACTS.awards); return; }
         else if (act === "playCaulfieldVoice") { playNpcVoice("caulfield", { force: true }); announcePolite("กำลังเล่นเสียงพูดมิสเจเนวีฟ คอล์ฟิลด์ พ.ศ. 2482"); return; }
         else if (act === "stopNpcVoice") { try { if (root.THRealAudio && root.THRealAudio.stopNpcVoice) root.THRealAudio.stopNpcVoice(); } catch (_) {} announcePolite("หยุดเสียงพูด NPC แล้ว"); return; }
+        else if (act === "reconnectVps") { vpsState.retryCount = 0; vpsState.lastAnnouncedMode = ""; connectVpsServer().then(function () { return syncLiveFirebaseOnline(); }).then(function () { renderModal("live"); }); return; }
         else if (act === "refreshOnline") { syncLiveFirebaseOnline().then(function () { renderModal("live"); }); return; }
         else if (act === "selectClass") selectClass(val);
         else if (act === "joinOrder") joinOrder(val);
@@ -1898,7 +2496,9 @@
     var m = ensureModal();
     if (!m) return;
     publishWorldState("activity", "rpg_online");
-    syncLiveFirebaseOnline().then(function () {
+    connectVpsServer().catch(function () {}).then(function () {
+      return syncLiveFirebaseOnline();
+    }).then(function () {
       if (m.hidden) return;
       var ae = (typeof document !== "undefined") ? document.activeElement : null;
       var isTyping = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA");
@@ -1909,7 +2509,7 @@
     m.hidden = false;
     var title = m.querySelector("#th-rpg-world-title");
     if (title && typeof title.focus === "function") title.focus();
-    announceResult("เข้าสู่โลกเกมออนไลน์ RPG ประวัติศาสตร์ไทยแล้ว ตอนนี้อยู่ที่ " + ROOMS[state.roomId].name + " แห่ง" + ERAS[state.eraId].cityName);
+    announceResult("เข้าสู่โลกเกมออนไลน์ RPG ประวัติศาสตร์ไทยแล้ว ตอนนี้อยู่ที่ " + ROOMS[state.roomId].name + " แห่ง" + ERAS[state.eraId].cityName + " | " + getVpsStatusLabel());
   }
 
   function closePanel() {
@@ -1934,6 +2534,7 @@
 
   var api = {
     VERSION: VERSION,
+    VPS_PROTOCOL_VERSION: VPS_PROTOCOL_VERSION,
     STORAGE_KEY: STORAGE_KEY,
     ERAS: ERAS,
     ROOMS: ROOMS,
@@ -1950,13 +2551,22 @@
     getState: function () { return state; },
     getCombat: function () { return combat; },
     getLiveOnline: function () { return liveOnline; },
+    getVpsConfig: getVpsConfig,
+    getVpsState: getVpsState,
+    getVpsStatusLabel: getVpsStatusLabel,
+    syncVpsStatusDom: syncVpsStatusDom,
+    checkVpsHealth: checkVpsHealth,
+    createVpsSession: createVpsSession,
+    connectVpsServer: connectVpsServer,
+    disconnectVpsServer: disconnectVpsServer,
+    sendVpsPacket: sendVpsPacket,
     CAULFIELD_ARCHIVE_TEACHINGS: CAULFIELD_ARCHIVE_TEACHINGS,
     CAULFIELD_HISTORY_FACTS: CAULFIELD_HISTORY_FACTS,
     syncLiveFirebaseOnline: syncLiveFirebaseOnline,
     saveState: saveState,
     loadState: loadState,
     computeChecksum: computeChecksum,
-    resetForTest: function () { state = createDefaultState(); combat.active = false; lastChatTs = 0; saveState(); },
+    resetForTest: function () { disconnectVpsServer(); state = createDefaultState(); combat.active = false; lastChatTs = 0; vpsState.lastAnnouncedMode = ""; saveState(); },
     getLifeStage: getLifeStage,
     isCoupleBuffActive: isCoupleBuffActive,
     getEffectiveAtk: getEffectiveAtk,

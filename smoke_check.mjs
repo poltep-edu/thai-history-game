@@ -70,8 +70,8 @@ for (const f of DYNAMIC_INDEX_JS_FILES) {
   const fullPath = path.join(ROOT, f);
   const exists = fs.existsSync(fullPath);
   check(`Active index.html JS file exists: ${f}`, exists);
-  check(`index.html loads ${f}?v=30.2.0`, html.includes(`${f}?v=30.2.0`));
-  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=30.2.0`, swMandatoryBlock.includes(`./${f}?v=30.2.0`));
+  check(`index.html loads ${f}?v=30.3.0`, html.includes(`${f}?v=30.3.0`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=30.3.0`, swMandatoryBlock.includes(`./${f}?v=30.3.0`));
   if (exists) {
     let syntaxOk = true;
     let syntaxErr = "";
@@ -86,8 +86,8 @@ for (const f of DELETED_OBSOLETE_FILES) {
 check("package.json version is 30.0.0", pkg.version === "30.0.0");
 check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
   html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
-check("sw.js cache version is v30.2.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v30.2.0"'));
+check("sw.js cache version is v30.3.0 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v30.3.0"'));
 
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -366,8 +366,8 @@ function makeMockEnv(extraWindow = {}) {
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=30.2.0") &&
-    sw.includes("./game_audio_mmo_engine.js?v=30.2.0"));
+    html.includes("game_audio_mmo_engine.js?v=30.3.0") &&
+    sw.includes("./game_audio_mmo_engine.js?v=30.3.0"));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
@@ -410,7 +410,7 @@ console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=30.2.0", idxSrc.includes("game_royal_economy.js?v=30.2.0"));
+  check("v25 index.html loads game_royal_economy.js?v=30.3.0", idxSrc.includes("game_royal_economy.js?v=30.3.0"));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -539,8 +539,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=30.2.0", idxSrc.includes("game_platform_compat.js?v=30.2.0"));
-  check("v25 sw.js precaches game_platform_compat.js?v=30.2.0", swSrc.includes("game_platform_compat.js?v=30.2.0"));
+  check("v25 index.html loads game_platform_compat.js?v=30.3.0", idxSrc.includes("game_platform_compat.js?v=30.3.0"));
+  check("v25 sw.js precaches game_platform_compat.js?v=30.3.0", swSrc.includes("game_platform_compat.js?v=30.3.0"));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -689,7 +689,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=30.2.0")
+    html26.includes("game_staff_ranks.js?v=30.3.0")
   );
 }
 
@@ -780,7 +780,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=30.2.0") &&
+    html27.includes("game_homestead_farm.js?v=30.3.0") &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -832,8 +832,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=30.2.0") &&
-    sw29.includes("./game_thai_fishing.js?v=30.2.0") &&
+    html29.includes("game_thai_fishing.js?v=30.3.0") &&
+    sw29.includes("./game_thai_fishing.js?v=30.3.0") &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -942,8 +942,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
-    html30.includes("game_online_rpg_world.js?v=30.2.0") &&
-    sw30.includes("./game_online_rpg_world.js?v=30.2.0") &&
+    html30.includes("game_online_rpg_world.js?v=30.3.0") &&
+    sw30.includes("./game_online_rpg_world.js?v=30.3.0") &&
     oaSrc30.includes("th_online_rpg_dynasty_v30") &&
     html30.includes("btn-open-online-rpg-world") &&
     html30.includes("btn-quick-online-world")
@@ -1941,12 +1941,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const lwSrc32 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
     const onSrc32 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
-    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=30.2.0 and cached in sw.js?v=30.2.0",
+    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=30.3.0 and cached in sw.js?v=30.3.0",
       fs.existsSync(chPath) &&
-      html.includes('src="game_thai_culture_heritage.js?v=30.2.0"') &&
-      sw.includes('./game_thai_culture_heritage.js?v=30.2.0') &&
-      html.includes("v30.2.0") &&
-      sw.includes('CACHE_PREFIX + "v30.2.0"')
+      html.includes('src="game_thai_culture_heritage.js?v=30.3.0"') &&
+      sw.includes('./game_thai_culture_heritage.js?v=30.3.0') &&
+      html.includes("v30.3.0") &&
+      sw.includes('CACHE_PREFIX + "v30.3.0"')
     );
 
     const chSrc = fs.readFileSync(chPath, "utf8");
@@ -2210,6 +2210,234 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       !fs.existsSync(path.join(ROOT, "server.js")) &&
       soundsRealCount >= 45 &&
       soundsNpcCount === 16
+    );
+  }
+  // ===== v30.3.0 VPS SERVER INTEGRATION, CSP, WEBSOCKET PROTOCOL & GRACEFUL FIREBASE FALLBACK AUDIT =====
+  console.log("\n=== 12. v30.3.0 VPS SERVER INTEGRATION, CSP, WEBSOCKET PROTOCOL & GRACEFUL FIREBASE FALLBACK AUDIT ===");
+  {
+    const rpgSrc33 = fs.readFileSync(path.join(ROOT, "game_online_rpg_world.js"), "utf8");
+    const onSrc33 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+
+    // 1. CSP, THAI_HISTORY_VPS_CONFIG, accessible status DOM & v30.3.0 asset sync
+    const cspLine = (html.match(/<meta\s+http-equiv="Content-Security-Policy"[^>]+>/i) || [""])[0];
+    check("v30.3 [1] index.html CSP connect-src allows https://119-59-110-39.sslip.io & wss://119-59-110-39.sslip.io, sets THAI_HISTORY_VPS_CONFIG & v30.3.0",
+      cspLine.includes("https://119-59-110-39.sslip.io") &&
+      cspLine.includes("wss://119-59-110-39.sslip.io") &&
+      html.includes("window.THAI_HISTORY_VPS_CONFIG") &&
+      html.includes('apiBase: "https://119-59-110-39.sslip.io"') &&
+      html.includes('wsUrl: "wss://119-59-110-39.sslip.io/ws"') &&
+      html.includes("enabled: true") &&
+      html.includes('id="town-vps-status"') &&
+      html.includes("v30.3.0") &&
+      sw.includes('CACHE_PREFIX + "v30.3.0"')
+    );
+
+    // 2. VM runtime verification: VPS happy path (/health -> /api/session Bearer -> WSS auth -> change_zone -> chat -> incoming events)
+    const fetchCalls = [];
+    const wsSentPackets = [];
+    const wsConstructedUrls = [];
+    const fbFallbackCalls = [];
+    const announced33 = [];
+    let simulateVpsDown = false;
+    let lastMockWs = null;
+
+    class MockWebSocket33 {
+      constructor(url) {
+        wsConstructedUrls.push(url);
+        this.url = url;
+        this.readyState = 1;
+        this.onopen = null;
+        this.onmessage = null;
+        this.onerror = null;
+        this.onclose = null;
+        lastMockWs = this;
+        setTimeout(() => {
+          if (simulateVpsDown) {
+            if (typeof this.onerror === "function") this.onerror(new Error("ws_fail"));
+            if (typeof this.onclose === "function") this.onclose({ code: 1006 });
+            return;
+          }
+          if (typeof this.onopen === "function") this.onopen({});
+        }, 5);
+      }
+      send(raw) {
+        const pkt = JSON.parse(raw);
+        wsSentPackets.push(pkt);
+        if (pkt.type === "auth" && pkt.token === "mock_firebase_id_token_xyz") {
+          setTimeout(() => {
+            if (typeof this.onmessage === "function") {
+              this.onmessage({
+                data: JSON.stringify({
+                  type: "auth_ok",
+                  connectionId: "conn_vps_01",
+                  player: { uid: "uid_test_1", displayName: "ขุนแผน", level: 5, eraId: "sukhothai", cityId: "sukhothai_capital", roomId: "square", x: 60, y: 60 },
+                  inventory: [],
+                  roomPlayers: [{ uid: "uid_test_1", displayName: "ขุนแผน", level: 5, eraId: "sukhothai", cityId: "sukhothai_capital", roomId: "square", x: 60, y: 60, locationHidden: false }],
+                  boss: { id: "boss_1", name: "พญามารแห่งกาลเวลา", hp: 9800, maxHp: 10000 }
+                })
+              });
+            }
+          }, 5);
+        }
+      }
+      close() {
+        this.readyState = 3;
+      }
+    }
+
+    const store33 = {};
+    const townStatusElMock = { textContent: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+    const ctx33 = {
+      console,
+      Math,
+      Date,
+      JSON,
+      Object,
+      Array,
+      String,
+      Number,
+      Boolean,
+      RegExp,
+      Promise,
+      Error,
+      setTimeout,
+      clearTimeout,
+      setInterval: () => 99,
+      clearInterval: () => {},
+      localStorage: {
+        getItem: (k) => (k in store33 ? store33[k] : null),
+        setItem: (k, v) => { store33[k] = String(v); },
+        removeItem: (k) => { delete store33[k]; }
+      },
+      fetch: (url, opts) => {
+        fetchCalls.push({ url, opts });
+        if (simulateVpsDown) return Promise.reject(new Error("ECONNREFUSED"));
+        if (url === "https://119-59-110-39.sslip.io/health") {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve({ status: "ok", service: "thai-history-game-server", onlinePlayers: 4, totalConnections: 5 })
+          });
+        }
+        if (url === "https://119-59-110-39.sslip.io/api/session") {
+          const authHdr = opts && opts.headers ? opts.headers.Authorization : "";
+          const valid = authHdr === "Bearer mock_firebase_id_token_xyz";
+          return Promise.resolve({
+            ok: valid,
+            status: valid ? 200 : 401,
+            json: () => Promise.resolve(valid ? { ok: true, player: { uid: "uid_test_1", displayName: "ขุนแผน" }, inventory: [], wsPath: "/ws" } : { ok: false, error: "Unauthorized" })
+          });
+        }
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+      },
+      WebSocket: MockWebSocket33,
+      document: {
+        readyState: "complete",
+        getElementById: (id) => (id === "town-vps-status" ? townStatusElMock : null),
+        addEventListener: () => {}
+      },
+      window: null
+    };
+    ctx33.window = ctx33;
+    ctx33.THAI_HISTORY_VPS_CONFIG = { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true };
+    ctx33.announce = (msg) => announced33.push(String(msg));
+    ctx33.firebase = {
+      auth: () => ({
+        currentUser: {
+          uid: "uid_test_1",
+          getIdToken: () => Promise.resolve("mock_firebase_id_token_xyz")
+        }
+      })
+    };
+    ctx33.ThaiHistoryAudioMMO = {
+      sendChat: (text, ch) => fbFallbackCalls.push({ kind: "audio_mmo_chat", text, ch })
+    };
+
+    vm.createContext(ctx33);
+    vm.runInContext(rpgSrc33, ctx33, { filename: "game_online_rpg_world.js" });
+    const RPG33 = ctx33.ThaiHistoryOnlineRPG;
+
+    const connRes = await RPG33.connectVpsServer({ noAutoRetry: true });
+    RPG33.enterRoom("market");
+    const vpsChatRes = RPG33.sendWorldChat("สวัสดีจากเซิร์ฟเวอร์ VPS");
+    // Simulate incoming player_joined and chat_message with XSS attempt
+    if (lastMockWs && typeof lastMockWs.onmessage === "function") {
+      lastMockWs.onmessage({
+        data: JSON.stringify({
+          type: "player_joined",
+          player: { uid: "uid_test_2", displayName: "แม่การะเกด", level: 7, eraId: "sukhothai", cityId: "sukhothai_capital", roomId: "market", x: 65, y: 65, locationHidden: false }
+        })
+      });
+      lastMockWs.onmessage({
+        data: JSON.stringify({
+          type: "chat_message",
+          channel: "world",
+          fromUid: "uid_test_2",
+          displayName: "<b>แม่การะเกด</b>",
+          message: "<script>alert(1)</script>ยินดีที่ได้พบ",
+          ts: Date.now()
+        })
+      });
+    }
+    const vpsStateOk = RPG33.getVpsState();
+    const firstChat = RPG33.getState().worldChatLocal[0];
+
+    check("v30.3 [2] VPS /health, /api/session (Bearer Firebase ID Token), WSS /ws (no token in URL), zone/chat sync & XSS sanitization work cleanly",
+      connRes.ok === true &&
+      vpsStateOk.mode === "vps_connected" &&
+      vpsStateOk.connected === true &&
+      vpsStateOk.authenticated === true &&
+      vpsStateOk.statusLabel.includes("เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ") &&
+      townStatusElMock.textContent.includes("เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ") &&
+      fetchCalls.some((c) => c.url === "https://119-59-110-39.sslip.io/health") &&
+      fetchCalls.some((c) => c.url === "https://119-59-110-39.sslip.io/api/session" && c.opts.headers.Authorization === "Bearer mock_firebase_id_token_xyz") &&
+      wsConstructedUrls[0] === "wss://119-59-110-39.sslip.io/ws" &&
+      !wsConstructedUrls[0].includes("token=") &&
+      wsSentPackets.some((p) => p.type === "auth" && p.token === "mock_firebase_id_token_xyz") &&
+      wsSentPackets.some((p) => p.type === "change_zone" && p.roomId === "market") &&
+      wsSentPackets.some((p) => p.type === "chat" && p.channel === "world") &&
+      vpsChatRes.ok === true && vpsChatRes.viaVps === true &&
+      vpsStateOk.roomPlayerCount === 2 &&
+      firstChat && !firstChat.text.includes("<script>") && firstChat.text.includes("ยินดีที่ได้พบ")
+    );
+
+    // 3. Graceful Fallback to Firebase RTDB when VPS is offline/unreachable
+    RPG33.disconnectVpsServer();
+    simulateVpsDown = true;
+    const fbRes = await RPG33.connectVpsServer({ noAutoRetry: true });
+    const vpsStateFb = RPG33.getVpsState();
+    // Wait >1.2s rate-limit bypass by resetting for test cleanly or testing fallback chat after reset
+    RPG33.resetForTest();
+    const fbRes2 = await RPG33.connectVpsServer({ noAutoRetry: true });
+    const fbChatRes = RPG33.sendWorldChat("ทดสอบแชตระบบสำรอง Firebase");
+
+    check("v30.3 [3] Graceful Fallback switches smoothly to Firebase RTDB without freezing when VPS is unreachable & updates screen-reader status",
+      fbRes.ok === false &&
+      fbRes.mode === "firebase_fallback" &&
+      vpsStateFb.mode === "firebase_fallback" &&
+      vpsStateFb.statusLabel.includes("กำลังใช้ระบบสำรอง Firebase") &&
+      townStatusElMock.textContent.includes("กำลังใช้ระบบสำรอง Firebase") &&
+      fbRes2.mode === "firebase_fallback" &&
+      fbChatRes.ok === true && fbChatRes.viaVps === false &&
+      fbFallbackCalls.some((c) => c.kind === "audio_mmo_chat")
+    );
+
+    // 4. Iron Rules & Wiring Audit
+    const soundsRealCount33 = fs.readdirSync(path.join(ROOT, "sounds", "real")).length;
+    const soundsNpcCount33 = fs.readdirSync(path.join(ROOT, "sounds", "npc")).length;
+    check("v30.3 [4] Iron Rules: game-server/ intact, sounds/ intact, post-login VPS hook in game_online.js, keyboard shortcuts (Arrows/WASD/Shift+Enter/T/K/N) & ZERO root server.js",
+      fs.existsSync(path.join(ROOT, "game-server", "src", "server.js")) &&
+      !fs.existsSync(path.join(ROOT, "server.js")) &&
+      soundsRealCount33 >= 45 &&
+      soundsNpcCount33 === 16 &&
+      onSrc33.includes("connectVpsServer") &&
+      onSrc33.includes("disconnectVpsServer") &&
+      rpgSrc33.includes('e.key === "ArrowUp"') &&
+      rpgSrc33.includes('lk === "t"') &&
+      rpgSrc33.includes('lk === "k"') &&
+      rpgSrc33.includes('lk === "n"') &&
+      !/role\s*=\s*["']application["']/i.test(html) &&
+      !/\sonclick\s*=/i.test(html)
     );
   }
 }

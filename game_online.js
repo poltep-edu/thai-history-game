@@ -4733,6 +4733,7 @@
     function showAuthScreen() {
       if (townRefreshTimer) { clearInterval(townRefreshTimer); townRefreshTimer = null; }
       try { if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.stopRealtime === "function") window.ThaiHistoryAudioMMO.stopRealtime(); } catch (_) {}
+      try { if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.disconnectVpsServer === "function") window.ThaiHistoryOnlineRPG.disconnectVpsServer(); } catch (_) {}
       setHiddenState(postHub, true);
       syncPreLoginLockedWidgets(true);
       setHiddenState(setupBox, true);
@@ -4786,6 +4787,9 @@
           postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + cleanName + " (เชื่อมต่อโลกออนไลน์สดพร้อมแล้ว)";
         }
         try {
+          if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.connectVpsServer === "function") {
+            window.ThaiHistoryOnlineRPG.connectVpsServer().catch(function () {});
+          }
           if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.startRealtime === "function") {
             window.ThaiHistoryAudioMMO.startRealtime();
           }
@@ -4797,6 +4801,11 @@
         if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
           window.ThaiHistoryOnlineVillage.onPlayerLogin();
         }
+        try {
+          if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.syncVpsStatusDom === "function") {
+            window.ThaiHistoryOnlineRPG.syncVpsStatusDom();
+          }
+        } catch (_) {}
         renderTownNow();
       }).catch(function () {
         renderTownNow();
