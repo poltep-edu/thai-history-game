@@ -15,7 +15,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "30.0.0";
+  var VERSION = "31.0.0";
   var STORAGE_KEY = "th_online_rpg_dynasty_v30";
 
   // ===== 1. SECURITY, SANITIZATION & REAL ANTI-TAMPER CHECKSUM =====
@@ -611,8 +611,9 @@
     transportMode: "idle" // "idle" | "connecting" | "vps_connected" | "firebase_fallback"
   };
 
-  // ===== 9B. VPS PRIMARY SERVER CLIENT + GRACEFUL FIREBASE FALLBACK (v30.3.0) =====
-  var VPS_PROTOCOL_VERSION = "30.3.0";
+  // ===== 9B. VPS PRIMARY SERVER CLIENT + GRACEFUL FIREBASE FALLBACK (v31.0.0) =====
+  var VPS_PROTOCOL_VERSION = "31.0.0";
+  var sharedVpsBound = false;
   var vpsState = {
     mode: "idle",
     connected: false,
@@ -634,6 +635,67 @@
     manualDisconnect: false,
     connectPromise: null
   };
+
+  function getSharedVpsClient() {
+    return (root && root.ThaiHistoryVpsClient && typeof root.ThaiHistoryVpsClient.connect === "function")
+      ? root.ThaiHistoryVpsClient
+      : null;
+  }
+
+  function mirrorSharedVpsSnapshot(snap) {
+    if (!snap || typeof snap !== "object") return;
+    vpsState.apiBase = snap.apiBase || vpsState.apiBase;
+    vpsState.wsUrl = snap.wsUrl || vpsState.wsUrl;
+    vpsState.connected = Boolean(snap.connected);
+    vpsState.authenticated = Boolean(snap.wsAuthed);
+    if (snap.health) vpsState.health = snap.health;
+    if (snap.player) vpsState.player = snap.player;
+    if (snap.boss) vpsState.boss = snap.boss;
+    if (snap.connected) {
+      vpsState.mode = "vps_connected";
+      vpsState.lastError = "";
+      liveOnline.transportMode = "vps_connected";
+      liveOnline.liveChatConnected = true;
+    } else if (snap.fallbackMode || snap.status === "fallback" || snap.status === "reconnecting" || snap.status === "disabled") {
+      vpsState.mode = "firebase_fallback";
+      liveOnline.transportMode = "firebase_fallback";
+    } else if (snap.status === "connecting") {
+      vpsState.mode = "connecting";
+      liveOnline.transportMode = "connecting";
+    } else {
+      vpsState.mode = "idle";
+      liveOnline.transportMode = "idle";
+    }
+    if (Array.isArray(snap.roomPlayers)) {
+      applyVpsRoomPlayers(snap.roomPlayers);
+    } else {
+      syncVpsStatusDom();
+    }
+  }
+
+  function bindSharedVpsClientOnce() {
+    if (sharedVpsBound) return;
+    var shared = getSharedVpsClient();
+    if (!shared || typeof shared.subscribe !== "function") return;
+    sharedVpsBound = true;
+    shared.subscribe(function (evType, payload, snap) {
+      mirrorSharedVpsSnapshot(snap);
+      if (evType === "chat_message" && payload && payload.message) {
+        var sender = sanitizeName(payload.displayName, "ผู้เล่นออนไลน์");
+        var text = sanitizeName(payload.message, "");
+        if (text && !isMutedWorldSender(sender, payload.fromUid)) {
+          var isDup = state.worldChatLocal.length > 0 &&
+            state.worldChatLocal[0].sender === sender &&
+            state.worldChatLocal[0].text === text;
+          if (!isDup) {
+            state.worldChatLocal.unshift({ sender: sender, text: text, channel: String(payload.channel || "world"), ts: Number(payload.ts) || Date.now() });
+            if (state.worldChatLocal.length > 15) state.worldChatLocal.length = 15;
+          }
+        }
+      }
+    });
+    try { mirrorSharedVpsSnapshot(shared.getState()); } catch (_) {}
+  }
 
   function getVpsConfig() {
     var raw = (root && root.THAI_HISTORY_VPS_CONFIG && typeof root.THAI_HISTORY_VPS_CONFIG === "object")
@@ -838,6 +900,10 @@
 
   function sendVpsPacket(payload) {
     if (!payload || typeof payload !== "object") return false;
+    var shared = getSharedVpsClient();
+    if (shared && shared.isConnected()) {
+      return shared.send(payload);
+    }
     if (!vpsState.ws || vpsState.ws.readyState !== 1) return false;
     // Allow auth & ping before auth_ok; require authenticated for gameplay packets
     if (payload.type !== "auth" && payload.type !== "ping" && !vpsState.authenticated) return false;
@@ -850,6 +916,16 @@
   }
 
   function syncVpsZoneNow() {
+    var shared = getSharedVpsClient();
+    if (shared && shared.isConnected()) {
+      return shared.changeZone({
+        eraId: safeZoneSegment(state.eraId, "sukhothai"),
+        cityId: safeZoneSegment(state.eraId + "_capital", "sukhothai_capital"),
+        roomId: safeZoneSegment(state.roomId, "square"),
+        x: 60,
+        y: 60
+      });
+    }
     if (!vpsState.connected || !vpsState.authenticated) return false;
     return sendVpsPacket({
       type: "change_zone",
@@ -1029,6 +1105,18 @@
 
   function connectVpsServer(opts) {
     opts = opts || {};
+    var shared = getSharedVpsClient();
+    if (shared) {
+      bindSharedVpsClientOnce();
+      return shared.connect(opts).then(function (res) {
+        mirrorSharedVpsSnapshot(shared.getState());
+        if (res && res.ok) {
+          syncVpsZoneNow();
+          return { ok: true, mode: "vps_connected", alreadyConnected: Boolean(res.alreadyConnected), statusLabel: getVpsStatusLabel() };
+        }
+        return { ok: false, mode: "firebase_fallback", fallback: "firebase", reason: (res && res.reason) || "vps_unavailable", statusLabel: getVpsStatusLabel() };
+      });
+    }
     var cfg = getVpsConfig();
     vpsState.apiBase = cfg.apiBase;
     vpsState.wsUrl = cfg.wsUrl;
@@ -1148,6 +1236,10 @@
   }
 
   function disconnectVpsServer() {
+    var shared = getSharedVpsClient();
+    if (shared && typeof shared.disconnect === "function") {
+      shared.disconnect();
+    }
     vpsState.manualDisconnect = true;
     clearVpsTimers();
     if (vpsState.ws) {
@@ -2606,6 +2698,7 @@
   };
 
   try {
+    bindSharedVpsClientOnce();
     if (root.ThaiHistoryWorldState && typeof root.ThaiHistoryWorldState.subscribe === "function") {
       root.ThaiHistoryWorldState.subscribe(function (loc, meta) {
         if (!meta || meta.source === "online_rpg") return;

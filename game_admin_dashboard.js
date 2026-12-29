@@ -439,6 +439,79 @@
     });
   }
 
+  function formatUptimeThai(sec) {
+    var s = Math.max(0, Math.floor(Number(sec || 0)));
+    var hrs = Math.floor(s / 3600);
+    var mins = Math.floor((s % 3600) / 60);
+    var rem = s % 60;
+    if (hrs > 0) return hrs + " ชั่วโมง " + mins + " นาที " + rem + " วินาที (" + s + " วินาที)";
+    if (mins > 0) return mins + " นาที " + rem + " วินาที (" + s + " วินาที)";
+    return rem + " วินาที";
+  }
+
+  function loadVpsHealthStatus(opts) {
+    var options = opts || {};
+    var statusEl = el("admin-vps-health-status");
+    var listEl = el("admin-vps-health-list");
+    var refreshBtn = options.triggerEl || el("btn-admin-load-vps-health");
+    var apiBase = (window.THAI_HISTORY_VPS_CONFIG && typeof window.THAI_HISTORY_VPS_CONFIG.apiBase === "string")
+      ? window.THAI_HISTORY_VPS_CONFIG.apiBase.trim().replace(/\/+$/, "")
+      : "https://119-59-110-39.sslip.io";
+
+    if (statusEl) statusEl.textContent = "กำลังตรวจสอบสถานะเซิร์ฟเวอร์ VPS (" + apiBase + "/health)...";
+
+    var fetcher = (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.fetchHealth === "function")
+      ? window.ThaiHistoryVpsClient.fetchHealth()
+      : fetch(apiBase + "/health", { method: "GET", headers: { Accept: "application/json" } })
+          .then(function (r) {
+            return r.json().catch(function () { return null; }).then(function (d) {
+              return { ok: Boolean(r.ok && d && d.status === "ok"), status: r.status, data: d };
+            });
+          })
+          .catch(function (err) {
+            return { ok: false, error: err && err.message ? err.message : "network_error", data: null };
+          });
+
+    return Promise.resolve(fetcher).then(function (res) {
+      if (!res || !res.ok || !res.data) {
+        var failMsg = "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ VPS ได้ในขณะนี้ ระบบเกมจะใช้ระบบสำรอง Firebase อัตโนมัติ";
+        if (statusEl) statusEl.textContent = failMsg;
+        renderTextList(listEl, [], failMsg);
+        announce(failMsg, "assertive");
+        restoreButtonFocusSafe(refreshBtn);
+        return { ok: false, error: (res && res.error) || "vps_unreachable" };
+      }
+      var d = res.data;
+      var metrics = {
+        uptimeSec: Number(d.uptimeSec || 0),
+        onlinePlayers: Number(d.onlinePlayers || 0),
+        totalConnections: Number(d.totalConnections || 0),
+        activeRooms: Number(d.activeRooms || 0),
+        activeParties: Number(d.activeParties || 0),
+        totalRegisteredPlayers: Number(d.totalRegisteredPlayers || 0),
+        openMarketListings: Number(d.openMarketListings || 0)
+      };
+      var lines = [
+        "สถานะเซิร์ฟเวอร์หลัก VPS: ออนไลน์ปกติ (" + String(d.service || "thai-history-game-server") + ")",
+        "เวลาทำงานต่อเนื่อง (uptimeSec): " + formatUptimeThai(metrics.uptimeSec),
+        "ผู้เล่นออนไลน์สดบน VPS (onlinePlayers): " + metrics.onlinePlayers + " คน",
+        "จำนวนการเชื่อมต่อ WebSocket ทั้งหมด (totalConnections): " + metrics.totalConnections + " จุด",
+        "จำนวนโซน/ห้องที่เปิดใช้งานอยู่ (activeRooms): " + metrics.activeRooms + " โซน",
+        "จำนวนปาร์ตี้ที่กำลังเล่นอยู่ (activeParties): " + metrics.activeParties + " ปาร์ตี้",
+        "ผู้เล่นลงทะเบียนทั้งหมดในฐานข้อมูล VPS (totalRegisteredPlayers): " + metrics.totalRegisteredPlayers + " บัญชี",
+        "รายการสินค้าที่เปิดขายในตลาดกลาง (openMarketListings): " + metrics.openMarketListings + " รายการ"
+      ];
+      renderTextList(listEl, lines, "ไม่พบข้อมูลเซิร์ฟเวอร์ VPS");
+      var stamp = formatTime(Date.now());
+      var okStatus = "เซิร์ฟเวอร์ VPS ออนไลน์ปกติ (อัปเดตเมื่อ " + stamp + " น.) — ผู้เล่นออนไลน์ " + metrics.onlinePlayers + " คน, ปาร์ตี้ " + metrics.activeParties + ", ตลาด " + metrics.openMarketListings + " รายการ";
+      if (statusEl) statusEl.textContent = okStatus;
+      window.__thLastVpsHealthText = lines.join("\n");
+      announce(okStatus, "polite");
+      restoreButtonFocusSafe(refreshBtn);
+      return { ok: true, metrics: metrics, lines: lines, data: d };
+    });
+  }
+
   function bindEvents() {
     var bStats = el("btn-admin-load-live-stats");
     if (bStats) bStats.addEventListener("click", loadLiveStats);
@@ -489,6 +562,34 @@
       });
     }
 
+    var bVpsHealth = el("btn-admin-load-vps-health");
+    if (bVpsHealth) {
+      bVpsHealth.addEventListener("click", function () {
+        loadVpsHealthStatus({ triggerEl: bVpsHealth });
+      });
+    }
+
+    var bVpsHealthCopy = el("btn-admin-copy-vps-health");
+    if (bVpsHealthCopy) {
+      bVpsHealthCopy.addEventListener("click", function () {
+        var txt = window.__thLastVpsHealthText || "";
+        if (!txt) {
+          announce("กรุณากดปุ่มตรวจสอบสถานะเซิร์ฟเวอร์ VPS ก่อนคัดลอกครับ", "polite");
+          restoreButtonFocusSafe(bVpsHealthCopy);
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            announce("คัดลอกสรุปสถานะเซิร์ฟเวอร์ VPS เรียบร้อยแล้ว", "polite");
+            restoreButtonFocusSafe(bVpsHealthCopy);
+          }).catch(function () {
+            announce("คัดลอกไม่สำเร็จ กรุณาอ่านจากรายการบนหน้าจอครับ", "polite");
+            restoreButtonFocusSafe(bVpsHealthCopy);
+          });
+        }
+      });
+    }
+
     var bMod = el("btn-admin-load-mod-reports");
     if (bMod) bMod.addEventListener("click", loadModerationReports);
 
@@ -499,6 +600,7 @@
   window.TH_ADMIN_DASHBOARD = {
     loadLiveStats: loadLiveStats,
     loadSystemHealthDashboard: loadSystemHealthDashboard,
+    loadVpsHealthStatus: loadVpsHealthStatus,
     aggregatePresenceHealthSafe: aggregatePresenceHealthSafe,
     loadModerationReports: loadModerationReports,
     loadCloudBugReports: loadCloudBugReportsSafe
@@ -599,7 +701,7 @@
   function sendServerBroadcast(message) {
     var txt = String(message || "").trim().slice(0, 240);
     if (!txt) return Promise.reject(new Error("กรุณาพิมพ์ข้อความประกาศก่อนส่งครับ"));
-    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "30.0.0" }).then(function () {
+    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "31.0.0" }).then(function () {
       return logAdminAction("broadcast", "all_players", txt);
     }).then(function () {
       announce("ส่งประกาศด่วนถึงผู้เล่นทั้งเซิร์ฟเวอร์เรียบร้อยแล้วครับ", "assertive");

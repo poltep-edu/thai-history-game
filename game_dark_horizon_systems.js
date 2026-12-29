@@ -392,28 +392,58 @@
   }
 
   // =========================================================================
-  // 7. PARTY, PRIVATE MESSAGE (PM), IGNORE LIST & EMOTE SOUNDS
+  // 7. PARTY, PRIVATE MESSAGE (PM), IGNORE/MUTE LIST & EMOTE SOUNDS (VPS LIVE)
   // =========================================================================
+  function getVps() {
+    return (typeof window !== "undefined" && window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected())
+      ? window.ThaiHistoryVpsClient
+      : null;
+  }
+
   function createParty(partyName) {
     var st = loadState();
     var clean = String(partyName || "คณะเดินทางประวัติศาสตร์").trim().slice(0, 32);
+    var vps = getVps();
+    if (vps) {
+      vps.createParty();
+    }
     st.party = { id: "pty_" + Date.now().toString(36), name: clean, members: [safeGet("th_online_alias_v1") || "หัวหน้าคณะ"], createdAt: Date.now() };
     saveState(st);
     var msg = "ตั้งหมู่คณะเดินทางชื่อ " + clean + " เรียบร้อยแล้วครับ";
     announce(msg, "polite");
-    return { ok: true, party: st.party, message: msg };
+    return { ok: true, vps: Boolean(vps), party: st.party, message: msg };
+  }
+
+  function joinParty(partyId) {
+    var id = String(partyId || "").trim().slice(0, 80);
+    if (!id) return { ok: false, message: "กรุณาระบุรหัสปาร์ตี้ที่ต้องการเข้าร่วมครับ" };
+    var vps = getVps();
+    if (vps) {
+      vps.joinParty(id);
+    }
+    var st = loadState();
+    st.party = { id: id, name: "ปาร์ตี้ " + id, members: [safeGet("th_online_alias_v1") || "สมาชิก"], createdAt: Date.now() };
+    saveState(st);
+    var msg = "เข้าร่วมหมู่คณะเดินทางรหัส " + id + " เรียบร้อยแล้วครับ";
+    announce(msg, "polite");
+    return { ok: true, vps: Boolean(vps), party: st.party, message: msg };
   }
 
   function leaveParty() {
+    var vps = getVps();
+    if (vps) {
+      vps.leaveParty();
+    }
     var st = loadState();
     st.party = null;
     saveState(st);
     announce("ออกจากหมู่คณะเดินทางแล้วครับ", "polite");
-    return { ok: true };
+    return { ok: true, vps: Boolean(vps) };
   }
 
-  function toggleIgnorePlayer(playerName) {
+  function toggleIgnorePlayer(playerName, targetUid) {
     var clean = String(playerName || "").trim().slice(0, 32);
+    var uid = String(targetUid || clean || "").trim().slice(0, 64);
     if (!clean) return { ok: false, message: "กรุณาระบุชื่อผู้เล่นที่ต้องการปิดกั้นข้อความครับ" };
     var st = loadState();
     var idx = st.ignoredPlayers.indexOf(clean);
@@ -426,9 +456,50 @@
       ignored = false;
     }
     saveState(st);
+    var vps = getVps();
+    if (vps && uid) {
+      if (ignored) vps.blockUser(uid);
+      else vps.unblockUser(uid);
+    }
     var msg = ignored ? ("ปิดกั้นข้อความจาก " + clean + " แล้วครับ") : ("ยกเลิกการปิดกั้นข้อความจาก " + clean + " แล้วครับ");
     announce(msg, "polite");
-    return { ok: true, ignored: ignored, list: st.ignoredPlayers, message: msg };
+    return { ok: true, ignored: ignored, vps: Boolean(vps), list: st.ignoredPlayers, message: msg };
+  }
+
+  function mutePlayer(targetUidOrName) {
+    var uid = String(targetUidOrName || "").trim().slice(0, 64);
+    if (!uid) return { ok: false, message: "กรุณาระบุผู้เล่นที่ต้องการปิดเสียงครับ" };
+    var vps = getVps();
+    if (vps) vps.muteUser(uid);
+    var msg = "ปิดเสียงผู้เล่น " + uid + " เรียบร้อยแล้วครับ";
+    announce(msg, "polite");
+    return { ok: true, vps: Boolean(vps), message: msg };
+  }
+
+  function unmutePlayer(targetUidOrName) {
+    var uid = String(targetUidOrName || "").trim().slice(0, 64);
+    if (!uid) return { ok: false, message: "กรุณาระบุผู้เล่นที่ต้องการยกเลิกปิดเสียงครับ" };
+    var vps = getVps();
+    if (vps) vps.unmuteUser(uid);
+    var msg = "ยกเลิกปิดเสียงผู้เล่น " + uid + " เรียบร้อยแล้วครับ";
+    announce(msg, "polite");
+    return { ok: true, vps: Boolean(vps), message: msg };
+  }
+
+  function sendGiftGold(targetUid, amount, note) {
+    var uid = String(targetUid || "").trim().slice(0, 64);
+    var amt = Math.max(1, Math.min(100000, Math.floor(Number(amount || 0))));
+    if (!uid || amt <= 0) return { ok: false, message: "กรุณาระบุผู้รับและจำนวนทองที่ถูกต้องครับ" };
+    var vps = getVps();
+    if (vps) {
+      vps.giftGold(uid, amt, String(note || "").trim().slice(0, 120));
+      var msg = "ส่งคำสั่งโอนของขวัญทองคำ " + amt + " เหรียญให้ " + uid + " บนเซิร์ฟเวอร์หลักแล้วครับ";
+      announce(msg, "assertive");
+      return { ok: true, vps: true, message: msg };
+    }
+    var offMsg = "ระบบส่งของขวัญทองคำข้ามผู้เล่นพร้อมใช้งานเมื่อเชื่อมต่อเซิร์ฟเวอร์หลัก VPS ครับ";
+    announce(offMsg, "polite");
+    return { ok: false, vps: false, message: offMsg };
   }
 
   function isPlayerIgnored(playerName) {
@@ -436,17 +507,21 @@
     return st.ignoredPlayers.indexOf(String(playerName || "").trim()) !== -1;
   }
 
-  function sendPrivateMessage(toPlayer, text) {
+  function sendPrivateMessage(toPlayer, text, targetUid) {
     var to = String(toPlayer || "").trim().slice(0, 32);
     var body = String(text || "").trim().slice(0, 200);
     if (!to || !body) return { ok: false, message: "กรุณาระบุชื่อผู้รับและข้อความส่วนตัวครับ" };
+    var vps = getVps();
+    if (vps) {
+      vps.sendChat("whisper", body, String(targetUid || to).trim());
+    }
     var st = loadState();
     st.pmInbox.unshift({ to: to, text: body, ts: Date.now() });
     if (st.pmInbox.length > 30) st.pmInbox = st.pmInbox.slice(0, 30);
     saveState(st);
     var msg = "ส่งข้อความส่วนตัวถึง " + to + " เรียบร้อยแล้วครับ";
     announce(msg, "polite");
-    return { ok: true, message: msg };
+    return { ok: true, vps: Boolean(vps), message: msg };
   }
 
   function playEmoteSound(emoteId) {
@@ -754,8 +829,12 @@
     craftAndFloatKrathong: craftAndFloatKrathong,
     advanceTreasureHunt: advanceTreasureHunt,
     createParty: createParty,
+    joinParty: joinParty,
     leaveParty: leaveParty,
     toggleIgnorePlayer: toggleIgnorePlayer,
+    mutePlayer: mutePlayer,
+    unmutePlayer: unmutePlayer,
+    sendGiftGold: sendGiftGold,
     isPlayerIgnored: isPlayerIgnored,
     sendPrivateMessage: sendPrivateMessage,
     playEmoteSound: playEmoteSound,

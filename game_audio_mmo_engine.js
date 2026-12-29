@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "30.0.0";
+  var VERSION = "31.0.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var BACKUP_KEY = "th_rolling_backup_v22";
   var AMBIENCE_PREF_KEY = "th_spatial_ambience_v22";
@@ -29,6 +29,7 @@
   var BRIEF_MODE_KEY = "th_veteran_brief_v24";
   var FRIENDS_KEY = "th_friends_v24";
   var MUTED_KEY = "th_muted_players_v24";
+  var BLOCKED_KEY = "th_blocked_players_v31";
   var CHAT_SOUND_KEY = "th_chat_sound_v30";
   var HIDE_LOCATION_KEY = "th_hide_location_v30";
   var veteranBriefMode = (function () { try { return typeof localStorage !== "undefined" && localStorage.getItem(BRIEF_MODE_KEY) === "1"; } catch (_) { return false; } })();
@@ -36,10 +37,25 @@
   var hideLocationEnabled = (function () { try { return typeof localStorage !== "undefined" && localStorage.getItem(HIDE_LOCATION_KEY) === "1"; } catch (_) { return false; } })();
   var friendList = (function () { try { var a = JSON.parse((typeof localStorage !== "undefined" && localStorage.getItem(FRIENDS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch (_) { return []; } })();
   var mutedPlayers = (function () { try { var a = JSON.parse((typeof localStorage !== "undefined" && localStorage.getItem(MUTED_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch (_) { return []; } })();
+  var blockedPlayers = (function () { try { var a = JSON.parse((typeof localStorage !== "undefined" && localStorage.getItem(BLOCKED_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch (_) { return []; } })();
   var knownOnlineNames = Object.create(null);
   var rateBuckets = Object.create(null);
   var skillCooldowns = { crit: 0, rally: 0 };
   var runtimeErrors = [];
+  var vpsBridgeUnsub = null;
+
+  function getVpsClient() {
+    try {
+      return (typeof window !== "undefined" && window.ThaiHistoryVpsClient) ? window.ThaiHistoryVpsClient : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function isVpsLive() {
+    var c = getVpsClient();
+    return Boolean(c && typeof c.isConnected === "function" && c.isConnected());
+  }
 
   function escHtml(str) {
     return String(str == null ? "" : str)
@@ -82,31 +98,43 @@
   function isPlayerMuted(nameOrUid, optionalUid) {
     var n1 = String(nameOrUid || "").trim().toLowerCase();
     var n2 = String(optionalUid || "").trim().toLowerCase();
-    if (n1 && mutedPlayers.indexOf(n1) >= 0) return true;
-    if (n2 && mutedPlayers.indexOf(n2) >= 0) return true;
+    if (n1 && (mutedPlayers.indexOf(n1) >= 0 || blockedPlayers.indexOf(n1) >= 0)) return true;
+    if (n2 && (mutedPlayers.indexOf(n2) >= 0 || blockedPlayers.indexOf(n2) >= 0)) return true;
     return false;
+  }
+
+  function resolveUidForModeration(name, optionalUid) {
+    var uidClean = sanitizeInput(optionalUid || "", 64);
+    if (uidClean) return uidClean;
+    var clean = sanitizeInput(name, 40).toLowerCase();
+    if (clean && rt && Array.isArray(rt.players)) {
+      var foundP = rt.players.find(function (p) { return p && (String(p.uid || "").toLowerCase() === clean || String(p.alias || "").trim().toLowerCase() === clean) && p.uid; });
+      if (foundP && foundP.uid) return String(foundP.uid).trim();
+    }
+    return sanitizeInput(name, 64);
   }
 
   function mutePlayer(name, optionalUid) {
     var clean = sanitizeInput(name, 40).toLowerCase();
-    var uidClean = sanitizeInput(optionalUid || "", 64).toLowerCase();
+    var uidRaw = resolveUidForModeration(name, optionalUid);
+    var uidClean = uidRaw.toLowerCase();
     if (!clean && !uidClean) return { ok: false, message: "ระบุชื่อผู้เล่นที่ต้องการปิดเสียง" };
-    if (!uidClean && clean && rt && Array.isArray(rt.players)) {
-      var foundP = rt.players.find(function (p) { return p && String(p.alias || "").trim().toLowerCase() === clean && p.uid; });
-      if (foundP && foundP.uid) uidClean = String(foundP.uid).trim().toLowerCase();
-    }
     if (clean && mutedPlayers.indexOf(clean) < 0) mutedPlayers.push(clean);
     if (uidClean && mutedPlayers.indexOf(uidClean) < 0) mutedPlayers.push(uidClean);
     try { if (typeof localStorage !== "undefined") localStorage.setItem(MUTED_KEY, JSON.stringify(mutedPlayers)); } catch (_) {}
+    if (isVpsLive() && uidRaw) {
+      getVpsClient().muteUser(uidRaw);
+    }
     sfx.menuSelect();
-    var msg = "ปิดเสียงและบล็อกผู้เล่น " + (clean || uidClean) + " แล้ว จะไม่ได้ยินแชตทุกช่อง กระซิบ หรือคำชวนจากคนนี้";
+    var msg = "ปิดเสียงผู้เล่น " + (clean || uidClean) + " แล้ว จะไม่ได้ยินแชตหรือกระซิบจากคนนี้";
     speak(msg, "polite");
-    return { ok: true, muted: mutedPlayers.slice(), message: msg };
+    return { ok: true, muted: mutedPlayers.slice(), vps: isVpsLive(), message: msg };
   }
 
   function unmutePlayer(name, optionalUid) {
     var clean = sanitizeInput(name, 40).toLowerCase();
-    var uidClean = sanitizeInput(optionalUid || "", 64).toLowerCase();
+    var uidRaw = resolveUidForModeration(name, optionalUid);
+    var uidClean = uidRaw.toLowerCase();
     if (clean) {
       var idx = mutedPlayers.indexOf(clean);
       if (idx >= 0) mutedPlayers.splice(idx, 1);
@@ -116,10 +144,52 @@
       if (uidIdx >= 0) mutedPlayers.splice(uidIdx, 1);
     }
     try { if (typeof localStorage !== "undefined") localStorage.setItem(MUTED_KEY, JSON.stringify(mutedPlayers)); } catch (_) {}
+    if (isVpsLive() && uidRaw) {
+      getVpsClient().unmuteUser(uidRaw);
+    }
     sfx.menuSelect();
     var msg = "ยกเลิกปิดเสียงผู้เล่น " + (clean || uidClean) + " แล้ว";
     speak(msg, "polite");
-    return { ok: true, muted: mutedPlayers.slice(), message: msg };
+    return { ok: true, muted: mutedPlayers.slice(), vps: isVpsLive(), message: msg };
+  }
+
+  function blockPlayer(name, optionalUid) {
+    var clean = sanitizeInput(name, 40).toLowerCase();
+    var uidRaw = resolveUidForModeration(name, optionalUid);
+    var uidClean = uidRaw.toLowerCase();
+    if (!clean && !uidClean) return { ok: false, message: "ระบุชื่อผู้เล่นที่ต้องการบล็อก" };
+    if (clean && blockedPlayers.indexOf(clean) < 0) blockedPlayers.push(clean);
+    if (uidClean && blockedPlayers.indexOf(uidClean) < 0) blockedPlayers.push(uidClean);
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(BLOCKED_KEY, JSON.stringify(blockedPlayers)); } catch (_) {}
+    if (isVpsLive() && uidRaw) {
+      getVpsClient().blockUser(uidRaw);
+    }
+    sfx.menuSelect();
+    var msg = "บล็อกผู้เล่น " + (clean || uidClean) + " แล้ว จะไม่รับแชต คำท้า หรือคำชวนจากคนนี้";
+    speak(msg, "polite");
+    return { ok: true, blocked: blockedPlayers.slice(), vps: isVpsLive(), message: msg };
+  }
+
+  function unblockPlayer(name, optionalUid) {
+    var clean = sanitizeInput(name, 40).toLowerCase();
+    var uidRaw = resolveUidForModeration(name, optionalUid);
+    var uidClean = uidRaw.toLowerCase();
+    if (clean) {
+      var idx = blockedPlayers.indexOf(clean);
+      if (idx >= 0) blockedPlayers.splice(idx, 1);
+    }
+    if (uidClean) {
+      var uidIdx = blockedPlayers.indexOf(uidClean);
+      if (uidIdx >= 0) blockedPlayers.splice(uidIdx, 1);
+    }
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(BLOCKED_KEY, JSON.stringify(blockedPlayers)); } catch (_) {}
+    if (isVpsLive() && uidRaw) {
+      getVpsClient().unblockUser(uidRaw);
+    }
+    sfx.menuSelect();
+    var msg = "ปลดบล็อกผู้เล่น " + (clean || uidClean) + " แล้ว";
+    speak(msg, "polite");
+    return { ok: true, blocked: blockedPlayers.slice(), vps: isVpsLive(), message: msg };
   }
 
   var PRESENCE_TTL_MS = 90000; // 90 วินาที ตามแผนประหยัดโควตา Spark 0 บาท
@@ -201,6 +271,9 @@
   function toggleHideLocation() {
     hideLocationEnabled = !hideLocationEnabled;
     try { if (typeof localStorage !== "undefined") localStorage.setItem(HIDE_LOCATION_KEY, hideLocationEnabled ? "1" : "0"); } catch (_) {}
+    if (isVpsLive()) {
+      getVpsClient().setPrivacy(hideLocationEnabled);
+    }
     sfx.menuSelect();
     var msg = hideLocationEnabled
       ? "ความเป็นส่วนตัวตำแหน่ง: ซ่อนเมืองและห้องปัจจุบันจากผู้อื่นแล้ว"
@@ -208,7 +281,7 @@
     speak(msg, "polite");
     try { syncMyPresenceNow(true); } catch (_) {}
     emitUiEvent("settings", { hideLocationEnabled: hideLocationEnabled });
-    return { ok: true, hidden: hideLocationEnabled, message: msg };
+    return { ok: true, hidden: hideLocationEnabled, vps: isVpsLive(), message: msg };
   }
 
   function describePanDirectionThai(pan) {
@@ -1096,6 +1169,17 @@
       locationHidden: Boolean(hideLocationEnabled),
       ts: now
     };
+    if (isVpsLive()) {
+      var vpsC = getVpsClient();
+      vpsC.changeZone({
+        eraId: overrides.eraId,
+        cityId: overrides.cityId,
+        roomId: overrides.roomId,
+        x: overrides.x,
+        y: overrides.y
+      });
+      return { ok: true, mode: "vps", payload: overrides };
+    }
     var pm = getCentralPresenceManager();
     if (pm && typeof pm.writeNow === "function") {
       return pm.writeNow(overrides, forceImmediate);
@@ -1572,8 +1656,17 @@
     var rl = checkRateLimit("duel_challenge", 2000);
     if (!rl.ok) return { ok: false, message: "ส่งคำท้าดวลเร็วเกินไป รอสักครู่" };
     var target = findOnlinePlayer(targetNameOrUid);
+    var targetUid = target && target.uid ? target.uid : sanitizeInput(targetNameOrUid, 64);
     var targetAlias = target ? sanitizeInput(target.alias, 40) : sanitizeInput(targetNameOrUid, 40);
     if (!targetAlias) return { ok: false, message: "ไม่พบชื่อผู้เล่น" };
+    if (isVpsLive() && targetUid) {
+      getVpsClient().challengePvp(targetUid);
+      sfx.bossRoar();
+      var vMsg = "ส่งคำท้าดวล PvP แบบเรียลไทม์ถึง " + targetAlias + " บนเซิร์ฟเวอร์หลักแล้ว";
+      pushHistory("combat", vMsg);
+      speak(vMsg, "assertive");
+      return { ok: true, vps: true, targetUid: targetUid, targetAlias: targetAlias, message: vMsg };
+    }
     var duelRes = createOrJoinPvpDuel();
     var auth = getAuthContext();
     var db = getDb();
@@ -1592,6 +1685,35 @@
     pushHistory("combat", msg);
     speak(msg, "assertive");
     return Object.assign({ ok: true, targetAlias: targetAlias, message: msg }, duelRes || {});
+  }
+
+  function acceptPvpDuel(duelId) {
+    if (isVpsLive()) {
+      var vps = getVpsClient();
+      var pending = vps.getPendingDuel();
+      var id = duelId || (pending && pending.duelId) || "";
+      vps.acceptPvp(id);
+      sfx.partyFanfare();
+      var msg = "ส่งคำตอบรับการประลอง PvP บนเซิร์ฟเวอร์หลักแล้ว!";
+      pushHistory("combat", msg);
+      speak(msg, "assertive");
+      return { ok: true, vps: true, duelId: id, message: msg };
+    }
+    return createOrJoinPvpDuel();
+  }
+
+  function strikePvpDuel() {
+    if (isVpsLive()) {
+      var vps = getVpsClient();
+      var sent = vps.strikePvp();
+      if (sent) {
+        sfx.bossHit();
+        return { ok: true, vps: true, message: "ออกอาวุธโจมตีคู่ประลอง PvP แล้ว" };
+      }
+    }
+    var noMsg = "ยังไม่ได้อยู่ในการประลอง PvP บนเซิร์ฟเวอร์หลักครับ";
+    speak(noMsg, "polite");
+    return { ok: false, message: noMsg };
   }
 
   function inviteFriendToMeet(friendNameOrUid) {
@@ -1638,8 +1760,16 @@
     return travelToLocationDirect(inv, "ตอบรับคำชวนของ " + inv.fromAlias + " เดินทางมาที่ ");
   }
 
-  // --- PHASE 3.2: LIVE CO-OP PARTY (/public_rooms + /parties/$partyId) ---
+  // --- PHASE 3.2: LIVE CO-OP PARTY (VPS PRIMARY, FIREBASE RTDB FALLBACK) ---
   function createBossParty(partyName) {
+    if (isVpsLive()) {
+      getVpsClient().createParty();
+      sfx.partyFanfare();
+      var vMsg = "กำลังสร้างปาร์ตี้แบบเรียลไทม์บนเซิร์ฟเวอร์หลัก...";
+      pushHistory("system", vMsg);
+      speak(vMsg, "assertive");
+      return { ok: true, vps: true, message: vMsg };
+    }
     var auth = getAuthContext();
     var name = sanitizeInput(partyName || ("ปาร์ตี้พิชิตบอสของ " + auth.alias), 80);
     var code = make35CharCode();
@@ -1717,6 +1847,14 @@
   }
 
   function joinBossParty(roomKey, fallbackName) {
+    if (isVpsLive() && roomKey) {
+      getVpsClient().joinParty(roomKey);
+      sfx.partyFanfare();
+      var vMsg = "ส่งคำขอเข้าร่วมปาร์ตี้ " + sanitizeInput(roomKey, 40) + " บนเซิร์ฟเวอร์หลักแล้ว";
+      pushHistory("system", vMsg);
+      speak(vMsg, "assertive");
+      return { ok: true, vps: true, code: roomKey, message: vMsg };
+    }
     var found = rt.parties.find(function (p) { return p._key === roomKey; });
     if (!found && !fallbackName) { speak("ไม่พบปาร์ตี้นี้แล้ว", "polite"); return { ok: false }; }
     var auth = getAuthContext();
@@ -1750,6 +1888,19 @@
   }
 
   function leaveBossParty() {
+    if (isVpsLive()) {
+      getVpsClient().leaveParty();
+      rt.myPartyCode = "";
+      rt.myPartyData = null;
+      if (rt.activeChannel === "party") {
+        rt.activeChannel = "world";
+      }
+      sfx.menuBack();
+      speak("ออกจากปาร์ตี้บนเซิร์ฟเวอร์หลักแล้ว", "polite");
+      updateOnlineBadge();
+      emitUiEvent("party", { party: null });
+      return { ok: true, vps: true };
+    }
     if (!rt.myPartyCode) { speak("คุณยังไม่ได้อยู่ในปาร์ตี้", "polite"); return { ok: false }; }
     var db = getDb();
     var auth = getAuthContext();
@@ -1917,17 +2068,36 @@
     return openNow();
   }
 
-  // --- PHASE 4.1: HARDENED LIVE CROSS-PLAYER MARKET (/online_market with Atomic Transaction) ---
-  function listItemOnMarket(itemId, itemName, price) {
-    var auth = getAuthContext();
+  // --- PHASE 4.1: LIVE CROSS-PLAYER MARKET (VPS SQLITE ESCROW PRIMARY, FIREBASE FALLBACK) ---
+  function browseMarket(limit) {
+    if (isVpsLive()) {
+      getVpsClient().browseMarket(limit || 40);
+      return { ok: true, vps: true, listings: rt.marketListings.slice() };
+    }
+    return { ok: true, vps: false, listings: rt.marketListings.slice() };
+  }
+
+  function listItemOnMarket(itemId, itemName, price, qty) {
     var p = Math.max(5, Math.min(500000, Math.floor(Number(price || 100))));
+    var q = Math.max(1, Math.min(99, Math.floor(Number(qty || 1))));
+    var cleanItemId = sanitizeInput(itemId || "relic_jade", 40);
+    var cleanItemName = sanitizeInput(itemName || "ของดีประจำยุค", 60);
+    if (isVpsLive()) {
+      getVpsClient().listMarketItem(cleanItemId, cleanItemName, q, p);
+      sfx.coins();
+      var vMsg = "ส่งคำสั่งลงขาย " + cleanItemName + " จำนวน " + q + " ชิ้น ราคา " + p + " เหรียญ บนตลาดเซิร์ฟเวอร์หลักแล้ว";
+      pushHistory("system", vMsg);
+      speak(vMsg, "assertive");
+      return { ok: true, vps: true, message: vMsg };
+    }
+    var auth = getAuthContext();
     var id = "mkt_" + Date.now() + "_" + Math.floor(Math.random() * 999);
     var payload = {
       sellerAlias: auth.alias,
       sellerUid: auth.uid || "local",
       sellerAcctKey: auth.acctKey,
-      itemId: sanitizeInput(itemId || "relic_jade", 40),
-      itemName: sanitizeInput(itemName || "ของดีประจำยุค", 60),
+      itemId: cleanItemId,
+      itemName: cleanItemName,
       price: p,
       status: "open",
       ts: Date.now()
@@ -1944,8 +2114,34 @@
     return { ok: true, id: id, message: msg };
   }
 
+  function cancelMarketListing(listingId) {
+    var cleanId = String(listingId || "").trim();
+    if (!cleanId) return { ok: false, message: "ไม่พบรหัสรายการสินค้า" };
+    if (isVpsLive()) {
+      getVpsClient().cancelMarketListing(cleanId);
+      sfx.menuBack();
+      var vMsg = "ส่งคำสั่งยกเลิกรายการขายบนเซิร์ฟเวอร์หลักแล้ว";
+      pushHistory("system", vMsg);
+      speak(vMsg, "polite");
+      return { ok: true, vps: true, cancelled: true, message: vMsg };
+    }
+    return buyMarketListing(cleanId);
+  }
+
   function buyMarketListing(listingId) {
     var auth = getAuthContext();
+    if (isVpsLive()) {
+      var vpsItem = rt.marketListings.find(function (x) { return x && (x._id === listingId || x.id === listingId); });
+      if (vpsItem && vpsItem.sellerUid && auth.uid && vpsItem.sellerUid === auth.uid) {
+        return cancelMarketListing(listingId);
+      }
+      getVpsClient().buyMarketListing(listingId);
+      sfx.coins();
+      var vBuyMsg = "ส่งคำสั่งซื้อสินค้าบนตลาดเซิร์ฟเวอร์หลักแล้ว กรุณารอการยืนยันยอดทอง...";
+      pushHistory("system", vBuyMsg);
+      speak(vBuyMsg, "assertive");
+      return { ok: true, vps: true, listingId: listingId, message: vBuyMsg };
+    }
     var item = rt.marketListings.find(function (x) { return x._id === listingId; });
     if (!item || item.status !== "open") {
       speak("สินค้านี้ถูกซื้อไปแล้วหรือไม่พร้อมขาย", "polite");
@@ -2156,8 +2352,25 @@
     return { ok: true, guildId: gid, score: next, message: msg };
   }
 
-  // --- LIVE GIFT SENDING (PAUSED PENDING SERVER-AUTHORITATIVE ESCROW) ---
-  function sendGiftToPlayer(targetName, amount) {
+  // --- LIVE GIFT SENDING (VPS SERVER-AUTHORITATIVE SQLITE ESCROW, PAUSED IN OFFLINE/SPARK FALLBACK) ---
+  function sendGiftToPlayer(targetName, amount, note) {
+    if (isVpsLive()) {
+      var target = findOnlinePlayer(targetName);
+      var targetUid = target && target.uid ? target.uid : sanitizeInput(targetName, 64);
+      var targetLabel = target && target.alias ? target.alias : sanitizeInput(targetName, 40);
+      var amt = Math.max(1, Math.min(100000, Math.floor(Number(amount || 10))));
+      if (!targetUid) {
+        var noTarget = "กรุณาระบุชื่อหรือรหัสผู้รับของขวัญครับ";
+        speak(noTarget, "polite");
+        return { ok: false, message: noTarget };
+      }
+      getVpsClient().giftGold(targetUid, amt, sanitizeInput(note || "ของขวัญมิตรภาพ", 120));
+      sfx.coins();
+      var vMsg = "ส่งคำสั่งโอนของขวัญ " + amt + " เหรียญ ให้ " + targetLabel + " ผ่านเซิร์ฟเวอร์หลักแล้ว";
+      pushHistory("system", vMsg);
+      speak(vMsg, "assertive");
+      return { ok: true, vps: true, targetUid: targetUid, amount: amt, message: vMsg };
+    }
     var msg = "ระบบโอนเงินหรือส่งของขวัญข้ามผู้เล่นถูกพักไว้ชั่วคราวระหว่างรอตัวกลางตรวจสอบธุรกรรมฝั่งเซิร์ฟเวอร์ จึงยังไม่มีการหักหรือโอนเหรียญครับ";
     sfx.errorBuzz();
     pushHistory("system", msg);
@@ -2165,12 +2378,316 @@
     return { ok: false, paused: true, reason: "server_escrow_pending", message: msg };
   }
 
+  function normalizeVpsPlayer(p) {
+    if (!p || !p.uid) return null;
+    return {
+      uid: String(p.uid),
+      alias: sanitizeInput(p.displayName || p.alias || "นักเดินทาง", 40),
+      eraId: String(p.eraId || "sukhothai"),
+      cityId: String(p.cityId || "sukhothai_city"),
+      roomId: String(p.roomId || "town_square"),
+      x: Number(p.x || 0),
+      y: Number(p.y || 0),
+      level: Number(p.level || 1),
+      locationHidden: Boolean(p.locationHidden),
+      ts: Date.now(),
+      source: "vps"
+    };
+  }
+
+  function normalizeVpsListing(it) {
+    if (!it) return null;
+    var lid = String(it.id || it._id || "");
+    if (!lid) return null;
+    return {
+      _id: lid,
+      id: lid,
+      itemId: String(it.itemId || ""),
+      itemName: sanitizeInput(it.itemName || "ไอเทมประวัติศาสตร์", 80),
+      qty: Number(it.qty || 1),
+      price: Number(it.priceGold || it.price || 0),
+      priceGold: Number(it.priceGold || it.price || 0),
+      sellerUid: String(it.sellerUid || ""),
+      sellerAlias: sanitizeInput(it.sellerName || it.sellerAlias || "ผู้ขาย", 40),
+      status: String(it.status || "open"),
+      ts: Number(it.createdAt || it.ts || Date.now()),
+      source: "vps"
+    };
+  }
+
+  function bindVpsBridge() {
+    var vps = getVpsClient();
+    if (!vps || typeof vps.subscribe !== "function" || vpsBridgeUnsub) return;
+    vpsBridgeUnsub = vps.subscribe(function (evType, payload, snap) {
+      var auth = getAuthContext();
+      var myUid = (snap && snap.player && snap.player.uid) || auth.uid || "";
+
+      if (evType === "auth_ok" || evType === "zone_changed") {
+        if (snap && Array.isArray(snap.roomPlayers)) {
+          rt.players = snap.roomPlayers.map(normalizeVpsPlayer).filter(Boolean);
+          updateOnlineBadge();
+        }
+        if (snap && snap.boss) {
+          rt.worldBoss = Object.assign({}, snap.boss);
+          emitUiEvent("boss", { boss: rt.worldBoss });
+        }
+        if (snap && snap.party) {
+          rt.myPartyCode = snap.party.id || "";
+          rt.myPartyData = snap.party;
+          emitUiEvent("party", { party: snap.party });
+        }
+        if (evType === "auth_ok") {
+          rt.mode = "vps";
+          sfx.friendOnline();
+          var cMsg = "เชื่อมต่อเซิร์ฟเวอร์ออนไลน์หลักสำเร็จ พร้อมเล่นร่วมกับผู้เล่นจริงแบบเรียลไทม์แล้ว";
+          pushHistory("system", cMsg);
+          speak(cMsg, "polite");
+        }
+        return;
+      }
+
+      if (evType === "player_joined" && payload && payload.player) {
+        var np = normalizeVpsPlayer(payload.player);
+        if (np) {
+          rt.players = rt.players.filter(function (x) { return x.uid !== np.uid; });
+          rt.players.push(np);
+          updateOnlineBadge();
+          if (np.uid !== myUid) {
+            var stJ = getWorldSnapshot();
+            var dx = Number(np.x || 0) - Number(stJ.posX || stJ.x || 0);
+            var pan = Math.max(-0.9, Math.min(0.9, dx / 25));
+            playSpatialPlayerCue("join", pan);
+            var jLine = np.alias + " เข้ามาในโซนเดียวกับคุณแล้ว (" + describePanDirectionThai(pan) + ")";
+            pushHistory("system", jLine);
+            speak(jLine, "polite");
+          }
+        }
+        return;
+      }
+
+      if (evType === "player_left" && payload && payload.uid) {
+        var leftName = (payload.player && payload.player.displayName) || "ผู้เล่น";
+        rt.players = rt.players.filter(function (x) { return x.uid !== payload.uid; });
+        updateOnlineBadge();
+        if (payload.uid !== myUid) {
+          playSpatialPlayerCue("leave", 0);
+          var lLine = sanitizeInput(leftName, 40) + " ออกจากโซนนี้แล้ว";
+          pushHistory("system", lLine);
+          speak(lLine, "polite");
+        }
+        return;
+      }
+
+      if (evType === "player_moved" && payload && payload.uid) {
+        for (var mi = 0; mi < rt.players.length; mi++) {
+          if (rt.players[mi].uid === payload.uid) {
+            rt.players[mi].x = Number(payload.x || 0);
+            rt.players[mi].y = Number(payload.y || 0);
+            break;
+          }
+        }
+        return;
+      }
+
+      if (evType === "chat_message" && payload) {
+        var fromName = sanitizeInput(payload.displayName || "นักเดินทาง", 40);
+        if (isPlayerMuted(fromName, payload.fromUid)) return;
+        var safeMsg = sanitizeInput(payload.message || "", 240);
+        var ch = payload.channel || "world";
+        var line = "[" + getChannelLabel(ch) + "] " + fromName + ": " + safeMsg;
+        recordChatMessage(ch, { alias: fromName, text: safeMsg, ts: Number(payload.ts || Date.now()), uid: payload.fromUid || "", formatted: line });
+        pushHistory(ch === "whisper" ? "whisper" : "chat", line);
+        if (!myUid || payload.fromUid !== myUid) {
+          if (chatSoundEnabled) {
+            if (ch === "whisper") sfx.whisperPing();
+            else sfx.chatPing();
+          }
+          speak(line, "polite");
+        }
+        return;
+      }
+
+      if (evType === "moderation_updated" && payload) {
+        if (Array.isArray(payload.muted)) mutedPlayers = payload.muted.map(function (x) { return String(x).toLowerCase(); });
+        if (Array.isArray(payload.blocked)) blockedPlayers = payload.blocked.map(function (x) { return String(x).toLowerCase(); });
+        emitUiEvent("settings", { muted: mutedPlayers.slice(), blocked: blockedPlayers.slice() });
+        return;
+      }
+
+      if (evType === "economy_update" && payload) {
+        var delta = Number(payload.delta != null ? payload.delta : (payload.deltaGold || 0));
+        var goldNow = Number(payload.gold || 0);
+        var eMsg = "";
+        if (payload.reason === "gift_received") {
+          sfx.coins();
+          eMsg = "ได้รับของขวัญทองคำ +" + Math.abs(delta) + " เหรียญ! ยอดทองปัจจุบัน " + goldNow + " เหรียญ";
+        } else if (payload.reason === "gift_sent") {
+          sfx.coins();
+          eMsg = "โอนของขวัญทองคำ " + Math.abs(delta) + " เหรียญสำเร็จ คงเหลือ " + goldNow + " เหรียญ";
+        } else if (payload.reason === "market_sale") {
+          sfx.coins();
+          eMsg = "ขายสินค้าในตลาดได้แล้ว! รับ +" + Math.abs(delta) + " เหรียญ ยอดทองปัจจุบัน " + goldNow + " เหรียญ";
+        } else if (payload.reason === "world_boss_reward") {
+          sfx.partyFanfare();
+          eMsg = "พิชิตบอสโลกสำเร็จ! รับรางวัล +" + Math.abs(delta) + " เหรียญ ยอดทองปัจจุบัน " + goldNow + " เหรียญ";
+        } else if (payload.reason === "pvp_victory") {
+          sfx.partyFanfare();
+          eMsg = "ชนะการประลอง PvP! รับรางวัล +" + Math.abs(delta) + " เหรียญ ยอดทองปัจจุบัน " + goldNow + " เหรียญ";
+        }
+        if (eMsg) {
+          pushHistory("system", eMsg);
+          speak(eMsg, "assertive");
+        }
+        emitUiEvent("economy", payload);
+        return;
+      }
+
+      if (evType === "market_listings" && payload && Array.isArray(payload.listings)) {
+        rt.marketListings = payload.listings.map(normalizeVpsListing).filter(Boolean);
+        emitUiEvent("market", { listings: rt.marketListings.slice() });
+        return;
+      }
+
+      if (evType === "market_listed" && payload && payload.listing) {
+        var normL = normalizeVpsListing(payload.listing);
+        if (normL) {
+          rt.marketListings = rt.marketListings.filter(function (x) { return x._id !== normL._id; });
+          rt.marketListings.unshift(normL);
+        }
+        emitUiEvent("market", { listings: rt.marketListings.slice() });
+        return;
+      }
+
+      if (evType === "market_cancelled" && payload) {
+        var cId = (payload.listing && payload.listing.id) || payload.listingId || "";
+        if (cId) rt.marketListings = rt.marketListings.filter(function (x) { return x._id !== cId; });
+        sfx.menuBack();
+        speak("ยกเลิกรายการขายในตลาดเรียบร้อยแล้ว", "polite");
+        emitUiEvent("market", { listings: rt.marketListings.slice() });
+        return;
+      }
+
+      if (evType === "market_purchased" && payload) {
+        var bId = (payload.receipt && payload.receipt.listingId) || payload.listingId || "";
+        if (bId) rt.marketListings = rt.marketListings.filter(function (x) { return x._id !== bId; });
+        sfx.coins();
+        var boughtName = sanitizeInput((payload.receipt && payload.receipt.itemName) || payload.itemName || "สินค้า", 60);
+        var pMsg = "ซื้อ " + boughtName + " จากตลาดสำเร็จ! ยอดทองคงเหลือ " + Number(payload.gold || 0) + " เหรียญ";
+        pushHistory("system", pMsg);
+        speak(pMsg, "assertive");
+        emitUiEvent("market", { listings: rt.marketListings.slice() });
+        return;
+      }
+
+      if (evType === "party_update" && payload && payload.party) {
+        rt.myPartyCode = payload.party.id || "";
+        rt.myPartyData = payload.party;
+        sfx.partyFanfare();
+        var memCount = Array.isArray(payload.party.members) ? payload.party.members.length : 1;
+        var pLine = payload.reason === "created"
+          ? ("สร้างปาร์ตี้รหัส " + rt.myPartyCode + " สำเร็จแล้ว (สมาชิก " + memCount + " คน)")
+          : ("อัปเดตปาร์ตี้ " + rt.myPartyCode + " ตอนนี้มีสมาชิก " + memCount + " คน");
+        pushHistory("system", pLine);
+        speak(pLine, "assertive");
+        updateOnlineBadge();
+        emitUiEvent("party", { party: payload.party });
+        return;
+      }
+
+      if (evType === "party_left") {
+        rt.myPartyCode = "";
+        rt.myPartyData = null;
+        if (rt.activeChannel === "party") rt.activeChannel = "world";
+        updateOnlineBadge();
+        emitUiEvent("party", { party: null });
+        return;
+      }
+
+      if (evType === "boss_damaged" && payload) {
+        if (snap && snap.boss) rt.worldBoss = Object.assign({}, snap.boss);
+        var atkName = sanitizeInput(payload.attackerName || "นักรบ", 40);
+        var bLine = atkName + " โจมตีบอสโลก " + Number(payload.damage || 0) + " หน่วย (เหลือพลัง " + Number(payload.hp || 0) + "/" + Number(payload.maxHp || 0) + ")";
+        if (payload.attackerUid === myUid) sfx.bossHit();
+        pushHistory("combat", bLine);
+        speak(bLine, payload.attackerUid === myUid ? "assertive" : "polite");
+        emitUiEvent("boss", { boss: rt.worldBoss });
+        return;
+      }
+
+      if (evType === "boss_respawned" && payload && payload.boss) {
+        rt.worldBoss = Object.assign({}, payload.boss);
+        sfx.bossRoar();
+        var rLine = "บอสโลกตัวใหม่ " + sanitizeInput(payload.boss.name || "บอสโลก", 60) + " ปรากฏตัวแล้ว พลัง " + Number(payload.boss.hp || 0) + "/" + Number(payload.boss.maxHp || 0);
+        pushHistory("combat", rLine);
+        speak(rLine, "assertive");
+        emitUiEvent("boss", { boss: rt.worldBoss });
+        return;
+      }
+
+      if (evType === "pvp_challenged" && payload) {
+        sfx.bossRoar();
+        var chLine = sanitizeInput(payload.challengerName || "นักรบ", 40) + " ท้าประลอง PvP กับคุณ! กดรับคำท้าได้เลย";
+        pushHistory("combat", chLine);
+        speak(chLine, "assertive");
+        emitUiEvent("pvp", { pendingDuel: payload });
+        return;
+      }
+
+      if (evType === "pvp_started" && payload) {
+        sfx.partyFanfare();
+        var myTurn = Boolean(myUid && payload.turnUid === myUid);
+        var sLine = "เริ่มการประลอง PvP สดแล้ว! " + (myTurn ? "ถึงตาคุณ กดปุ่ม A เพื่อโจมตี!" : "รอคู่ต่อสู้ออกอาวุธ");
+        pushHistory("combat", sLine);
+        speak(sLine, "assertive");
+        emitUiEvent("pvp", { activeDuel: payload });
+        return;
+      }
+
+      if (evType === "pvp_strike_result" && payload) {
+        sfx.bossHit();
+        var nextIsMe = Boolean(myUid && payload.nextTurnUid === myUid);
+        var atkLabel = vps.getPlayerNameByUid(payload.attackerUid);
+        var srLine = atkLabel + " โจมตี PvP สร้างความเสียหาย " + Number(payload.damage || 0) + " หน่วย " + (nextIsMe ? "ถึงตาคุณโจมตีแล้ว!" : "รอคู่ต่อสู้");
+        pushHistory("combat", srLine);
+        speak(srLine, "assertive");
+        emitUiEvent("pvp", { strike: payload });
+        return;
+      }
+
+      if (evType === "pvp_ended" && payload) {
+        var won = Boolean(myUid && payload.winnerUid === myUid);
+        if (won) sfx.partyFanfare();
+        else sfx.menuBack();
+        var endLine = won ? "ยินดีด้วย! คุณชนะการประลอง PvP บนเซิร์ฟเวอร์หลักแล้ว!" : "จบการประลอง PvP คู่ต่อสู้เป็นฝ่ายชนะในรอบนี้";
+        pushHistory("combat", endLine);
+        speak(endLine, "assertive");
+        emitUiEvent("pvp", { ended: payload });
+        return;
+      }
+
+      if (evType === "error" && payload && payload.message) {
+        sfx.errorBuzz();
+        var errLine = "เซิร์ฟเวอร์แจ้งเตือน: " + sanitizeInput(payload.message, 160);
+        pushHistory("system", errLine);
+        speak(errLine, "assertive");
+      }
+    });
+  }
+  bindVpsBridge();
+
   function startRealtime() {
+    bindVpsBridge();
     startSpatialAmbience();
     saveRollingBackup();
     var fest = detectThaiFestivalToday();
     if (fest && !rt.started) {
       pushHistory("system", fest);
+    }
+    if (isVpsLive()) {
+      rt.started = true;
+      rt.mode = "vps";
+      syncMyPresenceNow(true);
+      return { ok: true, mode: "vps" };
     }
     if (rt.started) {
       syncMyPresenceNow(true);
@@ -2453,6 +2970,16 @@
   function sendPartyChat(text) {
     var msg = sanitizeInput(text, 180);
     if (!msg) return { ok: false, message: "ข้อความปาร์ตี้ว่าง" };
+    if (isVpsLive()) {
+      var sentP = getVpsClient().sendChat("party", msg);
+      if (sentP) {
+        var authP = getAuthContext();
+        var lineP = "[ปาร์ตี้] " + authP.alias + ": " + msg;
+        sfx.menuTick(0.25);
+        speak(lineP, "polite");
+        return { ok: true, vps: true, message: lineP };
+      }
+    }
     if (!rt.myPartyCode) {
       sfx.errorBuzz();
       speak("คุณยังไม่ได้อยู่ในปาร์ตี้ กรุณาสร้างหรือเข้าร่วมปาร์ตี้ก่อน", "polite");
@@ -2533,7 +3060,14 @@
     if (!rl.ok) { sfx.errorBuzz(); speak("ส่งแชตถี่เกินไป รอสัก 2 วินาทีครับ", "polite"); return { ok: false, message: "ส่งแชตถี่เกินไป" }; }
     var auth = getAuthContext();
     var now = Date.now();
+    var vpsCh = (ch === "city") ? "city" : "world";
     var line = "[" + getChannelLabel(ch) + "] " + auth.alias + ": " + clean;
+    if (isVpsLive()) {
+      getVpsClient().sendChat(vpsCh, clean);
+      pushHistory("chat", line);
+      speak(line, "polite");
+      return { ok: true, vps: true, channel: vpsCh, message: line };
+    }
     recordChatMessage(ch === "city" ? "city" : "world", { alias: auth.alias, text: clean, ts: now, uid: auth.uid, formatted: line });
     pushHistory("chat", line);
     speak(line, "polite");
@@ -2563,6 +3097,18 @@
     if (!tName || !clean) { speak("วิธีใช้: /w ชื่อผู้เล่น ข้อความ", "polite"); return { ok: false }; }
     var auth = getAuthContext();
     var target = findOnlinePlayer(tName);
+    if (isVpsLive()) {
+      var targetUidV = target && target.uid ? target.uid : tName;
+      var targetLabelV = target && target.alias ? target.alias : tName;
+      rt.whisperTarget = targetLabelV;
+      getVpsClient().sendChat("whisper", clean, targetUidV);
+      var outV = "กระซิบถึง " + targetLabelV + ": " + clean;
+      sfx.whisperPing();
+      recordChatMessage("whisper", { alias: auth.alias, to: targetLabelV, text: clean, ts: Date.now(), uid: auth.uid, formatted: outV });
+      pushHistory("whisper", outV);
+      speak(outV, "polite");
+      return { ok: true, vps: true, message: outV };
+    }
     if (!target || !target.uid) { speak("ไม่พบผู้เล่นออนไลน์ชื่อ " + tName, "polite"); return { ok: false }; }
     rt.whisperTarget = target.alias;
     var db = getDb();
@@ -2586,8 +3132,13 @@
   }
 
   function strikeWorldBoss(customDmg) {
-    var rlB = checkRateLimit("boss_strike", 1500);
+    var rlB = checkRateLimit("boss_strike", 1100);
     if (!rlB.ok && !customDmg) { sfx.errorBuzz(); speak("รอจังหวะโจมตีสักครู่", "polite"); return { ok: false }; }
+    if (isVpsLive()) {
+      getVpsClient().strikeWorldBoss();
+      sfx.bossHit();
+      return { ok: true, vps: true, message: "ออกอาวุธโจมตีบอสโลกบนเซิร์ฟเวอร์หลักแล้ว" };
+    }
     try {
       if (typeof window !== "undefined" && window.gameState && typeof window.gameState.hp === "number" && typeof window.gameState.maxHp === "number" && window.gameState.hp > 0 && window.gameState.hp < window.gameState.maxHp * 0.25) {
         sfx.heartbeat();
@@ -2747,10 +3298,12 @@
             { label: "ทักทาย " + (p.alias || "ผู้เล่น"), run: function () { greetPlayer(p.uid || p.alias); } },
             { label: "ส่งคำขอเป็นเพื่อนกับ " + (p.alias || "ผู้เล่น"), run: function () { sendFriendRequest(p.uid || p.alias); } },
             { label: "เชิญ " + (p.alias || "ผู้เล่น") + " เข้าปาร์ตี้", run: function () { inviteFriendToParty(p.uid || p.alias); } },
+            { label: "ส่งของขวัญทองคำ 20 เหรียญให้ " + (p.alias || "ผู้เล่น"), run: function () { sendGiftToPlayer(p.uid || p.alias, 20, "ของขวัญจากสหาย"); } },
             { label: "แชตส่วนตัว (กระซิบ) ถึง " + (p.alias || "ผู้เล่น"), run: function () { rt.whisperTarget = p.alias || ""; api.setChannel("whisper"); speak("ตั้งช่องแชตส่วนตัวถึง " + rt.whisperTarget + " แล้ว", "polite"); } },
-            { label: "ชวน " + (p.alias || "ผู้เล่น") + " ดวล PvP สด (โหมดฝึกซ้อม)", run: function () { challengePlayerToDuel(p.uid || p.alias); } },
+            { label: "ชวน " + (p.alias || "ผู้เล่น") + " ดวล PvP สด", run: function () { challengePlayerToDuel(p.uid || p.alias); } },
             { label: "ชวน " + (p.alias || "ผู้เล่น") + " มาพบที่เมืองนี้", run: function () { inviteFriendToMeet(p.uid || p.alias); } },
-            { label: "ปิดเสียง/บล็อก " + (p.alias || "ผู้เล่น"), run: function () { mutePlayer(p.alias, p.uid); } }
+            { label: "ปิดเสียง (Mute) " + (p.alias || "ผู้เล่น"), run: function () { mutePlayer(p.alias, p.uid); } },
+            { label: "บล็อก (Block) " + (p.alias || "ผู้เล่น"), run: function () { blockPlayer(p.alias, p.uid); } }
           ]);
         }
       };
@@ -2835,18 +3388,19 @@
 
   function openWorldBossSubmenu() {
     var wb = rt.worldBoss || { name: BOSS_ROSTER[0].name, hp: BOSS_ROSTER[0].maxHp, maxHp: BOSS_ROSTER[0].maxHp };
-    pushSubmenu("บอสโลกร่วมเซิร์ฟเวอร์ — โหมดฝึกซ้อม (Practice Mode)", [
-      { label: "ท่าไม้ตายคริติคอล (ดาเมจแรง คูลดาวน์ 12 วิ)", run: function () { strikeWorldBossSkill("crit"); } },
-      { label: "ตั้งโล่และปลุกใจปาร์ตี้ (ฟื้น HP +35 คูลดาวน์ 15 วิ)", run: function () { strikeWorldBossSkill("rally"); } },
+    var liveTag = isVpsLive() ? "เซิร์ฟเวอร์หลักเรียลไทม์" : "โหมดฝึกซ้อม (Practice Mode)";
+    pushSubmenu("บอสโลกร่วมเซิร์ฟเวอร์ — " + liveTag, [
       { label: "โจมตี " + wb.name + " ทันที (เหลือเลือด " + wb.hp + "/" + wb.maxHp + ")", run: function () {
           strikeWorldBoss();
           var cur = rt.worldBoss || wb;
           menuStack[menuStack.length - 1].items[0].label = "โจมตี " + cur.name + " ทันที (เหลือเลือด " + cur.hp + "/" + cur.maxHp + ")";
           renderAudioMenu();
       } },
+      { label: "ท่าไม้ตายคริติคอล (ดาเมจแรง คูลดาวน์ 12 วิ)", run: function () { strikeWorldBossSkill("crit"); } },
+      { label: "ตั้งโล่และปลุกใจปาร์ตี้ (ฟื้น HP +35 คูลดาวน์ 15 วิ)", run: function () { strikeWorldBossSkill("rally"); } },
       { label: "ฟังสถานะบอสโลกและโบนัสปาร์ตี้", run: function () {
           var cur = rt.worldBoss || wb;
-          speak(cur.name + " เหลือเลือด " + cur.hp + "/" + cur.maxHp + " (โหมดฝึกซ้อม Practice Mode)" + (rt.myPartyCode ? " คุณอยู่ในปาร์ตี้รับโบนัส +25% EXP" : ""), "polite");
+          speak(cur.name + " เหลือเลือด " + cur.hp + "/" + cur.maxHp + " (" + liveTag + ")" + (rt.myPartyCode ? " คุณอยู่ในปาร์ตี้รับโบนัส +25% EXP" : ""), "polite");
       } }
     ]);
   }
@@ -2854,23 +3408,33 @@
   function openMarketSubmenu() {
     var auth = getAuthContext();
     var items = [
-      { label: "ลงขาย เครื่องสังคโลกโบราณ (ราคา 120 เหรียญ)", run: function () { listItemOnMarket("celadon_vase", "เครื่องสังคโลกโบราณ", 120); stepBackMenu(); } },
-      { label: "ลงขาย เหล็กน้ำพี้บริสุทธิ์ (ราคา 250 เหรียญ)", run: function () { listItemOnMarket("ore_namphi", "เหล็กน้ำพี้บริสุทธิ์", 250); stepBackMenu(); } }
+      { label: "รีเฟรชรายการสินค้าตลาดออนไลน์ล่าสุด", run: function () { browseMarket(40); speak("กำลังโหลดรายการสินค้าตลาดล่าสุด", "polite"); } },
+      { label: "ลงขาย เครื่องสังคโลกโบราณ (ราคา 120 เหรียญ)", run: function () { listItemOnMarket("celadon_vase", "เครื่องสังคโลกโบราณ", 120, 1); stepBackMenu(); } },
+      { label: "ลงขาย เหล็กน้ำพี้บริสุทธิ์ (ราคา 250 เหรียญ)", run: function () { listItemOnMarket("ore_namphi", "เหล็กน้ำพี้บริสุทธิ์", 250, 1); stepBackMenu(); } }
     ];
     rt.marketListings.slice(0, 15).forEach(function (it) {
       var mine = it.sellerUid === auth.uid;
       items.push({
         label: (mine ? "[ยกเลิกขาย] " : "[ซื้อทันที] ") + it.itemName + " ราคา " + it.price + " เหรียญ โดย " + it.sellerAlias,
-        run: function () { buyMarketListing(it._id); stepBackMenu(); }
+        run: function () { if (mine) cancelMarketListing(it._id); else buyMarketListing(it._id); stepBackMenu(); }
       });
     });
-    pushSubmenu("ตลาดประมูลสดข้ามผู้เล่น — โหมดฝึกซ้อม (Practice Mode)", items);
+    pushSubmenu("ตลาดประมูลสดข้ามผู้เล่น" + (isVpsLive() ? " (เซิร์ฟเวอร์หลัก)" : " (ระบบสำรอง)"), items);
   }
 
   function openPvpSubmenu() {
-    pushSubmenu("ลานประลอง PvP สด — โหมดฝึกซ้อม (Practice Mode)", [
-      { label: "จับคู่หรือเปิดห้องดวลสด PvP ทันที — โหมดฝึกซ้อม (" + rt.duels.length + " ห้องออนไลน์)", run: function () { createOrJoinPvpDuel(); } }
-    ]);
+    var items = [];
+    var vps = getVpsClient();
+    var pending = vps ? vps.getPendingDuel() : null;
+    var active = vps ? vps.getActiveDuel() : null;
+    if (active) {
+      items.push({ label: "ออกอาวุธโจมตีคู่ต่อสู้ PvP ทันที (หรือกดปุ่ม A)", run: function () { strikePvpDuel(); } });
+    }
+    if (pending && pending.direction === "incoming") {
+      items.push({ label: "ตอบรับคำท้า PvP จาก " + pending.challengerName, run: function () { acceptPvpDuel(pending.duelId); stepBackMenu(); } });
+    }
+    items.push({ label: "จับคู่หรือเปิดห้องดวลสด PvP (" + rt.duels.length + " ห้องออนไลน์)", run: function () { createOrJoinPvpDuel(); } });
+    pushSubmenu("ลานประลอง PvP สด" + (isVpsLive() ? " (เซิร์ฟเวอร์หลัก)" : " (ระบบสำรอง)"), items);
   }
 
   function openEraGuildSubmenu() {
@@ -3213,10 +3777,14 @@
     travelToFriend: travelToFriend,
     inviteFriendToMeet: inviteFriendToMeet,
     acceptMeetInvite: acceptMeetInvite,
+    browseMarket: browseMarket,
     listItemOnMarket: listItemOnMarket,
+    cancelMarketListing: cancelMarketListing,
     buyMarketListing: buyMarketListing,
     createOrJoinPvpDuel: createOrJoinPvpDuel,
     cancelOrLeavePvpDuel: cancelOrLeavePvpDuel,
+    acceptPvpDuel: acceptPvpDuel,
+    strikePvpDuel: strikePvpDuel,
     contributeEraGuild: contributeEraGuild,
     toggleSpatialAmbience: toggleSpatialAmbience,
     emitZoneAmbiencePulse: emitZoneAmbiencePulse,
@@ -3236,7 +3804,12 @@
     isPlayerMuted: isPlayerMuted,
     mutePlayer: mutePlayer,
     unmutePlayer: unmutePlayer,
+    blockPlayer: blockPlayer,
+    unblockPlayer: unblockPlayer,
     getMutedPlayers: function () { return mutedPlayers.slice(); },
+    getBlockedPlayers: function () { return blockedPlayers.slice(); },
+    isVpsConnected: isVpsLive,
+    bindVpsBridge: bindVpsBridge,
     addFriend: addFriend,
     removeFriend: removeFriend,
     getFriends: function () { return friendList.slice(); },
@@ -3252,7 +3825,13 @@
     describePanDirectionThai: describePanDirectionThai,
     getRuntimeErrors: function () { return runtimeErrors.slice(); },
     detectThaiFestivalToday: detectThaiFestivalToday,
-    getOnlinePlayers: function () { return rt.players.slice(); },
+    getOnlinePlayers: function () {
+      if (isVpsLive()) {
+        var vpsPlayers = getVpsClient().getRoomPlayers().map(normalizeVpsPlayer).filter(Boolean);
+        if (vpsPlayers.length > 0) return vpsPlayers;
+      }
+      return rt.players.slice();
+    },
     getWorldBoss: function () { return rt.worldBoss; },
     getMarketListings: function () { return rt.marketListings.slice(); },
     getParties: function () { return rt.parties.slice(); },

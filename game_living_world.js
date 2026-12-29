@@ -1543,6 +1543,20 @@
   }
 
   // === 2. REAL-SCALE 2D WALKING WITH SMART SNAP-STOP & CLOSED INDOOR ROOMS ===
+  function syncVpsZoneNow() {
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected()) {
+        window.ThaiHistoryVpsClient.changeZone({
+          eraId: state.eraId || "sukhothai",
+          cityId: state.cityId || "sukhothai_city",
+          roomId: state.indoorRoom || state.districtId || "town_square",
+          x: state.posX,
+          y: state.posY
+        });
+      }
+    } catch (_) {}
+  }
+
   function enterBuilding(landmarkId) {
     var target = landmarkId ? getDistrict(landmarkId) : getDistrictAt(state.posX, state.posY, 3);
     if (!target || !target.hasDoor) {
@@ -1564,6 +1578,7 @@
     playWorldSfx("door_open", 0);
     saveState();
     publishWorldState("room", "indoor");
+    syncVpsZoneNow();
     var envNote = "";
     try {
       if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.onLocationChange === "function") {
@@ -1596,6 +1611,7 @@
     playWorldSfx("door_close", 0);
     saveState();
     publishWorldState("room", "walking");
+    syncVpsZoneNow();
     try {
       if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.onLocationChange === "function") {
         window.ThaiHistoryWorldTime.onLocationChange({
@@ -1717,6 +1733,11 @@
     var spokenMsg = spokenParts.join(" | ");
     saveState();
     publishWorldState("walk", "walking");
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected()) {
+        window.ThaiHistoryVpsClient.move({ dx: dx * moved, dy: dy * moved, x: state.posX, y: state.posY });
+      }
+    } catch (_) {}
     if (spokenMsg) {
       announce(spokenMsg, "polite");
       updateWalkHudOnly(spokenMsg);
@@ -1829,6 +1850,7 @@
     playTerrainFootstep(target.terrain);
     saveState();
     publishWorldState("room", state.indoorRoom ? "indoor" : "walking");
+    syncVpsZoneNow();
     var msg = "เดินมาถึง" + target.name + " (พิกัด " + target.x + ", " + target.y + ") " + target.desc;
     announce(msg, "polite");
     renderModal();
@@ -1866,12 +1888,40 @@
     });
 
     var authR = getLiveAuth();
-    var nearPlayers = (liveOnline.players || []).filter(function (p) { return p.uid !== authR.uid && p.cityId === state.cityId; });
+    var seenUids = Object.create(null);
+    var nearPlayers = [];
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected()) {
+        var vpsState = window.ThaiHistoryVpsClient.getState();
+        var myVpsUid = (vpsState && vpsState.player && vpsState.player.uid) || authR.uid;
+        (vpsState.roomPlayers || []).forEach(function (vp) {
+          if (!vp || !vp.uid || vp.uid === myVpsUid || seenUids[vp.uid]) return;
+          seenUids[vp.uid] = true;
+          nearPlayers.push({
+            uid: vp.uid,
+            alias: vp.displayName || "นักเดินทาง",
+            x: Number(vp.x || 0),
+            y: Number(vp.y || 0),
+            cityId: vp.cityId || state.cityId,
+            source: "vps"
+          });
+        });
+      }
+    } catch (_) {}
+    (liveOnline.players || []).forEach(function (p) {
+      if (!p || !p.uid || p.uid === authR.uid || seenUids[p.uid]) return;
+      if (p.cityId === state.cityId) {
+        seenUids[p.uid] = true;
+        nearPlayers.push(p);
+      }
+    });
     if (nearPlayers.length > 0) {
-      nearPlayers.slice(0, 3).forEach(function (p) {
+      nearPlayers.slice(0, 4).forEach(function (p) {
         var pInfo = describeDirection(state.posX, state.posY, Number(p.x || 0), Number(p.y || 0));
         lines.push("ผู้เล่น " + (p.alias || "ออนไลน์") + ": " + pInfo.dirText);
       });
+    } else {
+      lines.push("ไม่พบผู้เล่นอื่นในโซนเดียวกันขณะนี้");
     }
     var text = lines.join(" | ");
     announce(text, "polite");
@@ -2864,6 +2914,14 @@
 
   function interactHere() {
     if (state.defense.active) return defendSupply("center");
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected()) {
+        var duel = window.ThaiHistoryVpsClient.getActiveDuel();
+        if (duel && duel.duelId && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.strikePvpDuel === "function") {
+          return window.ThaiHistoryAudioMMO.strikePvpDuel();
+        }
+      }
+    } catch (_) {}
     if (state.indoorRoom) {
       if (typeof window !== "undefined" && window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openNpcCounter === "function") {
         var npcRes = window.ThaiHistoryRPG.openNpcCounter(state.indoorRoom);
@@ -3860,6 +3918,7 @@
     state.lastLog = "เดินทางมาถึง" + targetCity.name + " (" + targetEra.name + ") พิกัด (" + state.posX + ", " + state.posY + ") เรียบร้อยแล้วครับ";
     saveState();
     publishWorldState("city", "travel");
+    syncVpsZoneNow();
     if (modalEl && modalEl.style.display === "block") renderModal();
     announce(state.lastLog, "polite");
     return { ok: true, eraId: state.eraId, cityId: state.cityId, cityName: targetCity.name, eraName: targetEra.name };

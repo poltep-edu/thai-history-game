@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Version v30.3.0)
+  THAI HISTORY – LIFE THROUGH TIME (Version v31.0.0)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -52,7 +52,7 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; connect-src 'self' https://119-59-110-39.sslip.io wss://119-59-110-39.sslip.io https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://*.firebasedatabase.app wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.googleapis.com https://www.gstatic.com https://accounts.google.com https://apis.google.com https://*.firebaseapp.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org https://restcountries.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v30.3.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v31.0.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -845,7 +845,7 @@
           </nav>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ v30.3.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ v31.0.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
     </header>
 
@@ -2967,6 +2967,19 @@
           </ul>
         </div>
 
+        <div id="admin-vps-health-box" class="scene-box" role="region" aria-labelledby="admin-vps-health-heading" style="margin-top:12px;">
+          <h3 id="admin-vps-health-heading">สถานะเซิร์ฟเวอร์เกมเรียลไทม์ VPS (Live /health Monitor v31.0.0)</h3>
+          <p class="muted">ตรวจสอบความพร้อมของเซิร์ฟเวอร์เกมหลัก (WebSocket &amp; REST) แบบเรียลไทม์ แสดงเฉพาะตัวเลขรวมเชิงระบบเพื่อความปลอดภัยและเป็นมิตรกับโปรแกรมอ่านหน้าจอ</p>
+          <p id="admin-vps-health-status" role="status" aria-live="polite" aria-atomic="true" style="font-weight:700; margin-top:6px;">กดปุ่มด้านล่างเพื่อดึงสถานะเซิร์ฟเวอร์ VPS สดจาก /health</p>
+          <div class="btn-group" style="margin-top:8px;">
+            <button id="btn-admin-load-vps-health" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="โหลดสถานะเซิร์ฟเวอร์เกม VPS สดจาก /health">ตรวจสุขภาพเซิร์ฟเวอร์ VPS (/health)</button>
+            <button id="btn-admin-copy-vps-health" type="button" class="btn" style="min-width:44px; min-height:44px;" aria-label="คัดลอกสรุปสถานะเซิร์ฟเวอร์ VPS">คัดลอกสรุปสถานะ VPS</button>
+          </div>
+          <ul id="admin-vps-health-list" aria-label="รายการตัวชี้วัดเซิร์ฟเวอร์ VPS แบบสด" style="margin-top:10px; line-height:1.7;">
+            <li>ยังไม่ได้ดึงข้อมูลสถานะจากเซิร์ฟเวอร์ VPS</li>
+          </ul>
+        </div>
+
         <div class="scene-box" style="margin-top:12px;">
           <h3>1. สถิติผู้เล่นสดจากเซิร์ฟเวอร์ Firebase (ไม่ต้องตั้งรหัสเสริม)</h3>
           <p id="admin-firebase-status" style="font-weight:700;">สถานะเซิร์ฟเวอร์กลาง Firebase: กำลังเชื่อมต่อ...</p>
@@ -3164,49 +3177,50 @@
   <div id="th-live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="th-sr-status-overview" class="sr-only" role="region" aria-label="สรุปสถานะ" tabindex="0">สรุปสถานะปัจจุบัน: พร้อมออกเดินทางในประวัติศาสตร์ไทยครับ</div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v30.3.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v30.3.0)" };</script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v31.0.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v31.0.0)" };</script>
   <script>window.THAI_HISTORY_VPS_CONFIG = { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true };</script>
-  <script defer src="game_errlog.js?v=30.3.0"></script>
-  <script defer src="game_auto_healer.js?v=30.3.0"></script>
-  <script src="game_platform_compat.js?v=30.3.0"></script>
-  <script defer src="game_homestead_farm.js?v=30.3.0"></script>
-  <script defer src="game_thai_fishing.js?v=30.3.0"></script>
-  <script defer src="game_online_rpg_world.js?v=30.3.0"></script>
-  <script defer src="game_staff_ranks.js?v=30.3.0"></script>
-  <script defer src="game_admin_dashboard.js?v=30.3.0"></script>
-  <script defer src="game_start_auth.js?v=30.3.0"></script>
-  <script defer src="game_audio.js?v=30.3.0"></script>
-  <script defer src="game_data.js?v=30.3.0"></script>
-  <script defer src="game_content_lore.js?v=30.3.0"></script>
-  <script defer src="game_content_world.js?v=30.3.0"></script>
-  <script defer src="game_engine.js?v=30.3.0"></script>
-  <script defer src="game_online.js?v=30.3.0"></script>
-  <script defer src="game_thai_lang.js?v=30.3.0"></script>
-  <script defer src="game_daily_year.js?v=30.3.0"></script>
-<script defer src="game_voice_chat.js?v=30.3.0"></script>
-<script defer src="game_timeline_sort.js?v=30.3.0"></script>
-<script defer src="game_detective.js?v=30.3.0"></script>
-  <script defer src="game_story_npc.js?v=30.3.0"></script>
-  <script defer src="game_ui_shell.js?v=30.3.0"></script>
-  <script defer src="game_nav_menu.js?v=30.3.0"></script>
-  <script defer src="game_soundscapes.js?v=30.3.0"></script>
-  <script defer src="game_war_combat_sfx.js?v=30.3.0"></script>
-  <script defer src="game_smart_ai.js?v=30.3.0"></script>
-  <script defer src="game_war_strategy.js?v=30.3.0"></script>
-  <script defer src="game_online_account.js?v=30.3.0"></script>
-  <script defer src="game_a11y_suite.js?v=30.3.0"></script>
-  <script defer src="game_real_audio.js?v=30.3.0"></script>
-  <script defer src="game_thailand_world_time.js?v=30.3.0"></script>
-  <script defer src="game_thai_culture_heritage.js?v=30.3.0"></script>
-  <script defer src="game_living_world.js?v=30.3.0"></script>
-  <script defer src="game_living_survival.js?v=30.3.0"></script>
-  <script defer src="game_historical_depth.js?v=30.3.0"></script>
-  <script defer src="game_character_and_ops.js?v=30.3.0"></script>
-  <script defer src="game_dark_horizon_systems.js?v=30.3.0"></script>
-  <script defer src="game_rpg_core.js?v=30.3.0"></script>
-  <script defer src="game_geo_explorer.js?v=30.3.0"></script>
-  <script defer src="game_npc_wisdom.js?v=30.3.0"></script>
-  <script src="game_royal_economy.js?v=30.3.0"></script>
-  <script defer src="game_audio_mmo_engine.js?v=30.3.0"></script>
+  <script defer src="game_errlog.js?v=31.0.0"></script>
+  <script defer src="game_auto_healer.js?v=31.0.0"></script>
+  <script src="game_platform_compat.js?v=31.0.0"></script>
+  <script defer src="game_vps_client.js?v=31.0.0"></script>
+  <script defer src="game_homestead_farm.js?v=31.0.0"></script>
+  <script defer src="game_thai_fishing.js?v=31.0.0"></script>
+  <script defer src="game_online_rpg_world.js?v=31.0.0"></script>
+  <script defer src="game_staff_ranks.js?v=31.0.0"></script>
+  <script defer src="game_admin_dashboard.js?v=31.0.0"></script>
+  <script defer src="game_start_auth.js?v=31.0.0"></script>
+  <script defer src="game_audio.js?v=31.0.0"></script>
+  <script defer src="game_data.js?v=31.0.0"></script>
+  <script defer src="game_content_lore.js?v=31.0.0"></script>
+  <script defer src="game_content_world.js?v=31.0.0"></script>
+  <script defer src="game_engine.js?v=31.0.0"></script>
+  <script defer src="game_online.js?v=31.0.0"></script>
+  <script defer src="game_thai_lang.js?v=31.0.0"></script>
+  <script defer src="game_daily_year.js?v=31.0.0"></script>
+<script defer src="game_voice_chat.js?v=31.0.0"></script>
+<script defer src="game_timeline_sort.js?v=31.0.0"></script>
+<script defer src="game_detective.js?v=31.0.0"></script>
+  <script defer src="game_story_npc.js?v=31.0.0"></script>
+  <script defer src="game_ui_shell.js?v=31.0.0"></script>
+  <script defer src="game_nav_menu.js?v=31.0.0"></script>
+  <script defer src="game_soundscapes.js?v=31.0.0"></script>
+  <script defer src="game_war_combat_sfx.js?v=31.0.0"></script>
+  <script defer src="game_smart_ai.js?v=31.0.0"></script>
+  <script defer src="game_war_strategy.js?v=31.0.0"></script>
+  <script defer src="game_online_account.js?v=31.0.0"></script>
+  <script defer src="game_a11y_suite.js?v=31.0.0"></script>
+  <script defer src="game_real_audio.js?v=31.0.0"></script>
+  <script defer src="game_thailand_world_time.js?v=31.0.0"></script>
+  <script defer src="game_thai_culture_heritage.js?v=31.0.0"></script>
+  <script defer src="game_living_world.js?v=31.0.0"></script>
+  <script defer src="game_living_survival.js?v=31.0.0"></script>
+  <script defer src="game_historical_depth.js?v=31.0.0"></script>
+  <script defer src="game_character_and_ops.js?v=31.0.0"></script>
+  <script defer src="game_dark_horizon_systems.js?v=31.0.0"></script>
+  <script defer src="game_rpg_core.js?v=31.0.0"></script>
+  <script defer src="game_geo_explorer.js?v=31.0.0"></script>
+  <script defer src="game_npc_wisdom.js?v=31.0.0"></script>
+  <script src="game_royal_economy.js?v=31.0.0"></script>
+  <script defer src="game_audio_mmo_engine.js?v=31.0.0"></script>
 </body>
 </html>

@@ -4353,8 +4353,64 @@
             run: function () {
               if (mmo && typeof mmo.challengePlayerToDuel === "function") mmo.challengePlayerToDuel(p.uid || alias);
             }
+          },
+          {
+            key: "gift",
+            label: "ส่งทอง 20",
+            aria: "ส่งของขวัญ 20 เหรียญให้ " + alias,
+            disabled: false,
+            run: function () {
+              if (mmo && typeof mmo.sendGiftToPlayer === "function") mmo.sendGiftToPlayer(p.uid || alias, 20, "ของขวัญจากเพื่อนในเมือง");
+            }
+          },
+          {
+            key: "mute",
+            label: "ปิดเสียง",
+            aria: "ปิดเสียงแชตของ " + alias,
+            disabled: false,
+            run: function () {
+              if (mmo && typeof mmo.mutePlayer === "function") mmo.mutePlayer(alias, p.uid);
+            }
+          },
+          {
+            key: "block",
+            label: "บล็อก",
+            aria: "บล็อกผู้เล่น " + alias,
+            disabled: false,
+            run: function () {
+              if (mmo && typeof mmo.blockPlayer === "function") mmo.blockPlayer(alias, p.uid);
+            }
           }
         ];
+
+        try {
+          if (window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected()) {
+            var pend = window.ThaiHistoryVpsClient.getPendingDuel();
+            var actDuel = window.ThaiHistoryVpsClient.getActiveDuel();
+            if (pend && pend.direction === "incoming" && (!p.uid || pend.challengerUid === p.uid)) {
+              actions.unshift({
+                key: "pvp_accept",
+                label: "รับคำท้า PvP",
+                aria: "ตอบรับคำท้าดวล PvP จาก " + alias,
+                disabled: false,
+                run: function () {
+                  if (mmo && typeof mmo.acceptPvpDuel === "function") mmo.acceptPvpDuel(pend.duelId);
+                }
+              });
+            }
+            if (actDuel && (actDuel.challengerUid === p.uid || actDuel.opponentUid === p.uid)) {
+              actions.unshift({
+                key: "pvp_strike",
+                label: "โจมตี PvP (A)",
+                aria: "โจมตีคู่ต่อสู้ PvP " + alias,
+                disabled: false,
+                run: function () {
+                  if (mmo && typeof mmo.strikePvpDuel === "function") mmo.strikePvpDuel();
+                }
+              });
+            }
+          }
+        } catch (_) {}
 
         actions.forEach(function (act) {
           var b = document.createElement("button");
@@ -4651,8 +4707,19 @@
       if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.subscribeUiEvents === "function") {
         window.ThaiHistoryAudioMMO.subscribeUiEvents(function (kind) {
           if (!isTownActive()) return;
-          if (kind === "presence" || kind === "party") renderTownSectionB();
+          if (kind === "presence" || kind === "party" || kind === "pvp") renderTownSectionB();
           if (kind === "chat") renderTownSectionC();
+        });
+      }
+      if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.subscribe === "function") {
+        window.ThaiHistoryVpsClient.subscribe(function (evType) {
+          if (!isTownActive()) return;
+          if (evType === "auth_ok" || evType === "zone_changed" || evType === "player_joined" || evType === "player_left" || evType === "pvp_challenged" || evType === "pvp_started" || evType === "pvp_ended" || evType === "party_update" || evType === "party_left") {
+            renderTownSectionB();
+          }
+          if (evType === "chat_message") {
+            renderTownSectionC();
+          }
         });
       }
 
@@ -4733,6 +4800,7 @@
     function showAuthScreen() {
       if (townRefreshTimer) { clearInterval(townRefreshTimer); townRefreshTimer = null; }
       try { if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.stopRealtime === "function") window.ThaiHistoryAudioMMO.stopRealtime(); } catch (_) {}
+      try { if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.disconnect === "function") window.ThaiHistoryVpsClient.disconnect(); } catch (_) {}
       try { if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.disconnectVpsServer === "function") window.ThaiHistoryOnlineRPG.disconnectVpsServer(); } catch (_) {}
       setHiddenState(postHub, true);
       syncPreLoginLockedWidgets(true);
@@ -4787,7 +4855,19 @@
           postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + cleanName + " (เชื่อมต่อโลกออนไลน์สดพร้อมแล้ว)";
         }
         try {
-          if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.connectVpsServer === "function") {
+          if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.connect === "function") {
+            window.ThaiHistoryVpsClient.connect().then(function () {
+              try {
+                if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.syncMyPresenceNow === "function") {
+                  window.ThaiHistoryAudioMMO.syncMyPresenceNow(true);
+                }
+                if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.syncStatusDom === "function") {
+                  window.ThaiHistoryVpsClient.syncStatusDom();
+                }
+              } catch (_) {}
+              renderTownNow();
+            }).catch(function () {});
+          } else if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.connectVpsServer === "function") {
             window.ThaiHistoryOnlineRPG.connectVpsServer().catch(function () {});
           }
           if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.startRealtime === "function") {
@@ -4802,7 +4882,9 @@
           window.ThaiHistoryOnlineVillage.onPlayerLogin();
         }
         try {
-          if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.syncVpsStatusDom === "function") {
+          if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.syncStatusDom === "function") {
+            window.ThaiHistoryVpsClient.syncStatusDom();
+          } else if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.syncVpsStatusDom === "function") {
             window.ThaiHistoryOnlineRPG.syncVpsStatusDom();
           }
         } catch (_) {}
