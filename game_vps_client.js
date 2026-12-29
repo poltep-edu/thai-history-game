@@ -1,14 +1,14 @@
 /* ============================================================================
- * THAI HISTORY – LIFE THROUGH TIME (v31.2.0)
+ * THAI HISTORY – LIFE THROUGH TIME (v31.3.0)
  * game_vps_client.js — Central Shared Real-Time VPS Client
  * ----------------------------------------------------------------------------
  * Single shared WebSocket + REST client for https://119-59-110-39.sslip.io
  * and wss://119-59-110-39.sslip.io/ws.
  *
  * - Supports all 25 server-authoritative WebSocket commands from game_loop.js
- * - Supports v31.2.0 REST APIs: Cloud Saves (with mobile keepalive flush), Live Leaderboard, Player Mail,
- *   6-Digit Email OTP, Redeem Codes, and Super Admin Overview/Broadcast
- * - Auto-connects immediately after login, auto-reconnects on drop
+ * - Supports v31.3.0 REST APIs: Cloud Saves (with mobile keepalive flush), Live Leaderboard, Player Mail,
+ *   6-Digit Email OTP, Redeem Codes, and Zero-Friction Super Admin Ops (Self-Check, Backup, Logs, Players, SMTP Test)
+ * - Auto-connects immediately after login, auto-reconnects on drop with plain-Thai ARIA live announcements
  * - Gracefully falls back to Firebase RTDB / localStorage only when VPS is unavailable
  * - Never sends Firebase ID token in query string or stores it in localStorage
  * - Zero external dependencies, 100% original client code
@@ -20,7 +20,7 @@
   const DEFAULT_API_BASE = "https://119-59-110-39.sslip.io";
   const DEFAULT_WS_URL = "wss://119-59-110-39.sslip.io/ws";
 
-  const CLIENT_VERSION = "31.2.0";
+  const CLIENT_VERSION = "31.3.0";
 
   const ALL_WS_COMMANDS = Object.freeze([
     "move",
@@ -191,6 +191,42 @@
     return "พร้อมเชื่อมต่อเซิร์ฟเวอร์หลักหลังเข้าสู่ระบบ";
   }
 
+  let lastAnnouncedMsg = "";
+  let lastAnnouncedAt = 0;
+  let hadConnectedOnce = false;
+
+  function announceVpsStatus(msg, priority) {
+    const text = String(msg || "").trim();
+    if (!text) return;
+    const now = Date.now();
+    if (text === lastAnnouncedMsg && (now - lastAnnouncedAt) < 2000) return;
+    lastAnnouncedMsg = text;
+    lastAnnouncedAt = now;
+    const prio = priority === "assertive" ? "assertive" : "polite";
+    try {
+      if (global && global.ThaiHistoryAnnouncer && typeof global.ThaiHistoryAnnouncer.announce === "function") {
+        global.ThaiHistoryAnnouncer.announce(text, prio);
+        return;
+      }
+      if (global && typeof global.announce === "function") {
+        global.announce(text, prio);
+        return;
+      }
+      if (typeof document !== "undefined") {
+        const liveId = prio === "assertive" ? "sr-live-assertive" : "sr-live";
+        const liveEl = document.getElementById(liveId) || document.getElementById("sr-live");
+        if (liveEl) {
+          liveEl.textContent = "";
+          setTimeout(() => {
+            if (liveEl) liveEl.textContent = text;
+          }, 25);
+        }
+      }
+    } catch (_err) {
+      // Non-fatal in headless tests
+    }
+  }
+
   function syncStatusDom() {
     if (typeof document === "undefined") return;
     const label = getStatusLabel();
@@ -343,6 +379,19 @@
     state.status = "reconnecting";
     state.fallbackMode = true;
     emit("status", { status: state.status, fallbackMode: true, retryInMs: delay });
+
+    const waitSec = Math.max(1, Math.round(delay / 1000));
+    if (state.reconnectAttempts === 1) {
+      announceVpsStatus(
+        `การเชื่อมต่อเซิร์ฟเวอร์หลักขัดข้องชั่วคราว กำลังสลับใช้ระบบสำรองและพยายามเชื่อมต่อใหม่อัตโนมัติใน ${waitSec} วินาทีครับ`,
+        "assertive"
+      );
+    } else if (state.reconnectAttempts % 3 === 0) {
+      announceVpsStatus(
+        `กำลังพยายามเชื่อมต่อเซิร์ฟเวอร์หลักใหม่อัตโนมัติครั้งที่ ${state.reconnectAttempts} (รอ ${waitSec} วินาที) คุณยังเล่นต่อได้ตามปกติครับ`,
+        "polite"
+      );
+    }
 
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
@@ -679,6 +728,50 @@
     return authedRestRequest("POST", "/api/admin/redeem/create", p, idToken);
   }
 
+  // v31.3.0 Zero-Friction Super Admin Ops REST Helpers
+  async function getAdminSelfCheck(idToken) {
+    return authedRestRequest("GET", "/api/admin/self-check", null, idToken);
+  }
+
+  async function triggerAdminBackup(idToken) {
+    return authedRestRequest("POST", "/api/admin/backup", {}, idToken);
+  }
+
+  async function getAdminLogs(limit, idToken) {
+    const lim = Math.floor(clampNumber(limit, 1, 50, 50));
+    return authedRestRequest("GET", `/api/admin/logs?limit=${lim}`, null, idToken);
+  }
+
+  async function getAdminPlayers(query, limit, idToken) {
+    const q = String(query || "").trim().slice(0, 64);
+    const lim = Math.floor(clampNumber(limit, 1, 100, 50));
+    const qs = q ? `?q=${encodeURIComponent(q)}&limit=${lim}` : `?limit=${lim}`;
+    return authedRestRequest("GET", `/api/admin/players${qs}`, null, idToken);
+  }
+
+  async function runAdminPlayerAction(uid, action, reason, idToken) {
+    const cleanUid = sanitizeUid(uid);
+    const act = String(action || "").trim().toLowerCase();
+    if (!cleanUid || !["kick", "ban", "unban"].includes(act)) {
+      return { ok: false, status: 400, error: "INVALID_ACTION", message: "คำสั่งจัดการผู้เล่นไม่ถูกต้อง", data: null };
+    }
+    return authedRestRequest(
+      "POST",
+      "/api/admin/player/action",
+      {
+        uid: cleanUid,
+        action: act,
+        reason: String(reason || "").trim().slice(0, 160)
+      },
+      idToken
+    );
+  }
+
+  async function testAdminSmtp(toEmail, idToken) {
+    const clean = String(toEmail || "").trim().toLowerCase().slice(0, 120);
+    return authedRestRequest("POST", "/api/admin/smtp/test", clean ? { toEmail: clean } : {}, idToken);
+  }
+
   function handleServerMessage(msg) {
     if (!msg || typeof msg !== "object" || !msg.type) return;
     const type = String(msg.type);
@@ -688,6 +781,8 @@
         return;
 
       case "auth_ok": {
+        const wasReconnecting = hadConnectedOnce || state.reconnectAttempts > 0;
+        hadConnectedOnce = true;
         state.wsAuthed = true;
         state.status = "connected";
         state.fallbackMode = false;
@@ -710,6 +805,12 @@
         startPingLoop();
         emit("auth_ok", msg);
         emit("status", { status: "connected", fallbackMode: false });
+        announceVpsStatus(
+          wasReconnecting
+            ? "กลับมาเชื่อมต่อเซิร์ฟเวอร์หลักออนไลน์สำเร็จแล้วครับ"
+            : "เชื่อมต่อเซิร์ฟเวอร์เกมหลักออนไลน์เรียบร้อยแล้ว พร้อมเล่นร่วมกับเพื่อนแบบเรียลไทม์ครับ",
+          wasReconnecting ? "assertive" : "polite"
+        );
 
         // Sync desired zone if player moved before socket finished auth
         if (state.desiredZone) {
@@ -1065,13 +1166,34 @@
         return;
       }
 
-      case "error": {
+      case "kicked": {
+        shouldStayConnected = false;
+        clearTimers();
+        const kickMsg = String(msg.message || "คุณถูกผู้ดูแลระบบเชิญออกจากเซิร์ฟเวอร์");
         state.lastError = {
-          code: String(msg.code || "SERVER_ERROR"),
-          message: String(msg.message || "เซิร์ฟเวอร์ไม่สามารถดำเนินการได้"),
+          code: "KICKED_BY_ADMIN",
+          message: kickMsg,
+          ts: Date.now()
+        };
+        emit("kicked", state.lastError);
+        announceVpsStatus(kickMsg, "assertive");
+        return;
+      }
+
+      case "error": {
+        const errCode = String(msg.code || "SERVER_ERROR");
+        const errMsg = String(msg.message || "เซิร์ฟเวอร์ไม่สามารถดำเนินการได้");
+        if (errCode === "ACCOUNT_BANNED" || errCode === "KICKED_BY_ADMIN") {
+          shouldStayConnected = false;
+          clearTimers();
+        }
+        state.lastError = {
+          code: errCode,
+          message: errMsg,
           ts: Date.now()
         };
         emit("error", state.lastError);
+        announceVpsStatus(errMsg, "assertive");
         return;
       }
 
@@ -1128,8 +1250,17 @@
         if (!sessionRes.ok) {
           state.status = "fallback";
           state.fallbackMode = true;
-          emit("status", { status: "fallback", fallbackMode: true, error: sessionRes.error });
-          scheduleReconnect();
+          const isBanned = sessionRes.status === 403 && sessionRes.error === "ACCOUNT_BANNED";
+          const sessionMsg = (sessionRes.data && sessionRes.data.message)
+            ? String(sessionRes.data.message)
+            : "ไม่สามารถเปิดเซสชันกับเซิร์ฟเวอร์หลักได้ชั่วคราว กำลังใช้ระบบสำรองครับ";
+          emit("status", { status: "fallback", fallbackMode: true, error: sessionRes.error, message: sessionMsg });
+          if (isBanned) {
+            shouldStayConnected = false;
+            announceVpsStatus(sessionMsg, "assertive");
+          } else {
+            scheduleReconnect();
+          }
           return { ok: false, reason: sessionRes.error || "SESSION_FAILED", fallbackMode: true };
         }
 
@@ -1653,7 +1784,7 @@
     leaveGuild,
     sendGuildChat,
     listGuilds,
-    // v31.1.0 REST APIs
+    // v31.1.0 - v31.3.0 REST APIs
     getCloudSave,
     saveCloudSave,
     getLeaderboard,
@@ -1665,7 +1796,14 @@
     redeemCode,
     getAdminOverview,
     sendAdminBroadcast,
-    createAdminRedeemCode
+    createAdminRedeemCode,
+    getAdminSelfCheck,
+    triggerAdminBackup,
+    getAdminLogs,
+    getAdminPlayers,
+    runAdminPlayerAction,
+    testAdminSmtp,
+    announceVpsStatus
   });
 
   if (global) {

@@ -15,7 +15,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "31.2.0";
+  var VERSION = "31.3.0";
   var STORAGE_KEY = "th_online_rpg_dynasty_v30";
 
   // ===== 1. SECURITY, SANITIZATION & REAL ANTI-TAMPER CHECKSUM =====
@@ -611,8 +611,8 @@
     transportMode: "idle" // "idle" | "connecting" | "vps_connected" | "firebase_fallback"
   };
 
-  // ===== 9B. VPS PRIMARY SERVER CLIENT + GRACEFUL FIREBASE FALLBACK (v31.2.0) =====
-  var VPS_PROTOCOL_VERSION = "31.2.0";
+  // ===== 9B. VPS PRIMARY SERVER CLIENT + GRACEFUL FIREBASE FALLBACK (v31.3.0) =====
+  var VPS_PROTOCOL_VERSION = "31.3.0";
   var sharedVpsBound = false;
   var vpsState = {
     mode: "idle",

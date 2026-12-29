@@ -43,6 +43,8 @@ export function loadConfig(env = process.env) {
 
   const rawDbPath = String(env.DB_PATH || './data/game.sqlite').trim() || './data/game.sqlite';
   const dbPath = rawDbPath === ':memory:' ? ':memory:' : path.resolve(SERVER_ROOT, rawDbPath);
+  const rawBackupDir = String(env.BACKUP_DIR || './backups').trim() || './backups';
+  const backupDir = path.resolve(SERVER_ROOT, rawBackupDir);
 
   const rateLimitMsgMs = parsePositiveInt(env.RATE_LIMIT_MSG_MS, 1500, { min: 200, max: 60000 });
   const maxConnections = parsePositiveInt(env.MAX_CONNECTIONS, 500, { min: 10, max: 2000 });
@@ -70,6 +72,7 @@ export function loadConfig(env = process.env) {
     firebaseProjectId,
     firebaseServiceAccountPath,
     dbPath,
+    backupDir,
     rateLimitMsgMs,
     maxConnections,
     wsHeartbeatMs,

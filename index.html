@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Version v31.1.0)
+  THAI HISTORY – LIFE THROUGH TIME (Version v31.3.0)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -24,8 +24,9 @@
      Never displays player emails publicly; zero tracking scripts.
   4. External Public APIs (Read-Only, Zero API Keys, Zero Billing):
      CrossRef, OpenAlex, Open Library, Open-Meteo, Frankfurter, REST Countries.
-     Firebase Realtime Database operates strictly on the Spark Free Plan (0 THB,
-     up to 100 simultaneous connections, 1 GB storage, 10 GB/month download).
+     Primary real-time multiplayer, cloud save, and economy run on our dedicated
+     Cloud VPS server (up to 500 simultaneous connections, 100% free to play)
+     with Firebase Authentication and automatic cloud backup fallback.
   5. AI-Assisted Development Transparency: Developed with AI coding assistance
      under human design, educational curation, historical source verification,
      and accessibility direction. Automated tests verified logic and WebKit audio;
@@ -52,7 +53,7 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; connect-src 'self' https://119-59-110-39.sslip.io wss://119-59-110-39.sslip.io https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://*.firebasedatabase.app wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.googleapis.com https://www.gstatic.com https://accounts.google.com https://apis.google.com https://*.firebaseapp.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org https://restcountries.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v31.1.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v31.3.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -845,7 +846,7 @@
           </nav>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ v31.2.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ v31.3.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
     </header>
 
@@ -920,6 +921,11 @@
               </div>
             </fieldset>
             <button id="btn-start-save-alias" type="button" class="hidden" hidden aria-hidden="true" tabindex="-1">internal-bridge</button>
+            <div class="btn-group" role="group" aria-label="เครื่องมือช่วยเหลือด่วนก่อนเข้าสู่ระบบ" style="margin-top:8px;">
+              <button id="btn-start-check-connection" type="button" class="btn" style="min-height:48px; flex:1;" aria-label="ตรวจสอบสถานะการเชื่อมต่อเซิร์ฟเวอร์เกมออนไลน์ด้วยภาษาไทยเข้าใจง่าย">ตรวจสถานะการเชื่อมต่อเซิร์ฟเวอร์</button>
+              <button id="btn-start-open-shortcuts" type="button" class="btn" style="min-height:48px; flex:1;" aria-label="เปิดคู่มือปุ่มลัดและวิธีเล่นเกมสำหรับโปรแกรมอ่านหน้าจอและผู้เล่นทั่วไป">เปิดคู่มือปุ่มลัดและวิธีเล่น</button>
+            </div>
+            <p id="start-connection-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:4px 0 0 0; font-weight:700;"></p>
           </div>
           <p id="start-alias-status" role="alert" aria-live="assertive" aria-atomic="true" class="muted" style="margin:10px 0 0 0; font-size:0.98rem; font-weight:700;"></p>
         </div>
@@ -2772,11 +2778,11 @@
         </div>
 
         <div class="box">
-          <h3>3. ระบบออนไลน์ Firebase Spark แผนฟรี 0 บาท และสถานะระบบเศรษฐกิจ</h3>
+          <h3>3. ระบบเซิร์ฟเวอร์ออนไลน์ Cloud VPS และความปลอดภัยของระบบเศรษฐกิจ</h3>
           <ul class="clean-list">
-            <li>เกมนี้เล่นฟรีไม่มีค่าใช้จ่าย ใช้งานบน Firebase Realtime Database แผนฟรี Spark 0 บาท (จำกัด 100 การเชื่อมต่อพร้อมกัน, พื้นที่เก็บข้อมูล 1 GB และปริมาณดาวน์โหลด 10 GB ต่อเดือน) และไม่ใช้ Cloud Functions</li>
-            <li>ระบบแข่งขันและเศรษฐกิจข้ามผู้เล่น ได้แก่ <strong>กระดานอันดับ (Leaderboard)</strong>, <strong>บอสโลก (World Boss)</strong>, <strong>ลานประลอง PvP</strong> และตลาดกลาง ระบุชัดเจนว่าเป็น <strong>โหมดฝึกซ้อม (Practice Mode)</strong> จนกว่าจะมี Dedicated Game Server ตรวจสอบฝั่งเซิร์ฟเวอร์ (Server-authoritative) จึงพักการโอนเหรียญผ่านกล่องข้อความไว้ชั่วคราวเพื่อป้องกันการปลอมแปลงเหรียญ</li>
-            <li>การออกแบบการเข้าถึง: ออกแบบตามแนวทางมาตรฐาน WCAG 2.2 ระดับ AA และอยู่ระหว่างทดสอบบนอุปกรณ์จริง (VoiceOver, NVDA, TalkBack)</li>
+            <li>เกมนี้เล่นฟรี 100% ไม่มีค่าใช้จ่ายและไม่มีระบบเติมเงินได้เปรียบ (Zero Pay-to-Win) ทำงานบนเซิร์ฟเวอร์หลัก Cloud VPS แบบเรียลไทม์ (รองรับสูงสุด 500 การเชื่อมต่อพร้อมกัน) คู่กับระบบยืนยันตัวตนและสำรองข้อมูลปลอดภัยผ่าน Firebase</li>
+            <li>ระบบแข่งขันและเศรษฐกิจข้ามผู้เล่น ได้แก่ <strong>กระดานอันดับ (Leaderboard)</strong>, <strong>บอสโลก (World Boss)</strong>, <strong>ลานประลอง PvP</strong>, <strong>กิลด์</strong>, <strong>กล่องจดหมาย</strong> และตลาดกลาง ตรวจสอบความถูกต้องฝั่งเซิร์ฟเวอร์แบบ <strong>Server-authoritative</strong> พร้อมระบบเซฟข้ามเครื่องอัตโนมัติบนฐานข้อมูลเซิร์ฟเวอร์</li>
+            <li>การออกแบบการเข้าถึง: ออกแบบตามแนวทางมาตรฐาน WCAG 2.2 ระดับ AA และยึดหลัก Universal Design เพื่อให้ผู้เล่นตาบอด (VoiceOver, NVDA, TalkBack) และผู้เล่นตาดีใช้งานได้สะดวกเท่าเทียมกัน</li>
             <li>ปุ่มค้นคว้าเสริมบางปุ่ม (เฉพาะเมื่อผู้เล่นกดเอง) เชื่อมต่อเฉพาะบริการข้อมูลสาธารณะแบบอ่านอย่างเดียว (Read-Only) ที่อนุญาตให้ใช้งานฟรี ได้แก่ CrossRef, OpenAlex, Open Library, Open-Meteo, Frankfurter และ REST Countries โดยไม่ส่งข้อมูลส่วนตัวของผู้เล่น</li>
           </ul>
           <div class="btn-group" style="margin-top:8px;">
@@ -2863,8 +2869,8 @@
           <p id="voyage-meta" style="font-weight:700;"></p>
           <p id="voyage-narration"></p>
           <div id="voyage-choices-row" class="btn-group hidden" style="margin-top:10px;">
-            <button id="btn-voyage-choice-a" type="button" class="btn btn-primary"></button>
-            <button id="btn-voyage-choice-b" type="button" class="btn"></button>
+            <button id="btn-voyage-choice-a" type="button" class="btn btn-primary" aria-label="ทางเลือกเหตุการณ์ระหว่างเดินทาง ข้อ ก">ทางเลือก ก (รอโหลดเหตุการณ์)</button>
+            <button id="btn-voyage-choice-b" type="button" class="btn" aria-label="ทางเลือกเหตุการณ์ระหว่างเดินทาง ข้อ ข">ทางเลือก ข (รอโหลดเหตุการณ์)</button>
           </div>
           <p id="voyage-outcome" style="font-weight:700; margin-top:8px;"></p>
           <div class="btn-group" style="margin-top:10px;">
@@ -2876,8 +2882,8 @@
           <h3>ภารกิจพิเศษเมื่อถึงปลายทาง (ตอบถูกรับ +20 คะแนนนักสำรวจ!)</h3>
           <p id="gps-quiz-q" style="font-weight:700;"></p>
           <div class="btn-group">
-            <button id="btn-gps-quiz-0" type="button" class="btn"></button>
-            <button id="btn-gps-quiz-1" type="button" class="btn"></button>
+            <button id="btn-gps-quiz-0" type="button" class="btn" aria-label="คำตอบภารกิจพิเศษปลายทาง ตัวเลือกที่ 1">ตัวเลือกที่ 1 (รอโหลดคำถาม)</button>
+            <button id="btn-gps-quiz-1" type="button" class="btn" aria-label="คำตอบภารกิจพิเศษปลายทาง ตัวเลือกที่ 2">ตัวเลือกที่ 2 (รอโหลดคำถาม)</button>
           </div>
           <p id="gps-quiz-fb" style="font-weight:700; margin-top:8px;"></p>
         </div>
@@ -3010,9 +3016,9 @@
           <p id="mg-world-status" style="font-weight:700;">ข้อที่ 1 | คะแนน: 0 | ยศ: มือใหม่</p>
           <p id="mg-world-clue" style="font-weight:700;"></p>
           <div class="btn-group" style="margin-top:8px;">
-            <button id="btn-mg-world-0" type="button" class="btn"></button>
-            <button id="btn-mg-world-1" type="button" class="btn"></button>
-            <button id="btn-mg-world-2" type="button" class="btn"></button>
+            <button id="btn-mg-world-0" type="button" class="btn" aria-label="คำตอบทายประเทศปริศนา ตัวเลือกที่ 1">ตัวเลือกประเทศที่ 1 (รอโหลดโจทย์)</button>
+            <button id="btn-mg-world-1" type="button" class="btn" aria-label="คำตอบทายประเทศปริศนา ตัวเลือกที่ 2">ตัวเลือกประเทศที่ 2 (รอโหลดโจทย์)</button>
+            <button id="btn-mg-world-2" type="button" class="btn" aria-label="คำตอบทายประเทศปริศนา ตัวเลือกที่ 3">ตัวเลือกประเทศที่ 3 (รอโหลดโจทย์)</button>
           </div>
           <p id="mg-world-feedback" style="font-weight:700; margin-top:8px;"></p>
           <div class="btn-group" style="margin-top:8px;">
@@ -3025,8 +3031,8 @@
       <section id="screen-admin" class="card screen hidden" aria-labelledby="admin-heading" hidden>
         <div class="toolbar">
           <div>
-            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v30.0.0)</h2>
-            <p class="muted">รวมข้อมูลผู้เล่นสดจาก Firebase การประกาศด่วน สั่งอัปเดตทุกเครื่อง และกล่องตรวจปัญหาไว้ในที่เดียว</p>
+            <h2 id="admin-heading" tabindex="-1">ศูนย์ควบคุมผู้ดูแลระบบ (Admin v31.3.0)</h2>
+            <p class="muted">ควบคุมเซิร์ฟเวอร์ Cloud VPS และระบบสำรองในคลิกเดียว รองรับ NVDA, VoiceOver และ TalkBack ครบ 100%</p>
           </div>
           <div class="btn-group">
             <button id="btn-admin-back" type="button" class="btn btn-primary">ย้อนกลับ</button>
@@ -3077,7 +3083,7 @@
         </div>
 
         <div id="admin-vps-health-box" class="scene-box" role="region" aria-labelledby="admin-vps-health-heading" style="margin-top:12px;">
-          <h3 id="admin-vps-health-heading">สถานะเซิร์ฟเวอร์เกมเรียลไทม์ VPS (Live /health Monitor v31.2.0)</h3>
+          <h3 id="admin-vps-health-heading">สถานะเซิร์ฟเวอร์เกมเรียลไทม์ VPS (Live /health Monitor v31.3.0)</h3>
           <p class="muted">ตรวจสอบความพร้อมของเซิร์ฟเวอร์เกมหลัก (WebSocket &amp; REST) แบบเรียลไทม์ แสดงเฉพาะตัวเลขรวมเชิงระบบเพื่อความปลอดภัยและเป็นมิตรกับโปรแกรมอ่านหน้าจอ</p>
           <p id="admin-vps-health-status" role="status" aria-live="polite" aria-atomic="true" style="font-weight:700; margin-top:6px;">กดปุ่มด้านล่างเพื่อดึงสถานะเซิร์ฟเวอร์ VPS สดจาก /health</p>
           <div class="btn-group" style="margin-top:8px;">
@@ -3090,8 +3096,8 @@
         </div>
 
         <div id="admin-vps-controls-box" class="scene-box" role="region" aria-labelledby="admin-vps-controls-heading" style="margin-top:12px;">
-          <h3 id="admin-vps-controls-heading">ศูนย์ควบคุมเซิร์ฟเวอร์ VPS ระดับผู้ดูแลสูงสุด (v31.2.0 Super Admin Only)</h3>
-          <p class="muted">ล็อกสิทธิ์ระดับเซิร์ฟเวอร์เฉพาะ UID ผู้ดูแลสูงสุดเท่านั้น ใช้งานง่ายแบบรายการเชิงเส้นสำหรับ NVDA, VoiceOver และ TalkBack</p>
+          <h3 id="admin-vps-controls-heading">ศูนย์ควบคุมเซิร์ฟเวอร์ VPS ระดับผู้ดูแลสูงสุด (v31.3.0 Zero-Friction Super Admin)</h3>
+          <p class="muted">ล็อกสิทธิ์ระดับเซิร์ฟเวอร์เฉพาะ UID ผู้ดูแลสูงสุดเท่านั้น ปุ่มใหญ่ ชัดเจน อ่านผลทันทีด้วยโปรแกรมอ่านหน้าจอ NVDA, VoiceOver และ TalkBack</p>
 
           <h4 style="margin-top:10px;">ก. รายชื่อผู้เล่นออนไลน์สดบน VPS (/api/admin/overview)</h4>
           <p id="admin-vps-overview-status" role="status" aria-live="polite" style="font-weight:700;">กดปุ่มเพื่อโหลดรายชื่อผู้เล่นออนไลน์สดบนเซิร์ฟเวอร์ VPS</p>
@@ -3138,6 +3144,66 @@
             <button id="btn-admin-create-redeem" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="สร้างโค้ดแลกรับของรางวัลใหม่บนเซิร์ฟเวอร์ VPS">สร้างโค้ดกิจกรรมบนเซิร์ฟเวอร์</button>
             <p id="admin-redeem-status" role="status" aria-live="polite" style="margin:0; font-weight:700;"></p>
           </div>
+
+          <h4 style="margin-top:18px;">ง. ตรวจสุขภาพระบบทั้งหมดในคลิกเดียว (/api/admin/self-check)</h4>
+          <p class="muted" style="margin:0 0 8px 0;">ตรวจสอบฐานข้อมูล SQLite ระบบยืนยันตัวตน Firebase การส่งอีเมล Gmail OTP และหน่วยความจำเซิร์ฟเวอร์พร้อมกันในปุ่มเดียว</p>
+          <div class="btn-group">
+            <button id="btn-admin-self-check" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="ตรวจสุขภาพระบบทั้งหมดบนเซิร์ฟเวอร์ VPS ในคลิกเดียว">ตรวจสุขภาพระบบทั้งหมด (คลิกเดียว)</button>
+          </div>
+          <p id="admin-self-check-status" role="status" aria-live="polite" aria-atomic="true" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อตรวจสุขภาพระบบทั้งหมดครับ</p>
+          <ul id="admin-self-check-list" aria-label="ผลการตรวจสุขภาพระบบทั้งหมดแบบภาษาไทย" style="margin:6px 0 0 0; line-height:1.7;">
+            <li>ยังไม่ได้สั่งตรวจสุขภาพระบบทั้งหมด</li>
+          </ul>
+
+          <h4 style="margin-top:18px;">จ. สำรองข้อมูลเกมทันที (/api/admin/backup)</h4>
+          <p class="muted" style="margin:0 0 8px 0;">สำรองฐานข้อมูล SQLite ทั้งหมดลงโฟลเดอร์สำรองของเซิร์ฟเวอร์อย่างปลอดภัยโดยไม่ขัดจังหวะผู้เล่น</p>
+          <div class="btn-group">
+            <button id="btn-admin-backup-now" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="สั่งสำรองฐานข้อมูลเกมบนเซิร์ฟเวอร์ VPS ทันที">สำรองข้อมูลเกมทันที</button>
+          </div>
+          <p id="admin-backup-status" role="status" aria-live="polite" aria-atomic="true" style="margin:8px 0 0 0; font-weight:700;">กดปุ่มด้านบนเพื่อสำรองฐานข้อมูลเกมทันทีครับ</p>
+
+          <h4 style="margin-top:18px;">ฉ. ทดสอบส่งอีเมล Gmail OTP (/api/admin/smtp/test)</h4>
+          <p class="muted" style="margin:0 0 8px 0;">ส่งอีเมลทดสอบไปยังอีเมลปลายทางเพื่อยืนยันว่าระบบ Gmail OTP พร้อมส่งรหัส 6 หลักให้ผู้สมัครใหม่</p>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label for="admin-smtp-test-email" style="font-weight:700;">อีเมลปลายทางสำหรับรับอีเมลทดสอบ (เว้นว่างเพื่อส่งเข้าอีเมลผู้ส่งหลัก):</label>
+            <input id="admin-smtp-test-email" type="email" autocomplete="email" placeholder="เช่น yourname@gmail.com" style="padding:8px;" />
+            <div class="btn-group">
+              <button id="btn-admin-smtp-test" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="ทดสอบส่งอีเมล Gmail OTP จากเซิร์ฟเวอร์ VPS">ทดสอบส่งอีเมล Gmail OTP</button>
+            </div>
+            <p id="admin-smtp-test-status" role="status" aria-live="polite" aria-atomic="true" style="margin:0; font-weight:700;"></p>
+          </div>
+
+          <h4 style="margin-top:18px;">ช. จัดการผู้เล่น: ค้นหา เตะ แบน และปลดแบน (/api/admin/players)</h4>
+          <p class="muted" style="margin:0 0 8px 0;">ค้นหาผู้เล่นด้วยชื่อตัวละครหรือรหัส UID แล้วกดปุ่มเตะออกจากเซิร์ฟเวอร์ แบน หรือปลดแบนพร้อมกล่องยืนยันในหน้าจอ</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <label for="admin-players-search" style="font-weight:700;">ค้นหาผู้เล่น:</label>
+            <input id="admin-players-search" type="text" maxlength="64" placeholder="พิมพ์ชื่อตัวละครหรือ UID (เว้นว่างเพื่อดูทั้งหมด)" style="flex:1; min-width:200px; padding:8px;" />
+            <button id="btn-admin-load-players" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="โหลดและค้นหารายชื่อผู้เล่นในเซิร์ฟเวอร์ VPS">จัดการผู้เล่น (โหลดรายชื่อ)</button>
+          </div>
+          <p id="admin-players-status" role="status" aria-live="polite" aria-atomic="true" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อโหลดรายชื่อผู้เล่นทั้งหมดในเซิร์ฟเวอร์ครับ</p>
+          <div id="admin-players-confirm-box" class="mission-box hidden" hidden role="region" aria-labelledby="admin-players-confirm-heading" style="margin:8px 0; border-color: var(--warn);">
+            <h5 id="admin-players-confirm-heading" tabindex="-1" style="margin:0 0 6px 0;">ยืนยันการดำเนินการกับผู้เล่น</h5>
+            <p id="admin-players-confirm-desc" style="margin:0 0 8px 0; font-weight:700;"></p>
+            <label for="admin-players-action-reason" style="display:block; font-weight:700; margin-bottom:4px;">เหตุผล (จะแสดงให้ผู้เล่นทราบเป็นภาษาไทย):</label>
+            <input id="admin-players-action-reason" type="text" maxlength="160" placeholder="เช่น ละเมิดกติกาชุมชน หรือแจ้งเตือนเรื่องการใช้แชต" style="width:100%; padding:8px; margin-bottom:8px;" />
+            <div class="btn-group">
+              <button id="btn-admin-players-confirm-ok" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="ยืนยันดำเนินการกับผู้เล่นที่เลือก">ยืนยันดำเนินการ</button>
+              <button id="btn-admin-players-confirm-cancel" type="button" class="btn" style="min-height:48px;" aria-label="ยกเลิกการดำเนินการกับผู้เล่น">ยกเลิก</button>
+            </div>
+          </div>
+          <ul id="admin-players-list" aria-label="รายชื่อผู้เล่นและปุ่มจัดการ เตะ แบน ปลดแบน" style="margin:6px 0 0 0; line-height:1.8;">
+            <li>ยังไม่ได้โหลดรายชื่อผู้เล่น</li>
+          </ul>
+
+          <h4 style="margin-top:18px;">ซ. ดูบันทึกข้อผิดพลาดและเหตุการณ์ล่าสุดแบบภาษาไทย (/api/admin/logs)</h4>
+          <p class="muted" style="margin:0 0 8px 0;">แสดงบันทึกเหตุการณ์และข้อผิดพลาดล่าสุดสูงสุด 50 รายการเป็นภาษาไทยเข้าใจง่าย โดยปิดบังรหัสผ่านและโทเคนทุกชนิดอัตโนมัติ</p>
+          <div class="btn-group">
+            <button id="btn-admin-load-logs" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="โหลดบันทึกข้อผิดพลาดและเหตุการณ์ล่าสุด 50 รายการแบบภาษาไทย">ดูบันทึกข้อผิดพลาดล่าสุดแบบภาษาไทย</button>
+          </div>
+          <p id="admin-logs-status" role="status" aria-live="polite" aria-atomic="true" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อโหลดบันทึกล่าสุดจากเซิร์ฟเวอร์ครับ</p>
+          <ol id="admin-logs-list" aria-label="รายการบันทึกเหตุการณ์และข้อผิดพลาดล่าสุดแบบภาษาไทย" style="margin:6px 0 0 0; padding-left:22px; line-height:1.7;">
+            <li>ยังไม่ได้โหลดบันทึกจากเซิร์ฟเวอร์</li>
+          </ol>
         </div>
 
         <div class="scene-box" style="margin-top:12px;">
@@ -3337,50 +3403,50 @@
   <div id="th-live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="th-sr-status-overview" class="sr-only" role="region" aria-label="สรุปสถานะ" tabindex="0">สรุปสถานะปัจจุบัน: พร้อมออกเดินทางในประวัติศาสตร์ไทยครับ</div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v31.2.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v31.2.0)" };</script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v31.3.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v31.3.0)" };</script>
   <script>window.THAI_HISTORY_VPS_CONFIG = { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true };</script>
-  <script defer src="game_errlog.js?v=31.2.0"></script>
-  <script defer src="game_auto_healer.js?v=31.2.0"></script>
-  <script src="game_platform_compat.js?v=31.2.0"></script>
-  <script defer src="game_vps_client.js?v=31.2.0"></script>
-  <script defer src="game_homestead_farm.js?v=31.2.0"></script>
-  <script defer src="game_thai_fishing.js?v=31.2.0"></script>
-  <script defer src="game_online_rpg_world.js?v=31.2.0"></script>
-  <script defer src="game_staff_ranks.js?v=31.2.0"></script>
-  <script defer src="game_admin_dashboard.js?v=31.2.0"></script>
-  <script defer src="game_start_auth.js?v=31.2.0"></script>
-  <script defer src="game_audio.js?v=31.2.0"></script>
-  <script defer src="game_data.js?v=31.2.0"></script>
-  <script defer src="game_content_lore.js?v=31.2.0"></script>
-  <script defer src="game_content_world.js?v=31.2.0"></script>
-  <script defer src="game_engine.js?v=31.2.0"></script>
-  <script defer src="game_online.js?v=31.2.0"></script>
-  <script defer src="game_thai_lang.js?v=31.2.0"></script>
-  <script defer src="game_daily_year.js?v=31.2.0"></script>
-<script defer src="game_voice_chat.js?v=31.2.0"></script>
-<script defer src="game_timeline_sort.js?v=31.2.0"></script>
-<script defer src="game_detective.js?v=31.2.0"></script>
-  <script defer src="game_story_npc.js?v=31.2.0"></script>
-  <script defer src="game_ui_shell.js?v=31.2.0"></script>
-  <script defer src="game_nav_menu.js?v=31.2.0"></script>
-  <script defer src="game_soundscapes.js?v=31.2.0"></script>
-  <script defer src="game_war_combat_sfx.js?v=31.2.0"></script>
-  <script defer src="game_smart_ai.js?v=31.2.0"></script>
-  <script defer src="game_war_strategy.js?v=31.2.0"></script>
-  <script defer src="game_online_account.js?v=31.2.0"></script>
-  <script defer src="game_a11y_suite.js?v=31.2.0"></script>
-  <script defer src="game_real_audio.js?v=31.2.0"></script>
-  <script defer src="game_thailand_world_time.js?v=31.2.0"></script>
-  <script defer src="game_thai_culture_heritage.js?v=31.2.0"></script>
-  <script defer src="game_living_world.js?v=31.2.0"></script>
-  <script defer src="game_living_survival.js?v=31.2.0"></script>
-  <script defer src="game_historical_depth.js?v=31.2.0"></script>
-  <script defer src="game_character_and_ops.js?v=31.2.0"></script>
-  <script defer src="game_dark_horizon_systems.js?v=31.2.0"></script>
-  <script defer src="game_rpg_core.js?v=31.2.0"></script>
-  <script defer src="game_geo_explorer.js?v=31.2.0"></script>
-  <script defer src="game_npc_wisdom.js?v=31.2.0"></script>
-  <script src="game_royal_economy.js?v=31.2.0"></script>
-  <script defer src="game_audio_mmo_engine.js?v=31.2.0"></script>
+  <script defer src="game_errlog.js?v=31.3.0"></script>
+  <script defer src="game_auto_healer.js?v=31.3.0"></script>
+  <script src="game_platform_compat.js?v=31.3.0"></script>
+  <script defer src="game_vps_client.js?v=31.3.0"></script>
+  <script defer src="game_homestead_farm.js?v=31.3.0"></script>
+  <script defer src="game_thai_fishing.js?v=31.3.0"></script>
+  <script defer src="game_online_rpg_world.js?v=31.3.0"></script>
+  <script defer src="game_staff_ranks.js?v=31.3.0"></script>
+  <script defer src="game_admin_dashboard.js?v=31.3.0"></script>
+  <script defer src="game_start_auth.js?v=31.3.0"></script>
+  <script defer src="game_audio.js?v=31.3.0"></script>
+  <script defer src="game_data.js?v=31.3.0"></script>
+  <script defer src="game_content_lore.js?v=31.3.0"></script>
+  <script defer src="game_content_world.js?v=31.3.0"></script>
+  <script defer src="game_engine.js?v=31.3.0"></script>
+  <script defer src="game_online.js?v=31.3.0"></script>
+  <script defer src="game_thai_lang.js?v=31.3.0"></script>
+  <script defer src="game_daily_year.js?v=31.3.0"></script>
+<script defer src="game_voice_chat.js?v=31.3.0"></script>
+<script defer src="game_timeline_sort.js?v=31.3.0"></script>
+<script defer src="game_detective.js?v=31.3.0"></script>
+  <script defer src="game_story_npc.js?v=31.3.0"></script>
+  <script defer src="game_ui_shell.js?v=31.3.0"></script>
+  <script defer src="game_nav_menu.js?v=31.3.0"></script>
+  <script defer src="game_soundscapes.js?v=31.3.0"></script>
+  <script defer src="game_war_combat_sfx.js?v=31.3.0"></script>
+  <script defer src="game_smart_ai.js?v=31.3.0"></script>
+  <script defer src="game_war_strategy.js?v=31.3.0"></script>
+  <script defer src="game_online_account.js?v=31.3.0"></script>
+  <script defer src="game_a11y_suite.js?v=31.3.0"></script>
+  <script defer src="game_real_audio.js?v=31.3.0"></script>
+  <script defer src="game_thailand_world_time.js?v=31.3.0"></script>
+  <script defer src="game_thai_culture_heritage.js?v=31.3.0"></script>
+  <script defer src="game_living_world.js?v=31.3.0"></script>
+  <script defer src="game_living_survival.js?v=31.3.0"></script>
+  <script defer src="game_historical_depth.js?v=31.3.0"></script>
+  <script defer src="game_character_and_ops.js?v=31.3.0"></script>
+  <script defer src="game_dark_horizon_systems.js?v=31.3.0"></script>
+  <script defer src="game_rpg_core.js?v=31.3.0"></script>
+  <script defer src="game_geo_explorer.js?v=31.3.0"></script>
+  <script defer src="game_npc_wisdom.js?v=31.3.0"></script>
+  <script src="game_royal_economy.js?v=31.3.0"></script>
+  <script defer src="game_audio_mmo_engine.js?v=31.3.0"></script>
 </body>
 </html>

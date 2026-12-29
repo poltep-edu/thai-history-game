@@ -11,6 +11,7 @@ services:
       DB_PATH: /app/data/game.sqlite
     volumes:
       - ./data:/app/data
+      - ./backups:/app/backups
       - ./secrets:/app/secrets:ro
     expose:
       - "8080"

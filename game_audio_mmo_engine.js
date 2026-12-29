@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "31.2.0";
+  var VERSION = "31.3.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var BACKUP_KEY = "th_rolling_backup_v22";
   var AMBIENCE_PREF_KEY = "th_spatial_ambience_v22";

@@ -1570,10 +1570,17 @@
     var cleanEmail = String(email || "").trim();
     var cleanPass = String(password || "");
     var cleanName = String(displayName || "").trim().slice(0, 24) || cleanEmail.split("@")[0];
-    if (!cleanEmail || cleanEmail.indexOf("@") === -1) return Promise.resolve({ ok: false, code: "auth/invalid-email" });
-    if (cleanPass.length < 6) return Promise.resolve({ ok: false, code: "auth/weak-password" });
+    if (!cleanEmail || cleanEmail.indexOf("@") === -1) {
+      announce("รูปแบบอีเมลไม่ถูกต้องครับ กรุณาตรวจสอบอีเมลก่อนสมัครสมาชิก", "assertive");
+      return Promise.resolve({ ok: false, code: "auth/invalid-email" });
+    }
+    if (cleanPass.length < 6) {
+      announce("รหัสผ่านสั้นเกินไปครับ กรุณาตั้งรหัสผ่านอย่างน้อย 6 ตัวอักษร", "assertive");
+      return Promise.resolve({ ok: false, code: "auth/weak-password" });
+    }
     var core = getOnlineCore();
     if (!core || typeof core.ensureFirebaseAuthReady !== "function") return Promise.resolve({ ok: false, reason: "no_core" });
+    announce("กำลังสร้างบัญชีสมาชิกด้วยอีเมลและเชื่อมต่อเซิร์ฟเวอร์ กรุณารอสักครู่ครับ...", "polite");
     return core.ensureFirebaseAuthReady().then(function () {
       var auth = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
       if (!auth || typeof auth.createUserWithEmailAndPassword !== "function") return { ok: false, reason: "no_auth" };
@@ -1605,10 +1612,17 @@
   function loginWithEmail(email, password, rememberMe) {
     var cleanEmail = String(email || "").trim();
     var cleanPass = String(password || "");
-    if (!cleanEmail || cleanEmail.indexOf("@") === -1) return Promise.resolve({ ok: false, code: "auth/invalid-email" });
-    if (cleanPass.length < 6) return Promise.resolve({ ok: false, code: "auth/weak-password" });
+    if (!cleanEmail || cleanEmail.indexOf("@") === -1) {
+      announce("รูปแบบอีเมลไม่ถูกต้องครับ กรุณาตรวจสอบก่อนเข้าสู่ระบบ", "assertive");
+      return Promise.resolve({ ok: false, code: "auth/invalid-email" });
+    }
+    if (cleanPass.length < 6) {
+      announce("กรุณากรอกรหัสผ่านอย่างน้อย 6 ตัวอักษรครับ", "assertive");
+      return Promise.resolve({ ok: false, code: "auth/weak-password" });
+    }
     var core = getOnlineCore();
     if (!core || typeof core.ensureFirebaseAuthReady !== "function") return Promise.resolve({ ok: false, reason: "no_core" });
+    announce("กำลังตรวจสอบอีเมลและรหัสผ่าน กรุณารอสักครู่ครับ...", "polite");
     return core.ensureFirebaseAuthReady().then(function () {
       var auth = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
       if (!auth || typeof auth.signInWithEmailAndPassword !== "function") return { ok: false, reason: "no_auth" };
@@ -1633,13 +1647,18 @@
 
   function sendPasswordReset(email) {
     var cleanEmail = String(email || "").trim();
-    if (!cleanEmail || cleanEmail.indexOf("@") === -1) return Promise.resolve({ ok: false, code: "auth/invalid-email" });
+    if (!cleanEmail || cleanEmail.indexOf("@") === -1) {
+      announce("รูปแบบอีเมลไม่ถูกต้องครับ กรุณาตรวจสอบก่อนส่งลิงก์ตั้งรหัสผ่านใหม่", "assertive");
+      return Promise.resolve({ ok: false, code: "auth/invalid-email" });
+    }
     var core = getOnlineCore();
     if (!core || typeof core.ensureFirebaseAuthReady !== "function") return Promise.resolve({ ok: false, reason: "no_core" });
+    announce("กำลังส่งลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมล " + cleanEmail + " ครับ...", "polite");
     return core.ensureFirebaseAuthReady().then(function () {
       var auth = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : (window.firebase && window.firebase.auth ? window.firebase.auth() : null);
       if (!auth || typeof auth.sendPasswordResetEmail !== "function") return { ok: false, reason: "no_auth" };
       return auth.sendPasswordResetEmail(cleanEmail).then(function () {
+        announce("ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมล " + cleanEmail + " เรียบร้อยแล้วครับ", "assertive");
         return { ok: true, email: cleanEmail };
       });
     }).catch(function (err) {

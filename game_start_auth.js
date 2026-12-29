@@ -25,8 +25,11 @@
     email: "",
     requested: false,
     verified: false,
-    deliveryStatus: ""
+    deliveryStatus: "",
+    expiresAt: 0,
+    cooldownUntil: 0
   };
+  var connCheckBusy = false;
 
   function setStatus(msg, prio) {
     var st = el("start-alias-status");
@@ -232,92 +235,209 @@
       setOtpStatus("กำลังส่งรหัสยืนยัน 6 หลักอยู่ กรุณารอสักครู่ครับ", "polite");
       return Promise.resolve({ ok: false, reason: "busy" });
     }
+    var nowMs = Date.now();
+    if (otpState.cooldownUntil && nowMs < otpState.cooldownUntil) {
+      var waitSec = Math.max(1, Math.ceil((otpState.cooldownUntil - nowMs) / 1000));
+      setOtpStatus("กรุณารออีก " + waitSec + " วินาทีก่อนขอรหัส OTP ใหม่ครับ (รหัสเดิมยังใช้งานได้ 10 นาที)", "assertive");
+      return Promise.resolve({ ok: false, reason: "cooldown", waitSec: waitSec });
+    }
     var emailEl = el("start-player-email");
     var btnReq = el("btn-auth-request-otp");
     var otpInput = el("input-auth-otp");
     var email = emailEl ? String(emailEl.value || "").trim().toLowerCase() : "";
     if (!email || email.indexOf("@") === -1) {
-      setOtpStatus("กรุณากรอกอีเมลให้ถูกต้องก่อนกดส่งรหัส OTP 6 หลักครับ", "assertive");
+      setOtpStatus("กรุณากรอกอีเมลให้ถูกต้อง (เช่น example@gmail.com) ก่อนกดส่งรหัส OTP 6 หลักครับ", "assertive");
       if (emailEl) emailEl.focus();
       return Promise.resolve({ ok: false, reason: "invalid_email" });
     }
     var vps = window.ThaiHistoryVpsClient;
     if (!vps || typeof vps.requestEmailOtp !== "function") {
-      otpState = { email: email, requested: true, verified: false, deliveryStatus: "vps_offline" };
-      setOtpStatus("เซิร์ฟเวอร์ OTP ออฟไลน์ชั่วคราว สามารถกดปุ่มสมัครสมาชิกใหม่ด้วยอีเมลต่อได้เลยครับ", "polite");
+      otpState = { email: email, requested: true, verified: false, deliveryStatus: "vps_offline", expiresAt: 0, cooldownUntil: 0 };
+      setOtpStatus("เซิร์ฟเวอร์ส่งอีเมล OTP ออฟไลน์ชั่วคราว คุณสามารถกดปุ่มสมัครสมาชิกใหม่ด้วยอีเมลต่อได้เลยครับ", "assertive");
       return Promise.resolve({ ok: false, reason: "vps_offline" });
     }
     otpBusy = true;
     setBusyBtn(btnReq, true);
-    setOtpStatus("กำลังส่งรหัสยืนยัน 6 หลักไปยังอีเมล " + email + "...", "polite");
+    setOtpStatus("กำลังส่งรหัสยืนยัน OTP 6 หลักไปยังอีเมล " + email + " กรุณารอสักครู่ครับ...", "polite");
     return vps.requestEmailOtp(email).then(function (res) {
       otpBusy = false;
       setBusyBtn(btnReq, false);
       if (res && res.ok && res.data) {
         var delivery = String(res.data.deliveryStatus || "sent");
-        otpState = { email: email, requested: true, verified: false, deliveryStatus: delivery };
+        var expSec = Number(res.data.expiresInSec || 600);
+        var expMin = Math.max(1, Math.round(expSec / 60));
+        otpState = {
+          email: email,
+          requested: true,
+          verified: false,
+          deliveryStatus: delivery,
+          expiresAt: Date.now() + expSec * 1000,
+          cooldownUntil: Date.now() + 60000
+        };
         if (delivery === "sent") {
-          setOtpStatus("ส่งรหัส OTP 6 หลักไปที่อีเมล " + email + " แล้วครับ (หมดอายุใน 10 นาที) กรุณากรอกรหัส 6 หลักแล้วกดยืนยัน", "assertive");
+          setOtpStatus(
+            "ส่งรหัส OTP 6 หลักไปที่อีเมล " + email + " เรียบร้อยแล้วครับ รหัสมีอายุ " + expMin +
+            " นาที (หากไม่ได้รับให้ตรวจโฟลเดอร์จดหมายขยะ หรือรอครบ 60 วินาทีเพื่อขอรหัสใหม่) กรุณากรอกตัวเลข 6 หลักแล้วกดปุ่มยืนยันรหัส OTP ครับ",
+            "assertive"
+          );
           if (otpInput && typeof otpInput.focus === "function") otpInput.focus();
         } else {
-          setOtpStatus("สร้างคำขอ OTP แล้ว (เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า SMTP อีเมลขาออก) คุณสามารถกดสมัครสมาชิกใหม่ด้วยอีเมลต่อได้เลยครับ", "assertive");
+          setOtpStatus(
+            "สร้างคำขอ OTP แล้ว แต่ขณะนี้เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าระบบส่งอีเมล Gmail OTP ขาออก คุณสามารถกดปุ่มสมัครสมาชิกใหม่ด้วยอีเมลต่อได้ทันที หรือเลือกเข้าสู่ระบบด้วย Google ครับ",
+            "assertive"
+          );
         }
         return res;
       }
-      var errMsg = (res && res.data && res.data.message) || "ไม่สามารถส่งรหัส OTP ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ";
+      var errMsg = (res && res.data && res.data.message) || "ไม่สามารถส่งรหัส OTP ได้ในขณะนี้ กรุณารอสักครู่แล้วลองใหม่อีกครั้งครับ";
       setOtpStatus(errMsg, "assertive");
       return res || { ok: false };
     }).catch(function () {
       otpBusy = false;
       setBusyBtn(btnReq, false);
-      setOtpStatus("เชื่อมต่อระบบส่ง OTP ไม่สำเร็จ สามารถลองใหม่หรือกดสมัครสมาชิกต่อได้ครับ", "assertive");
+      setOtpStatus("เชื่อมต่อระบบส่ง OTP ไม่สำเร็จในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ต หรือกดสมัครสมาชิกต่อได้เลยครับ", "assertive");
       return { ok: false, reason: "network_error" };
     });
   }
 
   function handleVerifyEmailOtp() {
-    if (otpBusy) return Promise.resolve({ ok: false, reason: "busy" });
+    if (otpBusy) {
+      setOtpStatus("กำลังตรวจสอบรหัสยืนยัน 6 หลักอยู่ กรุณารอสักครู่ครับ", "polite");
+      return Promise.resolve({ ok: false, reason: "busy" });
+    }
     var emailEl = el("start-player-email");
     var otpInput = el("input-auth-otp");
     var btnVer = el("btn-auth-verify-otp");
     var email = emailEl ? String(emailEl.value || "").trim().toLowerCase() : "";
-    var code = otpInput ? String(otpInput.value || "").replace(/\D+/g, "").slice(0, 6) : "";
+    var rawCode = otpInput ? String(otpInput.value || "").trim() : "";
+    var code = rawCode.replace(/\D+/g, "").slice(0, 6);
     if (!email || email.indexOf("@") === -1) {
       setOtpStatus("กรุณากรอกอีเมลให้ถูกต้องก่อนยืนยันรหัส OTP ครับ", "assertive");
       if (emailEl) emailEl.focus();
       return Promise.resolve({ ok: false, reason: "invalid_email" });
     }
     if (code.length !== 6) {
-      setOtpStatus("กรุณากรอกรหัสยืนยัน OTP ให้ครบ 6 หลักครับ", "assertive");
+      setOtpStatus("รหัส OTP ต้องเป็นตัวเลขครบ 6 หลักครับ ตอนนี้คุณกรอกมา " + code.length + " หลัก กรุณาตรวจสอบและพิมพ์ใหม่ครับ", "assertive");
       if (otpInput) otpInput.focus();
       return Promise.resolve({ ok: false, reason: "invalid_otp" });
     }
+    if (otpState.expiresAt && Date.now() > otpState.expiresAt && otpState.email === email) {
+      setOtpStatus("รหัส OTP 6 หลักหมดอายุเกิน 10 นาทีแล้วครับ กรุณากดปุ่มส่งรหัส OTP 6 หลักไปยังอีเมลเพื่อขอรหัสใหม่ครับ", "assertive");
+      return Promise.resolve({ ok: false, reason: "expired_otp" });
+    }
     var vps = window.ThaiHistoryVpsClient;
     if (!vps || typeof vps.verifyEmailOtp !== "function") {
-      setOtpStatus("ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ยืนยัน OTP ครับ", "assertive");
+      setOtpStatus("ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ยืนยัน OTP กรุณาลองใหม่อีกครั้งครับ", "assertive");
       return Promise.resolve({ ok: false, reason: "vps_offline" });
     }
     otpBusy = true;
     setBusyBtn(btnVer, true);
-    setOtpStatus("กำลังตรวจสอบรหัสยืนยัน 6 หลัก...", "polite");
+    setOtpStatus("กำลังตรวจสอบรหัสยืนยัน OTP 6 หลักกับเซิร์ฟเวอร์...", "polite");
     return vps.verifyEmailOtp(email, code).then(function (res) {
       otpBusy = false;
       setBusyBtn(btnVer, false);
       if (res && res.ok && res.data && res.data.verified) {
-        otpState = { email: email, requested: true, verified: true, deliveryStatus: "verified" };
-        setOtpStatus("ยืนยันรหัส OTP 6 หลักสำหรับอีเมล " + email + " สำเร็จแล้วครับ! กดปุ่มสมัครสมาชิกใหม่ด้านล่างได้เลย", "assertive");
+        otpState = {
+          email: email,
+          requested: true,
+          verified: true,
+          deliveryStatus: "verified",
+          expiresAt: otpState.expiresAt,
+          cooldownUntil: otpState.cooldownUntil
+        };
+        setOtpStatus("ยืนยันรหัส OTP 6 หลักสำหรับอีเมล " + email + " สำเร็จแล้วครับ! กดปุ่มสมัครสมาชิกใหม่ด้วยอีเมลด้านล่างเพื่อเข้าเกมได้เลย", "assertive");
         return res;
       }
-      var errMsg = (res && res.data && res.data.message) || "รหัส OTP 6 หลักไม่ถูกต้องหรือหมดอายุแล้ว กรุณาตรวจสอบหรือขอรหัสใหม่ครับ";
+      var remainText = "";
+      if (otpState.expiresAt && Date.now() < otpState.expiresAt) {
+        var minsLeft = Math.max(1, Math.ceil((otpState.expiresAt - Date.now()) / 60000));
+        remainText = " (รหัสล่าสุดยังเหลืออายุประมาณ " + minsLeft + " นาที)";
+      }
+      var errMsg = ((res && res.data && res.data.message) || "รหัส OTP 6 หลักไม่ถูกต้องหรือหมดอายุแล้ว กรุณาตรวจตัวเลขในอีเมลหรือกดขอรหัสใหม่ครับ") + remainText;
       setOtpStatus(errMsg, "assertive");
       if (otpInput) otpInput.focus();
       return res || { ok: false };
     }).catch(function () {
       otpBusy = false;
       setBusyBtn(btnVer, false);
-      setOtpStatus("ตรวจสอบรหัส OTP ไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ", "assertive");
+      setOtpStatus("ตรวจสอบรหัส OTP ไม่สำเร็จเนื่องจากปัญหาเครือข่าย กรุณาลองกดยืนยันใหม่อีกครั้งครับ", "assertive");
       return { ok: false, reason: "network_error" };
     });
+  }
+
+  function handleCheckServerConnection() {
+    var stEl = el("start-connection-status");
+    var btn = el("btn-start-check-connection");
+    if (connCheckBusy) {
+      var busyMsg = "กำลังตรวจสอบการเชื่อมต่อเซิร์ฟเวอร์อยู่ กรุณารอสักครู่ครับ";
+      if (stEl) stEl.textContent = busyMsg;
+      setStatus(busyMsg, "polite");
+      return Promise.resolve({ ok: false, reason: "busy" });
+    }
+    connCheckBusy = true;
+    setBusyBtn(btn, true);
+    var checkingMsg = "กำลังตรวจสถานะการเชื่อมต่อเซิร์ฟเวอร์เกมออนไลน์...";
+    if (stEl) stEl.textContent = checkingMsg;
+    if (typeof window.announce === "function") window.announce(checkingMsg, "polite");
+
+    var vps = window.ThaiHistoryVpsClient;
+    var req = (vps && typeof vps.fetchHealth === "function")
+      ? vps.fetchHealth()
+      : fetch("https://119-59-110-39.sslip.io/health", { method: "GET", headers: { Accept: "application/json" } })
+          .then(function (r) {
+            return r.json().catch(function () { return null; }).then(function (d) {
+              return { ok: Boolean(r.ok && d && d.status === "ok"), data: d };
+            });
+          })
+          .catch(function () { return { ok: false, data: null }; });
+
+    return Promise.resolve(req).then(function (res) {
+      connCheckBusy = false;
+      setBusyBtn(btn, false);
+      var msg;
+      if (res && res.ok && res.data) {
+        var online = Number(res.data.onlinePlayers || 0);
+        var ver = String(res.data.version || "31.3.0");
+        msg = "เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ 100% (รุ่น v" + ver + ") ขณะนี้มีผู้เล่นออนไลน์ " + online + " คน พร้อมเข้าสู่ระบบและเล่นได้ทันทีครับ";
+        if (stEl) stEl.textContent = msg;
+        if (typeof window.announce === "function") window.announce(msg, "assertive");
+        return { ok: true, data: res.data, message: msg };
+      }
+      msg = "ขณะนี้ไม่สามารถติดต่อเซิร์ฟเวอร์หลักได้ชั่วคราว แต่คุณยังเข้าสู่ระบบด้วยบัญชี Google หรืออีเมลเพื่อเล่นผ่านระบบสำรองได้ตามปกติครับ";
+      if (stEl) stEl.textContent = msg;
+      if (typeof window.announce === "function") window.announce(msg, "assertive");
+      return { ok: false, message: msg };
+    }).catch(function () {
+      connCheckBusy = false;
+      setBusyBtn(btn, false);
+      var errMsg = "ตรวจสอบการเชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้งครับ";
+      if (stEl) stEl.textContent = errMsg;
+      if (typeof window.announce === "function") window.announce(errMsg, "assertive");
+      return { ok: false, message: errMsg };
+    });
+  }
+
+  function handleOpenShortcutsFromStart() {
+    var btnHelp = el("btn-help");
+    if (btnHelp && typeof btnHelp.click === "function") {
+      btnHelp.click();
+      if (typeof window.announce === "function") {
+        window.announce("เปิดคู่มือปุ่มลัดและวิธีเล่นแล้ว ใช้ปุ่มลูกศร 4 ทิศในการเดิน กด F2 เปิดเมนูเสียง กด T ฟังเวลาและสภาพอากาศครับ", "assertive");
+      }
+      return true;
+    }
+    var helpScreen = el("screen-help");
+    if (helpScreen) {
+      helpScreen.classList.remove("hidden");
+      helpScreen.removeAttribute("hidden");
+      var h = el("help-heading");
+      if (h && typeof h.focus === "function") h.focus();
+      if (typeof window.announce === "function") {
+        window.announce("เปิดคู่มือปุ่มลัดและวิธีเล่นแล้วครับ", "assertive");
+      }
+      return true;
+    }
+    return false;
   }
 
   function handleEmailAuth(mode) {
@@ -486,8 +606,12 @@
     if (btnSendReset) btnSendReset.addEventListener("click", handleSendResetEmail);
     var btnReqOtp = el("btn-auth-request-otp");
     var btnVerOtp = el("btn-auth-verify-otp");
+    var btnCheckConn = el("btn-start-check-connection");
+    var btnStartShortcuts = el("btn-start-open-shortcuts");
     if (btnReqOtp) btnReqOtp.addEventListener("click", handleRequestEmailOtp);
     if (btnVerOtp) btnVerOtp.addEventListener("click", handleVerifyEmailOtp);
+    if (btnCheckConn) btnCheckConn.addEventListener("click", handleCheckServerConnection);
+    if (btnStartShortcuts) btnStartShortcuts.addEventListener("click", handleOpenShortcutsFromStart);
 
     if (passEl) {
       passEl.addEventListener("keydown", function (e) {
@@ -541,6 +665,8 @@
     handleSendResetEmail: handleSendResetEmail,
     handleRequestEmailOtp: handleRequestEmailOtp,
     handleVerifyEmailOtp: handleVerifyEmailOtp,
+    handleCheckServerConnection: handleCheckServerConnection,
+    handleOpenShortcutsFromStart: handleOpenShortcutsFromStart,
     getOtpState: function () { return Object.assign({}, otpState); },
     setEmailFieldsetMode: setEmailFieldsetMode
   };

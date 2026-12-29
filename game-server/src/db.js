@@ -207,6 +207,13 @@ export function createDatabase(dbPath) {
       FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS banned_users (
+      uid TEXT PRIMARY KEY,
+      reason TEXT NOT NULL DEFAULT 'ละเมิดกติกาชุมชน',
+      banned_by TEXT NOT NULL,
+      banned_at INTEGER NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_market_status_created
       ON market_listings(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_ledger_uid_created
@@ -535,6 +542,42 @@ export function createDatabase(dbPath) {
       LIMIT ?
     `),
 
+    // Admin moderation & player management
+    getBanByUid: db.prepare(`
+      SELECT uid, reason, banned_by, banned_at
+      FROM banned_users
+      WHERE uid = ?
+    `),
+    upsertBan: db.prepare(`
+      INSERT INTO banned_users (uid, reason, banned_by, banned_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET
+        reason = excluded.reason,
+        banned_by = excluded.banned_by,
+        banned_at = excluded.banned_at
+    `),
+    deleteBan: db.prepare(`
+      DELETE FROM banned_users WHERE uid = ?
+    `),
+    listAllPlayersWithBan: db.prepare(`
+      SELECT p.uid, p.display_name, p.era_id, p.level, p.gold, p.updated_at,
+             b.reason AS ban_reason, b.banned_at AS banned_at
+      FROM players p
+      LEFT JOIN banned_users b ON b.uid = p.uid
+      ORDER BY p.updated_at DESC
+      LIMIT ?
+    `),
+    searchPlayersWithBan: db.prepare(`
+      SELECT p.uid, p.display_name, p.era_id, p.level, p.gold, p.updated_at,
+             b.reason AS ban_reason, b.banned_at AS banned_at
+      FROM players p
+      LEFT JOIN banned_users b ON b.uid = p.uid
+      WHERE LOWER(p.display_name) LIKE LOWER(?) OR LOWER(p.uid) LIKE LOWER(?)
+      ORDER BY p.updated_at DESC
+      LIMIT ?
+    `),
+    pingQuery: db.prepare(`SELECT 1 AS ok`),
+
     // Aggregate Stats
     countPlayers: db.prepare(`SELECT COUNT(*) AS count FROM players`),
     countOpenListings: db.prepare(`SELECT COUNT(*) AS count FROM market_listings WHERE status = 'open'`),
@@ -542,6 +585,7 @@ export function createDatabase(dbPath) {
     countGuilds: db.prepare(`SELECT COUNT(*) AS count FROM guilds`),
     countMail: db.prepare(`SELECT COUNT(*) AS count FROM player_mail`),
     countActiveRedeemCodes: db.prepare(`SELECT COUNT(*) AS count FROM redeem_codes WHERE active = 1`),
+    countBannedUsers: db.prepare(`SELECT COUNT(*) AS count FROM banned_users`),
   };
 
   function serializePlayer(row) {
@@ -1408,6 +1452,98 @@ export function createDatabase(dbPath) {
     stmts.insertChatLog.run(cleanChannel, cleanRoom, uid, cleanName, cleanMsg, nowMs());
   }
 
+  // ===== ADMIN PLAYER MANAGEMENT, BANS, HEALTH PING & SAFE SQLITE BACKUP =====
+  function getBan(uid) {
+    const cleanUid = sanitizeText(uid, 128);
+    if (!cleanUid) return null;
+    const row = stmts.getBanByUid.get(cleanUid);
+    if (!row) return null;
+    return {
+      uid: row.uid,
+      reason: row.reason,
+      bannedBy: row.banned_by,
+      bannedAt: row.banned_at,
+    };
+  }
+
+  function banPlayer(uid, reason = 'ละเมิดกติกาชุมชน', adminUid = 'super_admin') {
+    const cleanUid = sanitizeText(uid, 128);
+    if (!cleanUid) throw new Error('INVALID_UID');
+    const cleanReason = sanitizeText(reason, 200, 'ละเมิดกติกาชุมชน');
+    const cleanAdmin = sanitizeText(adminUid, 128, 'super_admin');
+    const ts = nowMs();
+    stmts.upsertBan.run(cleanUid, cleanReason, cleanAdmin, ts);
+    return {
+      uid: cleanUid,
+      reason: cleanReason,
+      bannedBy: cleanAdmin,
+      bannedAt: ts,
+    };
+  }
+
+  function unbanPlayer(uid) {
+    const cleanUid = sanitizeText(uid, 128);
+    if (!cleanUid) throw new Error('INVALID_UID');
+    const res = stmts.deleteBan.run(cleanUid);
+    return {
+      uid: cleanUid,
+      unbanned: Number(res?.changes || 0) > 0,
+    };
+  }
+
+  function listPlayers({ search = '', limit = 100 } = {}) {
+    const safeLimit = Math.max(1, Math.min(300, Number.parseInt(String(limit), 10) || 100));
+    const cleanSearch = sanitizeText(search, 64, '');
+    const rows = cleanSearch
+      ? stmts.searchPlayersWithBan.all(`%${cleanSearch}%`, `%${cleanSearch}%`, safeLimit)
+      : stmts.listAllPlayersWithBan.all(safeLimit);
+    return rows.map((row) => ({
+      uid: row.uid,
+      displayName: row.display_name,
+      eraId: row.era_id,
+      level: row.level,
+      gold: row.gold,
+      updatedAt: row.updated_at,
+      banned: Boolean(row.banned_at),
+      banReason: row.ban_reason || '',
+      bannedAt: row.banned_at || null,
+    }));
+  }
+
+  function ping() {
+    const t0 = nowMs();
+    const row = stmts.pingQuery.get();
+    return {
+      ok: Boolean(row && row.ok === 1),
+      latencyMs: Math.max(0, nowMs() - t0),
+    };
+  }
+
+  async function createBackup(backupDir) {
+    const resolvedDir = path.resolve(String(backupDir || './backups'));
+    fs.mkdirSync(resolvedDir, { recursive: true });
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const stamp =
+      `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-` +
+      `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const rand = crypto.randomBytes(3).toString('hex');
+    const filename = `thai-history-backup-${stamp}-${rand}.sqlite`;
+    const resolvedDest = path.resolve(resolvedDir, filename);
+    if (!resolvedDest.startsWith(resolvedDir + path.sep)) {
+      throw new Error('INVALID_BACKUP_PATH');
+    }
+    await db.backup(resolvedDest);
+    const stat = fs.statSync(resolvedDest);
+    return {
+      filename,
+      relativePath: `backups/${filename}`,
+      sizeBytes: stat.size,
+      sizeKb: Math.max(1, Math.round((stat.size / 1024) * 10) / 10),
+      createdAt: nowMs(),
+    };
+  }
+
   return {
     getPlayer(uid) {
       return serializePlayer(stmts.getPlayer.get(uid));
@@ -1475,6 +1611,13 @@ export function createDatabase(dbPath) {
     createRedeemCodeTx,
     redeemCodeTx,
     listRedeemCodes,
+    // Admin ops & backups
+    getBan,
+    banPlayer,
+    unbanPlayer,
+    listPlayers,
+    ping,
+    createBackup,
     getStats() {
       const playersRow = stmts.countPlayers.get();
       const listingsRow = stmts.countOpenListings.get();
@@ -1482,6 +1625,7 @@ export function createDatabase(dbPath) {
       const guildsRow = stmts.countGuilds.get();
       const mailRow = stmts.countMail.get();
       const redeemRow = stmts.countActiveRedeemCodes.get();
+      const bannedRow = stmts.countBannedUsers.get();
       return {
         totalRegisteredPlayers: Number(playersRow?.count || 0),
         openMarketListings: Number(listingsRow?.count || 0),
@@ -1489,6 +1633,7 @@ export function createDatabase(dbPath) {
         totalGuilds: Number(guildsRow?.count || 0),
         totalMail: Number(mailRow?.count || 0),
         activeRedeemCodes: Number(redeemRow?.count || 0),
+        bannedPlayers: Number(bannedRow?.count || 0),
       };
     },
     close() {

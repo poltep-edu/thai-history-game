@@ -513,10 +513,11 @@
   }
 
   // =========================================================================
-  // v31.2.0 SUPER ADMIN SERVER-LEVEL CONTROLS (UID rlruYYwU5ZMJiVQYBv61oT87wPo1 ONLY)
+  // v31.3.0 SUPER ADMIN SERVER-LEVEL CONTROLS (UID rlruYYwU5ZMJiVQYBv61oT87wPo1 ONLY)
   // 1. Live Online Players Linear Overview (GET /api/admin/overview)
   // 2. Live Server-Wide WebSocket Broadcast (POST /api/admin/broadcast)
   // 3. Server Redeem Code Creator - Non-P2W Cosmetics/Titles (POST /api/admin/redeem/create)
+  // 4. One-Click System Self-Check, Instant Backup, Gmail OTP Test, Player Kick/Ban/Unban, Thai Logs
   // =========================================================================
   function loadVpsAdminOverview(opts) {
     var options = opts || {};
@@ -654,6 +655,439 @@
     });
   }
 
+  var pendingPlayerAction = null;
+
+  function formatAdminDenyMessage(res, fallbackMsg) {
+    if (res && res.status === 403) {
+      return "ปฏิเสธสิทธิ์ (HTTP 403): เฉพาะผู้ดูแลสูงสุด Super Admin เท่านั้นที่ใช้งานคำสั่งนี้ได้ครับ";
+    }
+    if (res && res.data && typeof res.data.message === "string" && res.data.message.trim()) {
+      return res.data.message.trim();
+    }
+    if (res && typeof res.message === "string" && res.message.trim()) {
+      return res.message.trim();
+    }
+    return fallbackMsg || "ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ";
+  }
+
+  function runAdminSelfCheck(opts) {
+    var options = opts || {};
+    var statusEl = el("admin-self-check-status");
+    var listEl = el("admin-self-check-list");
+    var triggerBtn = options.triggerEl || el("btn-admin-self-check");
+
+    if (statusEl) statusEl.textContent = "กำลังตรวจสุขภาพระบบทั้งหมดบนเซิร์ฟเวอร์ VPS...";
+    announce("กำลังตรวจสุขภาพระบบทั้งหมดบนเซิร์ฟเวอร์ กรุณารอสักครู่ครับ", "polite");
+
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTok = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดด้านบนก่อนตรวจสุขภาพระบบครับ";
+        if (statusEl) statusEl.textContent = noTok;
+        renderTextList(listEl, [], noTok);
+        announce(noTok, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.getAdminSelfCheck !== "function") {
+        var noClient = "ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ VPS ครับ";
+        if (statusEl) statusEl.textContent = noClient;
+        announce(noClient, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.getAdminSelfCheck(tok).then(function (res) {
+        if (!res || !res.ok || !res.data) {
+          var errMsg = formatAdminDenyMessage(res, "ตรวจสุขภาพระบบไม่สำเร็จ กรุณาตรวจสอบว่าเซิร์ฟเวอร์ออนไลน์อยู่ครับ");
+          if (statusEl) statusEl.textContent = errMsg;
+          renderTextList(listEl, [], errMsg);
+          announce(errMsg, "assertive");
+          restoreButtonFocusSafe(triggerBtn);
+          return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+        }
+        var d = res.data;
+        var checks = d.checks || {};
+        var stats = d.stats || {};
+        var lines = [
+          "สรุปผลรวม: " + String(d.summary || "ตรวจสอบระบบเรียบร้อยแล้ว"),
+          "รุ่นเซิร์ฟเวอร์: v" + String(d.version || "31.3.0") + " | เปิดใช้งานต่อเนื่อง: " + formatUptimeThai(d.uptimeSec)
+        ];
+        var checkKeys = ["db", "auth", "smtp", "memory", "realtime"];
+        for (var i = 0; i < checkKeys.length; i++) {
+          var item = checks[checkKeys[i]];
+          if (item && typeof item === "object") {
+            var badge = item.ok ? "ปกติ" : "ควรตรวจสอบ";
+            lines.push("[" + badge + "] " + String(item.label || checkKeys[i]) + ": " + String(item.detail || "-"));
+          }
+        }
+        lines.push(
+          "สถิติเซิร์ฟเวอร์: ออนไลน์ " + Number(stats.onlinePlayers || 0) +
+          " คน | ลงทะเบียน " + Number(stats.totalRegisteredPlayers || 0) +
+          " บัญชี | เซฟข้ามเครื่อง " + Number(stats.totalSaves || 0) +
+          " ชุด | กิลด์ " + Number(stats.totalGuilds || 0) +
+          " กิลด์ | บัญชีถูกแบน " + Number(stats.bannedPlayers || 0) + " บัญชี"
+        );
+        renderTextList(listEl, lines, "ไม่พบผลการตรวจสุขภาพระบบ");
+        var summaryMsg = String(d.summary || "ตรวจสุขภาพระบบทั้งหมดเสร็จเรียบร้อยแล้วครับ") + " (อัปเดตเมื่อ " + formatTime(Date.now()) + " น.)";
+        if (statusEl) statusEl.textContent = summaryMsg;
+        announce(summaryMsg, d.ok ? "polite" : "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: true, data: d, lines: lines };
+      });
+    });
+  }
+
+  function triggerAdminBackup(opts) {
+    var options = opts || {};
+    var statusEl = el("admin-backup-status");
+    var triggerBtn = options.triggerEl || el("btn-admin-backup-now");
+
+    if (statusEl) statusEl.textContent = "กำลังสำรองฐานข้อมูลเกมทั้งหมดบนเซิร์ฟเวอร์ VPS...";
+    announce("กำลังสำรองฐานข้อมูลเกม กรุณารอสักครู่ครับ", "polite");
+
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTok = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดด้านบนก่อนสั่งสำรองข้อมูลครับ";
+        if (statusEl) statusEl.textContent = noTok;
+        announce(noTok, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.triggerAdminBackup !== "function") {
+        var noClient = "ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ VPS ครับ";
+        if (statusEl) statusEl.textContent = noClient;
+        announce(noClient, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.triggerAdminBackup(tok).then(function (res) {
+        if (res && res.ok && res.data && res.data.backup) {
+          var b = res.data.backup;
+          var okMsg = String(res.data.message || ("สำรองฐานข้อมูลเกมสำเร็จแล้ว ชื่อไฟล์ " + b.fileName)) +
+            " (ขนาด " + Number(b.sizeBytes || 0) + " ไบต์ เมื่อ " + formatTime(b.createdAt) + " น.)";
+          if (statusEl) statusEl.textContent = okMsg;
+          announce(okMsg, "assertive");
+          restoreButtonFocusSafe(triggerBtn);
+          return { ok: true, backup: b };
+        }
+        var errMsg = formatAdminDenyMessage(res, "สำรองฐานข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ");
+        if (statusEl) statusEl.textContent = errMsg;
+        announce(errMsg, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+      });
+    });
+  }
+
+  function testAdminSmtp(toEmail, opts) {
+    var options = opts || {};
+    var statusEl = el("admin-smtp-test-status");
+    var triggerBtn = options.triggerEl || el("btn-admin-smtp-test");
+    var email = String(toEmail || "").trim().toLowerCase();
+
+    if (email && email.indexOf("@") === -1) {
+      var badEmail = "รูปแบบอีเมลปลายทางไม่ถูกต้องครับ กรุณาตรวจสอบหรือเว้นว่างเพื่อส่งเข้าอีเมลผู้ส่งหลัก";
+      if (statusEl) statusEl.textContent = badEmail;
+      announce(badEmail, "assertive");
+      restoreButtonFocusSafe(triggerBtn);
+      return Promise.resolve({ ok: false, error: "INVALID_EMAIL" });
+    }
+
+    if (statusEl) statusEl.textContent = "กำลังทดสอบส่งอีเมล Gmail OTP จากเซิร์ฟเวอร์ VPS...";
+    announce("กำลังทดสอบส่งอีเมล Gmail OTP กรุณารอสักครู่ครับ", "polite");
+
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTok = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดด้านบนก่อนทดสอบส่งอีเมลครับ";
+        if (statusEl) statusEl.textContent = noTok;
+        announce(noTok, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.testAdminSmtp !== "function") {
+        var noClient = "ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ VPS ครับ";
+        if (statusEl) statusEl.textContent = noClient;
+        announce(noClient, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.testAdminSmtp(email, tok).then(function (res) {
+        if (res && res.ok && res.data) {
+          var okMsg = String(res.data.message || "ส่งอีเมลทดสอบ Gmail OTP สำเร็จแล้วครับ");
+          if (statusEl) statusEl.textContent = okMsg;
+          announce(okMsg, "assertive");
+          restoreButtonFocusSafe(triggerBtn);
+          return { ok: true, data: res.data };
+        }
+        var errMsg = formatAdminDenyMessage(res, "ทดสอบส่งอีเมล Gmail OTP ไม่สำเร็จ กรุณาตั้งค่า Gmail App Password ด้วยเมนูข้อ 2 บนเซิร์ฟเวอร์ครับ");
+        if (statusEl) statusEl.textContent = errMsg;
+        announce(errMsg, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+      });
+    });
+  }
+
+  function closePlayerActionConfirm(restoreFocus) {
+    var box = el("admin-players-confirm-box");
+    var reasonInp = el("admin-players-action-reason");
+    var prevTrigger = pendingPlayerAction && pendingPlayerAction.triggerEl;
+    pendingPlayerAction = null;
+    if (reasonInp) reasonInp.value = "";
+    if (box) {
+      box.classList.add("hidden");
+      box.setAttribute("hidden", "");
+    }
+    if (restoreFocus && prevTrigger) {
+      restoreButtonFocusSafe(prevTrigger);
+    }
+  }
+
+  function openPlayerActionConfirm(player, action, triggerEl) {
+    var box = el("admin-players-confirm-box");
+    var descEl = el("admin-players-confirm-desc");
+    var headEl = el("admin-players-confirm-heading");
+    var reasonInp = el("admin-players-action-reason");
+    var actThai = action === "kick" ? "เตะออกจากเซิร์ฟเวอร์" : (action === "ban" ? "แบนบัญชี" : "ปลดแบนบัญชี");
+    var name = String((player && player.displayName) || "ผู้เล่น");
+
+    pendingPlayerAction = {
+      uid: String((player && player.uid) || ""),
+      displayName: name,
+      action: action,
+      triggerEl: triggerEl || null
+    };
+
+    var promptMsg = "ยืนยันการ" + actThai + "ผู้เล่น \"" + name + "\" หรือไม่? กรุณากรอกเหตุผล (ถ้ามี) แล้วกดปุ่มยืนยันดำเนินการครับ";
+    if (descEl) descEl.textContent = promptMsg;
+    if (reasonInp) {
+      reasonInp.value = action === "unban" ? "ปลดแบนโดยผู้ดูแลระบบ" : "";
+    }
+    if (box) {
+      box.classList.remove("hidden");
+      box.removeAttribute("hidden");
+    }
+    announce(promptMsg, "assertive");
+    if (headEl && typeof headEl.focus === "function") {
+      try { headEl.focus(); } catch (_) {}
+    }
+  }
+
+  function executeAdminPlayerAction(uid, action, reason) {
+    var statusEl = el("admin-players-status");
+    var actThai = action === "kick" ? "เตะผู้เล่น" : (action === "ban" ? "แบนผู้เล่น" : "ปลดแบนผู้เล่น");
+    if (statusEl) statusEl.textContent = "กำลัง" + actThai + "...";
+    announce("กำลังดำเนินการ" + actThai + " กรุณารอสักครู่ครับ", "polite");
+
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTok = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดด้านบนก่อนดำเนินการครับ";
+        if (statusEl) statusEl.textContent = noTok;
+        announce(noTok, "assertive");
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.runAdminPlayerAction !== "function") {
+        var noClient = "ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ VPS ครับ";
+        if (statusEl) statusEl.textContent = noClient;
+        announce(noClient, "assertive");
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.runAdminPlayerAction(uid, action, reason || "", tok).then(function (res) {
+        closePlayerActionConfirm(false);
+        if (res && res.ok && res.data) {
+          var okMsg = String(res.data.message || ("ดำเนินการ" + actThai + "เรียบร้อยแล้วครับ"));
+          if (statusEl) statusEl.textContent = okMsg;
+          announce(okMsg, "assertive");
+          var searchInp = el("admin-players-search");
+          loadAdminPlayers(searchInp ? searchInp.value : "", { silent: true }).catch(function () {});
+          return { ok: true, data: res.data };
+        }
+        var errMsg = formatAdminDenyMessage(res, "ไม่สามารถ" + actThai + "ได้ในขณะนี้ครับ");
+        if (statusEl) statusEl.textContent = errMsg;
+        announce(errMsg, "assertive");
+        return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+      });
+    });
+  }
+
+  function renderAdminPlayersList(listEl, players) {
+    if (!listEl) return;
+    listEl.textContent = "";
+    if (!Array.isArray(players) || players.length === 0) {
+      var emptyLi = document.createElement("li");
+      emptyLi.textContent = "ไม่พบรายชื่อผู้เล่นที่ตรงกับคำค้นหา";
+      listEl.appendChild(emptyLi);
+      return;
+    }
+    for (var i = 0; i < players.length; i++) {
+      (function (p) {
+        var li = document.createElement("li");
+        li.style.marginBottom = "10px";
+
+        var info = document.createElement("div");
+        var statusTxt = p.online ? "ออนไลน์อยู่" : "ออฟไลน์";
+        var banTxt = p.banned ? (" | ถูกแบน (" + String(p.banReason || "ไม่ระบุเหตุผล") + ")") : "";
+        info.textContent = String(p.displayName || "นักเดินทาง") +
+          " | เลเวล " + Number(p.level || 1) +
+          " | ทอง " + Number(p.gold || 0) +
+          " | สถานะ: " + statusTxt + banTxt;
+        li.appendChild(info);
+
+        var actionsRow = document.createElement("div");
+        actionsRow.className = "btn-group";
+        actionsRow.style.marginTop = "4px";
+
+        if (p.uid === "rlruYYwU5ZMJiVQYBv61oT87wPo1") {
+          var badge = document.createElement("span");
+          badge.className = "muted";
+          badge.textContent = "บัญชีผู้ดูแลสูงสุด (ป้องกันการเตะหรือแบน)";
+          actionsRow.appendChild(badge);
+        } else {
+          var btnKick = document.createElement("button");
+          btnKick.type = "button";
+          btnKick.className = "btn";
+          btnKick.style.minHeight = "44px";
+          btnKick.textContent = "เตะออก";
+          btnKick.setAttribute("aria-label", "เตะผู้เล่น " + String(p.displayName || "นักเดินทาง") + " ออกจากเซิร์ฟเวอร์");
+          btnKick.addEventListener("click", function () {
+            openPlayerActionConfirm(p, "kick", btnKick);
+          });
+          actionsRow.appendChild(btnKick);
+
+          if (p.banned) {
+            var btnUnban = document.createElement("button");
+            btnUnban.type = "button";
+            btnUnban.className = "btn btn-primary";
+            btnUnban.style.minHeight = "44px";
+            btnUnban.textContent = "ปลดแบน";
+            btnUnban.setAttribute("aria-label", "ปลดแบนผู้เล่น " + String(p.displayName || "นักเดินทาง"));
+            btnUnban.addEventListener("click", function () {
+              openPlayerActionConfirm(p, "unban", btnUnban);
+            });
+            actionsRow.appendChild(btnUnban);
+          } else {
+            var btnBan = document.createElement("button");
+            btnBan.type = "button";
+            btnBan.className = "btn";
+            btnBan.style.minHeight = "44px";
+            btnBan.textContent = "แบนผู้เล่น";
+            btnBan.setAttribute("aria-label", "แบนบัญชีผู้เล่น " + String(p.displayName || "นักเดินทาง"));
+            btnBan.addEventListener("click", function () {
+              openPlayerActionConfirm(p, "ban", btnBan);
+            });
+            actionsRow.appendChild(btnBan);
+          }
+        }
+        li.appendChild(actionsRow);
+        listEl.appendChild(li);
+      })(players[i]);
+    }
+  }
+
+  function loadAdminPlayers(query, opts) {
+    var options = opts || {};
+    var statusEl = el("admin-players-status");
+    var listEl = el("admin-players-list");
+    var triggerBtn = options.triggerEl || el("btn-admin-load-players");
+    var q = String(query || "").trim();
+
+    if (!options.silent) {
+      if (statusEl) statusEl.textContent = "กำลังโหลดรายชื่อผู้เล่นจากเซิร์ฟเวอร์ VPS...";
+      announce("กำลังโหลดรายชื่อผู้เล่นในเซิร์ฟเวอร์ กรุณารอสักครู่ครับ", "polite");
+    }
+
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTok = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดด้านบนก่อนโหลดรายชื่อผู้เล่นครับ";
+        if (statusEl) statusEl.textContent = noTok;
+        renderTextList(listEl, [], noTok);
+        if (!options.silent) announce(noTok, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.getAdminPlayers !== "function") {
+        var noClient = "ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ VPS ครับ";
+        if (statusEl) statusEl.textContent = noClient;
+        if (!options.silent) announce(noClient, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.getAdminPlayers(q, 60, tok).then(function (res) {
+        if (!res || !res.ok || !res.data) {
+          var errMsg = formatAdminDenyMessage(res, "โหลดรายชื่อผู้เล่นไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ");
+          if (statusEl) statusEl.textContent = errMsg;
+          renderTextList(listEl, [], errMsg);
+          if (!options.silent) announce(errMsg, "assertive");
+          restoreButtonFocusSafe(triggerBtn);
+          return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+        }
+        var players = Array.isArray(res.data.players) ? res.data.players : [];
+        renderAdminPlayersList(listEl, players);
+        var okMsg = "พบผู้เล่น " + players.length + " บัญชี (ออนไลน์อยู่ " + Number(res.data.onlineCount || 0) + " คน)";
+        if (!options.silent) {
+          if (statusEl) statusEl.textContent = okMsg + " — เลือกปุ่มเตะ แบน หรือปลดแบนในรายการด้านล่างได้ทันที";
+          announce(okMsg, "polite");
+          restoreButtonFocusSafe(triggerBtn);
+        }
+        return { ok: true, players: players, data: res.data };
+      });
+    });
+  }
+
+  function loadAdminLogs(limit, opts) {
+    var options = opts || {};
+    var statusEl = el("admin-logs-status");
+    var listEl = el("admin-logs-list");
+    var triggerBtn = options.triggerEl || el("btn-admin-load-logs");
+
+    if (statusEl) statusEl.textContent = "กำลังโหลดบันทึกเหตุการณ์และข้อผิดพลาดล่าสุดแบบภาษาไทย...";
+    announce("กำลังโหลดบันทึกข้อผิดพลาดล่าสุดจากเซิร์ฟเวอร์ครับ", "polite");
+
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTok = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดด้านบนก่อนดูบันทึกเซิร์ฟเวอร์ครับ";
+        if (statusEl) statusEl.textContent = noTok;
+        renderTextList(listEl, [], noTok);
+        announce(noTok, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.getAdminLogs !== "function") {
+        var noClient = "ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ VPS ครับ";
+        if (statusEl) statusEl.textContent = noClient;
+        announce(noClient, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.getAdminLogs(limit || 50, tok).then(function (res) {
+        if (!res || !res.ok || !res.data) {
+          var errMsg = formatAdminDenyMessage(res, "โหลดบันทึกเหตุการณ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ");
+          if (statusEl) statusEl.textContent = errMsg;
+          renderTextList(listEl, [], errMsg);
+          announce(errMsg, "assertive");
+          restoreButtonFocusSafe(triggerBtn);
+          return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+        }
+        var logs = Array.isArray(res.data.logs) ? res.data.logs : [];
+        var lines = logs.map(function (entry) {
+          var lvl = entry.level === "error" ? "ข้อผิดพลาด" : (entry.level === "warn" ? "คำเตือน" : "ปกติ");
+          return "[" + formatTime(entry.ts) + "] [" + lvl + "] (" + String(entry.category || "system") + ") " + String(entry.message || "-");
+        });
+        renderTextList(listEl, lines, "ยังไม่มีบันทึกเหตุการณ์หรือข้อผิดพลาดล่าสุดบนเซิร์ฟเวอร์");
+        var okMsg = "โหลดบันทึกล่าสุดแล้วทั้งหมด " + logs.length + " รายการ (เรียงจากใหม่สุดไปเก่าสุด อัปเดตเมื่อ " + formatTime(Date.now()) + " น.)";
+        if (statusEl) statusEl.textContent = okMsg;
+        announce(okMsg, "polite");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: true, logs: logs, lines: lines };
+      });
+    });
+  }
+
   function bindEvents() {
     var bStats = el("btn-admin-load-live-stats");
     if (bStats) bStats.addEventListener("click", loadLiveStats);
@@ -784,6 +1218,77 @@
         });
       });
     }
+
+    var bSelfCheck = el("btn-admin-self-check");
+    if (bSelfCheck) {
+      bSelfCheck.addEventListener("click", function () {
+        runAdminSelfCheck({ triggerEl: bSelfCheck });
+      });
+    }
+
+    var bBackupNow = el("btn-admin-backup-now");
+    if (bBackupNow) {
+      bBackupNow.addEventListener("click", function () {
+        triggerAdminBackup({ triggerEl: bBackupNow });
+      });
+    }
+
+    var bSmtpTest = el("btn-admin-smtp-test");
+    if (bSmtpTest) {
+      bSmtpTest.addEventListener("click", function () {
+        var inp = el("admin-smtp-test-email");
+        testAdminSmtp(inp ? inp.value : "", { triggerEl: bSmtpTest });
+      });
+    }
+
+    var bLoadPlayers = el("btn-admin-load-players");
+    if (bLoadPlayers) {
+      bLoadPlayers.addEventListener("click", function () {
+        var searchInp = el("admin-players-search");
+        loadAdminPlayers(searchInp ? searchInp.value : "", { triggerEl: bLoadPlayers });
+      });
+    }
+
+    var playersSearchInp = el("admin-players-search");
+    if (playersSearchInp) {
+      playersSearchInp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          loadAdminPlayers(playersSearchInp.value, { triggerEl: bLoadPlayers || playersSearchInp });
+        }
+      });
+    }
+
+    var bConfirmOk = el("btn-admin-players-confirm-ok");
+    if (bConfirmOk) {
+      bConfirmOk.addEventListener("click", function () {
+        if (!pendingPlayerAction) {
+          closePlayerActionConfirm(false);
+          return;
+        }
+        var reasonInp = el("admin-players-action-reason");
+        executeAdminPlayerAction(
+          pendingPlayerAction.uid,
+          pendingPlayerAction.action,
+          reasonInp ? reasonInp.value : ""
+        );
+      });
+    }
+
+    var bConfirmCancel = el("btn-admin-players-confirm-cancel");
+    if (bConfirmCancel) {
+      bConfirmCancel.addEventListener("click", function () {
+        announce("ยกเลิกการดำเนินการกับผู้เล่นแล้วครับ", "polite");
+        closePlayerActionConfirm(true);
+      });
+    }
+
+    var bLoadLogs = el("btn-admin-load-logs");
+    if (bLoadLogs) {
+      bLoadLogs.addEventListener("click", function () {
+        loadAdminLogs(50, { triggerEl: bLoadLogs });
+      });
+    }
   }
 
   window.TH_ADMIN_DASHBOARD = {
@@ -793,6 +1298,13 @@
     loadVpsAdminOverview: loadVpsAdminOverview,
     sendVpsLiveBroadcast: sendVpsLiveBroadcast,
     createVpsRedeemCode: createVpsRedeemCode,
+    runAdminSelfCheck: runAdminSelfCheck,
+    triggerAdminBackup: triggerAdminBackup,
+    testAdminSmtp: testAdminSmtp,
+    loadAdminPlayers: loadAdminPlayers,
+    openPlayerActionConfirm: openPlayerActionConfirm,
+    executeAdminPlayerAction: executeAdminPlayerAction,
+    loadAdminLogs: loadAdminLogs,
     aggregatePresenceHealthSafe: aggregatePresenceHealthSafe,
     loadModerationReports: loadModerationReports,
     loadCloudBugReports: loadCloudBugReportsSafe
@@ -894,7 +1406,7 @@
     var txt = String(message || "").trim().slice(0, 240);
     if (!txt) return Promise.reject(new Error("กรุณาพิมพ์ข้อความประกาศก่อนส่งครับ"));
     sendVpsLiveBroadcast(txt, "info").catch(function () {});
-    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "31.2.0" }).then(function () {
+    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "31.3.0" }).then(function () {
       return logAdminAction("broadcast", "all_players", txt);
     }).then(function () {
       announce("ส่งประกาศด่วนถึงผู้เล่นทั้งเซิร์ฟเวอร์เรียบร้อยแล้วครับ", "assertive");

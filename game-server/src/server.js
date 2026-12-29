@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import http from 'node:http';
 import { pathToFileURL, URL } from 'node:url';
 import express from 'express';
@@ -13,6 +14,18 @@ import { createGameLoop } from './game_loop.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const OTP_CODE_RE = /^\d{6}$/;
+const MAX_RING_LOGS = 50;
+
+export function redactSensitiveText(input) {
+  let out = String(input ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
+  // Strip JWTs, Bearer tokens, Google/Firebase API keys, and key=value secrets
+  out = out.replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [ซ่อนโทเคน]');
+  out = out.replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[ซ่อนโทเคน]');
+  out = out.replace(/AIza[0-9A-Za-z_-]{20,}/g, '[ซ่อนคีย์]');
+  out = out.replace(/(password|pass|passwd|secret|token|smtp_pass|api_key|apikey)\s*[:=]\s*[^\s,;]+/gi, '$1=[ซ่อนความลับ]');
+  out = out.replace(/\bdev:[A-Za-z0-9_-]+:[^\s]+/gi, '[ซ่อนโทเคนทดสอบ]');
+  return out.slice(0, 320);
+}
 
 function hashOtpCode(code, salt) {
   return crypto.createHash('sha256').update(`${salt}:${code}`).digest('hex');
@@ -48,6 +61,13 @@ function formatThaiApiError(code, fallbackThai, extra = {}) {
     REDEEM_CODE_EXHAUSTED: 'โค้ดกิจกรรมนี้ถูกแลกรับครบจำนวนสิทธิ์แล้วครับ',
     REDEEM_CODE_EXISTS: 'รหัสโค้ดนี้มีอยู่ในระบบแล้ว กรุณาตั้งชื่อโค้ดใหม่ครับ',
     INVALID_BROADCAST_MESSAGE: 'กรุณาพิมพ์ข้อความประกาศอย่างน้อย 1 ตัวอักษรครับ',
+    ACCOUNT_BANNED: 'บัญชีของคุณถูกระงับการใช้งานชั่วคราว กรุณาติดต่อผู้ดูแลระบบครับ',
+    CANNOT_TARGET_SUPER_ADMIN: 'ไม่สามารถเตะหรือแบนบัญชีผู้ดูแลสูงสุด (Super Admin) ของตัวเองได้ครับ',
+    INVALID_PLAYER_ACTION: 'คำสั่งจัดการผู้เล่นไม่ถูกต้อง (รองรับเฉพาะ kick, ban และ unban) ครับ',
+    INVALID_UID: 'กรุณาระบุรหัสผู้เล่น (UID) ที่ต้องการจัดการครับ',
+    SMTP_NOT_CONFIGURED: 'ยังไม่ได้ตั้งค่าระบบส่งอีเมล Gmail SMTP บนเซิร์ฟเวอร์ กรุณารันเมนู easy_menu.sh ข้อ 2 ก่อนครับ',
+    SMTP_TEST_FAILED: 'ทดสอบส่งอีเมลไม่สำเร็จ กรุณาตรวจสอบอีเมล Gmail และรหัสผ่านแอป 16 หลักครับ',
+    BACKUP_FAILED: 'ไม่สามารถสำรองฐานข้อมูลได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ',
     FORBIDDEN_ORIGIN: 'ไม่อนุญาตให้เชื่อมต่อจากโดเมนนี้ครับ',
     INTERNAL_ERROR: 'เซิร์ฟเวอร์ขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งครับ',
   };
@@ -58,6 +78,29 @@ export function createGameServer(overrides = {}) {
   const baseConfig = loadConfig();
   const config = Object.freeze({ ...baseConfig, ...overrides });
   const onOtpSentHook = typeof overrides.onOtpSent === 'function' ? overrides.onOtpSent : null;
+  const onSmtpTestHook = typeof overrides.onSmtpTest === 'function' ? overrides.onSmtpTest : null;
+
+  const eventRingBuffer = [];
+  let eventSeq = 0;
+
+  function recordEvent(level, category, message) {
+    eventSeq += 1;
+    const safeLevel = ['info', 'warn', 'error'].includes(level) ? level : 'info';
+    const entry = {
+      id: eventSeq,
+      ts: Date.now(),
+      level: safeLevel,
+      category: String(category || 'system').slice(0, 32),
+      message: redactSensitiveText(message),
+    };
+    eventRingBuffer.push(entry);
+    if (eventRingBuffer.length > MAX_RING_LOGS) {
+      eventRingBuffer.splice(0, eventRingBuffer.length - MAX_RING_LOGS);
+    }
+    return entry;
+  }
+
+  recordEvent('info', 'startup', 'เริ่มทำงานเซิร์ฟเวอร์ THAI HISTORY รุ่น 31.3.0 เรียบร้อยแล้ว');
 
   const db = createDatabase(config.dbPath);
   const auth = createAuthVerifier(config);
@@ -128,9 +171,24 @@ export function createGameServer(overrides = {}) {
     }
     try {
       const verified = await auth.verifyIdToken(token);
+      if (verified.uid !== config.superAdminUid && typeof db.getBan === 'function') {
+        const ban = db.getBan(verified.uid);
+        if (ban) {
+          recordEvent('warn', 'auth', `ปฏิเสธการเข้าใช้งานบัญชีที่ถูกแบน (${verified.uid.slice(0, 12)})`);
+          res.status(403).json({
+            ok: false,
+            code: 'ACCOUNT_BANNED',
+            error: 'Account is banned',
+            reason: ban.reason,
+            message: `บัญชีของคุณถูกระงับการใช้งาน: ${ban.reason}`,
+          });
+          return null;
+        }
+      }
       const player = db.getOrCreatePlayer(verified.uid, verified.displayName);
       return { verified, player };
     } catch {
+      recordEvent('warn', 'auth', 'ตรวจพบการยืนยันตัวตนด้วยโทเคนที่ไม่ถูกต้องหรือหมดอายุ');
       res.status(401).json({
         ok: false,
         code: 'INVALID_TOKEN',
@@ -184,7 +242,7 @@ export function createGameServer(overrides = {}) {
     res.status(200).json({
       status: 'ok',
       service: 'thai-history-game-server',
-      version: '31.2.0',
+      version: '31.3.0',
       uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
       onlinePlayers: loopMetrics.onlinePlayers,
       totalConnections: loopMetrics.totalConnections,
@@ -526,6 +584,7 @@ export function createGameServer(overrides = {}) {
         redeemCode,
         message: `สร้างโค้ดกิจกรรม ${redeemCode.code} สำเร็จแล้ว`,
       });
+      recordEvent('info', 'admin', `ผู้ดูแลสูงสุดสร้างโค้ดกิจกรรม ${redeemCode.code} (${redeemCode.title})`);
     } catch (err) {
       const errCode = err?.message || 'CREATE_REDEEM_FAILED';
       res.status(400).json({
@@ -537,8 +596,349 @@ export function createGameServer(overrides = {}) {
     }
   });
 
+  // ===== v31.3.0 ONE-CLICK SUPER ADMIN OPS (SELF-CHECK, BACKUP, LOGS, PLAYERS, KICK/BAN/UNBAN, SMTP TEST) =====
+  app.get('/api/admin/self-check', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+
+    let dbCheck = { ok: false, label: 'ฐานข้อมูล SQLite', statusThai: 'มีปัญหา', detailThai: 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้' };
+    try {
+      const pingRes = db.ping();
+      const dbStats = db.getStats();
+      dbCheck = {
+        ok: Boolean(pingRes.ok),
+        label: 'ฐานข้อมูล SQLite',
+        statusThai: pingRes.ok ? 'ปกติ' : 'มีปัญหา',
+        detailThai: `ตอบสนองใน ${pingRes.latencyMs} มิลลิวินาที | ผู้เล่น ${dbStats.totalRegisteredPlayers} บัญชี | เซฟ ${dbStats.totalSaves} รายการ | กิลด์ ${dbStats.totalGuilds} กิลด์`,
+        latencyMs: pingRes.latencyMs,
+      };
+    } catch {
+      recordEvent('error', 'self_check', 'ตรวจสุขภาพฐานข้อมูล SQLite ไม่ผ่าน');
+    }
+
+    const loopMetrics = gameLoop.getHealthMetrics();
+    const wsCheck = {
+      ok: true,
+      label: 'ระบบออนไลน์เรียลไทม์ (WebSocket)',
+      statusThai: 'ปกติ',
+      detailThai: `ผู้เล่นออนไลน์ ${loopMetrics.onlinePlayers} คน | เชื่อมต่อ ${loopMetrics.totalConnections}/${config.maxConnections} ช่อง | ห้องที่เปิดอยู่ ${loopMetrics.activeRooms} ห้อง`,
+      onlinePlayers: loopMetrics.onlinePlayers,
+      totalConnections: loopMetrics.totalConnections,
+      maxConnections: config.maxConnections,
+    };
+
+    const smtpConfigured = Boolean(smtpTransport || onSmtpTestHook);
+    let smtpOk = false;
+    let smtpStatusThai = 'ยังไม่ได้ตั้งค่า';
+    let smtpDetailThai = 'ยังไม่ได้ตั้งค่า Gmail SMTP (ใช้เมนู easy_menu.sh ข้อ 2 เพื่อเปิดส่งรหัส OTP ทางอีเมล)';
+    if (smtpConfigured) {
+      if (onSmtpTestHook || !smtpTransport) {
+        smtpOk = true;
+        smtpStatusThai = 'พร้อมใช้งาน';
+        smtpDetailThai = 'ระบบส่งอีเมล SMTP พร้อมใช้งาน (โหมดทดสอบ)';
+      } else {
+        try {
+          await Promise.race([
+            smtpTransport.verify(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('SMTP_VERIFY_TIMEOUT')), 4000)),
+          ]);
+          smtpOk = true;
+          smtpStatusThai = 'พร้อมใช้งาน';
+          smtpDetailThai = `เชื่อมต่อเซิร์ฟเวอร์อีเมล ${config.smtp.host}:${config.smtp.port} สำเร็จ`;
+        } catch {
+          smtpOk = false;
+          smtpStatusThai = 'เชื่อมต่อไม่ได้';
+          smtpDetailThai = `ตั้งค่า SMTP (${config.smtp.host}) ไว้แล้ว แต่เชื่อมต่อไม่สำเร็จ กรุณาตรวจสอบรหัสผ่านแอป 16 หลัก`;
+        }
+      }
+    }
+    const smtpCheck = {
+      ok: smtpOk,
+      configured: smtpConfigured,
+      label: 'ระบบส่งอีเมล Gmail OTP (SMTP)',
+      statusThai: smtpStatusThai,
+      detailThai: smtpDetailThai,
+    };
+
+    const keyFileExists = Boolean(config.firebaseServiceAccountPath && fs.existsSync(config.firebaseServiceAccountPath));
+    const firebaseOk = Boolean(keyFileExists || config.devAuthBypass);
+    const firebaseCheck = {
+      ok: firebaseOk,
+      label: 'กุญแจยืนยันตัวตน Firebase Admin',
+      statusThai: keyFileExists ? 'ปกติ' : (config.devAuthBypass ? 'โหมดทดสอบ' : 'ไม่พบไฟล์กุญแจ'),
+      detailThai: keyFileExists
+        ? `พบไฟล์กุญแจ Firebase Admin ของโปรเจกต์ ${config.firebaseProjectId} พร้อมใช้งาน`
+        : (config.devAuthBypass
+          ? 'ทำงานในโหมดทดสอบภายในเครื่อง (DEV_AUTH_BYPASS)'
+          : 'ยังไม่พบไฟล์ FIREBASE_SERVICE_ACCOUNT_PATH กรุณาวางไฟล์ service-account.json ในโฟลเดอร์ secrets/'),
+    };
+
+    const mem = process.memoryUsage();
+    const rssMb = Math.round((mem.rss / (1024 * 1024)) * 10) / 10;
+    const heapMb = Math.round((mem.heapUsed / (1024 * 1024)) * 10) / 10;
+    const memOk = rssMb < 1024;
+    const memoryCheck = {
+      ok: memOk,
+      label: 'หน่วยความจำเซิร์ฟเวอร์ (RAM)',
+      statusThai: memOk ? 'ปกติ' : 'ใช้งานสูง',
+      detailThai: `ใช้หน่วยความจำรวม ${rssMb} MB (Heap ${heapMb} MB) | เปิดต่อเนื่อง ${Math.floor((Date.now() - startedAt) / 1000)} วินาที`,
+      rssMb,
+      heapMb,
+    };
+
+    const coreHealthy = dbCheck.ok && wsCheck.ok && firebaseCheck.ok && memoryCheck.ok;
+    const overallStatus = coreHealthy && smtpCheck.ok ? 'healthy' : (coreHealthy ? 'warning' : 'degraded');
+    const summaryThai = overallStatus === 'healthy'
+      ? 'ระบบทั้งหมดทำงานปกติ 100% (ฐานข้อมูล, ออนไลน์เรียลไทม์, อีเมล OTP, Firebase และหน่วยความจำพร้อมใช้งาน)'
+      : (coreHealthy
+        ? 'ระบบเกมหลักทำงานปกติ 100% แต่ยังไม่ได้ตั้งค่าหรือเชื่อมต่อระบบส่งอีเมล Gmail OTP (SMTP)'
+        : 'พบจุดที่ต้องตรวจสอบบนเซิร์ฟเวอร์ กรุณาดูรายละเอียดแต่ละรายการด้านล่างครับ');
+
+    recordEvent('info', 'self_check', `ผู้ดูแลสูงสุดสั่งตรวจสุขภาพระบบทั้งหมด: ${summaryThai}`);
+
+    res.status(200).json({
+      ok: true,
+      version: '31.3.0',
+      overallStatus,
+      checkedAt: Date.now(),
+      summaryThai,
+      message: summaryThai,
+      checks: {
+        database: dbCheck,
+        websocket: wsCheck,
+        smtp: smtpCheck,
+        firebaseAuth: firebaseCheck,
+        memory: memoryCheck,
+      },
+    });
+  });
+
+  app.post('/api/admin/backup', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+    try {
+      const backup = await db.createBackup(config.backupDir);
+      const msg = `สำรองฐานข้อมูลเกมสำเร็จแล้ว! ชื่อไฟล์ ${backup.filename} ขนาด ${backup.sizeKb} KB`;
+      recordEvent('info', 'backup', msg);
+      res.status(200).json({
+        ok: true,
+        backup,
+        message: msg,
+      });
+    } catch {
+      recordEvent('error', 'backup', 'ไม่สามารถสำรองฐานข้อมูล SQLite ได้');
+      res.status(500).json({
+        ok: false,
+        code: 'BACKUP_FAILED',
+        error: 'Database backup failed',
+        message: formatThaiApiError('BACKUP_FAILED'),
+      });
+    }
+  });
+
+  app.get('/api/admin/logs', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+    const logs = eventRingBuffer.slice().reverse();
+    res.status(200).json({
+      ok: true,
+      count: logs.length,
+      maxEntries: MAX_RING_LOGS,
+      logs,
+      message: `ดึงบันทึกเหตุการณ์และข้อผิดพลาดล่าสุด ${logs.length} รายการเรียบร้อยแล้ว`,
+    });
+  });
+
+  app.get('/api/admin/players', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+    const search = String(req.query?.search || req.query?.q || '').trim().slice(0, 64);
+    const limit = Number.parseInt(String(req.query?.limit || '100'), 10) || 100;
+    const rows = db.listPlayers({ search, limit });
+    const players = rows.map((p) => ({
+      ...p,
+      online: gameLoop.isPlayerOnline(p.uid),
+      isSuperAdmin: p.uid === config.superAdminUid,
+    }));
+    const onlineCount = players.filter((p) => p.online).length;
+    const bannedCount = players.filter((p) => p.banned).length;
+    res.status(200).json({
+      ok: true,
+      total: players.length,
+      onlineCount,
+      bannedCount,
+      players,
+      message: `พบผู้เล่นทั้งหมด ${players.length} บัญชี (กำลังออนไลน์ ${onlineCount} คน, ถูกแบน ${bannedCount} บัญชี)`,
+    });
+  });
+
+  app.post('/api/admin/player/action', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+
+    const targetUid = String(req.body?.uid || '').trim().slice(0, 128);
+    const action = String(req.body?.action || '').trim().toLowerCase();
+    const reason = String(req.body?.reason || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 200);
+
+    if (!targetUid) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_UID',
+        error: 'Target UID is required',
+        message: formatThaiApiError('INVALID_UID'),
+      });
+      return;
+    }
+
+    if (!['kick', 'ban', 'unban'].includes(action)) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_PLAYER_ACTION',
+        error: 'Unsupported player action',
+        message: formatThaiApiError('INVALID_PLAYER_ACTION'),
+      });
+      return;
+    }
+
+    if (targetUid === config.superAdminUid && (action === 'kick' || action === 'ban')) {
+      recordEvent('warn', 'moderation', 'ระบบป้องกันไม่ให้เตะหรือแบนบัญชีผู้ดูแลสูงสุด (Super Admin)');
+      res.status(400).json({
+        ok: false,
+        code: 'CANNOT_TARGET_SUPER_ADMIN',
+        error: 'Cannot kick or ban Super Admin account',
+        message: formatThaiApiError('CANNOT_TARGET_SUPER_ADMIN'),
+      });
+      return;
+    }
+
+    const targetPlayer = db.getPlayer(targetUid);
+    const targetLabel = targetPlayer ? `${targetPlayer.displayName} (${targetUid})` : targetUid;
+
+    if (action === 'kick') {
+      const kickReason = reason || 'ถูกผู้ดูแลระบบเชิญออกจากห้องออนไลน์';
+      const kickRes = gameLoop.kickPlayer(targetUid, kickReason);
+      const msg = kickRes.wasOnline
+        ? `เตะผู้เล่น ${targetLabel} ออกจากห้องออนไลน์เรียบร้อยแล้ว (${kickRes.kickedConnections} การเชื่อมต่อ)`
+        : `ผู้เล่น ${targetLabel} ไม่ได้ออนไลน์อยู่ในขณะนี้`;
+      recordEvent('info', 'moderation', msg);
+      res.status(200).json({
+        ok: true,
+        action: 'kick',
+        uid: targetUid,
+        kickedConnections: kickRes.kickedConnections,
+        wasOnline: kickRes.wasOnline,
+        message: msg,
+      });
+      return;
+    }
+
+    if (action === 'ban') {
+      const banReason = reason || 'ละเมิดกติกาชุมชน';
+      const banRecord = db.banPlayer(targetUid, banReason, ctx.verified.uid);
+      const kickRes = gameLoop.kickPlayer(targetUid, `บัญชีถูกระงับการใช้งาน: ${banReason}`);
+      const msg = `ระงับบัญชี (แบน) ผู้เล่น ${targetLabel} เรียบร้อยแล้ว เหตุผล: ${banReason}`;
+      recordEvent('warn', 'moderation', msg);
+      res.status(200).json({
+        ok: true,
+        action: 'ban',
+        uid: targetUid,
+        ban: banRecord,
+        kickedConnections: kickRes.kickedConnections,
+        message: msg,
+      });
+      return;
+    }
+
+    const unbanRes = db.unbanPlayer(targetUid);
+    const msg = unbanRes.unbanned
+      ? `ปลดแบนบัญชีผู้เล่น ${targetLabel} เรียบร้อยแล้ว ผู้เล่นสามารถกลับมาเข้าเกมได้ทันที`
+      : `บัญชี ${targetLabel} ไม่ได้อยู่ในรายการแบนครับ`;
+    recordEvent('info', 'moderation', msg);
+    res.status(200).json({
+      ok: true,
+      action: 'unban',
+      uid: targetUid,
+      unbanned: unbanRes.unbanned,
+      message: msg,
+    });
+  });
+
+  app.post('/api/admin/smtp/test', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+
+    const toEmail = String(req.body?.toEmail || '').trim().toLowerCase();
+    if (!toEmail || toEmail.length > 160 || /[\r\n]/.test(toEmail) || !EMAIL_RE.test(toEmail)) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_EMAIL',
+        error: 'Invalid destination email address',
+        message: formatThaiApiError('INVALID_EMAIL'),
+      });
+      return;
+    }
+
+    if (onSmtpTestHook) {
+      try {
+        await onSmtpTestHook({ toEmail, adminUid: ctx.verified.uid });
+        const msg = `ส่งอีเมลทดสอบระบบ Gmail OTP ไปยัง ${toEmail} สำเร็จแล้วครับ`;
+        recordEvent('info', 'smtp', msg);
+        res.status(200).json({ ok: true, toEmail, deliveryStatus: 'sent', message: msg });
+        return;
+      } catch {
+        recordEvent('error', 'smtp', `ทดสอบส่งอีเมลไปยัง ${toEmail} ไม่สำเร็จ`);
+        res.status(502).json({
+          ok: false,
+          code: 'SMTP_TEST_FAILED',
+          error: 'SMTP test failed',
+          message: formatThaiApiError('SMTP_TEST_FAILED'),
+        });
+        return;
+      }
+    }
+
+    if (!smtpTransport) {
+      recordEvent('warn', 'smtp', 'ผู้ดูแลสั่งทดสอบส่งอีเมล แต่เซิร์ฟเวอร์ยังไม่ได้ตั้งค่า SMTP');
+      res.status(400).json({
+        ok: false,
+        code: 'SMTP_NOT_CONFIGURED',
+        error: 'SMTP is not configured on this server',
+        message: formatThaiApiError('SMTP_NOT_CONFIGURED'),
+      });
+      return;
+    }
+
+    try {
+      await smtpTransport.sendMail({
+        from: config.smtp.from,
+        to: toEmail,
+        subject: 'ทดสอบระบบส่งอีเมล Gmail OTP - THAI HISTORY LIFE THROUGH TIME (v31.3.0)',
+        text:
+          'สวัสดีครับ\n\nนี่คืออีเมลทดสอบจากศูนย์บัญชาการ Super Admin ของเกม THAI HISTORY - LIFE THROUGH TIME (v31.3.0)\n' +
+          'หากคุณได้รับอีเมลนี้ แสดงว่าระบบส่งรหัสยืนยันตัวตน Gmail OTP 6 หลักทำงานสมบูรณ์ 100% ครับ\n',
+      });
+      const msg = `ส่งอีเมลทดสอบระบบ Gmail OTP ไปยัง ${toEmail} สำเร็จแล้วครับ กรุณาตรวจสอบกล่องจดหมายของคุณ`;
+      recordEvent('info', 'smtp', msg);
+      res.status(200).json({
+        ok: true,
+        toEmail,
+        deliveryStatus: 'sent',
+        message: msg,
+      });
+    } catch {
+      recordEvent('error', 'smtp', `ส่งอีเมลทดสอบ Gmail OTP ไปยัง ${toEmail} ไม่สำเร็จ`);
+      res.status(502).json({
+        ok: false,
+        code: 'SMTP_TEST_FAILED',
+        error: 'Failed to send test email via SMTP',
+        message: formatThaiApiError('SMTP_TEST_FAILED'),
+      });
+    }
+  });
+
   app.use((err, _req, res, _next) => {
     if (err && err.message === 'Origin not allowed by CORS') {
+      recordEvent('warn', 'cors', 'ปฏิเสธคำขอจากโดเมนที่ไม่ได้รับอนุญาต');
       res.status(403).json({
         ok: false,
         code: 'FORBIDDEN_ORIGIN',
@@ -547,6 +947,7 @@ export function createGameServer(overrides = {}) {
       });
       return;
     }
+    recordEvent('error', 'server', `เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์: ${err?.message || 'unknown'}`);
     res.status(500).json({
       ok: false,
       code: 'INTERNAL_ERROR',

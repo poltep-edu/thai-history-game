@@ -99,6 +99,8 @@ const WS_ERROR_THAI = {
   INVALID_JSON: 'รูปแบบข้อมูลไม่ถูกต้องครับ',
   INVALID_PACKET: 'ไม่ระบุประเภทคำสั่งครับ',
   UNKNOWN_COMMAND: 'ไม่พบคำสั่งนี้บนเซิร์ฟเวอร์ครับ',
+  ACCOUNT_BANNED: 'บัญชีของคุณถูกระงับการใช้งานชั่วคราวครับ',
+  KICKED_BY_ADMIN: 'คุณถูกผู้ดูแลระบบเชิญออกจากห้องออนไลน์ครับ',
 };
 
 function safeSend(ws, payload) {
@@ -106,7 +108,10 @@ function safeSend(ws, payload) {
   try {
     let out = payload;
     if (payload && payload.type === 'error' && payload.code && WS_ERROR_THAI[payload.code]) {
-      out = { ...payload, message: WS_ERROR_THAI[payload.code] };
+      const customMsg = payload.code === 'ACCOUNT_BANNED' && payload.reason
+        ? `${WS_ERROR_THAI.ACCOUNT_BANNED} เหตุผล: ${payload.reason}`
+        : WS_ERROR_THAI[payload.code];
+      out = { ...payload, message: customMsg };
     }
     ws.send(JSON.stringify(out));
   } catch {
@@ -374,6 +379,27 @@ export function createGameLoop({ db, config, auth }) {
     if (session.authenticated) return;
     try {
       const verified = await auth.verifyIdToken(rawToken);
+      if (verified.uid !== config.superAdminUid && typeof db.getBan === 'function') {
+        const ban = db.getBan(verified.uid);
+        if (ban) {
+          if (session.authTimer) {
+            clearTimeout(session.authTimer);
+            session.authTimer = null;
+          }
+          safeSend(session.ws, {
+            type: 'error',
+            code: 'ACCOUNT_BANNED',
+            reason: ban.reason,
+            message: `บัญชีของคุณถูกระงับการใช้งาน: ${ban.reason}`,
+          });
+          try {
+            session.ws.close(4003, 'Account banned');
+          } catch {
+            // ignore
+          }
+          return;
+        }
+      }
       const player = db.getOrCreatePlayer(verified.uid, verified.displayName);
 
       if (session.authTimer) {
@@ -1555,6 +1581,40 @@ export function createGameLoop({ db, config, auth }) {
     return list;
   }
 
+  function isPlayerOnline(uid) {
+    const connSet = connectionsByUid.get(String(uid || ''));
+    return Boolean(connSet && connSet.size > 0);
+  }
+
+  function kickPlayer(uid, reason = 'ถูกผู้ดูแลระบบเชิญออกจากห้องออนไลน์') {
+    const cleanUid = String(uid || '').trim();
+    const connSet = connectionsByUid.get(cleanUid);
+    if (!connSet || connSet.size === 0) {
+      return { kickedConnections: 0, wasOnline: false };
+    }
+    const cleanReason = sanitizeChatText(reason) || 'ถูกผู้ดูแลระบบเชิญออกจากห้องออนไลน์';
+    const connIds = Array.from(connSet);
+    let kickedConnections = 0;
+    for (const cid of connIds) {
+      const session = connectionsById.get(cid);
+      if (!session) continue;
+      safeSend(session.ws, {
+        type: 'kicked',
+        code: 'KICKED_BY_ADMIN',
+        reason: cleanReason,
+        message: `คุณถูกผู้ดูแลระบบเชิญออกจากห้องออนไลน์: ${cleanReason}`,
+      });
+      try {
+        session.ws.close(4002, 'Kicked by administrator');
+      } catch {
+        // ignore
+      }
+      handleDisconnect(session);
+      kickedConnections += 1;
+    }
+    return { kickedConnections, wasOnline: kickedConnections > 0 };
+  }
+
   return {
     handleConnection,
     sendToUid,
@@ -1562,6 +1622,8 @@ export function createGameLoop({ db, config, auth }) {
     notifyMailReceived,
     syncPlayerState,
     getOnlinePlayersDetailed,
+    isPlayerOnline,
+    kickPlayer,
     getTotalConnections() {
       return connectionsById.size;
     },

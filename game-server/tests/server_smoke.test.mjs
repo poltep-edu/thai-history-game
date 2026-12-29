@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { createGameServer } from '../src/server.js';
+import { createGameServer, redactSensitiveText } from '../src/server.js';
 
 function waitForMessage(ws, predicate, timeoutMs = 4000) {
   return new Promise((resolve, reject) => {
@@ -67,12 +67,15 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
   let baseUrl;
   let baseWsUrl;
   let tempDir;
+  let backupDir;
   const capturedOtps = new Map();
+  const capturedSmtpTests = [];
   const SUPER_ADMIN_UID = 'rlruYYwU5ZMJiVQYBv61oT87wPo1';
 
   before(async () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thai-history-gs-'));
     const dbPath = path.join(tempDir, 'test.sqlite');
+    backupDir = path.join(tempDir, 'backups');
 
     server = createGameServer({
       nodeEnv: 'test',
@@ -80,12 +83,16 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       host: '127.0.0.1',
       port: 0,
       dbPath,
+      backupDir,
       devAuthBypass: true,
       allowedOrigins: ['https://poltep-edu.github.io'],
       rateLimitMsgMs: 1500,
       otpCooldownMs: 2000,
       onOtpSent: ({ email, code }) => {
         capturedOtps.set(email, code);
+      },
+      onSmtpTest: async ({ toEmail, adminUid }) => {
+        capturedSmtpTests.push({ toEmail, adminUid });
       },
     });
 
@@ -109,7 +116,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const body = await res.json();
 
     assert.equal(body.status, 'ok');
-    assert.equal(body.version, '31.2.0');
+    assert.equal(body.version, '31.3.0');
     assert.equal(typeof body.onlinePlayers, 'number');
     assert.equal(typeof body.totalConnections, 'number');
     assert.equal(typeof body.activeRooms, 'number');
@@ -605,10 +612,10 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
   });
 
   it('returns clear Thai error messages (HTTP & WS) and automatically purges expired email_otps', async () => {
-    // 1. Health reports v31.2.0
+    // 1. Health reports v31.3.0
     const healthRes = await fetch(`${baseUrl}/health`);
     const health = await healthRes.json();
-    assert.equal(health.version, '31.2.0');
+    assert.equal(health.version, '31.3.0');
 
     // 2. Unauthenticated request returns clear Thai message
     const unauthRes = await fetch(`${baseUrl}/api/save`);
@@ -654,5 +661,162 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const purged = server.db.purgeExpiredEmailOtps(futureTs);
     assert.ok(purged >= 1);
     assert.equal(server.db.countEmailOtps(), 0);
+  });
+
+  it('enforces Super Admin RBAC and executes all 6 v31.3.0 Admin Ops APIs (self-check, backup, logs, players, kick/ban/unban, smtp/test)', async () => {
+    const adminHeader = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer dev:${SUPER_ADMIN_UID}:SuperAdmin`,
+    };
+    const normalHeader = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeDevToken('non_admin_probe', 'ผู้เล่นทั่วไป')}`,
+    };
+
+    // 1. All 6 new Super Admin routes MUST reject non-admin with 403
+    for (const [method, url, body] of [
+      ['GET', `${baseUrl}/api/admin/self-check`, null],
+      ['POST', `${baseUrl}/api/admin/backup`, {}],
+      ['GET', `${baseUrl}/api/admin/logs`, null],
+      ['GET', `${baseUrl}/api/admin/players`, null],
+      ['POST', `${baseUrl}/api/admin/player/action`, { uid: 'u_any', action: 'kick' }],
+      ['POST', `${baseUrl}/api/admin/smtp/test`, { toEmail: 'x@example.com' }],
+    ]) {
+      const r = await fetch(url, {
+        method,
+        headers: normalHeader,
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      assert.equal(r.status, 403, `Expected 403 for non-admin on ${method} ${url}`);
+    }
+
+    // 2. Secret redaction helper scrubs Bearer tokens, JWTs, and SMTP passwords
+    const redacted = redactSensitiveText('Bearer eyJhbGciOi.payload12345.sig99999 SMTP_PASS=abcd1234efgh5678');
+    assert.ok(!redacted.includes('eyJhbGciOi'));
+    assert.ok(!redacted.includes('abcd1234efgh5678'));
+    assert.ok(redacted.includes('[ซ่อนโทเคน]') && redacted.includes('[ซ่อนความลับ]'));
+
+    // 3. GET /api/admin/self-check
+    const scRes = await fetch(`${baseUrl}/api/admin/self-check`, { headers: adminHeader });
+    assert.equal(scRes.status, 200);
+    const sc = await scRes.json();
+    assert.equal(sc.ok, true);
+    assert.equal(sc.version, '31.3.0');
+    assert.equal(sc.checks.database.ok, true);
+    assert.equal(sc.checks.smtp.ok, true);
+    assert.ok(sc.checks.memory.rssMb > 0);
+
+    // 4. POST /api/admin/backup -> creates actual SQLite backup file inside backupDir
+    const bkRes = await fetch(`${baseUrl}/api/admin/backup`, { method: 'POST', headers: adminHeader });
+    assert.equal(bkRes.status, 200);
+    const bk = await bkRes.json();
+    assert.equal(bk.ok, true);
+    assert.ok(bk.backup && bk.backup.filename.endsWith('.sqlite'));
+    assert.ok(bk.backup.sizeBytes > 0);
+    assert.ok(fs.existsSync(path.join(backupDir, bk.backup.filename)));
+
+    // 5. POST /api/admin/smtp/test -> invokes SMTP test hook and returns Thai message
+    const smtpRes = await fetch(`${baseUrl}/api/admin/smtp/test`, {
+      method: 'POST',
+      headers: adminHeader,
+      body: JSON.stringify({ toEmail: 'admin-check@example.com' }),
+    });
+    assert.equal(smtpRes.status, 200);
+    const smtpBody = await smtpRes.json();
+    assert.equal(smtpBody.ok, true);
+    assert.ok(capturedSmtpTests.some((t) => t.toEmail === 'admin-check@example.com'));
+
+    // 6. Player management: connect target player -> list/search -> kick -> ban -> enforce 403/WS reject -> unban
+    const targetUid = 'mod_target_v313';
+    const targetToken = makeDevToken(targetUid, 'ผู้ทดสอบโดนจัดการ');
+    const targetConn = await connectAuthenticatedClient(baseWsUrl, targetToken);
+
+    try {
+      // List players with search filter
+      const listRes = await fetch(`${baseUrl}/api/admin/players?search=${encodeURIComponent('โดนจัดการ')}`, {
+        headers: adminHeader,
+      });
+      assert.equal(listRes.status, 200);
+      const listBody = await listRes.json();
+      assert.equal(listBody.ok, true);
+      const found = listBody.players.find((p) => p.uid === targetUid);
+      assert.ok(found && found.online === true && found.banned === false);
+
+      // Protect Super Admin against self-ban/kick
+      const selfBanRes = await fetch(`${baseUrl}/api/admin/player/action`, {
+        method: 'POST',
+        headers: adminHeader,
+        body: JSON.stringify({ uid: SUPER_ADMIN_UID, action: 'ban', reason: 'test' }),
+      });
+      assert.equal(selfBanRes.status, 400);
+
+      // Kick online player -> player receives 'kicked' WS message
+      const kickedP = waitForMessage(targetConn.ws, (m) => m.type === 'kicked');
+      const kickRes = await fetch(`${baseUrl}/api/admin/player/action`, {
+        method: 'POST',
+        headers: adminHeader,
+        body: JSON.stringify({ uid: targetUid, action: 'kick', reason: 'แจ้งเตือนการทดสอบ' }),
+      });
+      assert.equal(kickRes.status, 200);
+      const kickBody = await kickRes.json();
+      assert.equal(kickBody.ok, true);
+      assert.equal(kickBody.wasOnline, true);
+      const kickedMsg = await kickedP;
+      assert.ok(kickedMsg.message.includes('แจ้งเตือนการทดสอบ'));
+
+      // Ban player -> HTTP /api/session returns 403 ACCOUNT_BANNED
+      const banRes = await fetch(`${baseUrl}/api/admin/player/action`, {
+        method: 'POST',
+        headers: adminHeader,
+        body: JSON.stringify({ uid: targetUid, action: 'ban', reason: 'ละเมิดกติกาการทดสอบ' }),
+      });
+      assert.equal(banRes.status, 200);
+
+      const bannedHttpRes = await fetch(`${baseUrl}/api/session`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${targetToken}` },
+      });
+      assert.equal(bannedHttpRes.status, 403);
+      const bannedHttpBody = await bannedHttpRes.json();
+      assert.equal(bannedHttpBody.code, 'ACCOUNT_BANNED');
+
+      // Banned player attempting WS auth receives error ACCOUNT_BANNED
+      const bannedWs = new WebSocket(baseWsUrl, {
+        headers: {
+          Authorization: `Bearer ${targetToken}`,
+          Origin: 'https://poltep-edu.github.io',
+        },
+      });
+      const wsBanErr = await waitForMessage(bannedWs, (m) => m.type === 'error' && m.code === 'ACCOUNT_BANNED');
+      assert.ok(wsBanErr.message.includes('ละเมิดกติกาการทดสอบ'));
+      bannedWs.close();
+
+      // Unban player -> HTTP /api/session succeeds again
+      const unbanRes = await fetch(`${baseUrl}/api/admin/player/action`, {
+        method: 'POST',
+        headers: adminHeader,
+        body: JSON.stringify({ uid: targetUid, action: 'unban', reason: 'ปลดแบนทดสอบ' }),
+      });
+      assert.equal(unbanRes.status, 200);
+
+      const unbannedHttpRes = await fetch(`${baseUrl}/api/session`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${targetToken}` },
+      });
+      assert.equal(unbannedHttpRes.status, 200);
+    } finally {
+      targetConn.ws.close();
+    }
+
+    // 7. GET /api/admin/logs -> returns <= 50 recent Thai events without any leaked tokens
+    const logsRes = await fetch(`${baseUrl}/api/admin/logs?limit=50`, { headers: adminHeader });
+    assert.equal(logsRes.status, 200);
+    const logsBody = await logsRes.json();
+    assert.equal(logsBody.ok, true);
+    assert.ok(Array.isArray(logsBody.logs) && logsBody.logs.length >= 3);
+    assert.ok(logsBody.logs.length <= 50);
+    assert.ok(logsBody.logs.some((e) => e.category === 'backup'));
+    assert.ok(logsBody.logs.some((e) => e.category === 'moderation'));
+    assert.ok(!JSON.stringify(logsBody.logs).includes(`dev:${SUPER_ADMIN_UID}`));
   });
 });
