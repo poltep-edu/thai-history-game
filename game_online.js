@@ -4212,6 +4212,9 @@
         if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.renderEnvironmentPanels === "function") {
           window.ThaiHistoryWorldTime.renderEnvironmentPanels();
         }
+        if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.renderTownCultureBanner === "function") {
+          window.ThaiHistoryCultureHeritage.renderTownCultureBanner();
+        }
       } catch (_) {}
     }
 
@@ -4697,6 +4700,16 @@
           ev.preventDefault();
           if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
             window.ThaiHistoryWorldTime.announceFullReport();
+          }
+        } else if ((kl === "k" || (window.ThaiHistoryPlatform && typeof window.ThaiHistoryPlatform.normalizeKey === "function" && window.ThaiHistoryPlatform.normalizeKey(ev) === "k")) && !ev.shiftKey) {
+          ev.preventDefault();
+          if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.openEncyclopediaModal === "function") {
+            window.ThaiHistoryCultureHeritage.openEncyclopediaModal("encyclopedia");
+          }
+        } else if ((kl === "n" || (window.ThaiHistoryPlatform && typeof window.ThaiHistoryPlatform.normalizeKey === "function" && window.ThaiHistoryPlatform.normalizeKey(ev) === "n")) && !ev.shiftKey) {
+          ev.preventDefault();
+          if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.announceTownCrierNews === "function") {
+            window.ThaiHistoryCultureHeritage.announceTownCrierNews({ manual: true });
           }
         }
       });

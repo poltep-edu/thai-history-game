@@ -1319,6 +1319,11 @@
 
     // 3. Sync Settings Buttons in #hub-sub-settings
     syncSettingsButtons();
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.renderTownCultureBanner === "function") {
+        window.ThaiHistoryCultureHeritage.renderTownCultureBanner();
+      }
+    } catch (_) {}
   }
 
   function syncSettingsButtons() {

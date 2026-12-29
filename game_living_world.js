@@ -170,6 +170,13 @@
     herbal_elixir: { id: "herbal_elixir", name: "ยาต้มสมุนไพรหลวง", cat: "consumable", price: 52, sell: 40, consumable: true, energyRestore: 55, hungerRestore: 20, desc: "ฟื้นฟูพลังงาน 55 หน่วย ลดความหิว 20 หน่วย และช่วยคลายอาการเหนื่อยแดด" },
     drinking_water: { id: "drinking_water", name: "น้ำดื่มสะอาด", cat: "consumable", price: 10, sell: 4, consumable: true, energyRestore: 15, hungerRestore: 5, curesWeather: "water", desc: "น้ำดื่มเย็นสะอาด ฟื้นพลังงาน 15 หน่วย และหายจากอาการเหนื่อยแดดได้ทันที" },
     thai_umbrella: { id: "thai_umbrella", name: "ร่มกระดาษสาและร่มกันแดดฝน", cat: "consumable", price: 35, sell: 16, consumable: false, energyRestore: 5, curesWeather: "umbrella", desc: "พกติดตัวช่วยกันแดดและฝนกลางแจ้ง หรือกดใช้เพื่อคลายอาการตัวเปียกและเหนื่อยแดดทันที" },
+    food_thong_yip: { id: "food_thong_yip", name: "ทองหยิบและฝอยทอง", cat: "consumable", price: 30, sell: 18, consumable: true, energyRestore: 32, hungerRestore: 28, desc: "ขนมมงคลอิทธิพลโปรตุเกสสมัยอยุธยา ฟื้นพลังงาน 32 ความอิ่ม 28 และปลดล็อกความรู้พหุวัฒนธรรม" },
+    food_khao_mok: { id: "food_khao_mok", name: "ข้าวหมกไก่และแกงมัสมั่น", cat: "consumable", price: 45, sell: 28, consumable: true, energyRestore: 48, hungerRestore: 65, desc: "อาหารเครื่องเทศอิทธิพลเปอร์เซีย–มุสลิม ฟื้นพลังงาน 48 ความอิ่ม 65 และปลดล็อกความรู้พหุวัฒนธรรม" },
+    food_noodle_dimsum: { id: "food_noodle_dimsum", name: "ก๋วยเตี๋ยวและติ่มซำ", cat: "consumable", price: 35, sell: 20, consumable: true, energyRestore: 40, hungerRestore: 58, curesWeather: "shelter", desc: "อาหารไทย–จีนน้ำซุปร้อน ฟื้นพลังงาน 40 ความอิ่ม 58 คลายหนาว/ตัวเปียก และปลดล็อกความรู้" },
+    food_khao_soi: { id: "food_khao_soi", name: "ข้าวซอยภาคเหนือ", cat: "consumable", price: 42, sell: 25, consumable: true, energyRestore: 46, hungerRestore: 62, curesWeather: "shelter", desc: "อาหารล้านนา–จีนยูนนานภาคเหนือ ฟื้นพลังงาน 46 ความอิ่ม 62 และปลดล็อกความรู้ภูมิภาค" },
+    food_somtam_laab: { id: "food_somtam_laab", name: "ส้มตำและลาบอีสาน", cat: "consumable", price: 32, sell: 18, consumable: true, energyRestore: 38, hungerRestore: 54, curesWeather: "water", desc: "ภูมิปัญญาอาหารภาคอีสานรสจัดจ้าน ฟื้นพลังงาน 38 ความอิ่ม 54 คลายเหนื่อยแดด และปลดล็อกความรู้" },
+    food_kaengsom_padthai: { id: "food_kaengsom_padthai", name: "แกงส้มและผัดไทย", cat: "consumable", price: 38, sell: 22, consumable: true, energyRestore: 44, hungerRestore: 60, curesWeather: "water", desc: "อาหารภาคกลางและร่วมสมัยไทย ฟื้นพลังงาน 44 ความอิ่ม 60 และปลดล็อกความรู้ประวัติศาสตร์" },
+    food_taipla_khaoyam: { id: "food_taipla_khaoyam", name: "แกงไตปลาและข้าวยำปักษ์ใต้", cat: "consumable", price: 40, sell: 24, consumable: true, energyRestore: 45, hungerRestore: 60, curesWeather: "shelter", desc: "อาหารสมุนไพรและท้องทะเลภาคใต้ ฟื้นพลังงาน 45 ความอิ่ม 60 คลายเปียกฝน และปลดล็อกความรู้" },
 
     wild_herb: { id: "wild_herb", name: "สมุนไพรป่าหายาก", cat: "material", price: 20, sell: 15, desc: "เก็บได้จากการเดินสำรวจพื้นป่าชานเมือง ใช้ปรุงอาหารและยา" },
     iron_ore: { id: "iron_ore", name: "ก้อนแร่เหล็กดิบ", cat: "material", price: 24, sell: 16, desc: "เก็บได้จากชานเมืองหรือซื้อที่ตลาด ใช้ตีเครื่องมือ" },
@@ -2611,7 +2618,18 @@
     var def = ITEMS[itemId];
     var n = Math.max(1, Number(qty) || 1);
     if (!def) return { ok: false, message: "ไม่พบสินค้านี้" };
-    var totalCost = def.price * n;
+    var unitPrice = def.price;
+    var econNote = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.getDynamicMarketPrice === "function") {
+        var dyn = window.ThaiHistoryCultureHeritage.getDynamicMarketPrice(itemId, def.price, { eraId: state.eraId, cityId: state.cityId });
+        if (dyn && dyn.dynamicPrice > 0) {
+          unitPrice = dyn.dynamicPrice;
+          if (dyn.multiplier !== 1.0) econNote = " | " + dyn.reason;
+        }
+      }
+    } catch (_) {}
+    var totalCost = unitPrice * n;
     if (state.gold < totalCost) {
       var noMoney = "เหรียญไม่พอซื้อ " + def.name + " (ต้องการ " + totalCost + " เหรียญ คุณมี " + state.gold + " เหรียญ)";
       announce(noMoney, "assertive");
@@ -2621,10 +2639,16 @@
     addItem(itemId, n);
     playWorldSfx("pickup", 0);
     saveState();
-    var msg = "ซื้อ " + def.name + " จำนวน " + n + " ชิ้น เรียบร้อย (จ่าย " + totalCost + " เหรียญ คงเหลือ " + state.gold + " เหรียญ)";
+    var curDisplay = state.gold + " เหรียญ";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.formatCurrency === "function") {
+        curDisplay = window.ThaiHistoryCultureHeritage.formatCurrency(state.gold, state.eraId);
+      }
+    } catch (_) {}
+    var msg = "ซื้อ " + def.name + " จำนวน " + n + " ชิ้น เรียบร้อย (จ่าย " + totalCost + " เหรียญ คงเหลือ " + curDisplay + ")" + econNote;
     announce(msg, "polite");
     renderModal();
-    return { ok: true, gold: state.gold, message: msg };
+    return { ok: true, gold: state.gold, unitPrice: unitPrice, message: msg };
   }
 
   function sellItem(itemId, qty) {
@@ -2636,12 +2660,23 @@
       return { ok: false, message: none };
     }
     var multiplier = state.classId === "merchant" ? 1.2 : 1.0;
-    var earn = Math.round(def.sell * n * multiplier);
+    var baseSell = def.sell;
+    var econNote = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.getDynamicMarketPrice === "function") {
+        var dynSell = window.ThaiHistoryCultureHeritage.getDynamicMarketPrice(itemId, def.sell, { eraId: state.eraId, cityId: state.cityId });
+        if (dynSell && dynSell.dynamicPrice > 0) {
+          baseSell = dynSell.dynamicPrice;
+          if (dynSell.multiplier !== 1.0) econNote = " | " + dynSell.reason;
+        }
+      }
+    } catch (_) {}
+    var earn = Math.round(baseSell * n * multiplier);
     removeItem(itemId, n);
     state.gold += earn;
     playWorldSfx("pickup", 0);
     saveState();
-    var msg = "ขาย " + def.name + " จำนวน " + n + " ชิ้น ได้รับ " + earn + " เหรียญ (รวมมี " + state.gold + " เหรียญ)";
+    var msg = "ขาย " + def.name + " จำนวน " + n + " ชิ้น ได้รับ " + earn + " เหรียญ (รวมมี " + state.gold + " เหรียญ)" + econNote;
     announce(msg, "polite");
     renderModal();
     return { ok: true, earned: earn, gold: state.gold, message: msg };
@@ -2669,9 +2704,16 @@
         }
       }
     } catch (_) {}
+    var foodLoreNote = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.onFoodInspectOrConsume === "function") {
+        var fdRes = window.ThaiHistoryCultureHeritage.onFoodInspectOrConsume(itemId, "consume");
+        if (fdRes && fdRes.ok && fdRes.loreText) foodLoreNote = " | " + fdRes.loreText;
+      }
+    } catch (_) {}
     playWorldSfx("temple", 0);
     saveState();
-    var msg = "ใช้ " + def.name + " แล้ว! พลังงาน " + state.energy + "/" + state.maxEnergy + " ความอิ่ม " + state.hunger + "%" + weatherNote;
+    var msg = "ใช้ " + def.name + " แล้ว! พลังงาน " + state.energy + "/" + state.maxEnergy + " ความอิ่ม " + state.hunger + "%" + weatherNote + foodLoreNote;
     announce(msg, "polite");
     renderModal();
     return { ok: true, energy: state.energy, hunger: state.hunger, message: msg };
@@ -3146,11 +3188,11 @@
       '  <div style="display:flex;gap:6px;"><button type="button" id="lw-open-audio-menu-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#d97706;color:#fff;border:none;font-weight:700;cursor:pointer;">เมนูเกมเสียง (F2)</button><button type="button" id="lw-close-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:700;cursor:pointer;">ออกจากโลก (Shift+Esc)</button></div>',
       '</div>',
       '<p style="margin:6px 0;font-size:0.95rem;color:#e2e8f0;">' + escHtml(era.name) + ' | ' + escHtml(city.name) + ' (' + sz + 'x' + sz + ' ก้าว) | พาหนะ: ' + escHtml(veh.name) + '</p>',
-      '<p style="margin:4px 0 6px 0;font-size:0.95rem;color:#fbbf24;">เลเวล ' + state.level + ' | เหรียญ ' + state.gold + ' | แรง ' + state.energy + '/' + state.maxEnergy + ' | อิ่ม ' + state.hunger + '% | พรโชค ' + state.luckCharges + '</p>',
+      '<p style="margin:4px 0 6px 0;font-size:0.95rem;color:#fbbf24;">เลเวล ' + state.level + ' | ' + escHtml((typeof window !== "undefined" && window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.formatCurrency === "function") ? window.ThaiHistoryCultureHeritage.formatCurrency(state.gold, state.eraId) : ("เหรียญ " + state.gold)) + ' | แรง ' + state.energy + '/' + state.maxEnergy + ' | อิ่ม ' + state.hunger + '% | พรโชค ' + state.luckCharges + '</p>',
       '<p id="lw-world-env-bar" style="margin:0 0 8px 0;padding:8px 10px;background:#111827;border:1px solid #60a5fa;border-radius:8px;font-size:0.92rem;color:#f8fafc;font-weight:600;">กำลังโหลดเวลาประเทศไทยและสภาพอากาศ...</p>',
       festBanner,
       '<div id="lw-live-region" style="padding:10px;background:#1e293b;border-left:4px solid #38bdf8;border-radius:6px;margin-bottom:10px;font-size:0.95rem;">' + escHtml(state.lastLog) + '</div>',
-      '<div id="lw-walk-stage" tabindex="0" role="region" aria-roledescription="พื้นที่เดินสำรวจด้วยปุ่มลูกศร" aria-label="แผนที่ ' + escHtml(city.name) + '" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:8px;font-size:0.95rem;color:#bbf7d0;outline:none;"><span aria-hidden="true"><strong>โหมดเดินสด MMORPG:</strong> ลูกศรเดิน | T วันเวลาและอากาศ | W คนออนไลน์ | A โต้ตอบ | S เรดาร์ | D กระเป๋า | C พิกัด | V ขุดแร่ | K ต่อสู้ | P สกิล | Q ปราชญ์ | L แผนที่จริง | / แชต | ? คีย์ลัด</span></div>',
+      '<div id="lw-walk-stage" tabindex="0" role="region" aria-roledescription="พื้นที่เดินสำรวจด้วยปุ่มลูกศร" aria-label="แผนที่ ' + escHtml(city.name) + '" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:8px;font-size:0.95rem;color:#bbf7d0;outline:none;"><span aria-hidden="true"><strong>โหมดเดินสด MMORPG:</strong> ลูกศรเดิน | T วันเวลาและอากาศ | K สมุดความรู้ 5 สาระ | N ข่าวสารและเทศกาล | W คนออนไลน์ | A โต้ตอบ | S เรดาร์ | D กระเป๋า | C พิกัด | V ขุดแร่ | Shift+K ต่อสู้ | P สกิล | Q ปราชญ์ | L แผนที่จริง | / แชต | ? คีย์ลัด</span></div>',
       (function () {
         var rpgSummary = "";
         try {
@@ -3158,7 +3200,7 @@
             var rs = window.ThaiHistoryRPG.getState();
             var rci = window.ThaiHistoryRPG.getCurrentClassInfo();
             var rds = window.ThaiHistoryRPG.getDerivedStats();
-            rpgSummary = '<div id="lw-rpg-hud" style="padding:8px 12px;background:#1c1917;border:1px solid #d97706;border-radius:8px;margin-bottom:8px;font-size:0.9rem;color:#fde68a;display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span><strong>' + escHtml(rci.tier.title) + '</strong> (คลาส ' + rs.classTier + ') Lv.' + rs.level + ' | HP ' + rs.hp + '/' + rds.maxHp + ' | MP ' + rs.mp + '/' + rds.maxMp + ' | ขุดแร่ Lv.' + rs.miningLevel + '</span> <button type="button" id="lw-btn-quick-mine" style="min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;">ขุดแร่ (V)</button> <button type="button" id="lw-btn-quick-combat" style="min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;">ลงด่าน (K)</button> <button type="button" id="lw-btn-quick-rpg" style="min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;">สกิล/อาชีพ (P)</button> <button type="button" id="lw-btn-quick-gm" style="min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;">GM/คำสั่ง (/)</button> <button type="button" id="lw-btn-quick-geo" style="min-height:44px;padding:6px 10px;border-radius:8px;background:#0369a1;color:#fff;border:none;cursor:pointer;">แผนที่จริง/งาน/แสตมป์ (L)</button> <button type="button" id="lw-btn-quick-wisdom" style="min-height:44px;padding:6px 10px;border-radius:8px;background:#b45309;color:#fff;border:none;cursor:pointer;">ปราชญ์ 5 สาระ/นักสืบ/มินิเกม (Q)</button></div>';
+            rpgSummary = '<div id="lw-rpg-hud" style="padding:8px 12px;background:#1c1917;border:1px solid #d97706;border-radius:8px;margin-bottom:8px;font-size:0.9rem;color:#fde68a;display:flex;flex-wrap:wrap;gap:6px;align-items:center;"><span><strong>' + escHtml(rci.tier.title) + '</strong> (คลาส ' + rs.classTier + ') Lv.' + rs.level + ' | HP ' + rs.hp + '/' + rds.maxHp + ' | MP ' + rs.mp + '/' + rds.maxMp + ' | ขุดแร่ Lv.' + rs.miningLevel + '</span> <button type="button" id="lw-btn-quick-mine" style="min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;">ขุดแร่ (V)</button> <button type="button" id="lw-btn-quick-combat" style="min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;">ลงด่าน (Shift+K)</button> <button type="button" id="lw-btn-quick-rpg" style="min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;">สกิล/อาชีพ (P)</button> <button type="button" id="lw-btn-quick-gm" style="min-height:44px;padding:6px 10px;border-radius:8px;cursor:pointer;">GM/คำสั่ง (/)</button> <button type="button" id="lw-btn-quick-geo" style="min-height:44px;padding:6px 10px;border-radius:8px;background:#0369a1;color:#fff;border:none;cursor:pointer;">แผนที่จริง/งาน/แสตมป์ (L)</button> <button type="button" id="lw-btn-quick-wisdom" style="min-height:44px;padding:6px 10px;border-radius:8px;background:#b45309;color:#fff;border:none;cursor:pointer;">ปราชญ์ 5 สาระ/นักสืบ/มินิเกม (Q)</button></div>';
           }
         } catch (_) {}
         return rpgSummary +
@@ -3175,6 +3217,8 @@
       '<div id="lw-sighted-map-wrap" style="margin-bottom:8px;text-align:center;"><canvas id="lw-sighted-map-canvas" width="460" height="200" aria-hidden="true" style="max-width:100%;height:auto;border:2px solid #38bdf8;border-radius:10px;background:#17202a;"></canvas></div>',
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" role="toolbar" aria-label="ปุ่มควบคุมเสียงและเศรษฐกิจด่วน">' +
         '<button type="button" id="lw-btn-world-time" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#1d4ed8;color:#fff;border:none;font-weight:700;cursor:pointer;" aria-label="ตรวจสอบวันเวลา ฤดูกาล สภาพอากาศ และสิ่งแวดล้อม คีย์ลัด T">วันเวลาและอากาศ (T)</button>' +
+        '<button type="button" id="lw-btn-social-encyclopedia" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#ca8a04;color:#0f172a;border:none;font-weight:700;cursor:pointer;" aria-label="เปิดสมุดบันทึกคลังความรู้ 5 สาระสังคมศึกษาและพหุวัฒนธรรม คีย์ลัด K">สมุดความรู้ 5 สาระ (K)</button>' +
+        '<button type="button" id="lw-btn-era-news" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#0369a1;color:#fff;border:none;font-weight:700;cursor:pointer;" aria-label="ฟังข่าวสารประจำยุคและเทศกาลปัจจุบัน คีย์ลัด N">ข่าวสารและเทศกาล (N)</button>' +
         '<button type="button" id="lw-btn-royal-econ" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#0f766e;color:#fff;border:none;font-weight:700;cursor:pointer;">บ้านเมืองและเศรษฐกิจ (Shift+E)</button>' +
         '<button type="button" id="lw-btn-repeat-last" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#334155;color:#fff;border:none;font-weight:700;cursor:pointer;">อ่านซ้ำ (Shift+R)</button>' +
         '<button type="button" id="lw-btn-vol-down" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#334155;color:#fff;border:none;font-weight:700;cursor:pointer;">เบาเสียง (-)</button>' +
@@ -3201,6 +3245,18 @@
     if (wtBtn) wtBtn.addEventListener("click", function () {
       if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
         window.ThaiHistoryWorldTime.announceFullReport();
+      }
+    });
+    var seBtn = modalEl.querySelector("#lw-btn-social-encyclopedia");
+    if (seBtn) seBtn.addEventListener("click", function () {
+      if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.openEncyclopediaModal === "function") {
+        window.ThaiHistoryCultureHeritage.openEncyclopediaModal("encyclopedia");
+      }
+    });
+    var enBtn = modalEl.querySelector("#lw-btn-era-news");
+    if (enBtn) enBtn.addEventListener("click", function () {
+      if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.announceTownCrierNews === "function") {
+        window.ThaiHistoryCultureHeritage.announceTownCrierNews({ manual: true });
       }
     });
     try {
@@ -3980,7 +4036,15 @@
     if (k === "g") { ev.preventDefault(); if (window.ThaiHistoryDHSystems && typeof window.ThaiHistoryDHSystems.openDHModal === "function") window.ThaiHistoryDHSystems.openDHModal(); return; }
     if (k === "o") { ev.preventDefault(); if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.openSystemOpsModal === "function") window.ThaiHistoryCharAndOps.openSystemOpsModal(); return; }
     if (k === "p") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("status"); return; }
-    if (k === "k") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("combat"); return; }
+    if (k === "k") {
+      ev.preventDefault();
+      if (ev.shiftKey) {
+        if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("combat");
+      } else if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.openEncyclopediaModal === "function") {
+        window.ThaiHistoryCultureHeritage.openEncyclopediaModal("encyclopedia");
+      }
+      return;
+    }
     if (k === "v") {
       ev.preventDefault();
       if (window.ThaiHistoryRPG) {
@@ -4010,7 +4074,13 @@
       }
       return;
     }
-    if (k === "n" && !ev.shiftKey) { ev.preventDefault(); state.activeTab = "nav"; renderModal(); var hNav = modalEl.querySelector("section h3"); if (hNav) { hNav.setAttribute("tabindex", "-1"); try { hNav.focus(); } catch (_) {} } announce("นำทาง", "polite"); return; }
+    if (k === "n" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      ev.preventDefault();
+      if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.announceTownCrierNews === "function") {
+        window.ThaiHistoryCultureHeritage.announceTownCrierNews({ manual: true });
+      }
+      return;
+    }
 
     // Reassigned W / A / S / D to non-walking RPG/MMO actions (Arrow keys ONLY for walking!)
     if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey) {
@@ -4114,7 +4184,14 @@
   function inspectItem(itemId) {
     var qty = getItemCount(itemId);
     var desc = getItemFullDescription(itemId);
-    var msg = (qty > 0 ? ("มีจำนวน " + qty + " ชิ้น - ") : "") + desc;
+    var foodLore = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.onFoodInspectOrConsume === "function") {
+        var fd = window.ThaiHistoryCultureHeritage.onFoodInspectOrConsume(itemId, "inspect");
+        if (fd && fd.ok && fd.loreText) foodLore = " | " + fd.loreText;
+      }
+    } catch (_) {}
+    var msg = (qty > 0 ? ("มีจำนวน " + qty + " ชิ้น - ") : "") + desc + foodLore;
     try { if (window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") window.THRealAudio.playRealSfx("item_inspect", { volume: 0.8 }); } catch (_) {}
     announce(msg, "assertive");
     return { ok: !!ITEMS[itemId], itemId: itemId, qty: qty, description: msg };
@@ -4128,7 +4205,7 @@
     }
     try { if (window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") window.THRealAudio.playRealSfx("item_use", { volume: 0.8 }); } catch (_) {}
     if (itemId === "mystery_chest") return openMysteryChest();
-    if (it.energyRestore || it.hungerRestore) return useConsumableItem(itemId);
+    if (it.energyRestore || it.hungerRestore || it.curesWeather) return useConsumable(itemId);
     var info = it.name + " ไม่ใช่ของกินโดยตรง: " + getItemFullDescription(itemId);
     announce(info, "polite");
     return { ok: true, usedAsInfo: true, message: info };

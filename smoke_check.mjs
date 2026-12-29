@@ -70,8 +70,8 @@ for (const f of DYNAMIC_INDEX_JS_FILES) {
   const fullPath = path.join(ROOT, f);
   const exists = fs.existsSync(fullPath);
   check(`Active index.html JS file exists: ${f}`, exists);
-  check(`index.html loads ${f}?v=30.1.0`, html.includes(`${f}?v=30.1.0`));
-  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=30.1.0`, swMandatoryBlock.includes(`./${f}?v=30.1.0`));
+  check(`index.html loads ${f}?v=30.2.0`, html.includes(`${f}?v=30.2.0`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=30.2.0`, swMandatoryBlock.includes(`./${f}?v=30.2.0`));
   if (exists) {
     let syntaxOk = true;
     let syntaxErr = "";
@@ -86,8 +86,8 @@ for (const f of DELETED_OBSOLETE_FILES) {
 check("package.json version is 30.0.0", pkg.version === "30.0.0");
 check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
   html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
-check("sw.js cache version is v30.1.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v30.1.0"'));
+check("sw.js cache version is v30.2.0 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v30.2.0"'));
 
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -366,8 +366,8 @@ function makeMockEnv(extraWindow = {}) {
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=30.1.0") &&
-    sw.includes("./game_audio_mmo_engine.js?v=30.1.0"));
+    html.includes("game_audio_mmo_engine.js?v=30.2.0") &&
+    sw.includes("./game_audio_mmo_engine.js?v=30.2.0"));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
@@ -410,7 +410,7 @@ console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=30.1.0", idxSrc.includes("game_royal_economy.js?v=30.1.0"));
+  check("v25 index.html loads game_royal_economy.js?v=30.2.0", idxSrc.includes("game_royal_economy.js?v=30.2.0"));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -539,8 +539,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=30.1.0", idxSrc.includes("game_platform_compat.js?v=30.1.0"));
-  check("v25 sw.js precaches game_platform_compat.js?v=30.1.0", swSrc.includes("game_platform_compat.js?v=30.1.0"));
+  check("v25 index.html loads game_platform_compat.js?v=30.2.0", idxSrc.includes("game_platform_compat.js?v=30.2.0"));
+  check("v25 sw.js precaches game_platform_compat.js?v=30.2.0", swSrc.includes("game_platform_compat.js?v=30.2.0"));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -689,7 +689,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=30.1.0")
+    html26.includes("game_staff_ranks.js?v=30.2.0")
   );
 }
 
@@ -780,7 +780,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=30.1.0") &&
+    html27.includes("game_homestead_farm.js?v=30.2.0") &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -832,8 +832,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=30.1.0") &&
-    sw29.includes("./game_thai_fishing.js?v=30.1.0") &&
+    html29.includes("game_thai_fishing.js?v=30.2.0") &&
+    sw29.includes("./game_thai_fishing.js?v=30.2.0") &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -942,8 +942,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
-    html30.includes("game_online_rpg_world.js?v=30.1.0") &&
-    sw30.includes("./game_online_rpg_world.js?v=30.1.0") &&
+    html30.includes("game_online_rpg_world.js?v=30.2.0") &&
+    sw30.includes("./game_online_rpg_world.js?v=30.2.0") &&
     oaSrc30.includes("th_online_rpg_dynasty_v30") &&
     html30.includes("btn-open-online-rpg-world") &&
     html30.includes("btn-quick-online-world")
@@ -1930,6 +1930,286 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       lwSrc31.includes('id="lw-btn-world-time"') &&
       onSrc31.includes("announceFullReport") &&
       !hasInlineOnclick
+    );
+  }
+  // ===== v30.2.0 THAILAND MULTICULTURALISM, REGIONAL HERITAGE, HISTORICAL ECONOMY & 5-STRAND SOCIAL STUDIES AUDIT =====
+  console.log("\n=== 11. v30.2.0 THAILAND MULTICULTURALISM, REGIONAL HERITAGE, HISTORICAL ECONOMY & 5-STRAND SOCIAL STUDIES AUDIT ===");
+  {
+    const chPath = path.join(ROOT, "game_thai_culture_heritage.js");
+    const wtPath = path.join(ROOT, "game_thailand_world_time.js");
+    const raPath = path.join(ROOT, "game_real_audio.js");
+    const lwSrc32 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+    const onSrc32 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+
+    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=30.2.0 and cached in sw.js?v=30.2.0",
+      fs.existsSync(chPath) &&
+      html.includes('src="game_thai_culture_heritage.js?v=30.2.0"') &&
+      sw.includes('./game_thai_culture_heritage.js?v=30.2.0') &&
+      html.includes("v30.2.0") &&
+      sw.includes('CACHE_PREFIX + "v30.2.0"')
+    );
+
+    const chSrc = fs.readFileSync(chPath, "utf8");
+    const wtSrc = fs.readFileSync(wtPath, "utf8");
+    const raSrc = fs.readFileSync(raPath, "utf8");
+
+    const store32 = {};
+    const announced32 = [];
+    const filterCalls32 = [];
+    const surfaceSteps32 = [];
+    const ctx32 = {
+      console,
+      Math,
+      Date,
+      JSON,
+      Object,
+      Array,
+      String,
+      Number,
+      Boolean,
+      RegExp,
+      Promise,
+      setTimeout: (fn) => { try { fn(); } catch (_) {} return 1; },
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      localStorage: {
+        getItem: (k) => (k in store32 ? store32[k] : null),
+        setItem: (k, v) => { store32[k] = String(v); },
+        removeItem: (k) => { delete store32[k]; }
+      },
+      window: {
+        location: { href: "https://poltep-edu.github.io/thai-history-game/", protocol: "https:" },
+        thAnnounce: (txt) => announced32.push(String(txt)),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        AudioContext: function MockAudioCtx32() {
+          this.state = "running";
+          this.currentTime = 1;
+          this.destination = {};
+          this.resume = () => Promise.resolve();
+          this.createGain = () => ({
+            gain: {
+              value: 1,
+              setValueAtTime: function (v) { this.value = v; },
+              cancelScheduledValues: function () {},
+              linearRampToValueAtTime: function (v) { this.value = v; }
+            },
+            connect: () => {}
+          });
+          this.createBiquadFilter = () => ({
+            type: "lowpass",
+            Q: { setValueAtTime: () => {} },
+            frequency: {
+              value: 20000,
+              setValueAtTime: function (v) { this.value = v; },
+              cancelScheduledValues: function () {},
+              linearRampToValueAtTime: function (v) { this.value = v; filterCalls32.push(v); }
+            },
+            connect: () => {}
+          });
+        }
+      },
+      document: {
+        readyState: "complete",
+        getElementById: () => null,
+        addEventListener: () => {}
+      }
+    };
+    ctx32.window.window = ctx32.window;
+    ctx32.window.document = ctx32.document;
+    ctx32.window.localStorage = ctx32.localStorage;
+    vm.createContext(ctx32);
+    vm.runInContext(raSrc, ctx32, { filename: "game_real_audio.js" });
+    vm.runInContext(wtSrc, ctx32, { filename: "game_thailand_world_time.js" });
+    vm.runInContext(chSrc, ctx32, { filename: "game_thai_culture_heritage.js" });
+
+    const CH = ctx32.window.ThaiHistoryCultureHeritage;
+    const RA32 = ctx32.window.THRealAudio;
+    const origStep = RA32.playSurfaceStep;
+    RA32.playSurfaceStep = (surf, opts) => { surfaceSteps32.push(surf); return origStep(surf, opts); };
+    CH.resetForTest();
+
+    // 1. Era-Locked 12-Month Multicultural Calendar
+    const sktFeb = CH.getFestivalsForEraAndMonth("sukhothai", 2);
+    const sktOct = CH.getFestivalsForEraAndMonth("sukhothai", 10);
+    const ayuDec = CH.getFestivalsForEraAndMonth("ayutthaya_mid", 12);
+    const modFeb = CH.getFestivalsForEraAndMonth("modern", 2);
+    const modOct = CH.getFestivalsForEraAndMonth("modern", 10);
+    const modNov = CH.getFestivalsForEraAndMonth("modern", 11);
+    check("v30.2 [1] Era-Locked 12-Month Multicultural Calendar (Sukhothai Thai-Buddhist only; Ayutthaya adds Chinese/Muslim/Portuguese; Modern full + synthesis)",
+      Boolean(CH && CH.version === "30.2.0") &&
+      sktFeb.active.every((f) => f.id !== "mc_valentine" && f.id !== "mc_chinese_new_year") &&
+      sktOct.active.every((f) => f.id !== "mc_halloween" && f.id !== "mc_vegetarian") &&
+      ayuDec.active.some((f) => f.id === "mc_christmas") &&
+      modFeb.active.some((f) => f.id === "mc_valentine") &&
+      modFeb.active.some((f) => f.id === "mc_chinese_new_year") &&
+      modOct.active.some((f) => f.id === "mc_vegetarian") &&
+      modOct.active.some((f) => f.id === "mc_halloween") &&
+      modNov.active.some((f) => f.id === "mc_diwali") &&
+      modNov.eraSynthesisNote.includes("พหุวัฒนธรรม")
+    );
+
+    // 2. Historical Multicultural Quarters wired to v30.1.0 4-Level Acoustics & Footsteps
+    const ayuQuarters = CH.getQuartersForEra("ayutthaya_mid");
+    const modQuarters = CH.getQuartersForEra("modern");
+    const visitYao = CH.visitQuarter("q_yaowarat", { eraId: "modern" });
+    const acAfterYao = RA32.getAcousticSpace().level;
+    const visitPhahurat = CH.visitQuarter("q_phahurat", { eraId: "modern" });
+    const acAfterPhahurat = RA32.getAcousticSpace().level;
+    const visitPort = CH.visitQuarter("q_ayu_portuguese", { eraId: "ayutthaya_mid" });
+    const acAfterPort = RA32.getAcousticSpace().level;
+    check("v30.2 [2] Multicultural Quarters (Portuguese/Japanese/Persian/Chinese Ayutthaya; Kudeejeen/Yaowarat/Phahurat/Banglamphu Modern) sync v30.1 Acoustics & Footsteps",
+      ayuQuarters.some((q) => q.id === "q_ayu_portuguese") &&
+      ayuQuarters.some((q) => q.id === "q_ayu_japanese") &&
+      ayuQuarters.some((q) => q.id === "q_ayu_persian") &&
+      ayuQuarters.some((q) => q.id === "q_ayu_chinese") &&
+      modQuarters.some((q) => q.id === "q_kudeejeen") &&
+      modQuarters.some((q) => q.id === "q_yaowarat") &&
+      modQuarters.some((q) => q.id === "q_phahurat") &&
+      modQuarters.some((q) => q.id === "q_banglamphu") &&
+      visitPort.ok === true &&
+      visitYao.ok === true &&
+      visitPhahurat.ok === true &&
+      acAfterYao === "outdoor" &&
+      acAfterPhahurat === "roofed" &&
+      acAfterPort === "indoor_house" &&
+      surfaceSteps32.includes("wood") &&
+      surfaceSteps32.includes("stone")
+    );
+
+    // 3. 4-Region & Multicultural Thai Foods in game_living_world.js ITEMS + Enter / Shift+Enter lore unlock
+    const reqFoods = ["food_thong_yip", "food_khao_mok", "food_noodle_dimsum", "food_khao_soi", "food_somtam_laab", "food_kaengsom_padthai", "food_taipla_khaoyam"];
+    const foodInspect = CH.onFoodInspectOrConsume("food_thong_yip", "inspect");
+    const foodEat = CH.onFoodInspectOrConsume("food_khao_mok", "consume");
+    check("v30.2 [3] 4-Region & Multicultural Thai Foods (7 dishes) integrated in game_living_world.js + Shift+Enter inspect & Enter consume unlock cultural lore",
+      reqFoods.every((id) => Boolean(CH.CULTURAL_FOODS[id]) && lwSrc32.includes(id)) &&
+      foodInspect.ok === true && foodInspect.loreText.includes("โปรตุเกส") &&
+      foodEat.ok === true && foodEat.loreText.includes("เปอร์เซีย") &&
+      lwSrc32.includes("onFoodInspectOrConsume")
+    );
+
+    // 4. 4-Region Thai Dialects with Central Thai translations in parentheses
+    const dNorth = CH.greetWithDialect("north");
+    const dIsan = CH.greetWithDialect("isan");
+    const dCentral = CH.greetWithDialect("central");
+    const dSouth = CH.greetWithDialect("south");
+    check("v30.2 [4] 4-Region Thai Dialects (North/Isan/Central/South) include respectful greetings & Central Thai translations in parentheses",
+      dNorth.ok && dNorth.message.includes("สวัสดีเจ้า") && dNorth.message.includes("กิ๋นข้าวแลง") && dNorth.message.includes("แปลว่า") &&
+      dIsan.ok && dIsan.message.includes("แซ่บ") && dIsan.message.includes("แปลว่า") &&
+      dCentral.ok && dCentral.message.includes("ขอรับ") && dCentral.message.includes("แปลว่า") &&
+      dSouth.ok && dSouth.message.includes("หรอย") && dSouth.message.includes("แปลว่า")
+    );
+
+    // 5. Historical Thai Transport by Era (blocks modern BTS in Sukhothai, allows era-accurate modes)
+    const trBlock = CH.travelWithEraTransport("tr_bts_mrt", "ตลาดปสาน", { eraId: "sukhothai" });
+    const trSktOk = CH.travelWithEraTransport("tr_ox_cart", "เตาทุเรียง", { eraId: "sukhothai" });
+    const trRtkOk = CH.travelWithEraTransport("tr_tram", "บางลำพู", { eraId: "rattanakosin_reform" });
+    const trModOk = CH.travelWithEraTransport("tr_bts_mrt", "เยาวราช", { eraId: "modern" });
+    check("v30.2 [5] Historical Thai Transport enforces era accuracy (blocks BTS in Sukhothai; allows ox cart/tram/BTS in matching eras)",
+      trBlock.ok === false && trBlock.eraMismatch === true &&
+      trSktOk.ok === true && trSktOk.travelMinutes > 0 &&
+      trRtkOk.ok === true &&
+      trModOk.ok === true && trModOk.travelMinutes < trSktOk.travelMinutes
+    );
+
+    // 6. Thai Local Wisdom & Heritage Craft
+    const w1 = CH.performLocalWisdom("wis_sangkhalok", { eraId: "sukhothai" });
+    const w2 = CH.performLocalWisdom("wis_shipbuilding", { eraId: "ayutthaya_mid" });
+    const w3 = CH.performLocalWisdom("wis_thai_herbs", { eraId: "modern" });
+    check("v30.2 [6] Thai Local Wisdom & Heritage Craft (Sangkhalok, Shipbuilding, Weaving, Herbs, Folk Games) unlocks Encyclopedia & awards XP",
+      CH.LOCAL_WISDOM_CRAFTS.length >= 5 &&
+      w1.ok === true && w1.xpReward > 0 &&
+      w2.ok === true &&
+      w3.ok === true
+    );
+
+    // 7. Era-Aware Historical Thai Currency Display without breaking numeric base coin
+    const curSkt = CH.formatCurrency(120, "sukhothai");
+    const curRtk = CH.formatCurrency(120, "rattanakosin_reform");
+    const curMod = CH.formatCurrency(120, "modern");
+    check("v30.2 [7] Era-Aware Historical Thai Currency (พดด้วง/เบี้ยหอย -> บาท/สตางค์ -> บาท/พร้อมเพย์) preserving numeric base gold",
+      curSkt.includes("พดด้วง") && curSkt.includes("เบี้ยหอย") && curSkt.includes("120") &&
+      curRtk.includes("บาท") && curRtk.includes("สตางค์") &&
+      curMod.includes("บาท") && curMod.includes("พร้อมเพย์")
+    );
+
+    // 8. Seasonal & Festival Dynamic Economy (Supply & Demand)
+    const pVeg = CH.getDynamicMarketPrice("wild_herb", 100, { eraId: "modern", month: 10, seasonId: "rainy", regionId: "bangkok_metro" });
+    const pSongkran = CH.getDynamicMarketPrice("drinking_water", 100, { eraId: "sukhothai", month: 4, seasonId: "summer", regionId: "sukhothai_north" });
+    const pNorthWin = CH.getDynamicMarketPrice("silk_bolt", 100, { eraId: "sukhothai", month: 12, seasonId: "winter", regionId: "sukhothai_north" });
+    const pRainy = CH.getDynamicMarketPrice("thai_umbrella", 100, { eraId: "ayutthaya_mid", month: 8, seasonId: "rainy", regionId: "central_river" });
+    check("v30.2 [8] Seasonal & Festival Dynamic Economy (Vegetarian +35%, Songkran +30%, Northern Winter +35%, Rainy +25%) + Supply/Demand lesson",
+      pVeg.dynamicPrice === 135 && pVeg.economicsLesson.includes("อุปสงค์") &&
+      pSongkran.dynamicPrice === 130 &&
+      pNorthWin.dynamicPrice === 135 &&
+      pRainy.dynamicPrice === 125 &&
+      lwSrc32.includes("getDynamicMarketPrice")
+    );
+
+    // 9. Thai Civic Duty & Community Reputation (บารมีพลเมือง)
+    const civ1 = CH.performCivicDuty("civic_long_khaek", { eraId: "sukhothai" });
+    const civ2 = CH.performCivicDuty("civic_a11y_inclusion", { eraId: "modern" });
+    const civBlock = CH.performCivicDuty("civic_a11y_inclusion", { eraId: "sukhothai" });
+    check("v30.2 [9] Thai Civic Duty & Community Reputation (บารมีพลเมือง) awards rep, rank, and locks modern inclusion quest to Rattanakosin-Modern",
+      civ1.ok === true && civ1.earnedRep >= 15 &&
+      civ2.ok === true && civ2.totalCivicRep > civ1.totalCivicRep &&
+      civBlock.ok === false
+    );
+
+    // 10. 5-Strand Social Studies Encyclopedia + Linear Copy Report (ZERO Markdown tables)
+    const prog32 = CH.getEncyclopediaProgress();
+    const linearReport = CH.buildLinearLearningReport({ eraId: "modern", cityId: "mod_bangkok" });
+    check("v30.2 [10] 5-Strand Social Studies Encyclopedia tracks % across all 5 strands and generates linear plain-text report (NO Markdown tables)",
+      CH.SOCIAL_STRANDS.length === 5 &&
+      prog32.strands.length === 5 &&
+      prog32.discoveredCount >= 8 &&
+      prog32.overallPct > 0 &&
+      linearReport.includes("สาระที่ 1") &&
+      linearReport.includes("สาระที่ 2") &&
+      linearReport.includes("สาระที่ 3") &&
+      linearReport.includes("สาระที่ 4") &&
+      linearReport.includes("สาระที่ 5") &&
+      !linearReport.includes("|---")
+    );
+
+    // 11. Cross-Era Cultural Comparison Quests
+    const qWrong = CH.answerComparisonQuest("cmp_multiculture", 2);
+    const qRight = CH.answerComparisonQuest("cmp_multiculture", 0);
+    const qRight2 = CH.answerComparisonQuest("cmp_economy", 0);
+    check("v30.2 [11] Cross-Era Cultural Comparison Quests (4 quests) reject wrong answer and reward right answer with XP + Civic Rep + Encyclopedia unlock",
+      CH.CROSS_ERA_QUESTS.length === 4 &&
+      qWrong.ok === false && qWrong.correct === false &&
+      qRight.ok === true && qRight.correct === true && qRight.xpReward > 0 && qRight.repReward > 0 &&
+      qRight2.ok === true
+    );
+
+    // 12. Era Town Crier & News Feed + Shortcuts K/N + Settings Toggle + Accessibility & Iron Rules
+    const newsSkt = CH.getEraNewsFeed({ eraId: "sukhothai", cityId: "skt_capital" });
+    const newsRtk = CH.getEraNewsFeed({ eraId: "rattanakosin_reform", cityId: "rtk_bangkok" });
+    const newsMod = CH.getEraNewsFeed({ eraId: "modern", cityId: "mod_bangkok" });
+    const toggleOff = CH.setAutoEraNewsAnnounce(false);
+    const toggleOn = CH.setAutoEraNewsAnnounce(true);
+    const soundsRealCount = fs.readdirSync(path.join(ROOT, "sounds", "real")).length;
+    const soundsNpcCount = fs.readdirSync(path.join(ROOT, "sounds", "npc")).length;
+    check("v30.2 [12] Era Town Crier & News Feed (Gong/Newspaper-Radio/2569 Feed), K & N Shortcuts, Settings Toggle, ZERO role=application/onclick, Iron Rules intact",
+      newsSkt.mediumTitle.includes("คนตีฆ้อง") &&
+      newsRtk.mediumTitle.includes("หนังสือพิมพ์") &&
+      newsMod.mediumTitle.includes("กรมอุตุนิยมวิทยา") &&
+      toggleOff === false && toggleOn === true &&
+      html.includes('id="town-world-culture-panel"') &&
+      html.includes('id="btn-town-social-encyclopedia"') &&
+      html.includes('id="btn-town-era-news"') &&
+      html.includes('id="btn-toggle-era-news-feed"') &&
+      lwSrc32.includes('id="lw-btn-social-encyclopedia"') &&
+      lwSrc32.includes('id="lw-btn-era-news"') &&
+      onSrc32.includes("openEncyclopediaModal") &&
+      onSrc32.includes("announceTownCrierNews") &&
+      !/role\s*=\s*["']application["']/i.test(html) &&
+      !/\sonclick\s*=/i.test(html) &&
+      !fs.existsSync(path.join(ROOT, "server.js")) &&
+      soundsRealCount >= 45 &&
+      soundsNpcCount === 16
     );
   }
 }
