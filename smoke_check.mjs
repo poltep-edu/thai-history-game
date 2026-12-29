@@ -70,8 +70,8 @@ for (const f of DYNAMIC_INDEX_JS_FILES) {
   const fullPath = path.join(ROOT, f);
   const exists = fs.existsSync(fullPath);
   check(`Active index.html JS file exists: ${f}`, exists);
-  check(`index.html loads ${f}?v=31.3.0`, html.includes(`${f}?v=31.3.0`));
-  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=31.3.0`, swMandatoryBlock.includes(`./${f}?v=31.3.0`));
+  check(`index.html loads ${f}?v=32.0.0`, html.includes(`${f}?v=32.0.0`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=32.0.0`, swMandatoryBlock.includes(`./${f}?v=32.0.0`));
   if (exists) {
     let syntaxOk = true;
     let syntaxErr = "";
@@ -86,8 +86,8 @@ for (const f of DELETED_OBSOLETE_FILES) {
 check("package.json version is 30.0.0", pkg.version === "30.0.0");
 check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
   html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
-check("sw.js cache version is v31.3.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v31.3.0"'));
+check("sw.js cache version is v32.0.0 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v32.0.0"'));
 
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -362,12 +362,12 @@ function makeMockEnv(extraWindow = {}) {
   check("v30.0.0 game_online.js loads firebase-database-compat.js for true WebSocket realtime",
     onlSrc21.includes("firebase-database-compat.js"));
   check("v30.0.0 game_audio_mmo_engine.js wires onDisconnect(), child_added, value, F2 audio menu & StereoPanner",
-    mmo.VERSION === "31.3.0" &&
+    mmo.VERSION === "32.0.0" &&
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=31.3.0") &&
-    sw.includes("./game_audio_mmo_engine.js?v=31.3.0"));
+    html.includes("game_audio_mmo_engine.js?v=32.0.0") &&
+    sw.includes("./game_audio_mmo_engine.js?v=32.0.0"));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
@@ -390,7 +390,7 @@ function makeMockEnv(extraWindow = {}) {
   const gldRes = mmo22.contributeEraGuild("ayutthaya");
   const ambToggle = mmo22.toggleSpatialAmbience();
   check("v30.0.0 Co-op Boss Party (+25% synergy EXP), Live Market listing, Live PvP, Era Guild & Spatial Ambience execute cleanly",
-    mmo22.VERSION === "31.3.0" &&
+    mmo22.VERSION === "32.0.0" &&
     pty.ok && pty.code.startsWith("GRP_") && pty.code.length === 39 &&
     bossPartyHit.ok && bossPartyHit.partyBonus === true &&
     mktList.ok && pvpRes.ok && gldRes.ok && gldRes.score === 25 &&
@@ -410,7 +410,7 @@ console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=31.3.0", idxSrc.includes("game_royal_economy.js?v=31.3.0"));
+  check("v25 index.html loads game_royal_economy.js?v=32.0.0", idxSrc.includes("game_royal_economy.js?v=32.0.0"));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -539,8 +539,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=31.3.0", idxSrc.includes("game_platform_compat.js?v=31.3.0"));
-  check("v25 sw.js precaches game_platform_compat.js?v=31.3.0", swSrc.includes("game_platform_compat.js?v=31.3.0"));
+  check("v25 index.html loads game_platform_compat.js?v=32.0.0", idxSrc.includes("game_platform_compat.js?v=32.0.0"));
+  check("v25 sw.js precaches game_platform_compat.js?v=32.0.0", swSrc.includes("game_platform_compat.js?v=32.0.0"));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -689,7 +689,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=31.3.0")
+    html26.includes("game_staff_ranks.js?v=32.0.0")
   );
 }
 
@@ -780,7 +780,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=31.3.0") &&
+    html27.includes("game_homestead_farm.js?v=32.0.0") &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -832,8 +832,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=31.3.0") &&
-    sw29.includes("./game_thai_fishing.js?v=31.3.0") &&
+    html29.includes("game_thai_fishing.js?v=32.0.0") &&
+    sw29.includes("./game_thai_fishing.js?v=32.0.0") &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -942,8 +942,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
-    html30.includes("game_online_rpg_world.js?v=31.3.0") &&
-    sw30.includes("./game_online_rpg_world.js?v=31.3.0") &&
+    html30.includes("game_online_rpg_world.js?v=32.0.0") &&
+    sw30.includes("./game_online_rpg_world.js?v=32.0.0") &&
     oaSrc30.includes("th_online_rpg_dynasty_v30") &&
     html30.includes("btn-open-online-rpg-world") &&
     html30.includes("btn-quick-online-world")
@@ -1582,11 +1582,11 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     acctP0Src.includes("teardownRealtimeOnLogout")
   );
 
-  check("P1.4 PIN Auth Clarification, Practice Mode Labels & readme_tab_games4all.md Synced to v30.0.0",
+  check("P1.4 PIN Auth Clarification, Clean Real-Online Boss Labels (no Practice Mode clutter) & readme_tab_games4all.md Synced",
     acctP0Src.includes("ซิงก์ข้ามเครื่องหลัก") &&
     acctP0Src.includes("บัญชีสำรองผูกอุปกรณ์/UID เดิม") &&
-    mmoP0Src.includes("โหมดฝึกซ้อม (Practice Mode)") &&
-    html.includes("โหมดฝึกซ้อม (Practice Mode)") &&
+    !html.includes("โหมดฝึกซ้อม (Practice Mode)") &&
+    html.includes("บอสโลกออนไลน์") &&
     tabReadmeSrc.includes("v30.0.0") &&
     tabReadmeSrc.includes("firebase_rules_v15_8.json") &&
     tabReadmeSrc.includes("40 โมดูล") &&
@@ -1937,12 +1937,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const lwSrc32 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
     const onSrc32 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
-    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=31.3.0 and cached in sw.js?v=31.3.0",
+    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=32.0.0 and cached in sw.js?v=32.0.0",
       fs.existsSync(chPath) &&
-      html.includes('src="game_thai_culture_heritage.js?v=31.3.0"') &&
-      sw.includes('./game_thai_culture_heritage.js?v=31.3.0') &&
-      html.includes("v31.3.0") &&
-      sw.includes('CACHE_PREFIX + "v31.3.0"')
+      html.includes('src="game_thai_culture_heritage.js?v=32.0.0"') &&
+      sw.includes('./game_thai_culture_heritage.js?v=32.0.0') &&
+      html.includes("v32.0.0") &&
+      sw.includes('CACHE_PREFIX + "v32.0.0"')
     );
 
     const chSrc = fs.readFileSync(chPath, "utf8");
@@ -2216,7 +2216,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     // 1. CSP, THAI_HISTORY_VPS_CONFIG, accessible status DOM & v30.3.0 asset sync
     const cspLine = (html.match(/<meta\s+http-equiv="Content-Security-Policy"[^>]+>/i) || [""])[0];
-    check("v30.3 [1] index.html CSP connect-src allows https://119-59-110-39.sslip.io & wss://119-59-110-39.sslip.io, sets THAI_HISTORY_VPS_CONFIG & v31.3.0",
+    check("v30.3 [1] index.html CSP connect-src allows https://119-59-110-39.sslip.io & wss://119-59-110-39.sslip.io, sets THAI_HISTORY_VPS_CONFIG & v32.0.0",
       cspLine.includes("https://119-59-110-39.sslip.io") &&
       cspLine.includes("wss://119-59-110-39.sslip.io") &&
       html.includes("window.THAI_HISTORY_VPS_CONFIG") &&
@@ -2224,8 +2224,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       html.includes('wsUrl: "wss://119-59-110-39.sslip.io/ws"') &&
       html.includes("enabled: true") &&
       html.includes('id="town-vps-status"') &&
-      html.includes("v31.3.0") &&
-      sw.includes('CACHE_PREFIX + "v31.3.0"')
+      html.includes("v32.0.0") &&
+      sw.includes('CACHE_PREFIX + "v32.0.0"')
     );
 
     // 2. VM runtime verification: VPS happy path (/health -> /api/session Bearer -> WSS auth -> change_zone -> chat -> incoming events)
@@ -2450,19 +2450,19 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const onSrc31 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
     // 1. Asset wiring, script load order & Admin VPS Health DOM
-    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=31.3.0"');
-    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=31.3.0"');
-    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=31.3.0"');
-    const idxOnlPos = html.indexOf('src="game_online.js?v=31.3.0"');
-    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=31.3.0"');
-    check("v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v31.3.0, and Admin VPS /health UI present",
+    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=32.0.0"');
+    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=32.0.0"');
+    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=32.0.0"');
+    const idxOnlPos = html.indexOf('src="game_online.js?v=32.0.0"');
+    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=32.0.0"');
+    check("v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v32.0.0, and Admin VPS /health UI present",
       fs.existsSync(vpsClientPath) &&
       idxVpsPos > 0 &&
       idxVpsPos < idxRpgPos &&
       idxVpsPos < idxAdmPos &&
       idxVpsPos < idxOnlPos &&
       idxVpsPos < idxMmoPos &&
-      sw.includes('./game_vps_client.js?v=31.3.0') &&
+      sw.includes('./game_vps_client.js?v=32.0.0') &&
       html.includes('id="admin-vps-health-box"') &&
       html.includes('id="admin-vps-health-status"') &&
       html.includes('id="btn-admin-load-vps-health"') &&
@@ -2810,13 +2810,14 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     if (typeof activeWs31.onclose === "function") activeWs31.onclose({ code: 1006, reason: "network_lost" });
     const postDropState = VPS.getState();
 
-    check("v31.0 [6] Unexpected VPS disconnect cleanly activates automatic Firebase fallback & schedules exponential-backoff auto-reconnect",
+    check("v31.0 [6] Unexpected VPS disconnect stays calm while reconnecting (no premature error flash) & schedules exponential-backoff auto-reconnect",
       postDropState.connected === false &&
       postDropState.fallbackMode === true &&
-      (postDropState.status === "reconnecting" || postDropState.status === "fallback") &&
+      postDropState.fallbackConfirmed === false &&
+      postDropState.status === "reconnecting" &&
       postDropState.reconnectAttempts >= 1 &&
       scheduledReconnects > beforeDropReconnects &&
-      domMap31["town-vps-status"].textContent.includes("ใช้ระบบสำรอง Firebase")
+      domMap31["town-vps-status"].textContent === "กำลังเชื่อมต่อเซิร์ฟเวอร์..."
     );
 
     // 7. Iron Rules Guard
@@ -3095,8 +3096,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const mailRead = await MMO311.markPlayerMailRead("mail_1");
     const redeemRes = await MMO311.claimRedeemCode("GLOWLY2026");
 
-    check("v31.1 [2] VPS Client v31.3.0 exposes 25 WS commands (all 5 Guild commands dispatched) & all REST helpers (Cloud Save, Leaderboard, Mail, Redeem) execute cleanly",
-      VPS311.VERSION === "31.3.0" &&
+    check("v31.1 [2] VPS Client v32.0.0 exposes 25 WS commands (all 5 Guild commands dispatched) & all REST helpers (Cloud Save, Leaderboard, Mail, Redeem) execute cleanly",
+      VPS311.VERSION === "32.0.0" &&
       VPS311.COMMANDS.length === 25 &&
       missingGuild.length === 0 &&
       ACC311.version === "30.0.0" &&
@@ -3177,14 +3178,15 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     // 15.1 F2 Audio Menu live VPS labels + 4 new submenus
     const rootMenuLive = MMO311.buildRootMenu();
     const menuLabels = (rootMenuLive && Array.isArray(rootMenuLive.items)) ? rootMenuLive.items.map((x) => x.label) : [];
-    check("v31.2 [1] F2 Audio Menu displays live VPS status on Boss/PvP and includes Guild, Mail, Leaderboard & Redeem Wardrobe submenus",
-      rootMenuLive && rootMenuLive.title.includes("v31.3.0") &&
-      menuLabels.some((l) => l.includes("บอสโลก") && l.includes("ออนไลน์จริง VPS")) &&
-      menuLabels.some((l) => l.includes("PvP") && l.includes("ออนไลน์จริง VPS")) &&
+    check("v31.2 [1] F2 Audio Menu displays clean real-online Boss/PvP labels (no Practice Mode) and includes Guild, Mail, Leaderboard & Redeem Wardrobe submenus",
+      rootMenuLive && rootMenuLive.title.includes("v32.0.0") &&
+      menuLabels.some((l) => l.includes("บอสโลกออนไลน์")) &&
+      menuLabels.some((l) => l.includes("PvP ออนไลน์")) &&
+      menuLabels.every((l) => !l.includes("โหมดฝึกซ้อม")) &&
       menuLabels.some((l) => l.includes("กิลด์ออนไลน์")) &&
       menuLabels.some((l) => l.includes("กล่องจดหมายข้ามเครื่อง")) &&
       menuLabels.some((l) => l.includes("กระดานอันดับผู้เล่นเรียลไทม์")) &&
-      menuLabels.some((l) => l.includes("Redeem Code") && l.includes("คลังฉายา")) &&
+      menuLabels.some((l) => l.includes("แลกโค้ดกิจกรรม") && l.includes("คลังฉายา")) &&
       typeof MMO311.openOnlineGuildMenu === "function" &&
       typeof MMO311.openPlayerMailMenu === "function" &&
       typeof MMO311.openLeaderboardMenu === "function" &&
@@ -3274,7 +3276,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const gsLoopSrc = fs.readFileSync(path.join(ROOT, "game-server", "src", "game_loop.js"), "utf8");
     const footerMatch = html.match(/<footer[^>]*>[\s\S]*?<\/footer>/i);
     const footerText = footerMatch ? footerMatch[0] : "";
-    check("v31.2 [5] Town Hub unread mail badge (#town-mail-summary), Redeem Wardrobe UI, focus-safe <details> toggle auto-load & truthful VPS footer (WCAG + PDPA intact)",
+    check("v31.2 [5] Town Hub unread mail badge (#town-mail-summary), Redeem Wardrobe UI, focus-safe <details> toggle auto-load & clean 1-line v32.0.0 footer",
       html.includes('id="town-mail-summary"') &&
       html.includes('id="town-redeem-wardrobe"') &&
       html.includes('id="town-redeem-active-title"') &&
@@ -3283,9 +3285,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       onlSrc312.includes("updateTownMailSummaryBadge") &&
       onlSrc312.includes("renderTownRedeemWardrobe") &&
       onlSrc312.includes('addEventListener("toggle"') &&
-      footerText.includes("เซิร์ฟเวอร์หลัก VPS แบบเรียลไทม์ (รองรับสูงสุด 500 การเชื่อมต่อพร้อมกัน) พร้อมระบบสำรองอัตโนมัติ") &&
-      footerText.includes("WCAG 2.2") &&
-      footerText.includes("PDPA") &&
+      footerText.includes("v32.0.0") &&
+      footerText.includes("NVDA") &&
       !footerText.includes("Firebase Spark")
     );
 
@@ -3324,11 +3325,11 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     // 16.2 Zero leftover Spark / 0 THB copy in index.html & version synced to v31.3.0
     const swSrc313 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-    check("v31.3 [2] Zero leftover 'Firebase Spark' or 'แผนฟรี 0 บาท' text in index.html, and version 31.3.0 synced across index.html, sw.js, and game-server",
+    check("v31.3 [2] Zero leftover 'Firebase Spark' or 'แผนฟรี 0 บาท' text in index.html, and version 32.0.0 synced across index.html & sw.js (game-server untouched at 31.3.0)",
       !/Firebase\s+Spark|Spark\s+Free\s+Plan|แผนฟรี\s*0\s*บาท/i.test(html) &&
-      html.includes("v31.3.0") &&
-      html.includes("game_vps_client.js?v=31.3.0") &&
-      swSrc313.includes('v31.3.0') &&
+      html.includes("v32.0.0") &&
+      html.includes("game_vps_client.js?v=32.0.0") &&
+      swSrc313.includes('v32.0.0') &&
       gsPkg.version === "31.3.0"
     );
 
@@ -3461,6 +3462,144 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       menuShSrc.includes("chmod 600") &&
       menuShSrc.includes("SMTP_HOST") &&
       menuShSrc.includes("SMTP_PASS")
+    );
+
+    // ===== 17. v32.0.0 DARK HORIZON AUDIO-GAME UI/UX OVERHAUL AUDIT =====
+    console.log("\n=== 17. v32.0.0 DARK HORIZON AUDIO-GAME UI/UX OVERHAUL AUDIT ===");
+
+    // 17.1 Clean Start Screen: <= 2 headings, strictly 3 visible entry buttons, hidden email/OTP form, 1-line footer
+    const startBoxMatch = html.match(/<div id="quick-player-name-box"[\s\S]*?<div id="character-name-setup-box"/i);
+    const startBoxHtml = startBoxMatch ? startBoxMatch[0] : "";
+    const startBeforeFieldset = startBoxHtml.split('<fieldset id="email-auth-fieldset"')[0] || "";
+    const startVisibleButtons = Array.from(startBeforeFieldset.matchAll(/<button\b[^>]*>/gi));
+    const startHeadingsCount = (html.match(/<header\b[\s\S]*?<\/header>/i)?.[0].match(/<h[1-6]\b/gi) || []).length +
+      (startBeforeFieldset.match(/<h[1-6]\b/gi) || []).length;
+    const footerLines = (footerMatch ? footerMatch[0].replace(/<[^>]+>/g, "").trim() : "").split(/\n+/).filter((l) => l.trim());
+    check("v32.0 [1] Clean Audio-Game Start Screen: <= 2 headings, strictly 3 visible entry buttons, hidden email/OTP fieldset & 1-line footer",
+      startHeadingsCount <= 2 &&
+      startVisibleButtons.length === 3 &&
+      startBeforeFieldset.includes('id="btn-toggle-email-login"') &&
+      startBeforeFieldset.includes('id="btn-toggle-email-register"') &&
+      startBeforeFieldset.includes('id="btn-start-google-login"') &&
+      /<fieldset id="email-auth-fieldset"[^>]*\bhidden\b/i.test(startBoxHtml) &&
+      footerLines.length === 1
+    );
+
+    // 17.2 Minimal Live Game Stage: <= 20 visible buttons on main stage, 2-line HUD, 4 walk + W/A/S/D/T/K/N/F2 + 4-channel chat, all 5 drawers hidden inside #town-drawers-host
+    const postHubMatch = html.match(/<div id="post-login-hub"[\s\S]*?<div id="town-drawers-host"/i);
+    const liveStageHtml = postHubMatch ? postHubMatch[0] : "";
+    const liveStageButtons = Array.from(liveStageHtml.matchAll(/<button\b[^>]*>/gi));
+    check("v32.0 [2] Minimal Live Game Stage: <= 20 visible buttons (4 walk + W/A/S/D/T/K/N/F2 + 4-ch chat), 2-line HUD & hidden #town-drawers-host with 5 modal drawers",
+      liveStageButtons.length <= 20 &&
+      liveStageHtml.includes('id="post-login-heading"') &&
+      liveStageHtml.includes('id="post-login-user-line"') &&
+      liveStageHtml.includes('id="btn-town-open-f2"') &&
+      liveStageHtml.includes('id="btn-town-who"') &&
+      liveStageHtml.includes('id="btn-town-interact"') &&
+      liveStageHtml.includes('id="btn-town-scan"') &&
+      liveStageHtml.includes('id="btn-town-bag"') &&
+      liveStageHtml.includes('id="btn-town-world-time"') &&
+      liveStageHtml.includes('id="btn-town-social-encyclopedia"') &&
+      liveStageHtml.includes('id="btn-town-era-news"') &&
+      /<div id="town-drawers-host"[^>]*\bhidden\b/i.test(html) &&
+      html.includes('id="town-sec-b"') &&
+      html.includes('id="town-sec-travel"') &&
+      html.includes('id="town-sec-d"') &&
+      html.includes('id="town-sec-v311"') &&
+      html.includes('id="town-sec-e"'),
+      "liveStageButtons=" + liveStageButtons.length
+    );
+
+    // 17.3 On-Demand Drawer Open/Close + Focus Restoration + F2 Master Menu covers all systems without Practice Mode
+    const onlSrc32 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+    const mmoSrc32 = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+    const navSrc32 = fs.readFileSync(path.join(ROOT, "game_nav_menu.js"), "utf8");
+    check("v32.0 [3] On-demand drawers (openTownDrawer/closeTownDrawer + Escape focus restore), F2 Master Menu focus restore & zero Practice Mode on live Boss/PvP",
+      onlSrc32.includes("function openTownDrawer(") &&
+      onlSrc32.includes("function closeTownDrawer(") &&
+      onlSrc32.includes("lastTownDrawerTrigger") &&
+      onlSrc32.includes('if (k === "F2")') &&
+      mmoSrc32.includes("lastMenuTriggerEl") &&
+      mmoSrc32.includes("openTownDrawerFromMenu") &&
+      mmoSrc32.includes("openHubSubPanel") &&
+      navSrc32.includes("onMainStage") &&
+      !html.includes("โหมดฝึกซ้อม")
+    );
+
+    // 17.4 Calm Real-Online VPS Status: stays "กำลังเชื่อมต่อเซิร์ฟเวอร์..." during retries 1..2, switches to Firebase fallback ONLY after 3 failed retries
+    const vpsSrc32 = fs.readFileSync(path.join(ROOT, "game_vps_client.js"), "utf8");
+    const v32Timers = new Map();
+    let v32TimerSeq = 0;
+    const v32Dom = { "town-vps-status": { textContent: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } } };
+    const v32Announced = [];
+    const v32Ctx = {
+      console, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, Map, Set,
+      setTimeout: (fn, ms) => {
+        v32TimerSeq += 1;
+        v32Timers.set(v32TimerSeq, { fn, ms });
+        return v32TimerSeq;
+      },
+      clearTimeout: (id) => { v32Timers.delete(id); },
+      setInterval: () => 1,
+      clearInterval: () => {},
+      fetch: () => Promise.reject(new Error("ECONNREFUSED")),
+      WebSocket: function MockFailWs() {},
+      addEventListener: () => {},
+      document: { getElementById: (id) => v32Dom[id] || null },
+      THAI_HISTORY_VPS_CONFIG: { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true },
+      announce: (m) => v32Announced.push(String(m))
+    };
+    v32Ctx.window = v32Ctx;
+    v32Ctx.globalThis = v32Ctx;
+    vm.createContext(v32Ctx);
+    vm.runInContext(vpsSrc32, v32Ctx, { filename: "game_vps_client.js" });
+    const VPS32 = v32Ctx.ThaiHistoryVpsClient;
+
+    async function fireNextV32Retry() {
+      const firstEntry = v32Timers.entries().next();
+      if (!firstEntry.done) {
+        const [tid, timerObj] = firstEntry.value;
+        v32Timers.delete(tid);
+        timerObj.fn();
+        await new Promise((r) => setTimeout(r, 15));
+      }
+    }
+
+    await VPS32.connect({ idToken: "tok_retry_test" }); // Attempt 1 failed
+    const lblAfter1 = v32Dom["town-vps-status"].textContent;
+    const stAfter1 = VPS32.getState();
+    await fireNextV32Retry(); // Attempt 2 failed
+    const lblAfter2 = v32Dom["town-vps-status"].textContent;
+    const stAfter2 = VPS32.getState();
+    await fireNextV32Retry(); // Attempt 3 failed -> now confirm fallback
+    const lblAfter3 = v32Dom["town-vps-status"].textContent;
+    const stAfter3 = VPS32.getState();
+
+    check("v32.0 [4] VPS Client stays calm ('กำลังเชื่อมต่อเซิร์ฟเวอร์...') on retries 1–2 and only displays Firebase fallback after 3 genuine failures",
+      lblAfter1 === "กำลังเชื่อมต่อเซิร์ฟเวอร์..." &&
+      stAfter1.fallbackConfirmed === false &&
+      lblAfter2 === "กำลังเชื่อมต่อเซิร์ฟเวอร์..." &&
+      stAfter2.fallbackConfirmed === false &&
+      stAfter3.fallbackConfirmed === true &&
+      stAfter3.status === "fallback" &&
+      lblAfter3.includes("กำลังใช้ระบบสำรอง Firebase ชั่วคราว") &&
+      v32Announced.some((a) => a.includes("กำลังใช้ระบบสำรอง Firebase")),
+      JSON.stringify({ lblAfter1, lblAfter2, lblAfter3, st3: stAfter3.status })
+    );
+
+    // 17.5 Iron Rules Guard for v32.0.0
+    const realSounds32 = fs.readdirSync(path.join(ROOT, "sounds", "real")).length;
+    const npcSounds32 = fs.readdirSync(path.join(ROOT, "sounds", "npc")).length;
+    check("v32.0 [5] Iron Rules verified: game-server/ intact, zero root server.js/express, sounds intact (45/16), Arrow-only walk preserved, zero role=application/onclick/alert/prompt",
+      fs.existsSync(path.join(ROOT, "game-server", "src", "server.js")) &&
+      !fs.existsSync(path.join(ROOT, "server.js")) &&
+      !(pkg.dependencies && pkg.dependencies.express) &&
+      realSounds32 >= 45 &&
+      npcSounds32 === 16 &&
+      onlSrc32.includes('ArrowUp: "north"') &&
+      !/role\s*=\s*["']application["']/i.test(html) &&
+      !/\sonclick\s*=/i.test(html) &&
+      !/\b(?:window\.)?(?:alert|prompt)\s*\(/.test(onlSrc32)
     );
   }
 }

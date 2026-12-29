@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "31.3.0";
+  var VERSION = "32.0.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var BACKUP_KEY = "th_rolling_backup_v22";
   var AMBIENCE_PREF_KEY = "th_spatial_ambience_v22";
@@ -56,6 +56,13 @@
   function isVpsLive() {
     var c = getVpsClient();
     return Boolean(c && typeof c.isConnected === "function" && c.isConnected());
+  }
+
+  function isVpsConfirmedFallback() {
+    var c = getVpsClient();
+    if (!c || typeof c.getState !== "function") return false;
+    var st = c.getState();
+    return Boolean(st && (st.status === "fallback" || st.status === "disabled"));
   }
 
   function escHtml(str) {
@@ -3588,15 +3595,38 @@
   var menuStack = [];
   var menuIndex = 0;
   var menuOpen = false;
+  var lastMenuTriggerEl = null;
+
+  function openHubSubPanel(panelId) {
+    closeAudioMenu(true);
+    try {
+      if (typeof window !== "undefined" && window.TH_NAV_HUB && typeof window.TH_NAV_HUB.openSub === "function") {
+        window.TH_NAV_HUB.openSub(panelId);
+        return;
+      }
+      var btn = typeof document !== "undefined" ? document.querySelector('[data-open-hub="' + panelId + '"]') : null;
+      if (btn && typeof btn.click === "function") btn.click();
+    } catch (_) {}
+  }
+
+  function openTownDrawerFromMenu(drawerId) {
+    closeAudioMenu(true);
+    try {
+      if (typeof window !== "undefined" && window.TH_TOWN_FLOW && typeof window.TH_TOWN_FLOW.openTownDrawer === "function") {
+        window.TH_TOWN_FLOW.openTownDrawer(drawerId, lastMenuTriggerEl);
+      }
+    } catch (_) {}
+  }
 
   function buildRootMenu() {
     var vpsLive = isVpsLive();
-    var bossModeTag = vpsLive ? "[ออนไลน์จริง VPS]" : "[โหมดฝึกซ้อม (Practice Mode)]";
+    var fallbackConfirmed = isVpsConfirmedFallback();
+    var bossStatusTag = vpsLive ? "ออนไลน์" : (fallbackConfirmed ? "ระบบสำรอง" : "ออนไลน์");
     var bossLabel = rt.worldBoss
-      ? ("บอสโลก " + bossModeTag + ": " + rt.worldBoss.name + " (" + rt.worldBoss.hp + "/" + rt.worldBoss.maxHp + ")")
-      : ("บอสโลกร่วมเซิร์ฟเวอร์ — " + (vpsLive ? "ออนไลน์จริง VPS" : "โหมดฝึกซ้อม (Practice Mode)"));
-    var pvpModeTag = vpsLive ? "ออนไลน์จริง VPS" : "โหมดฝึกซ้อม (Practice Mode)";
-    var pvpLabel = "ลานประลอง PvP สด — " + pvpModeTag + " (" + rt.duels.length + " ห้อง)";
+      ? ("บอสโลก" + bossStatusTag + ": " + rt.worldBoss.name + " (" + rt.worldBoss.hp + "/" + rt.worldBoss.maxHp + ")")
+      : ("บอสโลก" + bossStatusTag);
+    var pvpStatusTag = fallbackConfirmed ? "ระบบสำรอง" : "ออนไลน์";
+    var pvpLabel = "ลานประลอง PvP " + pvpStatusTag + " (" + rt.duels.length + " ห้อง)";
     var partyLabel = rt.myPartyCode ? ("ปาร์ตี้และภารกิจร่วมทีม (สมาชิก " + getPartyMembers().length + " คน)") : ("ปาร์ตี้และภารกิจร่วมทีม (" + rt.parties.length + " ทีมเปิดรับ)");
     var reqBadge = rt.incomingFriendRequests.length + rt.incomingMeetInvites.length;
     var friendLabel = "เพื่อนออนไลน์และคำขอเป็นเพื่อน (" + friendList.length + " คน" + (reqBadge ? (", รอตอบรับ " + reqBadge) : "") + ")";
@@ -3604,48 +3634,44 @@
     var myGuildNow = (vps && typeof vps.getGuild === "function") ? vps.getGuild() : (rt.myGuild || null);
     var guildsListNow = (vps && typeof vps.getGuildsList === "function") ? vps.getGuildsList() : (rt.guildsList || []);
     var onlineGuildLabel = myGuildNow
-      ? ("กิลด์ออนไลน์ (VPS): " + sanitizeInput(myGuildNow.name || "กิลด์", 40) + " [" + sanitizeInput(myGuildNow.tag || "GLD", 8) + "] สมาชิก " + Number(myGuildNow.memberCount || (Array.isArray(myGuildNow.members) ? myGuildNow.members.length : 1)) + " คน")
-      : ("กิลด์ออนไลน์จริง (VPS) (" + guildsListNow.length + " กิลด์เปิดรับ)");
+      ? ("กิลด์ออนไลน์: " + sanitizeInput(myGuildNow.name || "กิลด์", 40) + " [" + sanitizeInput(myGuildNow.tag || "GLD", 8) + "] สมาชิก " + Number(myGuildNow.memberCount || (Array.isArray(myGuildNow.members) ? myGuildNow.members.length : 1)) + " คน")
+      : ("กิลด์ออนไลน์ (" + guildsListNow.length + " กิลด์เปิดรับ)");
     var unreadMail = (vps && typeof vps.getUnreadMailCount === "function") ? Number(vps.getUnreadMailCount() || 0) : 0;
-    var mailLabel = "กล่องจดหมายข้ามเครื่อง" + (unreadMail > 0 ? (" (ยังไม่ได้อ่าน " + unreadMail + " ฉบับ)") : " (ไม่มีจดหมายค้างอ่าน)");
+    var mailLabel = "กล่องจดหมายข้ามเครื่อง" + (unreadMail > 0 ? (" (ใหม่ " + unreadMail + " ฉบับ)") : "");
     var wd = getRedeemedCollection();
-    var redeemLabel = "แลกโค้ดกิจกรรม (Redeem Code) และคลังฉายา/ของแต่งกาย (" + wd.items.length + " ชิ้น" + (wd.equippedTitle ? (" | สวมใส่: " + wd.equippedTitle) : "") + ")";
+    var redeemLabel = "แลกโค้ดกิจกรรมและคลังฉายา (" + wd.items.length + " ชิ้น" + (wd.equippedTitle ? (" · สวมใส่: " + wd.equippedTitle) : "") + ")";
     return {
-      title: "เมนูเกมออนไลน์ (v" + VERSION + ")",
+      title: "เมนูหลักเกม (v" + VERSION + ")",
       items: [
-        { label: "คนออนไลน์และส่องโปรไฟล์ (" + Math.max(1, rt.players.length) + " คน)", run: function () { openOnlinePlayersSubmenu(); } },
+        { label: "ผู้เล่นออนไลน์และส่องโปรไฟล์ (" + Math.max(1, rt.players.length) + " คน)", run: function () { openOnlinePlayersSubmenu(); } },
+        { label: "เดินทางเปลี่ยนเมืองและยุคสมัย (4 ยุค 21 เมือง)", run: function () { openTownDrawerFromMenu("town-sec-travel"); } },
+        { label: bossLabel, run: function () { openWorldBossSubmenu(); } },
+        { label: "ตลาดประมูลสดข้ามผู้เล่น (" + rt.marketListings.length + " รายการ)", run: function () { openMarketSubmenu(); } },
+        { label: pvpLabel, run: function () { openPvpSubmenu(); } },
         { label: friendLabel, run: function () { openFriendsSubmenu(); } },
         { label: partyLabel, run: function () { openPartySubmenu(); } },
         { label: onlineGuildLabel, run: function () { openOnlineGuildSubmenu(); } },
         { label: mailLabel, run: function () { openPlayerMailSubmenu(); } },
-        { label: "กระดานอันดับผู้เล่นเรียลไทม์ (เลเวล/เหรียญ/บารมี/ความรู้ 5 สาระ)", run: function () { openLeaderboardSubmenu(); } },
+        { label: "กระดานอันดับผู้เล่นเรียลไทม์", run: function () { openLeaderboardSubmenu(); } },
         { label: redeemLabel, run: function () { openRedeemWardrobeSubmenu(); } },
-        { label: bossLabel, run: function () { openWorldBossSubmenu(); } },
-        { label: "ตลาดประมูลสดข้ามผู้เล่น (" + rt.marketListings.length + " รายการ)", run: function () { openMarketSubmenu(); } },
-        { label: pvpLabel, run: function () { openPvpSubmenu(); } },
-        { label: "สำนักประวัติศาสตร์ 4 ยุค (ร่วมสมทบคะแนน)", run: function () { openEraGuildSubmenu(); } },
-        { label: "บ้านเมือง เศรษฐกิจ และชีวิตประจำวัน (ข่าว/ใบสั่งซื้อ/ผู้ช่วย/คลังหลวง/ทำบุญ/ประชัน/ตำนาน)", run: function () { openRoyalEconomySubmenu(); } },
-        { label: "บ้าน ที่ดิน ไร่นา ปลูกผัก ใส่ปุ๋ย ความหิว และขายของทุกชนิด (Shift+F)", run: function () { closeAudioMenu(); if (window.ThaiHistoryHomestead) window.ThaiHistoryHomestead.openPanel(); } },
-        { label: "โลกเกมออนไลน์ RPG แฟนตาซีประวัติศาสตร์ไทย (เดินเมือง ครู NPC แต่งงาน ทายาท - Alt+O)", run: function () { closeAudioMenu(); if (window.ThaiHistoryOnlineRPG) window.ThaiHistoryOnlineRPG.openPanel(); } },
-        { label: "ตกปลาลุ่มน้ำประวัติศาสตร์ไทยและสมุดสะสมปลา (Shift+L)", run: function () { closeAudioMenu(); if (window.ThaiHistoryFishing) window.ThaiHistoryFishing.openPanel(); } },
-        { label: "ทำเนียบทีมงาน 5 แรงค์ (ตรวจสอบผู้ดูแลอย่างโปร่งใส /stafflist)", run: function () { closeAudioMenu(); if (window.ThaiHistoryStaffRanks) window.ThaiHistoryStaffRanks.openPublicDirectoryModal(); } },
+        { label: "หน้าต่างชุมชน กิลด์ จดหมาย และแลกโค้ดแบบเต็ม", run: function () { openTownDrawerFromMenu("town-sec-v311"); } },
+        { label: "โลกมีชีวิตเต็มรูปแบบ (แผนที่ ภารกิจ NPC กระเป๋า - Alt+J)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld) window.ThaiHistoryLivingWorld.openWorld(); } },
+        { label: "บ้าน ที่ดิน ฟาร์มเกษตร และความหิว (Shift+F)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryHomestead) window.ThaiHistoryHomestead.openPanel(); } },
+        { label: "ตกปลาลุ่มน้ำประวัติศาสตร์และสมุดสะสมปลา (Shift+L)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryFishing) window.ThaiHistoryFishing.openPanel(); } },
+        { label: "โลกเกมออนไลน์ RPG แฟนตาซี (ครู NPC แต่งงาน ทายาท - Alt+O)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryOnlineRPG) window.ThaiHistoryOnlineRPG.openPanel(); } },
+        { label: "สำนักประวัติศาสตร์ 4 ยุค", run: function () { openEraGuildSubmenu(); } },
+        { label: "บ้านเมือง เศรษฐกิจ คลังหลวง และชีวิตประจำวัน", run: function () { openRoyalEconomySubmenu(); } },
+        { label: "โหมดเนื้อเรื่อง ด่านต่อสู้ มินิเกม และคลังความรู้ 5 สาระ", run: function () { openQuickModesSubmenu(); } },
         { label: "สลับช่องแชต 4 ช่อง (ตอนนี้: " + getChannelLabel() + ")", run: function () {
             var order = ["world", "city", "party", "whisper"];
             var nextIdx = (order.indexOf(rt.activeChannel) + 1) % order.length;
             api.setChannel(order[nextIdx]);
             sfx.menuSelect();
-            speak("เปลี่ยนเป็นช่องแชต " + getChannelLabel(), "polite");
+            speak("ช่องแชต" + getChannelLabel(), "polite");
             menuStack[menuStack.length - 1] = buildRootMenu();
             renderAudioMenu();
         } },
-        { label: "อ่านข้อความแชตล่าสุดซ้ำ", run: function () { repeatLatestChatMessage(); } },
-        { label: "เสียงสภาพแวดล้อมเฉพาะจุด: " + (ambienceState.enabled ? "เปิด" : "ปิด"), run: function () {
-            toggleSpatialAmbience();
-            menuStack[menuStack.length - 1] = buildRootMenu();
-            renderAudioMenu();
-        } },
-        { label: "ด่านต่อสู้และสกิล (K) / ปราชญ์ 5 สาระ (Q) / แผนที่จริง (L)", run: function () { openQuickModesSubmenu(); } },
-        { label: "สำรองเซฟฉุกเฉินตอนนี้ และออกจากโลกออนไลน์", run: function () { openSystemSubmenu(); } }
+        { label: "ตั้งค่าเสียง คู่มือปุ่มลัด ทำเนียบทีมงาน และผู้ดูแลระบบ", run: function () { openSystemSubmenu(); } }
       ]
     };
   }
@@ -3751,8 +3777,8 @@
 
   function openWorldBossSubmenu() {
     var wb = rt.worldBoss || { name: BOSS_ROSTER[0].name, hp: BOSS_ROSTER[0].maxHp, maxHp: BOSS_ROSTER[0].maxHp };
-    var liveTag = isVpsLive() ? "เซิร์ฟเวอร์หลักเรียลไทม์" : "โหมดฝึกซ้อม (Practice Mode)";
-    pushSubmenu("บอสโลกร่วมเซิร์ฟเวอร์ — " + liveTag, [
+    var liveTag = isVpsConfirmedFallback() ? "ระบบสำรอง" : "ออนไลน์เรียลไทม์";
+    pushSubmenu("บอสโลก — " + liveTag, [
       { label: "โจมตี " + wb.name + " ทันที (เหลือเลือด " + wb.hp + "/" + wb.maxHp + ")", run: function () {
           strikeWorldBoss();
           var cur = rt.worldBoss || wb;
@@ -3763,7 +3789,7 @@
       { label: "ตั้งโล่และปลุกใจปาร์ตี้ (ฟื้น HP +35 คูลดาวน์ 15 วิ)", run: function () { strikeWorldBossSkill("rally"); } },
       { label: "ฟังสถานะบอสโลกและโบนัสปาร์ตี้", run: function () {
           var cur = rt.worldBoss || wb;
-          speak(cur.name + " เหลือเลือด " + cur.hp + "/" + cur.maxHp + " (" + liveTag + ")" + (rt.myPartyCode ? " คุณอยู่ในปาร์ตี้รับโบนัส +25% EXP" : ""), "polite");
+          speak(cur.name + " เหลือเลือด " + cur.hp + "/" + cur.maxHp + (rt.myPartyCode ? " · โบนัสปาร์ตี้ +25% EXP" : ""), "polite");
       } }
     ]);
   }
@@ -4028,8 +4054,12 @@
   }
 
   function openQuickModesSubmenu() {
-    pushSubmenu("โหมดหลักทั้งหมด", [
-      { label: "ด่านต่อสู้และสกิล (K)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryRPG) window.ThaiHistoryRPG.openRpgModal("combat"); } },
+    pushSubmenu("โหมดการเล่น มินิเกม และคลังความรู้", [
+      { label: "โหมดเนื้อเรื่องหลัก 4 ยุคและโหมดการเล่นทั้งหมด", run: function () { openHubSubPanel("hub-sub-modes"); } },
+      { label: "คลังประวัติศาสตร์ พิพิธภัณฑ์ และหอเกียรติยศ", run: function () { openHubSubPanel("hub-sub-archives"); } },
+      { label: "สารานุกรม 5 สาระ ภูมิภาค และวัฒนธรรมไทย (K)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryCultureHeritage) window.ThaiHistoryCultureHeritage.openEncyclopediaModal("encyclopedia"); } },
+      { label: "กิจกรรมเมือง มินิเกม และเครื่องมือเสริม", run: function () { openTownDrawerFromMenu("town-sec-e"); } },
+      { label: "ด่านต่อสู้และสกิล (RPG)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryRPG) window.ThaiHistoryRPG.openRpgModal("combat"); } },
       { label: "ปราชญ์ 5 สาระ นักสืบ และมินิเกม (Q)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryNpcWisdom) window.ThaiHistoryNpcWisdom.openPanel("temple_monk"); } },
       { label: "ตัวละคร ขุดแร่ และตีบวก +15 (P)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryRPG) window.ThaiHistoryRPG.openRpgModal("status"); } },
       { label: "แผนที่จริงประเทศไทย 16 แห่ง (L)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryGeoExplorer) window.ThaiHistoryGeoExplorer.openGeoPanel("map"); } },
@@ -4124,33 +4154,30 @@
 
   function openSystemSubmenu() {
     var fest = detectThaiFestivalToday() || "ไม่มีเทศกาลพิเศษวันนี้";
-    var modeLabel = speechMode === "tts" ? "เสียงพูดเบราว์เซอร์ (Browser TTS)" : "โปรแกรมอ่านหน้าจอ (Screen Reader ARIA)";
+    var modeLabel = speechMode === "tts" ? "เสียงพูดเบราว์เซอร์ (TTS)" : "โปรแกรมอ่านหน้าจอ (ARIA)";
     var volPct = Math.round(masterVolume * 100);
-    pushSubmenu("ตั้งค่าเสียง การเข้าถึง และสำรองเซฟ", [
-      { label: "โหมดเสียงพูด: " + modeLabel + " (กด Enter เพื่อสลับ)", run: function () { toggleSpeechMode(); menuStack.pop(); openSystemSubmenu(); } },
+    pushSubmenu("ตั้งค่า ระบบ และผู้ดูแล", [
+      { label: "เปิดหน้าตั้งค่าระบบ เสียง ภาษา และตรวจเซิร์ฟเวอร์", run: function () { openHubSubPanel("hub-sub-settings"); } },
+      { label: "คู่มือการเล่นและปุ่มลัดคีย์บอร์ดทั้งหมด", run: function () { closeAudioMenu(true); var hb = document.getElementById("btn-help"); if (hb) hb.click(); } },
+      { label: "ทำเนียบทีมงาน 5 แรงค์ (/stafflist)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryStaffRanks) window.ThaiHistoryStaffRanks.openPublicDirectoryModal(); } },
+      { label: "ศูนย์ควบคุมผู้ดูแลระบบ (Super Admin Dashboard)", run: function () { openHubSubPanel("hub-sub-staff"); } },
+      { label: "โหมดเสียงพูด: " + modeLabel, run: function () { toggleSpeechMode(); menuStack.pop(); openSystemSubmenu(); } },
+      { label: "เสียงสภาพแวดล้อมเฉพาะจุด: " + (ambienceState.enabled ? "เปิด" : "ปิด"), run: function () { toggleSpatialAmbience(); menuStack.pop(); openSystemSubmenu(); } },
       { label: "อ่านข้อความล่าสุดซ้ำ (Shift+R)", run: function () { repeatLastSpoken(); } },
-      { label: "ลดระดับเสียงเกมลง 10% (ตอนนี้ " + volPct + "%)", run: function () { adjustMasterVolume(-0.1); menuStack.pop(); openSystemSubmenu(); } },
-      { label: "เพิ่มระดับเสียงเกมขึ้น 10% (ตอนนี้ " + volPct + "%)", run: function () { adjustMasterVolume(0.1); menuStack.pop(); openSystemSubmenu(); } },
-      { label: "โหมดเซียน 10 ปี (พูดสั้นกระชับ): " + (veteranBriefMode ? "เปิด" : "ปิด") + " (Shift+T)", run: function () { toggleVeteranBriefMode(); menuStack.pop(); openSystemSubmenu(); } },
+      { label: "อ่านข้อความแชตล่าสุดซ้ำ", run: function () { repeatLatestChatMessage(); } },
+      { label: "ลดเสียงเกมลง 10% (ตอนนี้ " + volPct + "%)", run: function () { adjustMasterVolume(-0.1); menuStack.pop(); openSystemSubmenu(); } },
+      { label: "เพิ่มเสียงเกมขึ้น 10% (ตอนนี้ " + volPct + "%)", run: function () { adjustMasterVolume(0.1); menuStack.pop(); openSystemSubmenu(); } },
+      { label: "โหมดพูดสั้นกระชับ: " + (veteranBriefMode ? "เปิด" : "ปิด") + " (Shift+T)", run: function () { toggleVeteranBriefMode(); menuStack.pop(); openSystemSubmenu(); } },
       { label: "เสียงแจ้งเตือนแชต: " + (chatSoundEnabled ? "เปิด" : "ปิด"), run: function () { toggleChatSound(); menuStack.pop(); openSystemSubmenu(); } },
-      { label: "ความเป็นส่วนตัวตำแหน่ง: " + (hideLocationEnabled ? "ซ่อนตำแหน่งอยู่" : "แสดงเมือง/ห้องอยู่"), run: function () { toggleHideLocation(); menuStack.pop(); openSystemSubmenu(); } },
-      { label: "รายชื่อเพื่อน (" + friendList.length + " คน) และผู้ถูกปิดเสียง (" + mutedPlayers.length + " คน)", run: function () {
-          var fl = friendList.length ? friendList.join(", ") : "ยังไม่มีเพื่อน";
-          var ml = mutedPlayers.length ? mutedPlayers.join(", ") : "ไม่มี";
-          speak("เพื่อน: " + fl + " | ปิดเสียง: " + ml + " (ใช้คำสั่ง /friend ชื่อ หรือ /mute ชื่อ ในช่องแชต)", "polite");
-      } },
-      { label: "บันทึกสำรองเซฟฉุกเฉิน 3 ช่องทันที (พร้อม Checksum)", run: function () { saveRollingBackup(); sfx.menuSelect(); speak("สำรองเซฟลงเครื่องพร้อมตรวจความสมบูรณ์แล้ว", "polite"); } },
-      { label: "กู้คืนเซฟจากช่องสำรองล่าสุด (ช่อง 1)", run: function () { restoreRollingBackup(0); } },
+      { label: "ความเป็นส่วนตัวตำแหน่ง: " + (hideLocationEnabled ? "ซ่อนอยู่" : "แสดงอยู่"), run: function () { toggleHideLocation(); menuStack.pop(); openSystemSubmenu(); } },
+      { label: "สำรองเซฟฉุกเฉิน 3 ช่องทันที", run: function () { saveRollingBackup(); sfx.menuSelect(); speak("สำรองเซฟเรียบร้อย", "polite"); } },
+      { label: "กู้คืนเซฟจากช่องสำรองล่าสุด", run: function () { restoreRollingBackup(0); } },
       { label: "เทศกาลประจำวัน: " + fest, run: function () { speak(fest, "polite"); } },
-      { label: "ตรวจสอบความเข้ากันได้อุปกรณ์และเบราว์เซอร์", run: function () {
-          var diag = (typeof window !== "undefined" && window.ThaiHistoryPlatform) ? window.ThaiHistoryPlatform.getDiagnosticSummary() : "เบราว์เซอร์มาตรฐาน";
-          speak(diag, "assertive");
-      } },
-      { label: "ตรวจสอบบันทึกข้อผิดพลาดระบบ", run: function () {
-          var errs = (typeof window !== "undefined" && window.ThaiHistoryErrLog && typeof window.ThaiHistoryErrLog.getRecent === "function") ? window.ThaiHistoryErrLog.getRecent() : [];
-          speak(errs.length ? ("พบข้อผิดพลาดล่าสุด " + errs.length + " รายการ: " + errs[errs.length - 1].msg) : "ระบบทำงานปกติ ไม่พบข้อผิดพลาด", "polite");
-      } },
-      { label: "ออกจากโลกออนไลน์กลับหน้าแรก", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.closeWorld === "function") window.ThaiHistoryLivingWorld.closeWorld(); } }
+      { label: "ออกจากระบบกลับหน้าเข้าสู่ระบบ", run: function () {
+          closeAudioMenu(true);
+          if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.closeWorld === "function") window.ThaiHistoryLivingWorld.closeWorld();
+          if (window.TH_TOWN_FLOW && typeof window.TH_TOWN_FLOW.showAuthScreen === "function") window.TH_TOWN_FLOW.showAuthScreen();
+      } }
     ]);
   }
 
@@ -4215,7 +4242,12 @@
     if (announceTitle) announceCurrentMenuItem(true);
   }
 
-  function openAudioMenu() {
+  function openAudioMenu(triggerEl) {
+    try {
+      lastMenuTriggerEl = triggerEl || (typeof document !== "undefined" ? document.activeElement : null);
+    } catch (_) {
+      lastMenuTriggerEl = null;
+    }
     menuStack = [buildRootMenu()];
     menuIndex = 0;
     menuOpen = true;
@@ -4241,11 +4273,27 @@
     menuOpen = false;
     menuStack = [];
     if (menuEl) menuEl.style.display = "none";
-    if (!silent) sfx.menuBack();
+    if (!silent) {
+      sfx.menuBack();
+      speak("ปิดเมนู", "polite");
+    }
     if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
     try {
-      var stg = typeof document !== "undefined" ? document.getElementById("lw-walk-stage") : null;
-      if (stg) stg.focus();
+      if (typeof document === "undefined") return;
+      var lwModal = document.getElementById("lw-modal");
+      var stg = document.getElementById("lw-walk-stage");
+      if (lwModal && lwModal.style.display === "block" && stg && typeof stg.focus === "function") {
+        stg.focus();
+        return;
+      }
+      if (lastMenuTriggerEl && document.contains(lastMenuTriggerEl) && !lastMenuTriggerEl.hasAttribute("hidden") && typeof lastMenuTriggerEl.focus === "function") {
+        lastMenuTriggerEl.focus();
+        return;
+      }
+      var townHeading = document.getElementById("post-login-heading") || document.getElementById("btn-town-open-f2");
+      if (townHeading && typeof townHeading.focus === "function") {
+        townHeading.focus();
+      }
     } catch (_) {}
   }
 

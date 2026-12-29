@@ -15,7 +15,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "31.3.0";
+  var VERSION = "32.0.0";
   var STORAGE_KEY = "th_online_rpg_dynasty_v30";
 
   // ===== 1. SECURITY, SANITIZATION & REAL ANTI-TAMPER CHECKSUM =====
@@ -611,8 +611,8 @@
     transportMode: "idle" // "idle" | "connecting" | "vps_connected" | "firebase_fallback"
   };
 
-  // ===== 9B. VPS PRIMARY SERVER CLIENT + GRACEFUL FIREBASE FALLBACK (v31.3.0) =====
-  var VPS_PROTOCOL_VERSION = "31.3.0";
+  // ===== 9B. VPS PRIMARY SERVER CLIENT + GRACEFUL FIREBASE FALLBACK (v32.0.0) =====
+  var VPS_PROTOCOL_VERSION = "32.0.0";
   var sharedVpsBound = false;
   var vpsState = {
     mode: "idle",
@@ -656,10 +656,10 @@
       vpsState.lastError = "";
       liveOnline.transportMode = "vps_connected";
       liveOnline.liveChatConnected = true;
-    } else if (snap.fallbackMode || snap.status === "fallback" || snap.status === "reconnecting" || snap.status === "disabled") {
+    } else if (snap.fallbackConfirmed || snap.status === "fallback" || snap.status === "disabled") {
       vpsState.mode = "firebase_fallback";
       liveOnline.transportMode = "firebase_fallback";
-    } else if (snap.status === "connecting") {
+    } else if (snap.status === "connecting" || snap.status === "reconnecting") {
       vpsState.mode = "connecting";
       liveOnline.transportMode = "connecting";
     } else {
@@ -736,12 +736,15 @@
 
   function syncVpsStatusDom() {
     var label = getVpsStatusLabel();
+    var shared = getSharedVpsClient();
     liveOnline.transportMode = vpsState.mode;
     if (typeof document === "undefined") return label;
     try {
       var townEl = document.getElementById("town-vps-status");
       if (townEl) {
-        townEl.textContent = "สถานะเซิร์ฟเวอร์ออนไลน์: " + label;
+        townEl.textContent = (shared && typeof shared.getStatusLabel === "function")
+          ? shared.getStatusLabel()
+          : ("สถานะเซิร์ฟเวอร์ออนไลน์: " + label);
         townEl.setAttribute("data-vps-mode", vpsState.mode);
       }
       if (modalEl) {

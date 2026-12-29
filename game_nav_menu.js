@@ -87,6 +87,7 @@
     for (var i = 0; i < screens.length; i++) {
       setVisible(screens[i], screens[i].id === screenId);
     }
+    syncTopNavVisibility();
   }
 
   function hasUnsavedWorkOnScreen(screenId) {
@@ -420,10 +421,12 @@
 
   function syncTopNavVisibility() {
     var postHub = document.getElementById("post-login-hub");
+    var mainRoot = document.getElementById("main-menu-root");
     var topNav = document.getElementById("top-quick-nav");
     if (!postHub || !topNav) return;
     var loggedIn = !postHub.classList.contains("hidden") && !postHub.hidden;
-    setVisible(topNav, loggedIn);
+    var onMainStage = loggedIn && getActiveScreenId() === "screen-start" && mainRoot && !mainRoot.classList.contains("hidden") && !mainRoot.hidden;
+    setVisible(topNav, loggedIn && !onMainStage);
   }
 
   function init() {
@@ -432,9 +435,11 @@
     syncTopNavVisibility();
 
     var postHub = document.getElementById("post-login-hub");
-    if (postHub && typeof MutationObserver === "function") {
+    var mainRoot = document.getElementById("main-menu-root");
+    if (typeof MutationObserver === "function") {
       var obs = new MutationObserver(syncTopNavVisibility);
-      obs.observe(postHub, { attributes: true, attributeFilter: ["class", "hidden"] });
+      if (postHub) obs.observe(postHub, { attributes: true, attributeFilter: ["class", "hidden"] });
+      if (mainRoot) obs.observe(mainRoot, { attributes: true, attributeFilter: ["class", "hidden"] });
     }
   }
 

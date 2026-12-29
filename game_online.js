@@ -4105,6 +4105,8 @@
     var startHeading = getEl("start-heading");
 
     var townPosSummary = getEl("town-pos-summary");
+    var townStageLastEvent = getEl("town-stage-last-event");
+    var townDrawersHost = getEl("town-drawers-host");
     var townCitySelect = getEl("town-city-select");
     var townTravelBtn = getEl("btn-town-travel-city");
     var townPlayersHeading = getEl("town-online-players-heading");
@@ -4122,6 +4124,8 @@
 
     var townRefreshTimer = null;
     var townListenersBound = false;
+    var activeTownDrawerId = "";
+    var lastTownDrawerTrigger = null;
 
     function isNameValid(raw) {
       if (window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.isValidCharacterName === "function") {
@@ -4163,6 +4167,21 @@
       return true;
     }
 
+    function playTownSfx(kind) {
+      try {
+        var mmo = window.ThaiHistoryAudioMMO;
+        if (mmo && mmo.sfx && typeof mmo.sfx[kind] === "function") {
+          mmo.sfx[kind]();
+        }
+      } catch (_) {}
+    }
+
+    function setStageEvent(text) {
+      if (!townStageLastEvent) return;
+      var clean = cleanText(text || "", 180);
+      if (clean) townStageLastEvent.textContent = clean;
+    }
+
     function getMyUidSafe() {
       try {
         if (window.firebase && window.firebase.auth && window.firebase.auth().currentUser) {
@@ -4178,19 +4197,146 @@
       return "";
     }
 
+    function getLivePlayerStats() {
+      var hp = 100;
+      var maxHp = 100;
+      var gold = 0;
+      try {
+        if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.getState === "function") {
+          var vst = window.ThaiHistoryVpsClient.getState();
+          if (vst && vst.player) {
+            if (isFinite(Number(vst.player.hp))) hp = Number(vst.player.hp);
+            if (isFinite(Number(vst.player.maxHp))) maxHp = Number(vst.player.maxHp);
+            if (isFinite(Number(vst.player.gold))) gold = Number(vst.player.gold);
+          }
+        }
+      } catch (_) {}
+      try {
+        if (window.playerData && typeof window.playerData === "object") {
+          if (isFinite(Number(window.playerData.hp))) hp = Number(window.playerData.hp);
+          if (isFinite(Number(window.playerData.maxHp))) maxHp = Number(window.playerData.maxHp);
+          if (isFinite(Number(window.playerData.gold)) && (!gold || Number(window.playerData.gold) > 0)) {
+            gold = Number(window.playerData.gold);
+          }
+        }
+      } catch (_) {}
+      return {
+        hp: Math.max(0, Math.round(hp)),
+        maxHp: Math.max(1, Math.round(maxHp)),
+        gold: Math.max(0, Math.round(gold))
+      };
+    }
+
+    function getLiveOnlineCount() {
+      var mmo = window.ThaiHistoryAudioMMO;
+      var rawPlayers = (mmo && typeof mmo.getOnlinePlayers === "function") ? mmo.getOnlinePlayers() : [];
+      var now = Date.now();
+      var live = rawPlayers.filter(function (p) {
+        if (!p || !p.uid) return false;
+        if (typeof p.ts === "number" && (now - p.ts) > 90000) return false;
+        return true;
+      });
+      return Math.max(1, live.length);
+    }
+
+    function syncBossButtonLabel() {
+      var btnBoss = getEl("btn-town-boss");
+      if (!btnBoss) return;
+      var vps = window.ThaiHistoryVpsClient;
+      var vpsState = (vps && typeof vps.getState === "function") ? vps.getState() : null;
+      var isFallbackConfirmed = Boolean(vpsState && (vpsState.status === "fallback" || vpsState.status === "disabled"));
+      btnBoss.textContent = isFallbackConfirmed ? "บอสโลก (ระบบสำรอง)" : "บอสโลกออนไลน์";
+    }
+
+    function openTownDrawer(drawerId, triggerEl) {
+      var target = getEl(drawerId);
+      if (!target || !townDrawersHost) return false;
+      lastTownDrawerTrigger = triggerEl || document.activeElement || null;
+      var cards = townDrawersHost.querySelectorAll(".th-town-drawer-card");
+      for (var i = 0; i < cards.length; i++) {
+        setHiddenState(cards[i], cards[i].id !== drawerId);
+      }
+      setHiddenState(townDrawersHost, false);
+      activeTownDrawerId = drawerId;
+      playTownSfx("menuSelect");
+
+      if (drawerId === "town-sec-b") renderTownSectionB();
+      else if (drawerId === "town-sec-v311") {
+        renderTownVpsGuildUI();
+        renderTownRedeemWardrobe();
+      } else if (drawerId === "town-sec-d") {
+        syncBossButtonLabel();
+      }
+
+      var titleEl = target.querySelector("h2, h3, [tabindex]");
+      if (titleEl && !titleEl.hasAttribute("tabindex")) titleEl.setAttribute("tabindex", "-1");
+      setTimeout(function () {
+        try {
+          if (titleEl && typeof titleEl.focus === "function") titleEl.focus();
+          else {
+            var firstBtn = target.querySelector("button, select, input");
+            if (firstBtn && typeof firstBtn.focus === "function") firstBtn.focus();
+          }
+        } catch (_) {}
+      }, 30);
+      if (titleEl && titleEl.textContent) {
+        announceSR("เปิด" + cleanText(titleEl.textContent, 80));
+      }
+      return true;
+    }
+
+    function closeTownDrawer(restoreFocus) {
+      if (!townDrawersHost) return false;
+      var wasOpen = Boolean(activeTownDrawerId);
+      var cards = townDrawersHost.querySelectorAll(".th-town-drawer-card");
+      for (var i = 0; i < cards.length; i++) {
+        setHiddenState(cards[i], true);
+      }
+      setHiddenState(townDrawersHost, true);
+      activeTownDrawerId = "";
+      if (wasOpen) {
+        playTownSfx("menuBack");
+        if (restoreFocus !== false) {
+          var focusTarget = lastTownDrawerTrigger;
+          var mainRoot = getEl("main-menu-root");
+          if (!focusTarget || !document.contains(focusTarget) || (townDrawersHost.contains(focusTarget)) || (mainRoot && !mainRoot.contains(focusTarget))) {
+            focusTarget = postHeading || getEl("btn-town-open-f2");
+          }
+          setTimeout(function () {
+            try {
+              if (focusTarget && typeof focusTarget.focus === "function") focusTarget.focus();
+            } catch (_) {}
+          }, 25);
+          announceSR("ปิดหน้าต่างแล้ว");
+        }
+      }
+      lastTownDrawerTrigger = null;
+      return wasOpen;
+    }
+
     function renderTownSectionA() {
       if (!postHub) return;
       var ws = window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.get === "function"
         ? window.ThaiHistoryWorldState.get()
         : { eraId: "sukhothai", eraName: "ยุคสุโขทัย", cityId: "skt_capital", cityName: "กรุงสุโขทัย", roomName: "จัตุรัสกลางเมือง", x: 70, y: 70, alias: loadSavedAlias() };
-      var eraName = ws.eraName || "ยุคสุโขทัย";
       var cityName = ws.cityName || "กรุงสุโขทัย";
       var roomName = ws.roomName || "จัตุรัสกลางเมือง";
+      var x = Number(ws.x) || 0;
+      var y = Number(ws.y) || 0;
+      var totalOnline = getLiveOnlineCount();
+      var aliasName = cleanText(ws.alias || loadSavedAlias() || "นักเดินทาง", 24);
+      var stats = getLivePlayerStats();
+
+      // Line 1: City · Coordinates · Real Online Count
       if (postHeading) {
-        postHeading.textContent = cityName + " — " + roomName + " (" + eraName + ")";
+        postHeading.textContent = cityName + " · พิกัด (" + x + ", " + y + ") · ออนไลน์ " + totalOnline + " คน";
+      }
+      // Line 2: Character Name · HP · Gold
+      if (postUserLine) {
+        postUserLine.textContent = "ตัวละคร: " + aliasName + " · เลือด " + stats.hp + "/" + stats.maxHp + " · เงิน " + stats.gold + " เหรียญ";
       }
       if (townPosSummary) {
-        townPosSummary.textContent = "พิกัด (" + (Number(ws.x) || 0) + ", " + (Number(ws.y) || 0) + ") | เดินด้วยปุ่มลูกศรบนคีย์บอร์ด หรือปุ่มทิศทางด้านล่าง (W ดูคนออนไลน์, A โต้ตอบ, S สแกน, D กระเป๋า)";
+        townPosSummary.textContent = cityName + " — " + roomName + " พิกัด (" + x + ", " + y + ")";
       }
       if (townCitySelect) {
         var combo = (ws.eraId || "sukhothai") + "|" + (ws.cityId || "skt_capital");
@@ -4208,6 +4354,7 @@
           ? "ความเป็นส่วนตัวตำแหน่ง: กำลังซ่อนตำแหน่งอยู่ (กดเพื่อแสดง)"
           : "ความเป็นส่วนตัวตำแหน่ง: แสดงเมืองและห้องอยู่ (กดเพื่อซ่อน)";
       }
+      syncBossButtonLabel();
       try {
         if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.renderEnvironmentPanels === "function") {
           window.ThaiHistoryWorldTime.renderEnvironmentPanels();
@@ -4239,9 +4386,8 @@
       var otherCities = others.filter(function (p) { return p.locationHidden || p.cityId !== myCityId; });
       var totalWorld = Math.max(1, live.length);
 
-      townPlayersHeading.textContent = "มีผู้เล่นออนไลน์ในเมืองนี้ " + sameCity.length + " คน (ออนไลน์ทั้งโลก " + totalWorld + " คน)";
+      townPlayersHeading.textContent = "ผู้เล่นออนไลน์ในเมืองนี้ " + sameCity.length + " คน · ทั้งโลก " + totalWorld + " คน";
 
-      // Preserve focus if user is currently focused on a button inside the player list
       var focusedKey = "";
       try {
         var ae = document.activeElement;
@@ -4257,7 +4403,7 @@
         var emptyLi = document.createElement("li");
         emptyLi.className = "muted";
         emptyLi.style.padding = "6px 0";
-        emptyLi.textContent = "ตอนนี้มีคุณอยู่ใน" + (ws.cityName || "เมืองนี้") + " (ออนไลน์ทั้งโลก " + totalWorld + " คน) เมื่อเพื่อนล็อกอินเข้ามาจะปรากฏที่นี่ทันที";
+        emptyLi.textContent = "ตอนนี้มีคุณอยู่ใน" + (ws.cityName || "เมืองนี้") + " (ออนไลน์ทั้งโลก " + totalWorld + " คน)";
         townPlayersList.appendChild(emptyLi);
         return;
       }
@@ -4271,7 +4417,7 @@
         var locTxt = (mmo && typeof mmo.formatPlayerLocation === "function")
           ? mmo.formatPlayerLocation(p)
           : (p.locationHidden ? "ซ่อนตำแหน่งไว้" : ((p.cityName || "กรุงสุโขทัย") + " — " + (p.roomName || "จัตุรัสกลางเมือง")));
-        var sameTag = (!p.locationHidden && p.cityId === myCityId) ? " [อยู่เมืองเดียวกับคุณ]" : "";
+        var sameTag = (!p.locationHidden && p.cityId === myCityId) ? " [เมืองเดียวกัน]" : "";
 
         var titleP = document.createElement("p");
         titleP.style.margin = "0 0 8px 0";
@@ -4301,11 +4447,12 @@
             disabled: !!p.locationHidden,
             run: function () {
               if (p.locationHidden) {
-                announceSR(alias + " เปิดซ่อนตำแหน่งอยู่ จึงไม่สามารถเดินทางตามไปได้ครับ");
+                announceSR(alias + " ซ่อนตำแหน่งอยู่");
                 return;
               }
               if (mmo && typeof mmo.travelToFriend === "function") {
                 mmo.travelToFriend(p.uid || alias);
+                closeTownDrawer(true);
                 renderTownSectionA();
               }
             }
@@ -4338,8 +4485,9 @@
                 if (typeof mmo.setWhisperTarget === "function") mmo.setWhisperTarget(alias);
                 if (typeof mmo.setChannel === "function") mmo.setChannel("whisper");
               }
+              closeTownDrawer(false);
               renderTownSectionC();
-              announceSR("สลับไปยังช่องแชตส่วนตัวถึง " + alias + " แล้ว พิมพ์ข้อความในช่องแชตด้านล่างได้เลยครับ");
+              announceSR("แชตส่วนตัวถึง " + alias);
               if (townChatInput && typeof townChatInput.focus === "function") {
                 try { townChatInput.focus(); } catch (_) {}
               }
@@ -4453,10 +4601,10 @@
 
       if (townChatNote) {
         var noteMap = {
-          world: "ช่องแชตปัจจุบัน: แชตโลก (ผู้เล่นทั้งเซิร์ฟเวอร์เห็นข้อความนี้)",
-          city: "ช่องแชตปัจจุบัน: แชตเมืองนี้ (เฉพาะผู้เล่นในเมืองเดียวกัน)",
-          party: "ช่องแชตปัจจุบัน: แชตปาร์ตี้ (เฉพาะสมาชิกในปาร์ตี้ของคุณ)",
-          whisper: "ช่องแชตปัจจุบัน: แชตส่วนตัว" + ((mmo && mmo.getWhisperTarget && mmo.getWhisperTarget()) ? (" ถึง " + mmo.getWhisperTarget()) : " (กดปุ่มแชตส่วนตัวใต้ชื่อผู้เล่นด้านบนเพื่อเลือกผู้รับ)")
+          world: "ช่องแชตโลก",
+          city: "ช่องแชตเมือง",
+          party: "ช่องแชตปาร์ตี้",
+          whisper: "ช่องแชตส่วนตัว" + ((mmo && mmo.getWhisperTarget && mmo.getWhisperTarget()) ? (" ถึง " + mmo.getWhisperTarget()) : "")
         };
         townChatNote.textContent = noteMap[ch] || noteMap.world;
       }
@@ -4472,7 +4620,7 @@
       if (!logs || !logs.length) {
         var li0 = document.createElement("li");
         li0.className = "muted";
-        li0.textContent = "ยังไม่มีข้อความในช่องนี้ ลองพิมพ์ทักทายเพื่อนได้เลยครับ";
+        li0.textContent = "ยังไม่มีข้อความ";
         townChatFeed.appendChild(li0);
         return;
       }
@@ -4492,25 +4640,46 @@
       renderTownSectionC();
     }
 
+    function doWalkDirection(dir) {
+      var dirLabelMap = { north: "เหนือ", south: "ใต้", west: "ตะวันตก", east: "ตะวันออก" };
+      if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.moveStep === "function") {
+        window.ThaiHistoryLivingWorld.moveStep(dir);
+        renderTownSectionA();
+        var ws = window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.get === "function"
+          ? window.ThaiHistoryWorldState.get()
+          : { x: 0, y: 0, cityName: "กรุงสุโขทัย" };
+        setStageEvent("เดินไปทิศ" + (dirLabelMap[dir] || dir) + " · พิกัด (" + (Number(ws.x) || 0) + ", " + (Number(ws.y) || 0) + ")");
+      }
+    }
+
     function bindTownControlsOnce() {
       if (townListenersBound) return;
       townListenersBound = true;
 
-      // Section A: 4-direction touch walk buttons
+      // Modal / Drawer close buttons & backdrop click
+      if (townDrawersHost) {
+        var closeBtns = townDrawersHost.querySelectorAll(".btn-town-drawer-close");
+        for (var cb = 0; cb < closeBtns.length; cb++) {
+          closeBtns[cb].addEventListener("click", function () {
+            closeTownDrawer(true);
+          });
+        }
+        townDrawersHost.addEventListener("click", function (ev) {
+          if (ev.target === townDrawersHost) closeTownDrawer(true);
+        });
+      }
+
+      // Live Stage: 4-direction walk buttons (Arrow keys only on keyboard, NEVER W/A/S/D)
       var moveBtns = document.querySelectorAll("[data-town-move]");
       for (var i = 0; i < moveBtns.length; i++) {
         (function (btn) {
           btn.addEventListener("click", function () {
-            var dir = btn.getAttribute("data-town-move");
-            if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.moveStep === "function") {
-              window.ThaiHistoryLivingWorld.moveStep(dir);
-              renderTownSectionA();
-            }
+            doWalkDirection(btn.getAttribute("data-town-move"));
           });
         })(moveBtns[i]);
       }
 
-      // Section A: City/Era switcher
+      // Travel Drawer: City/Era switcher
       if (townTravelBtn && townCitySelect) {
         townTravelBtn.addEventListener("click", function () {
           var parts = String(townCitySelect.value || "sukhothai|skt_capital").split("|");
@@ -4524,31 +4693,89 @@
           if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.syncMyPresenceNow === "function") {
             window.ThaiHistoryAudioMMO.syncMyPresenceNow(true);
           }
+          playTownSfx("menuSelect");
           renderTownNow();
+          var ws = window.ThaiHistoryWorldState && window.ThaiHistoryWorldState.get ? window.ThaiHistoryWorldState.get() : null;
+          setStageEvent("เดินทางถึง" + (ws && ws.cityName ? ws.cityName : "เมืองใหม่"));
+          closeTownDrawer(true);
         });
       }
 
-      var btnScan = getEl("btn-town-scan");
-      if (btnScan) btnScan.addEventListener("click", function () {
-        if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.scanRadar === "function") {
-          window.ThaiHistoryLivingWorld.scanRadar();
-        }
+      // Live Stage essential shortcut buttons: W, A, S, D, T, K, N, F2
+      var btnWho = getEl("btn-town-who");
+      if (btnWho) btnWho.addEventListener("click", function () {
+        renderTownSectionB();
+        playTownSfx("menuTick");
+        if (townPlayersHeading) setStageEvent(townPlayersHeading.textContent);
+        openTownDrawer("town-sec-b", btnWho);
       });
 
       var btnInteract = getEl("btn-town-interact");
       if (btnInteract) btnInteract.addEventListener("click", function () {
+        playTownSfx("menuSelect");
         if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.interactHere === "function") {
           window.ThaiHistoryLivingWorld.interactHere();
         }
+        setStageEvent("โต้ตอบกับจุดปัจจุบัน");
       });
 
-      var btnWho = getEl("btn-town-who");
-      if (btnWho) btnWho.addEventListener("click", function () {
-        renderTownSectionB();
-        if (townPlayersHeading) announceSR(townPlayersHeading.textContent);
+      var btnScan = getEl("btn-town-scan");
+      if (btnScan) btnScan.addEventListener("click", function () {
+        playTownSfx("menuTick");
+        if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.scanRadar === "function") {
+          var res = window.ThaiHistoryLivingWorld.scanRadar();
+          if (res && res.message) setStageEvent(res.message);
+          else setStageEvent("สแกนรอบตัวแล้ว");
+        }
       });
 
-      // Section C: Chat channel buttons, send, repeat, sound toggle
+      var btnBag = getEl("btn-town-bag");
+      if (btnBag) btnBag.addEventListener("click", function () {
+        playTownSfx("menuSelect");
+        closeTownDrawer(false);
+        if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.openWorldTab === "function") {
+          window.ThaiHistoryLivingWorld.openWorldTab("bag");
+        } else if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.openWorld === "function") {
+          window.ThaiHistoryLivingWorld.openWorld();
+        }
+      });
+
+      var btnTime = getEl("btn-town-world-time");
+      if (btnTime) btnTime.addEventListener("click", function () {
+        playTownSfx("menuTick");
+        if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
+          var rep = window.ThaiHistoryWorldTime.announceFullReport();
+          if (typeof rep === "string" && rep) setStageEvent(rep);
+        }
+      });
+
+      var btnWiki = getEl("btn-town-social-encyclopedia");
+      if (btnWiki) btnWiki.addEventListener("click", function () {
+        playTownSfx("menuSelect");
+        closeTownDrawer(false);
+        if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.openEncyclopediaModal === "function") {
+          window.ThaiHistoryCultureHeritage.openEncyclopediaModal("encyclopedia");
+        }
+      });
+
+      var btnNews = getEl("btn-town-era-news");
+      if (btnNews) btnNews.addEventListener("click", function () {
+        playTownSfx("menuTick");
+        if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.announceTownCrierNews === "function") {
+          var newsText = window.ThaiHistoryCultureHeritage.announceTownCrierNews({ manual: true });
+          if (typeof newsText === "string" && newsText) setStageEvent(newsText);
+        }
+      });
+
+      var btnOpenF2 = getEl("btn-town-open-f2");
+      if (btnOpenF2) btnOpenF2.addEventListener("click", function () {
+        closeTownDrawer(false);
+        if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.openAudioMenu === "function") {
+          window.ThaiHistoryAudioMMO.openAudioMenu(btnOpenF2);
+        }
+      });
+
+      // Chat channel buttons, send, repeat, sound toggle
       var chBtns = document.querySelectorAll("[data-town-channel]");
       for (var c = 0; c < chBtns.length; c++) {
         (function (btn) {
@@ -4557,8 +4784,9 @@
             if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.setChannel === "function") {
               window.ThaiHistoryAudioMMO.setChannel(ch);
             }
+            playTownSfx("menuTick");
             renderTownSectionC();
-            announceSR("เปลี่ยนช่องแชตเป็น " + btn.textContent + " แล้วครับ");
+            announceSR("ช่องแชต" + btn.textContent);
           });
         })(chBtns[c]);
       }
@@ -4567,7 +4795,7 @@
         if (!townChatInput) return;
         var msg = cleanText(townChatInput.value, 200);
         if (!msg) {
-          announceSR("กรุณาพิมพ์ข้อความก่อนกดส่งครับ");
+          announceSR("พิมพ์ข้อความก่อนส่ง");
           try { townChatInput.focus(); } catch (_) {}
           return;
         }
@@ -4577,7 +4805,7 @@
           if (ch === "whisper") {
             var tgt = (typeof mmo.getWhisperTarget === "function") ? mmo.getWhisperTarget() : "";
             if (!tgt) {
-              announceSR("กรุณากดปุ่มแชตส่วนตัวใต้ชื่อผู้เล่นด้านบนเพื่อเลือกผู้รับก่อนครับ");
+              announceSR("เลือกผู้รับแชตส่วนตัวจากรายชื่อผู้เล่น (W) ก่อนครับ");
               return;
             }
             if (typeof mmo.sendWhisper === "function") mmo.sendWhisper(tgt, msg);
@@ -4614,9 +4842,10 @@
         });
       }
 
-      // Section D: Activity launchers
+      // Drawer D: Activity launchers
       var btnNpc = getEl("btn-town-npc");
       if (btnNpc) btnNpc.addEventListener("click", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryLivingWorld) {
           if (typeof window.ThaiHistoryLivingWorld.openWorldTab === "function") window.ThaiHistoryLivingWorld.openWorldTab("quests");
           else if (typeof window.ThaiHistoryLivingWorld.openWorld === "function") window.ThaiHistoryLivingWorld.openWorld();
@@ -4628,6 +4857,7 @@
 
       var btnMarket = getEl("btn-town-market");
       if (btnMarket) btnMarket.addEventListener("click", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.openMarketMenu === "function") {
           window.ThaiHistoryAudioMMO.openMarketMenu();
         } else if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.openAudioMenu === "function") {
@@ -4637,6 +4867,7 @@
 
       var btnBoss = getEl("btn-town-boss");
       if (btnBoss) btnBoss.addEventListener("click", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.openWorldBossMenu === "function") {
           window.ThaiHistoryAudioMMO.openWorldBossMenu();
         } else if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.announceWorldBossAndOnline === "function") {
@@ -4646,6 +4877,7 @@
 
       var btnSocial = getEl("btn-town-social");
       if (btnSocial) btnSocial.addEventListener("click", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.openWorldTab === "function") {
           window.ThaiHistoryLivingWorld.openWorldTab("social");
         } else if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.openOnlinePlayersMenu === "function") {
@@ -4653,16 +4885,7 @@
         }
       });
 
-      var btnBag = getEl("btn-town-bag");
-      if (btnBag) btnBag.addEventListener("click", function () {
-        if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.openWorldTab === "function") {
-          window.ThaiHistoryLivingWorld.openWorldTab("bag");
-        } else if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.openWorld === "function") {
-          window.ThaiHistoryLivingWorld.openWorld();
-        }
-      });
-
-      // Section E: Privacy & Rename
+      // Drawer E: Privacy & Rename & Secondary Launchers
       if (townHideLocBtn) {
         townHideLocBtn.addEventListener("click", function () {
           if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.toggleHideLocation === "function") {
@@ -4673,25 +4896,31 @@
       }
       if (townRenameBtn) {
         townRenameBtn.addEventListener("click", function () {
+          closeTownDrawer(false);
           showNameSetupScreen(loadSavedAlias());
         });
       }
       bindClick("btn-quick-homestead", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryHomestead && typeof window.ThaiHistoryHomestead.openPanel === "function") window.ThaiHistoryHomestead.openPanel();
       });
       bindClick("btn-quick-fishing", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryFishing && typeof window.ThaiHistoryFishing.openPanel === "function") window.ThaiHistoryFishing.openPanel();
       });
       bindClick("btn-open-online-rpg-world", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.openPanel === "function") window.ThaiHistoryOnlineRPG.openPanel();
       });
       bindClick("btn-quick-online-world", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.openPanel === "function") window.ThaiHistoryOnlineRPG.openPanel();
       });
       bindClick("btn-quick-sr-overview", function () {
         if (window.ThaiHistoryPlatform && typeof window.ThaiHistoryPlatform.announceStatusOverview === "function") window.ThaiHistoryPlatform.announceStatusOverview();
       });
       bindClick("btn-quick-staff-dir", function () {
+        closeTownDrawer(false);
         if (window.ThaiHistoryStaffRanks && typeof window.ThaiHistoryStaffRanks.openPublicDirectoryModal === "function") window.ThaiHistoryStaffRanks.openPublicDirectoryModal();
       });
 
@@ -4707,7 +4936,10 @@
       if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.subscribeUiEvents === "function") {
         window.ThaiHistoryAudioMMO.subscribeUiEvents(function (kind) {
           if (!isTownActive()) return;
-          if (kind === "presence" || kind === "party" || kind === "pvp") renderTownSectionB();
+          if (kind === "presence" || kind === "party" || kind === "pvp") {
+            renderTownSectionA();
+            renderTownSectionB();
+          }
           if (kind === "chat") renderTownSectionC();
           if (kind === "redeem") renderTownRedeemWardrobe();
           if (kind === "mail") {
@@ -4716,7 +4948,8 @@
           }
         });
       }
-      // v31.2.0: Live Leaderboard, Real Online Guilds, Cross-Device Player Mail (with Unread Badge), Redeem Wardrobe, and Focus-Safe Auto-Load
+
+      // Live Leaderboard, Real Online Guilds, Cross-Device Player Mail, Redeem Wardrobe
       function updateTownMailSummaryBadge(unreadCount) {
         var sumEl = getEl("town-mail-summary");
         if (!sumEl) return;
@@ -4848,9 +5081,9 @@
           civic_rep: "บารมีพลเมืองสูงสุด",
           encyclopedia_score: "คลังความรู้ 5 สาระสูงสุด"
         };
-        if (stEl) stEl.textContent = "กำลังโหลดตารางจัดอันดับสด (" + (labels[sortKey] || sortKey) + ") จากเซิร์ฟเวอร์ VPS...";
+        if (stEl) stEl.textContent = "กำลังโหลดตารางจัดอันดับสด (" + (labels[sortKey] || sortKey) + ") จากเซิร์ฟเวอร์...";
         if (!vps || typeof vps.getLeaderboard !== "function") {
-          if (stEl) stEl.textContent = "ไม่สามารถเชื่อมต่อตารางจัดอันดับ VPS ได้ในขณะนี้";
+          if (stEl) stEl.textContent = "ไม่สามารถเชื่อมต่อตารางจัดอันดับได้ในขณะนี้";
           return;
         }
         vps.getLeaderboard(sortKey, 20).then(function (res) {
@@ -4889,7 +5122,7 @@
         var stEl = getEl("town-mail-status");
         var listEl = getEl("town-vps-mail-list");
         var silentToggle = Boolean(opts && opts.fromToggle);
-        if (stEl) stEl.textContent = "กำลังโหลดกล่องจดหมายข้ามเครื่องจากเซิร์ฟเวอร์ VPS...";
+        if (stEl) stEl.textContent = "กำลังโหลดกล่องจดหมายข้ามเครื่อง...";
         if (!vps || typeof vps.getMail !== "function") {
           if (stEl) stEl.textContent = "ระบบจดหมายข้ามเครื่องยังไม่พร้อมใช้งาน";
           return;
@@ -4944,7 +5177,6 @@
         });
       }
 
-      // Focus-safe <details> toggle auto-load (never steals focus away from summary for NVDA/VoiceOver/TalkBack)
       var lbDetailsEl = getEl("town-leaderboard-details");
       if (lbDetailsEl) {
         lbDetailsEl.addEventListener("toggle", function () {
@@ -5046,7 +5278,6 @@
           if (mid && window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.markMailRead === "function") {
             window.ThaiHistoryVpsClient.markMailRead(mid).then(function () {
               loadTownVpsMailInbox();
-              // Preserve keyboard/screen-reader focus when the clicked mark-as-read button disappears
               var refBtn = getEl("btn-vps-mail-refresh");
               if (refBtn && typeof refBtn.focus === "function") {
                 try { refBtn.focus({ preventScroll: true }); } catch (_) {}
@@ -5076,7 +5307,7 @@
             if (stEl) stEl.textContent = "กำลังส่งจดหมายถึง " + toName + "...";
             window.ThaiHistoryVpsClient.sendMail({ toName: toName, subject: subject, body: body }).then(function (res) {
               if (res && res.ok) {
-                var okMsg = "ส่งจดหมายถึง " + toName + " เรียบร้อยแล้วครับ (แม้ผู้รับออฟไลน์ จดหมายจะรออยู่ในกล่องรับทุกเครื่อง)";
+                var okMsg = "ส่งจดหมายถึง " + toName + " เรียบร้อยแล้วครับ";
                 if (stEl) stEl.textContent = okMsg;
                 announceSR(okMsg);
                 if (subjInp) subjInp.value = "";
@@ -5165,7 +5396,11 @@
             updateTownMailSummaryBadge(unreadNow);
           }
           if (!isTownActive()) return;
+          if (evType === "status" || evType === "auth_ok" || evType === "economy_update") {
+            renderTownSectionA();
+          }
           if (evType === "auth_ok" || evType === "zone_changed" || evType === "player_joined" || evType === "player_left" || evType === "player_joined_zone" || evType === "player_left_zone" || evType === "pvp_challenged" || evType === "pvp_started" || evType === "pvp_ended" || evType === "party_update" || evType === "party_left") {
+            renderTownSectionA();
             renderTownSectionB();
           }
           if (evType === "chat_message") {
@@ -5182,60 +5417,93 @@
         });
       }
 
-      // Keyboard Arrow-only walk + W/A/S/D shortcuts when on Unified Town Screen (never W/A/S/D for walking!)
+      // Keyboard Arrow-only walk + W/A/S/D/T/K/N/F2 shortcuts when on Minimal Live Game Stage (NEVER W/A/S/D for walking!)
       document.addEventListener("keydown", function (ev) {
         if (!ev || ev.ctrlKey || ev.metaKey || ev.altKey) return;
         if (!isTownActive()) return;
+
+        // Close active drawer on Escape first
+        if (ev.key === "Escape" && activeTownDrawerId) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeTownDrawer(true);
+          return;
+        }
+
         var lwModal = getEl("lw-modal");
         if (lwModal && lwModal.style.display === "block") return;
         var mmoMenu = getEl("th-audio-mmo-menu");
         if (mmoMenu && mmoMenu.style.display !== "none" && !mmoMenu.hidden) return;
+        if (activeTownDrawerId) return;
+
         var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toUpperCase() : "";
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
         var k = String(ev.key || "");
         var kl = k.toLowerCase();
+
+        if (k === "F2") {
+          ev.preventDefault();
+          if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.openAudioMenu === "function") {
+            window.ThaiHistoryAudioMMO.openAudioMenu(document.activeElement);
+          }
+          return;
+        }
+
         if (k === "ArrowUp" || k === "ArrowDown" || k === "ArrowLeft" || k === "ArrowRight") {
           var dirMap = { ArrowUp: "north", ArrowDown: "south", ArrowLeft: "west", ArrowRight: "east" };
           if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.moveStep === "function") {
             ev.preventDefault();
-            window.ThaiHistoryLivingWorld.moveStep(dirMap[k]);
-            renderTownSectionA();
+            doWalkDirection(dirMap[k]);
           }
           return;
         }
         if (kl === "w") {
           ev.preventDefault();
+          playTownSfx("menuTick");
           renderTownSectionB();
-          if (townPlayersHeading) announceSR(townPlayersHeading.textContent);
+          if (townPlayersHeading) {
+            setStageEvent(townPlayersHeading.textContent);
+            announceSR(townPlayersHeading.textContent);
+          }
         } else if (kl === "a") {
           ev.preventDefault();
+          playTownSfx("menuSelect");
           if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.interactHere === "function") {
             window.ThaiHistoryLivingWorld.interactHere();
           }
+          setStageEvent("โต้ตอบกับจุดปัจจุบัน");
         } else if (kl === "s") {
           ev.preventDefault();
+          playTownSfx("menuTick");
           if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.scanRadar === "function") {
-            window.ThaiHistoryLivingWorld.scanRadar();
+            var scanRes = window.ThaiHistoryLivingWorld.scanRadar();
+            if (scanRes && scanRes.message) setStageEvent(scanRes.message);
           }
         } else if (kl === "d") {
           ev.preventDefault();
+          playTownSfx("menuSelect");
           if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.openWorldTab === "function") {
             window.ThaiHistoryLivingWorld.openWorldTab("bag");
           }
         } else if ((kl === "t" || (window.ThaiHistoryPlatform && typeof window.ThaiHistoryPlatform.normalizeKey === "function" && window.ThaiHistoryPlatform.normalizeKey(ev) === "t")) && !ev.shiftKey) {
           ev.preventDefault();
+          playTownSfx("menuTick");
           if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
-            window.ThaiHistoryWorldTime.announceFullReport();
+            var tRep = window.ThaiHistoryWorldTime.announceFullReport();
+            if (typeof tRep === "string" && tRep) setStageEvent(tRep);
           }
         } else if ((kl === "k" || (window.ThaiHistoryPlatform && typeof window.ThaiHistoryPlatform.normalizeKey === "function" && window.ThaiHistoryPlatform.normalizeKey(ev) === "k")) && !ev.shiftKey) {
           ev.preventDefault();
+          playTownSfx("menuSelect");
           if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.openEncyclopediaModal === "function") {
             window.ThaiHistoryCultureHeritage.openEncyclopediaModal("encyclopedia");
           }
         } else if ((kl === "n" || (window.ThaiHistoryPlatform && typeof window.ThaiHistoryPlatform.normalizeKey === "function" && window.ThaiHistoryPlatform.normalizeKey(ev) === "n")) && !ev.shiftKey) {
           ev.preventDefault();
+          playTownSfx("menuTick");
           if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.announceTownCrierNews === "function") {
-            window.ThaiHistoryCultureHeritage.announceTownCrierNews({ manual: true });
+            var nRep = window.ThaiHistoryCultureHeritage.announceTownCrierNews({ manual: true });
+            if (typeof nRep === "string" && nRep) setStageEvent(nRep);
           }
         }
       });
@@ -5257,6 +5525,7 @@
     }
 
     function showAuthScreen() {
+      closeTownDrawer(false);
       if (townRefreshTimer) { clearInterval(townRefreshTimer); townRefreshTimer = null; }
       try { if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.stopRealtime === "function") window.ThaiHistoryAudioMMO.stopRealtime(); } catch (_) {}
       try { if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.disconnect === "function") window.ThaiHistoryVpsClient.disconnect(); } catch (_) {}
@@ -5269,10 +5538,11 @@
       if (startHeading && typeof startHeading.focus === "function") {
         try { startHeading.focus(); } catch (_) {}
       }
-      announceSR("กลับมาหน้าเข้าสู่ระบบแล้ว เลือกวิธีเข้าสู่ระบบด้วยบัญชี Google หรืออีเมลได้เลยครับ");
+      announceSR("หน้าเข้าสู่ระบบ");
     }
 
     function showNameSetupScreen(prefill) {
+      closeTownDrawer(false);
       setHiddenState(welcomeBox, true);
       setHiddenState(postHub, true);
       syncPreLoginLockedWidgets(true);
@@ -5288,11 +5558,12 @@
           try { setupHeading.focus(); } catch (_) {}
         }
       }, 40);
-      announceSR("กรุณาตั้งชื่อตัวละครของคุณความยาว 2 ถึง 24 ตัวอักษร เพื่อแสดงให้ผู้เล่นคนอื่นในเมืองเห็นครับ");
+      announceSR("ตั้งชื่อตัวละคร 2 ถึง 24 ตัวอักษร");
     }
 
     function enterUnifiedTown(name, moveFocus) {
       var cleanName = syncInputs(name);
+      closeTownDrawer(false);
       try { localStorage.setItem("th_online_alias_v1", cleanName); } catch (_) {}
       if (window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.update === "function") {
         window.ThaiHistoryWorldState.update({ alias: cleanName }, { source: "town_flow", reason: "login" });
@@ -5301,18 +5572,12 @@
       setHiddenState(setupBox, true);
       setHiddenState(postHub, false);
       syncPreLoginLockedWidgets(false);
-      if (postUserLine) {
-        postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + cleanName + " (ออนไลน์สด 100% ซิงก์โลกเดียวกัน)";
-      }
       bindTownControlsOnce();
       if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.onPostLogin === "function") {
         try { window.ThaiHistoryCharAndOps.onPostLogin(cleanName); } catch (_) {}
       }
       if (typeof updateOnlinePolicyUI === "function") updateOnlinePolicyUI();
       ensureAnonAuth().then(function () {
-        if (postUserLine) {
-          postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + cleanName + " (เชื่อมต่อโลกออนไลน์สดพร้อมแล้ว)";
-        }
         try {
           if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.connect === "function") {
             window.ThaiHistoryVpsClient.connect().then(function () {
@@ -5354,16 +5619,20 @@
 
       if (townRefreshTimer) clearInterval(townRefreshTimer);
       townRefreshTimer = setInterval(function () {
-        if (isTownActive()) renderTownSectionB();
+        if (isTownActive()) {
+          renderTownSectionA();
+          renderTownSectionB();
+        }
       }, 15000);
 
       renderTownNow();
+      setStageEvent("พร้อมออกเดินทาง · กดลูกศรเพื่อเดิน หรือ F2 เพื่อเปิดเมนูหลัก");
       if (moveFocus && postHeading && typeof postHeading.focus === "function") {
         setTimeout(function () {
           try { postHeading.focus(); } catch (_) {}
         }, 60);
       }
-      announceSR("เข้าสู่เมืองออนไลน์หลักเรียบร้อยแล้ว ยินดีต้อนรับ " + cleanName + " ครับ");
+      announceSR("เข้าสู่โลกออนไลน์แล้ว ยินดีต้อนรับ " + cleanName);
     }
 
     function onAuthenticated(candidateName) {
@@ -5389,7 +5658,7 @@
         }
         return;
       }
-      if (setupStatus) setupStatus.textContent = "บันทึกชื่อตัวละคร " + val + " เรียบร้อยแล้ว กำลังเข้าสู่เมืองออนไลน์...";
+      if (setupStatus) setupStatus.textContent = "บันทึกชื่อตัวละคร " + val + " แล้ว กำลังเข้าสู่โลกออนไลน์...";
       try {
         if (window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
           window.ThaiHistoryOnlineAccount.scheduleAutoSync();
@@ -5430,7 +5699,7 @@
     if (onlineInp) {
       onlineInp.addEventListener("change", function () {
         var c = syncInputs(onlineInp.value);
-        if (isNameValid(c) && postUserLine) postUserLine.textContent = "ผู้เล่นปัจจุบัน: " + c;
+        if (isNameValid(c)) renderTownSectionA();
       });
     }
 
@@ -5439,7 +5708,10 @@
       showAuthScreen: showAuthScreen,
       showNameSetupScreen: showNameSetupScreen,
       enterUnifiedTown: enterUnifiedTown,
-      renderTownNow: renderTownNow
+      renderTownNow: renderTownNow,
+      openTownDrawer: openTownDrawer,
+      closeTownDrawer: closeTownDrawer,
+      setStageEvent: setStageEvent
     };
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initStartAliasBar); } else { initStartAliasBar(); }

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Version v31.3.0)
+  THAI HISTORY – LIFE THROUGH TIME (Version v32.0.0)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -53,7 +53,7 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; connect-src 'self' https://119-59-110-39.sslip.io wss://119-59-110-39.sslip.io https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://*.firebasedatabase.app wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.googleapis.com https://www.gstatic.com https://accounts.google.com https://apis.google.com https://*.firebaseapp.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org https://restcountries.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v31.3.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v32.0.0) | เกมออนไลน์เสียงประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -829,24 +829,205 @@
       min-height: 44px;
       font-size: 16px;
     }
+
+    /* === v32.0.0 Dark Horizon-Inspired Clean Audio-Game Aesthetic === */
+    :root {
+      --bg: #080c14;
+      --surface: #111827;
+      --surface-alt: #1b2434;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-text: #090d16;
+      --border: #263244;
+    }
+    .th-clean-header {
+      padding: 14px 20px;
+      margin-bottom: 14px;
+      border-width: 1px;
+    }
+    .th-clean-header h1 {
+      font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+      letter-spacing: 0.01em;
+      margin: 0 0 4px 0;
+    }
+    .th-entry-card {
+      max-width: 520px;
+      margin: 8px auto;
+      padding: 24px 20px;
+      border-width: 1px;
+    }
+    .th-entry-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .th-entry-actions .btn {
+      width: 100%;
+      min-height: 52px;
+      justify-content: center;
+      text-align: center;
+      font-size: 1.04rem;
+    }
+    .th-live-hud {
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      border-width: 1px;
+    }
+    .th-live-hud h2 {
+      font-size: 1.18rem;
+      margin: 0 0 4px 0;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .th-live-hud-stats {
+      margin: 0;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .th-stage-conn {
+      margin: 4px 0 0 0;
+      font-size: 0.88rem;
+    }
+    .th-live-stage {
+      padding: 16px;
+      margin-bottom: 12px;
+      border-width: 1px;
+    }
+    .th-stage-feed {
+      margin: 0 0 14px 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      font-weight: 600;
+      min-height: 48px;
+    }
+    .th-dpad-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .th-dpad-row .btn {
+      justify-content: center;
+      text-align: center;
+      padding: 10px 8px;
+    }
+    .th-shortcut-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .th-shortcut-row .btn {
+      justify-content: center;
+      text-align: center;
+      padding: 10px 10px;
+    }
+    .th-f2-master-btn {
+      width: 100%;
+      min-height: 52px;
+      justify-content: center;
+      text-align: center;
+      font-size: 1.05rem;
+    }
+    .th-live-chat {
+      padding: 14px 16px;
+      margin-bottom: 0;
+      border-width: 1px;
+    }
+    .th-chat-channels {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .th-chat-channels .btn {
+      min-height: 44px;
+      padding: 8px 14px;
+    }
+    .th-chat-feed-compact {
+      list-style: none;
+      margin: 0 0 10px 0;
+      padding: 8px 10px;
+      max-height: 150px;
+      overflow-y: auto;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      font-size: 0.95rem;
+    }
+    .th-chat-feed-compact li {
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .th-chat-feed-compact li:last-child {
+      border-bottom: 0;
+    }
+    .th-chat-composer {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .th-chat-composer input[type="text"] {
+      flex: 1;
+      min-width: 0;
+    }
+    .th-town-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 99920;
+      background: rgba(4, 7, 15, 0.86);
+      overflow-y: auto;
+      padding: 16px;
+    }
+    .th-town-drawer-card {
+      max-width: 760px;
+      margin: 12px auto;
+      padding: 18px;
+      border-radius: 14px;
+      background-color: var(--surface);
+      border: 2px solid var(--accent);
+      color: var(--text);
+    }
+    .th-town-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .th-town-drawer-head h3 {
+      margin: 0;
+      color: var(--accent);
+    }
+    @media (max-width: 540px) {
+      .th-dpad-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .th-shortcut-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
   </style>
 </head>
 <body>
   <a href="#main-content" class="skip-link">ข้ามไปยังเนื้อหาหลักของเกม</a>
 
   <div id="app-shell" class="app-shell">
-    <header class="card" role="banner">
+    <header class="card th-clean-header" role="banner">
       <div>
-        <div style="margin-bottom:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-          <a id="btn-community-home" href="https://tabgroup.tab.or.th/games4all/" class="btn" aria-label="กลับสู่ชุมชน">กลับสู่ชุมชน</a>
-          <nav id="top-quick-nav" class="hidden" hidden aria-label="เมนูลัดด้านบน" style="display:flex; flex-wrap:wrap; gap:8px;">
-            <button id="btn-top-home" type="button" class="btn">หน้าหลัก</button>
-            <button id="btn-top-settings" type="button" class="btn">ตั้งค่า</button>
-            <button id="btn-top-help" type="button" class="btn">วิธีเล่น</button>
-          </nav>
-        </div>
-        <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ v31.3.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <h1>THAI HISTORY - LIFE THROUGH TIME</h1>
+        <p id="version-subtitle" class="muted" style="margin:0;">เกมออนไลน์เสียงประวัติศาสตร์ไทย ตั้งแต่สุโขทัยถึง พ.ศ. 2569</p>
+        <nav id="top-quick-nav" class="hidden" hidden aria-hidden="true" aria-label="เมนูลัดด้านบน" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+          <button id="btn-top-home" type="button" class="btn">กลับหน้าเล่นหลัก</button>
+          <button id="btn-top-settings" type="button" class="btn">ตั้งค่า</button>
+          <button id="btn-top-help" type="button" class="btn">วิธีเล่น</button>
+        </nav>
       </div>
     </header>
 
@@ -862,72 +1043,65 @@
       <div id="network-status-banner" class="scene-box hidden" hidden aria-hidden="true" style="margin-bottom:12px; border-color: var(--warn);"></div>
       <!-- Screen 1: Clean 3-Step Flow: Auth -> Character Name Setup -> Unified Single Online Town -->
       <section id="screen-start" class="card screen" aria-label="หน้าเข้าสู่ระบบและเมืองออนไลน์หลัก">
-        <!-- ขั้นที่ 1: หน้าเข้าสู่ระบบที่สะอาด เรียบง่าย (ซ่อนทุกปุ่มในเกมก่อนล็อกอิน) -->
-        <div id="quick-player-name-box" class="scene-box" role="region" aria-labelledby="start-heading">
-          <h2 id="start-heading" tabindex="-1" style="margin-top:0;">เข้าสู่ระบบเพื่อเข้าสู่โลกประวัติศาสตร์ออนไลน์</h2>
-          <p id="greeting-time-line" class="muted" style="margin:0 0 14px 0;">เลือกวิธีเข้าสู่ระบบด้านล่าง เพื่อเข้าสู่เมืองออนไลน์เดียวกันกับผู้เล่นทุกคนครับ</p>
-          <div style="display:flex; flex-direction:column; gap:10px; max-width:480px;">
-            <button id="btn-start-google-login" type="button" class="btn btn-primary" aria-label="เข้าสู่ระบบด้วยบัญชี Google หรือ Gmail แตะครั้งเดียว" style="min-height:48px; width:100%; font-weight:700;">เข้าสู่ระบบด้วยบัญชี Google / Gmail</button>
-            <button id="btn-toggle-email-login" type="button" class="btn" aria-expanded="false" aria-controls="email-auth-fieldset" aria-label="เปิดช่องกรอกเพื่อเข้าสู่ระบบด้วยอีเมล" style="min-height:48px; width:100%;">เข้าสู่ระบบด้วยอีเมล</button>
-            <button id="btn-toggle-email-register" type="button" class="btn" aria-expanded="false" aria-controls="email-auth-fieldset" aria-label="เปิดช่องกรอกเพื่อสมัครสมาชิกใหม่ด้วยอีเมล" style="min-height:48px; width:100%;">สมัครสมาชิกใหม่ด้วยอีเมล</button>
+        <!-- ขั้นที่ 1: หน้าแรกก่อนเข้าเกม (Clean Audio-Game Entry แบบขอบฟ้ารัตติกาล) -->
+        <div id="quick-player-name-box" class="scene-box th-entry-card" role="region" aria-labelledby="start-heading">
+          <h2 id="start-heading" tabindex="-1" style="margin:0 0 6px 0;">เข้าสู่โลกประวัติศาสตร์ออนไลน์</h2>
+          <p id="greeting-time-line" class="muted" style="margin:0;">เลือกวิธีเข้าสู่ระบบด้านล่างเพื่อเริ่มผจญภัยด้วยเสียง</p>
+          <div class="th-entry-actions">
+            <button id="btn-toggle-email-login" type="button" class="btn" aria-expanded="false" aria-controls="email-auth-fieldset" aria-label="เข้าสู่ระบบสำหรับผู้ที่มีบัญชีแล้ว">เข้าสู่ระบบ (สำหรับผู้ที่มีบัญชีแล้ว)</button>
+            <button id="btn-toggle-email-register" type="button" class="btn" aria-expanded="false" aria-controls="email-auth-fieldset" aria-label="สมัครตัวละครใหม่สำหรับผู้เล่นใหม่">สมัครตัวละครใหม่ (สำหรับผู้เล่นใหม่)</button>
+            <button id="btn-start-google-login" type="button" class="btn btn-primary" aria-label="เข้าสู่ระบบด่วนด้วยบัญชี Google">เข้าสู่ระบบด่วนด้วย Google</button>
+          </div>
 
-            <fieldset id="email-auth-fieldset" class="hidden" hidden aria-hidden="true" style="border:1px solid var(--border); border-radius:10px; padding:12px; margin:6px 0 0 0;">
-              <legend id="email-auth-legend" style="font-weight:700; padding:0 6px;">เข้าสู่ระบบหรือสมัครสมาชิกด้วยอีเมล</legend>
-              <div style="display:flex; flex-direction:column; gap:10px;">
-                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                  <label for="start-player-email" style="font-weight:700; min-width:130px;">อีเมล (Gmail):</label>
-                  <input id="start-player-email" type="email" autocomplete="email" placeholder="เช่น example@gmail.com" style="flex:1; min-width:200px; padding:8px;" />
+          <fieldset id="email-auth-fieldset" class="hidden" hidden aria-hidden="true" style="border:1px solid var(--border); border-radius:10px; padding:14px; margin:14px 0 0 0;">
+            <legend id="email-auth-legend" style="font-weight:700; padding:0 6px;">เข้าสู่ระบบหรือสมัครสมาชิกด้วยอีเมล</legend>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <div>
+                <label for="start-player-email">อีเมล (Gmail):</label>
+                <input id="start-player-email" type="email" autocomplete="email" placeholder="เช่น example@gmail.com" />
+              </div>
+              <div>
+                <label for="start-player-password">รหัสผ่าน (6 ตัวขึ้นไป):</label>
+                <input id="start-player-password" type="password" minlength="6" autocomplete="current-password" placeholder="กรอกรหัสผ่านของคุณ" />
+              </div>
+              <label style="display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer;">
+                <input id="chk-show-start-password" type="checkbox" style="width:20px; height:20px;" />
+                <span>แสดงรหัสผ่านที่พิมพ์</span>
+              </label>
+              <div id="start-alias-field-wrap" style="display:flex; flex-direction:column; gap:4px;">
+                <label for="start-player-alias">ชื่อตัวละคร:</label>
+                <input id="start-player-alias" type="text" maxlength="24" autocomplete="nickname" placeholder="เช่น ขุนแผน หรือ พิมพ์" />
+              </div>
+              <div id="email-otp-wrap" class="hidden" hidden role="region" aria-label="ยืนยันตัวตนด้วยรหัส OTP 6 หลักทางอีเมล" style="padding:10px; border:1px solid var(--border); border-radius:8px; display:flex; flex-direction:column; gap:8px;">
+                <p style="margin:0; font-weight:700;">ยืนยันอีเมลด้วยรหัส OTP 6 หลัก</p>
+                <button id="btn-auth-request-otp" type="button" class="btn" aria-label="ส่งรหัสยืนยัน OTP 6 หลักไปยังอีเมลที่กรอกไว้">ส่งรหัส OTP 6 หลักไปยังอีเมล</button>
+                <label for="input-auth-otp">รหัส OTP 6 หลัก:</label>
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                  <input id="input-auth-otp" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="กรอกตัวเลข 6 หลัก" style="flex:1; min-width:140px;" />
+                  <button id="btn-auth-verify-otp" type="button" class="btn btn-primary" aria-label="ยืนยันรหัส OTP 6 หลักที่ได้รับทางอีเมล">ยืนยันรหัส OTP</button>
                 </div>
-                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                  <label for="start-player-password" style="font-weight:700; min-width:130px;">รหัสผ่าน (6 ตัวขึ้นไป):</label>
-                  <input id="start-player-password" type="password" minlength="6" autocomplete="current-password" placeholder="กรอกรหัสผ่านของคุณ" style="flex:1; min-width:200px; padding:8px;" />
-                </div>
-                <label style="display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer;">
-                  <input id="chk-show-start-password" type="checkbox" style="width:20px; height:20px;" />
-                  <span>แสดงรหัสผ่านที่พิมพ์เป็นตัวอักษร (ให้ตัวอ่านหน้าจออ่านทวนได้)</span>
-                </label>
-                <div id="start-alias-field-wrap" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                  <label for="start-player-alias" style="font-weight:700; min-width:130px;">ชื่อตัวละคร (ตอนสมัคร):</label>
-                  <input id="start-player-alias" type="text" maxlength="24" autocomplete="nickname" placeholder="เช่น ขุนแผน หรือ พิมพ์" style="flex:1; min-width:200px; padding:8px;" />
-                </div>
-                <div id="email-otp-wrap" class="hidden" hidden role="region" aria-label="ยืนยันตัวตนด้วยรหัส OTP 6 หลักทางอีเมลสำหรับผู้สมัครใหม่" style="padding:10px; border:1px solid var(--border); border-radius:8px; display:flex; flex-direction:column; gap:8px;">
-                  <p style="margin:0; font-weight:700;">ยืนยันอีเมลด้วยรหัส OTP 6 หลัก (เฉพาะสมัครด้วยอีเมลใหม่ — เข้าสู่ระบบ Google ไม่ต้องใช้ OTP)</p>
-                  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                    <button id="btn-auth-request-otp" type="button" class="btn" style="min-height:44px;" aria-label="ส่งรหัสยืนยัน OTP 6 หลักไปยังอีเมลที่กรอกไว้">ส่งรหัส OTP 6 หลักไปยังอีเมล</button>
-                  </div>
-                  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                    <label for="input-auth-otp" style="font-weight:700; min-width:130px;">รหัส OTP 6 หลัก:</label>
-                    <input id="input-auth-otp" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="กรอกตัวเลข 6 หลัก" style="flex:1; min-width:140px; padding:8px;" />
-                    <button id="btn-auth-verify-otp" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="ยืนยันรหัส OTP 6 หลักที่ได้รับทางอีเมล">ยืนยันรหัส OTP</button>
-                  </div>
-                  <p id="auth-otp-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:0; font-weight:700;"></p>
-                </div>
-                <label style="display:flex; align-items:center; gap:8px; min-height:44px; font-weight:600; cursor:pointer;">
-                  <input id="start-remember-me" type="checkbox" checked />
-                  <span>จำการเข้าสู่ระบบของฉันไว้ (เปิดลิงก์ครั้งหน้าเข้าเมืองออนไลน์ทันที)</span>
-                </label>
-                <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                  <button id="btn-start-email-login" type="button" class="btn btn-primary" aria-label="ยืนยันเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน">เข้าสู่ระบบด้วยอีเมล</button>
-                  <button id="btn-start-email-register" type="button" class="btn" aria-label="ยืนยันสมัครสมาชิกใหม่ด้วยอีเมลและรหัสผ่าน">สมัครสมาชิกใหม่ด้วยอีเมล</button>
-                  <button id="btn-open-forgot-password" type="button" class="btn" aria-label="เปิดช่องตั้งรหัสผ่านใหม่ทางอีเมล">ลืมรหัสผ่าน?</button>
-                </div>
-                <div id="forgot-password-panel" class="hidden" hidden role="region" aria-label="ตั้งรหัสผ่านใหม่ทางอีเมล" style="padding:10px; border:1px solid var(--accent); border-radius:8px; margin-top:4px;">
-                  <label for="reset-email-input" style="display:block; font-weight:700; margin-bottom:6px;">กรอกอีเมลที่ใช้สมัครสมาชิกเพื่อรับลิงก์ตั้งรหัสผ่านใหม่:</label>
-                  <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                    <input id="reset-email-input" type="email" autocomplete="email" placeholder="example@gmail.com" style="flex:1; min-width:180px; padding:8px;" />
-                    <button id="btn-send-reset-email" type="button" class="btn btn-primary" aria-label="ส่งลิงก์ตั้งรหัสผ่านใหม่ทางอีเมล">ส่งลิงก์ตั้งรหัสผ่านใหม่ทางอีเมล</button>
-                  </div>
+                <p id="auth-otp-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:0; font-weight:700;"></p>
+              </div>
+              <label style="display:flex; align-items:center; gap:8px; min-height:44px; font-weight:600; cursor:pointer;">
+                <input id="start-remember-me" type="checkbox" checked />
+                <span>จำการเข้าสู่ระบบไว้</span>
+              </label>
+              <div class="btn-group">
+                <button id="btn-start-email-login" type="button" class="btn btn-primary" aria-label="ยืนยันเข้าสู่ระบบด้วยอีเมลและรหัสผ่าน">ยืนยันเข้าสู่ระบบ</button>
+                <button id="btn-start-email-register" type="button" class="btn" aria-label="ยืนยันสมัครตัวละครใหม่ด้วยอีเมลและรหัสผ่าน">ยืนยันสมัครตัวละครใหม่</button>
+                <button id="btn-open-forgot-password" type="button" class="btn" aria-label="เปิดช่องตั้งรหัสผ่านใหม่ทางอีเมล">ลืมรหัสผ่าน?</button>
+              </div>
+              <div id="forgot-password-panel" class="hidden" hidden role="region" aria-label="ตั้งรหัสผ่านใหม่ทางอีเมล" style="padding:10px; border:1px solid var(--accent); border-radius:8px; margin-top:4px;">
+                <label for="reset-email-input">อีเมลสำหรับรับลิงก์ตั้งรหัสผ่านใหม่:</label>
+                <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                  <input id="reset-email-input" type="email" autocomplete="email" placeholder="example@gmail.com" style="flex:1; min-width:180px;" />
+                  <button id="btn-send-reset-email" type="button" class="btn btn-primary" aria-label="ส่งลิงก์ตั้งรหัสผ่านใหม่ทางอีเมล">ส่งลิงก์ตั้งรหัสใหม่</button>
                 </div>
               </div>
-            </fieldset>
-            <button id="btn-start-save-alias" type="button" class="hidden" hidden aria-hidden="true" tabindex="-1">internal-bridge</button>
-            <div class="btn-group" role="group" aria-label="เครื่องมือช่วยเหลือด่วนก่อนเข้าสู่ระบบ" style="margin-top:8px;">
-              <button id="btn-start-check-connection" type="button" class="btn" style="min-height:48px; flex:1;" aria-label="ตรวจสอบสถานะการเชื่อมต่อเซิร์ฟเวอร์เกมออนไลน์ด้วยภาษาไทยเข้าใจง่าย">ตรวจสถานะการเชื่อมต่อเซิร์ฟเวอร์</button>
-              <button id="btn-start-open-shortcuts" type="button" class="btn" style="min-height:48px; flex:1;" aria-label="เปิดคู่มือปุ่มลัดและวิธีเล่นเกมสำหรับโปรแกรมอ่านหน้าจอและผู้เล่นทั่วไป">เปิดคู่มือปุ่มลัดและวิธีเล่น</button>
             </div>
-            <p id="start-connection-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:4px 0 0 0; font-weight:700;"></p>
-          </div>
-          <p id="start-alias-status" role="alert" aria-live="assertive" aria-atomic="true" class="muted" style="margin:10px 0 0 0; font-size:0.98rem; font-weight:700;"></p>
+          </fieldset>
+          <button id="btn-start-save-alias" type="button" class="hidden" hidden aria-hidden="true" tabindex="-1">internal-bridge</button>
+          <p id="start-alias-status" role="alert" aria-live="assertive" aria-atomic="true" class="muted" style="margin:10px 0 0 0; font-size:0.95rem; font-weight:700;"></p>
         </div>
 
         <!-- ขั้นที่ 2: หน้าตั้งชื่อตัวละครก่อนเข้าเมืองออนไลน์ (บังคับตั้งชื่อจริง ไม่ให้ซ้ำเป็น นักเดินทางนิรนาม) -->
@@ -942,26 +1116,97 @@
           <p id="setup-char-status" role="alert" aria-live="assertive" aria-atomic="true" class="muted" style="margin:10px 0 0 0; font-weight:700;"></p>
         </div>
 
-        <!-- ขั้นที่ 3: หน้าเมืองออนไลน์หลักหน้าเดียวหลังล็อกอิน (5 ส่วนหลัก A-E) -->
+        <!-- ขั้นที่ 3: หน้าจอหลักตอนกำลังเล่น (Minimal Live Game Stage แบบขอบฟ้ารัตติกาล) -->
         <div id="post-login-hub" class="hidden" hidden aria-hidden="true">
           <div id="main-menu-root">
-            <!-- ส่วน A: หัวเรื่องชื่อยุค เมือง และห้องปัจจุบัน + ปุ่มย้ายเมืองและเดินสำรวจ -->
-            <section id="town-sec-a" class="scene-box" aria-labelledby="post-login-heading" style="margin-bottom:14px;">
-              <h2 id="post-login-heading" tabindex="-1" style="margin-top:0;">กรุงสุโขทัย — จัตุรัสกลางเมือง (ยุคสุโขทัย)</h2>
-              <p id="post-login-user-line" style="font-weight:700; margin:0 0 6px 0;">ผู้เล่นปัจจุบัน: กำลังโหลด...</p>
-              <p id="town-pos-summary" class="muted" style="margin:0 0 10px 0;">พิกัด (70, 70) | ใช้ปุ่มลูกศรเดินบนคอม หรือปุ่มทิศทางด้านล่างบนมือถือ (W ดูคนออนไลน์, A โต้ตอบ, S สแกน, D กระเป๋า)</p>
-              <p id="start-festival-banner" role="status" aria-live="polite" class="muted" style="margin:0 0 10px 0; font-weight:700;">กิจกรรมเทศกาลไทยประจำเดือน: กดปุ่มบ้านและไร่นาเพื่อรับของขวัญฟรีทุกวันครับ</p>
+            <!-- 1) แถบสถานะบนสุดสั้นกระชับ 2 บรรทัด -->
+            <section id="town-sec-a" class="scene-box th-live-hud" aria-labelledby="post-login-heading">
+              <h2 id="post-login-heading" tabindex="-1">กรุงสุโขทัย · พิกัด (70, 70) · ออนไลน์ 1 คน</h2>
+              <p id="post-login-user-line" class="th-live-hud-stats">ตัวละคร: กำลังโหลด... · เลือด 100/100 · เงิน 100 เหรียญ</p>
+              <p id="town-vps-status" role="status" aria-live="polite" class="muted th-stage-conn">กำลังเชื่อมต่อเซิร์ฟเวอร์...</p>
+              <!-- ข้อมูลซิงก์ภายในสำหรับคำสั่ง T และ N (ซ่อนออกจากหน้าเล่นหลักเพื่อไม่ให้รก) -->
+              <div class="hidden" hidden aria-hidden="true">
+                <p id="town-pos-summary">พิกัด (70, 70)</p>
+                <p id="start-festival-banner"></p>
+                <div id="town-world-env-panel">
+                  <p id="town-env-time-line"></p>
+                  <p id="town-env-weather-line"></p>
+                  <p id="town-env-space-line"></p>
+                </div>
+                <div id="town-world-culture-panel">
+                  <p id="town-culture-news-line"></p>
+                  <p id="town-culture-progress-line"></p>
+                </div>
+              </div>
+            </section>
 
-              <div class="btn-group" role="group" aria-label="ปุ่มเดินสำรวจ 4 ทิศทาง" style="margin-bottom:10px;">
-                <button id="btn-town-move-north" type="button" class="btn" data-town-move="north" aria-label="เดินขึ้นไปทางทิศเหนือ">เดินขึ้นทิศเหนือ</button>
-                <button id="btn-town-move-south" type="button" class="btn" data-town-move="south" aria-label="เดินลงไปทางทิศใต้">เดินลงทิศใต้</button>
-                <button id="btn-town-move-west" type="button" class="btn" data-town-move="west" aria-label="เดินซ้ายไปทางทิศตะวันตก">เดินซ้ายทิศตะวันตก</button>
-                <button id="btn-town-move-east" type="button" class="btn" data-town-move="east" aria-label="เดินขวาไปทางทิศตะวันออก">เดินขวาทิศตะวันออก</button>
+            <!-- 2) พื้นที่เล่นเกมหลัก + แถบปุ่มเดินและปุ่มลัดจำเป็น + ปุ่มเปิดเมนูหลัก (F2) -->
+            <section id="town-live-stage" class="scene-box th-live-stage" aria-label="พื้นที่ควบคุมเกมหลัก">
+              <p id="town-stage-last-event" role="status" aria-live="polite" class="th-stage-feed">พร้อมสำรวจ · เดินด้วยลูกศร 4 ทิศ หรือกด F2 เปิดเมนูหลัก</p>
+
+              <div class="th-dpad-row" role="group" aria-label="ปุ่มเดิน 4 ทิศทาง">
+                <button id="btn-town-move-north" type="button" class="btn" data-town-move="north" aria-label="เดินทิศเหนือ">เหนือ</button>
+                <button id="btn-town-move-south" type="button" class="btn" data-town-move="south" aria-label="เดินทิศใต้">ใต้</button>
+                <button id="btn-town-move-west" type="button" class="btn" data-town-move="west" aria-label="เดินทิศตะวันตก">ตะวันตก</button>
+                <button id="btn-town-move-east" type="button" class="btn" data-town-move="east" aria-label="เดินทิศตะวันออก">ตะวันออก</button>
               </div>
 
-              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px;">
-                <label for="town-city-select" style="font-weight:700;">ย้ายเมืองหรือยุคประวัติศาสตร์:</label>
-                <select id="town-city-select" aria-label="เลือกเมืองประวัติศาสตร์ที่จะเดินทางไป" style="flex:1; min-width:210px;">
+              <div class="th-shortcut-row" role="group" aria-label="ปุ่มลัดจำเป็น">
+                <button id="btn-town-who" type="button" class="btn" aria-label="ดูคนออนไลน์ คีย์ลัด W">คนออนไลน์ (W)</button>
+                <button id="btn-town-interact" type="button" class="btn" aria-label="โต้ตอบหรือโจมตี คีย์ลัด A">โต้ตอบ (A)</button>
+                <button id="btn-town-scan" type="button" class="btn" aria-label="สแกนรอบตัว คีย์ลัด S">สแกน (S)</button>
+                <button id="btn-town-bag" type="button" class="btn" aria-label="เปิดกระเป๋าไอเทม คีย์ลัด D">กระเป๋า (D)</button>
+                <button id="btn-town-world-time" type="button" class="btn" aria-label="ฟังเวลาและอากาศ คีย์ลัด T">เวลา/อากาศ (T)</button>
+                <button id="btn-town-social-encyclopedia" type="button" class="btn" aria-label="เปิดคลังความรู้ คีย์ลัด K">คลังความรู้ (K)</button>
+                <button id="btn-town-era-news" type="button" class="btn" aria-label="ฟังข่าวประจำยุค คีย์ลัด N">ข่าว (N)</button>
+              </div>
+
+              <button id="btn-town-open-f2" type="button" class="btn btn-primary th-f2-master-btn" aria-label="เปิดเมนูหลักเกม รวมทุกระบบ คีย์ลัด F2">เปิดเมนูหลักเกม (F2)</button>
+            </section>
+
+            <!-- 3) ช่องแชตสดแบบเรียบง่าย -->
+            <section id="town-sec-c" class="scene-box th-live-chat" aria-labelledby="town-chat-heading">
+              <h3 id="town-chat-heading" class="sr-only">แชตสด</h3>
+              <div class="th-chat-channels" role="group" aria-label="สลับช่องแชต">
+                <button id="btn-town-ch-world" type="button" class="btn btn-primary" data-town-channel="world" aria-pressed="true" aria-label="ช่องแชตโลก">โลก</button>
+                <button id="btn-town-ch-city" type="button" class="btn" data-town-channel="city" aria-pressed="false" aria-label="ช่องแชตเมือง">เมือง</button>
+                <button id="btn-town-ch-party" type="button" class="btn" data-town-channel="party" aria-pressed="false" aria-label="ช่องแชตปาร์ตี้">ปาร์ตี้</button>
+                <button id="btn-town-ch-whisper" type="button" class="btn" data-town-channel="whisper" aria-pressed="false" aria-label="ช่องแชตส่วนตัว">ส่วนตัว</button>
+              </div>
+              <p id="town-chat-channel-note" class="sr-only">ช่องแชตปัจจุบัน: แชตโลก</p>
+              <ul id="town-chat-feed" class="th-chat-feed-compact" aria-label="ข้อความแชตล่าสุด">
+                <li class="muted">ยังไม่มีข้อความในช่องนี้</li>
+              </ul>
+              <div class="th-chat-composer">
+                <label for="town-chat-input" class="sr-only">พิมพ์ข้อความแชต</label>
+                <input id="town-chat-input" type="text" maxlength="200" placeholder="พิมพ์ข้อความแชต..." />
+                <button id="btn-town-chat-send" type="button" class="btn btn-primary" aria-label="ส่งข้อความแชต">ส่ง</button>
+              </div>
+            </section>
+          </div>
+
+          <!-- หน้าต่างย่อยเฉพาะกิจ (Modal/Drawer) — ซ่อนสนิทจากหน้าเล่นหลัก เปิดผ่านเมนู F2 เท่านั้น -->
+          <div id="town-drawers-host" class="th-town-drawer-backdrop hidden" hidden aria-hidden="true">
+            <!-- Drawer 1: ผู้เล่นออนไลน์ในเมืองและโลกเดียวกัน -->
+            <section id="town-sec-b" class="th-town-drawer-card hidden" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="town-online-players-heading">
+              <div class="th-town-drawer-head">
+                <h3 id="town-online-players-heading" tabindex="-1">ผู้เล่นออนไลน์ในเมืองนี้ 0 คน (ทั้งโลก 1 คน)</h3>
+                <button type="button" class="btn btn-town-drawer-close" aria-label="ปิดหน้าต่างผู้เล่นออนไลน์กลับหน้าเล่นหลัก">ปิดหน้าต่าง (Esc)</button>
+              </div>
+              <ul id="town-online-players-list" aria-label="รายชื่อผู้เล่นออนไลน์ในเมืองและโลกเดียวกัน" style="list-style:none; padding:0; margin:0;">
+                <li class="muted">กำลังโหลดรายชื่อผู้เล่นออนไลน์...</li>
+              </ul>
+            </section>
+
+            <!-- Drawer 2: ย้ายเมืองและยุคประวัติศาสตร์ + แผนที่เดินเล่นเต็มจอ -->
+            <section id="town-sec-travel" class="th-town-drawer-card hidden" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="town-travel-heading">
+              <div class="th-town-drawer-head">
+                <h3 id="town-travel-heading" tabindex="-1">ย้ายเมืองและยุคประวัติศาสตร์</h3>
+                <button type="button" class="btn btn-town-drawer-close" aria-label="ปิดหน้าต่างย้ายเมืองกลับหน้าเล่นหลัก">ปิดหน้าต่าง (Esc)</button>
+              </div>
+              <div class="form-row">
+                <label for="town-city-select">เลือกเมืองประวัติศาสตร์ที่จะเดินทางไป:</label>
+                <select id="town-city-select" aria-label="เลือกเมืองประวัติศาสตร์ที่จะเดินทางไป">
                   <option value="sukhothai|skt_capital">ยุคสุโขทัย — กรุงสุโขทัย</option>
                   <option value="sukhothai|skt_srisatchanalai">ยุคสุโขทัย — เมืองศรีสัชนาลัย</option>
                   <option value="ayutthaya|ayu_capital">ยุคอยุธยา — กรุงศรีอยุธยา</option>
@@ -970,94 +1215,45 @@
                   <option value="rattanakosin|rtk_bangkok">ยุครัตนโกสินทร์ — พระนคร (กรุงเทพฯ)</option>
                   <option value="modern|mod_bangkok">ยุคปัจจุบัน 2569 — กรุงเทพมหานคร</option>
                 </select>
+              </div>
+              <div class="btn-group">
                 <button id="btn-town-travel-city" type="button" class="btn btn-primary" aria-label="เดินทางไปยังเมืองประวัติศาสตร์ที่เลือก">ย้ายไปเมืองนี้</button>
-              </div>
-
-              <div id="town-world-env-panel" class="scene-box" role="region" aria-label="วันเวลา ฤดูกาล สภาพอากาศ และสิ่งแวดล้อมประเทศไทย" style="margin:0 0 12px 0; padding:10px 12px; border:2px solid var(--accent, #f2c14e);">
-                <p id="town-env-time-line" style="margin:0 0 4px 0; font-weight:700;">เวลาในเกมและเวลาประเทศไทย: กำลังซิงก์นาฬิกาประเทศไทย...</p>
-                <p id="town-env-weather-line" style="margin:0 0 4px 0;">ฤดูกาล อุณหภูมิ และสภาพอากาศ: กำลังคำนวณตามภูมิภาค...</p>
-                <p id="town-env-space-line" class="muted" style="margin:0 0 8px 0;">พื้นที่เสียงและเวลาทำการสถานที่: กลางแจ้ง</p>
-                <button id="btn-town-world-time" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="อ่านข้อมูลวันเวลา ฤดูกาล สภาพอากาศ และสิ่งแวดล้อมทั้งหมด คีย์ลัด T">วันเวลา ฤดูกาล สภาพอากาศ และสิ่งแวดล้อม (T)</button>
-              </div>
-
-              <div id="town-world-culture-panel" class="scene-box" role="region" aria-label="พหุวัฒนธรรมไทย ข่าวสารประจำยุค สกุลเงิน และคลังความรู้สังคมศึกษา 5 สาระ" style="margin:0 0 12px 0; padding:10px 12px; border:2px solid var(--accent-strong, #7cc6fe);">
-                <p id="town-culture-news-line" style="margin:0 0 4px 0; font-weight:700;">ข่าวสารบ้านเมืองประจำยุคและเทศกาล: กำลังรับสัญญาณประจำยุค...</p>
-                <p id="town-culture-progress-line" class="muted" style="margin:0 0 8px 0;">คลังความรู้สังคมศึกษา 5 สาระ | สกุลเงินประจำยุค | บารมีพลเมือง</p>
-                <div class="btn-group" role="group" aria-label="คำสั่งคลังความรู้ 5 สาระ และข่าวสารประจำยุค">
-                  <button id="btn-town-social-encyclopedia" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="เปิดสมุดคลังความรู้สังคมศึกษา 5 สาระ พหุวัฒนธรรม ย่านชุมชน ภูมิปัญญา และภารกิจเปรียบเทียบยุค คีย์ลัด K">สมุดคลังความรู้ 5 สาระ (K)</button>
-                  <button id="btn-town-era-news" type="button" class="btn" style="min-height:44px;" aria-label="ฟังประกาศข่าวสารบ้านเมืองประจำยุค เทศกาล 12 เดือน และราคาตลาดตามฤดูกาล คีย์ลัด N">ข่าวสารและเทศกาลประจำยุค (N)</button>
-                </div>
-              </div>
-
-              <div class="btn-group" role="group" aria-label="คำสั่งสำรวจและแผนที่เดินเล่น">
-                <button id="btn-open-living-world" type="button" class="btn btn-primary" aria-label="เปิดหน้าจอแผนที่เดินเล่นเต็มจอ คีย์ลัด Alt+J">เปิดแผนที่เดินเล่นเต็มจอ (Alt+J)</button>
-                <button id="btn-town-scan" type="button" class="btn" aria-label="สแกนสิ่งรอบตัวและจุดสำคัญใกล้เคียง คีย์ลัด S">สแกนรอบตัว (S)</button>
-                <button id="btn-town-interact" type="button" class="btn" aria-label="โต้ตอบหรือโจมตีไวตรงจุดนี้ คีย์ลัด A">โต้ตอบจุดนี้ (A)</button>
-                <button id="btn-town-who" type="button" class="btn" aria-label="อ่านรายชื่อผู้เล่นออนไลน์ในเมืองนี้ คีย์ลัด W">ดูคนออนไลน์ (W)</button>
+                <button id="btn-open-living-world" type="button" class="btn" aria-label="เปิดหน้าจอแผนที่เดินเล่นเต็มจอ คีย์ลัด Alt+J">เปิดแผนที่เดินเล่นเต็มจอ (Alt+J)</button>
               </div>
             </section>
 
-            <!-- ส่วน B: รายชื่อผู้เล่นออนไลน์ในเมืองและโลกเดียวกันแบบสด -->
-            <section id="town-sec-b" class="scene-box" aria-labelledby="town-online-players-heading" style="margin-bottom:14px;">
-              <h3 id="town-online-players-heading" style="margin-top:0;">มีผู้เล่นออนไลน์ในเมืองนี้ 0 คน (ออนไลน์ทั้งโลก 1 คน)</h3>
-              <p id="town-vps-status" role="status" aria-live="polite" style="margin:0 0 6px 0; font-weight:700;">สถานะเซิร์ฟเวอร์ออนไลน์: กำลังเตรียมการเชื่อมต่อเซิร์ฟเวอร์หลัก</p>
-              <p class="muted" style="margin:0 0 8px 0;">อัปเดตสดอัตโนมัติและคัดกรองผู้เล่นที่ออนไลน์จริงภายใน 90 วินาที กดปุ่มใต้ชื่อเพื่อโต้ตอบได้ทันที</p>
-              <ul id="town-online-players-list" aria-label="รายชื่อผู้เล่นออนไลน์ในเมืองและโลกเดียวกัน" style="list-style:none; padding:0; margin:0;">
-                <li class="muted">กำลังเชื่อมต่อรายชื่อผู้เล่นออนไลน์...</li>
-              </ul>
-            </section>
-
-            <!-- ส่วน C: ช่องแชตสด 4 ช่อง -->
-            <section id="town-sec-c" class="scene-box" aria-labelledby="town-chat-heading" style="margin-bottom:14px;">
-              <h3 id="town-chat-heading" style="margin-top:0;">แชตสด 4 ช่อง</h3>
-              <div class="btn-group" role="group" aria-label="เลือกช่องแชตสด 4 ช่อง" style="margin-bottom:8px;">
-                <button id="btn-town-ch-world" type="button" class="btn btn-primary" data-town-channel="world" aria-pressed="true" aria-label="สลับไปยังช่องแชตโลก">แชตโลก</button>
-                <button id="btn-town-ch-city" type="button" class="btn" data-town-channel="city" aria-pressed="false" aria-label="สลับไปยังช่องแชตเมืองนี้">แชตเมืองนี้</button>
-                <button id="btn-town-ch-party" type="button" class="btn" data-town-channel="party" aria-pressed="false" aria-label="สลับไปยังช่องแชตปาร์ตี้">แชตปาร์ตี้</button>
-                <button id="btn-town-ch-whisper" type="button" class="btn" data-town-channel="whisper" aria-pressed="false" aria-label="สลับไปยังช่องแชตส่วนตัว">แชตส่วนตัว</button>
+            <!-- Drawer 3: กิจกรรมในเมืองออนไลน์ -->
+            <section id="town-sec-d" class="th-town-drawer-card hidden" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="town-activities-heading">
+              <div class="th-town-drawer-head">
+                <h3 id="town-activities-heading" tabindex="-1">กิจกรรมในเมืองออนไลน์</h3>
+                <button type="button" class="btn btn-town-drawer-close" aria-label="ปิดหน้าต่างกิจกรรมกลับหน้าเล่นหลัก">ปิดหน้าต่าง (Esc)</button>
               </div>
-              <p id="town-chat-channel-note" class="muted" style="margin:0 0 8px 0;">ช่องแชตปัจจุบัน: แชตโลก (ผู้เล่นทั้งเซิร์ฟเวอร์เห็นข้อความนี้)</p>
-              <ul id="town-chat-feed" aria-label="รายการข้อความแชตล่าสุด" style="margin:0 0 10px 0; padding-left:20px; max-height:220px; overflow-y:auto;">
-                <li class="muted">ยังไม่มีข้อความในช่องนี้</li>
-              </ul>
-              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px;">
-                <label for="town-chat-input" class="sr-only">พิมพ์ข้อความแชต</label>
-                <input id="town-chat-input" type="text" maxlength="200" placeholder="พิมพ์ข้อความแชตที่นี่แล้วกดส่ง..." style="flex:1; min-width:200px; padding:8px;" />
-                <button id="btn-town-chat-send" type="button" class="btn btn-primary" aria-label="ส่งข้อความไปยังช่องแชตที่เลือก">ส่งข้อความแชต</button>
-              </div>
-              <div class="btn-group" role="group" aria-label="เครื่องมือควบคุมแชตและเสียงแจ้งเตือน">
-                <button id="btn-town-chat-repeat" type="button" class="btn" aria-label="อ่านข้อความแชตล่าสุดซ้ำ">อ่านข้อความล่าสุดซ้ำ</button>
-                <button id="btn-town-chat-sound" type="button" class="btn" aria-pressed="true" aria-label="เปิดหรือปิดเสียงแจ้งเตือนเมื่อมีข้อความแชตใหม่">เสียงแจ้งเตือนแชต: เปิดอยู่</button>
-              </div>
-            </section>
-
-            <!-- ส่วน D: ปุ่มกิจกรรมในเมืองออนไลน์ -->
-            <section id="town-sec-d" class="mission-box" aria-labelledby="town-activities-heading" style="margin-bottom:14px; border-color: var(--accent);">
-              <h3 id="town-activities-heading" style="margin-top:0;">กิจกรรมในเมืองออนไลน์</h3>
               <div class="btn-group" role="group" aria-label="ปุ่มกิจกรรมหลักในเมืองออนไลน์">
                 <button id="btn-town-npc" type="button" class="btn btn-primary" aria-label="คุยกับ NPC และรับเควสต์ประจำเมือง">คุย NPC / เควสต์</button>
                 <button id="btn-town-market" type="button" class="btn" aria-label="เปิดตลาดกลางออนไลน์ซื้อขายไอเทมกับผู้เล่นอื่น">ตลาดกลางออนไลน์</button>
-                <button id="btn-town-boss" type="button" class="btn" aria-label="ตรวจสอบสถานะและร่วมตีบอสโลก โหมดฝึกซ้อม (Practice Mode) กับผู้เล่นทั้งเซิร์ฟเวอร์">บอสโลก (โหมดฝึกซ้อม)</button>
+                <button id="btn-town-boss" type="button" class="btn" aria-label="ตรวจสอบสถานะและร่วมตีบอสโลกออนไลน์กับผู้เล่นทั้งเซิร์ฟเวอร์">บอสโลกออนไลน์</button>
                 <button id="btn-town-social" type="button" class="btn" aria-label="เปิดหน้าต่างจัดการเพื่อนและปาร์ตี้">เพื่อนและปาร์ตี้</button>
-                <button id="btn-town-bag" type="button" class="btn" aria-label="เปิดกระเป๋าไอเทม คีย์ลัด D ในกระเป๋ากด Shift+Enter อ่านคำอธิบายและกด Enter ใช้งาน">กระเป๋าไอเทม (D)</button>
                 <button id="btn-quick-homestead" type="button" class="btn" aria-label="เปิดระบบบ้านและไร่นาประวัติศาสตร์ไทย">บ้านและไร่นา</button>
                 <button id="btn-quick-fishing" type="button" class="btn" aria-label="เปิดระบบตกปลาริมน้ำประวัติศาสตร์ คีย์ลัด Shift+L">ตกปลา (Shift+L)</button>
                 <button id="btn-open-online-rpg-world" type="button" class="btn" aria-label="เปิดโลก RPG แฟนตาซีประวัติศาสตร์ไทย ครู NPC แต่งงานตามประเพณีไทย และสืบทอดตระกูล คีย์ลัด Alt+O">โลก RPG แต่งงานและครู NPC (Alt+O)</button>
               </div>
             </section>
 
-            <!-- ส่วน D2 (v31.2.0): ตารางจัดอันดับสด กิลด์ออนไลน์ จดหมายข้ามเครื่อง และโค้ดกิจกรรม -->
-            <section id="town-sec-v311" class="scene-box" aria-labelledby="town-v311-heading" style="margin-bottom:14px;">
-              <h3 id="town-v311-heading" style="margin-top:0;">ชุมชนออนไลน์จริงข้ามเครื่อง (จัดอันดับ, กิลด์, จดหมาย, โค้ดกิจกรรม)</h3>
+            <!-- Drawer 4: ชุมชนออนไลน์จริงข้ามเครื่อง (จัดอันดับ, กิลด์, จดหมาย, โค้ดกิจกรรม) -->
+            <section id="town-sec-v311" class="th-town-drawer-card hidden" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="town-v311-heading">
+              <div class="th-town-drawer-head">
+                <h3 id="town-v311-heading" tabindex="-1">ชุมชนออนไลน์ (จัดอันดับ, กิลด์, จดหมาย, แลกโค้ด)</h3>
+                <button type="button" class="btn btn-town-drawer-close" aria-label="ปิดหน้าต่างชุมชนออนไลน์กลับหน้าเล่นหลัก">ปิดหน้าต่าง (Esc)</button>
+              </div>
 
               <details id="town-leaderboard-details" style="margin-bottom:10px;">
-                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">ตารางจัดอันดับผู้เล่นสดทั้งเซิร์ฟเวอร์ (Live Leaderboard)</summary>
+                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">ตารางจัดอันดับผู้เล่นสดทั้งเซิร์ฟเวอร์</summary>
                 <div style="margin-top:8px;">
                   <div class="btn-group" role="group" aria-label="เลือกหมวดตารางจัดอันดับสด">
-                    <button id="btn-lb-sort-level" type="button" class="btn btn-primary" data-lb-sort="level" style="min-height:44px;" aria-label="ดูอันดับเลเวลสูงสุด">อันดับเลเวล</button>
-                    <button id="btn-lb-sort-gold" type="button" class="btn" data-lb-sort="gold" style="min-height:44px;" aria-label="ดูอันดับเหรียญทองสูงสุด">อันดับเหรียญทอง</button>
-                    <button id="btn-lb-sort-civic" type="button" class="btn" data-lb-sort="civic_rep" style="min-height:44px;" aria-label="ดูอันดับบารมีพลเมืองสูงสุด">อันดับบารมีพลเมือง</button>
-                    <button id="btn-lb-sort-encyc" type="button" class="btn" data-lb-sort="encyclopedia_score" style="min-height:44px;" aria-label="ดูอันดับคะแนนคลังความรู้ 5 สาระสูงสุด">อันดับคลังความรู้ 5 สาระ</button>
+                    <button id="btn-lb-sort-level" type="button" class="btn btn-primary" data-lb-sort="level" aria-label="ดูอันดับเลเวลสูงสุด">อันดับเลเวล</button>
+                    <button id="btn-lb-sort-gold" type="button" class="btn" data-lb-sort="gold" aria-label="ดูอันดับเหรียญทองสูงสุด">อันดับเหรียญทอง</button>
+                    <button id="btn-lb-sort-civic" type="button" class="btn" data-lb-sort="civic_rep" aria-label="ดูอันดับบารมีพลเมืองสูงสุด">อันดับบารมีพลเมือง</button>
+                    <button id="btn-lb-sort-encyc" type="button" class="btn" data-lb-sort="encyclopedia_score" aria-label="ดูอันดับคะแนนคลังความรู้ 5 สาระสูงสุด">อันดับคลังความรู้ 5 สาระ</button>
                   </div>
                   <p id="town-leaderboard-status" role="status" aria-live="polite" class="muted" style="margin:8px 0 6px 0; font-weight:700;">กดเลือกหมวดด้านบนเพื่อโหลดอันดับผู้เล่นสดจากเซิร์ฟเวอร์หลัก</p>
                   <ol id="town-leaderboard-list" aria-label="รายการอันดับผู้เล่นสด" style="margin:0; padding-left:22px; line-height:1.7;">
@@ -1067,27 +1263,27 @@
               </details>
 
               <details id="town-guild-details" style="margin-bottom:10px;">
-                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">กิลด์ออนไลน์จริงและห้องแชตกิลด์ (Real Online Guilds)</summary>
+                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">กิลด์ออนไลน์และห้องแชตกิลด์</summary>
                 <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
                   <p id="town-guild-status" role="status" aria-live="polite" style="margin:0; font-weight:700;">ยังไม่ได้สังกัดกิลด์ออนไลน์</p>
                   <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                    <label for="input-vps-guild-name" style="font-weight:700;">ชื่อกิลด์ใหม่:</label>
-                    <input id="input-vps-guild-name" type="text" maxlength="48" placeholder="เช่น สำนักประวัติศาสตร์ไทย" style="flex:1; min-width:180px; padding:8px;" />
-                    <label for="input-vps-guild-tag" style="font-weight:700;">แท็ก:</label>
-                    <input id="input-vps-guild-tag" type="text" maxlength="8" placeholder="THAI" style="width:90px; padding:8px;" />
-                    <button id="btn-vps-guild-create" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="สร้างกิลด์ออนไลน์ใหม่">สร้างกิลด์</button>
+                    <label for="input-vps-guild-name">ชื่อกิลด์ใหม่:</label>
+                    <input id="input-vps-guild-name" type="text" maxlength="48" placeholder="เช่น สำนักประวัติศาสตร์ไทย" style="flex:1; min-width:180px;" />
+                    <label for="input-vps-guild-tag">แท็ก:</label>
+                    <input id="input-vps-guild-tag" type="text" maxlength="8" placeholder="THAI" style="width:90px;" />
+                    <button id="btn-vps-guild-create" type="button" class="btn btn-primary" aria-label="สร้างกิลด์ออนไลน์ใหม่">สร้างกิลด์</button>
                   </div>
                   <div class="btn-group" role="group" aria-label="จัดการกิลด์ออนไลน์">
-                    <button id="btn-vps-guild-list" type="button" class="btn" style="min-height:44px;" aria-label="รีเฟรชรายชื่อกิลด์ออนไลน์ทั้งหมด">ดูรายชื่อกิลด์ทั้งหมด</button>
-                    <button id="btn-vps-guild-leave" type="button" class="btn" style="min-height:44px;" aria-label="ออกจากกิลด์ออนไลน์ปัจจุบัน">ออกจากกิลด์</button>
+                    <button id="btn-vps-guild-list" type="button" class="btn" aria-label="รีเฟรชรายชื่อกิลด์ออนไลน์ทั้งหมด">ดูรายชื่อกิลด์ทั้งหมด</button>
+                    <button id="btn-vps-guild-leave" type="button" class="btn" aria-label="ออกจากกิลด์ออนไลน์ปัจจุบัน">ออกจากกิลด์</button>
                   </div>
                   <ul id="town-vps-guilds-list" aria-label="รายชื่อกิลด์ออนไลน์ที่เปิดรับสมาชิก" style="margin:0; padding-left:20px; line-height:1.7;">
-                    <li class="muted">กดปุ่มดูรายชื่อกิลด์ทั้งหมดเพื่อค้นหากิลด์ครับ</li>
+                    <li class="muted">กดปุ่มดูรายชื่อกิลด์ทั้งหมดเพื่อค้นหากิลด์</li>
                   </ul>
                   <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                    <label for="input-vps-guild-chat" style="font-weight:700;">แชตส่วนตัวกิลด์:</label>
-                    <input id="input-vps-guild-chat" type="text" maxlength="300" placeholder="พิมพ์ข้อความถึงสมาชิกในกิลด์..." style="flex:1; min-width:180px; padding:8px;" />
-                    <button id="btn-vps-guild-chat-send" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="ส่งข้อความเข้าห้องแชตกิลด์">ส่งแชตกิลด์</button>
+                    <label for="input-vps-guild-chat">แชตกิลด์:</label>
+                    <input id="input-vps-guild-chat" type="text" maxlength="300" placeholder="พิมพ์ข้อความถึงสมาชิกในกิลด์..." style="flex:1; min-width:180px;" />
+                    <button id="btn-vps-guild-chat-send" type="button" class="btn btn-primary" aria-label="ส่งข้อความเข้าห้องแชตกิลด์">ส่งแชตกิลด์</button>
                   </div>
                   <ul id="town-vps-guild-chat-log" aria-label="ประวัติแชตส่วนตัวของกิลด์" style="margin:0; padding-left:20px; max-height:160px; overflow-y:auto;">
                     <li class="muted">ยังไม่มีข้อความในห้องแชตกิลด์</li>
@@ -1096,11 +1292,11 @@
               </details>
 
               <details id="town-mail-details" style="margin-bottom:10px;">
-                <summary id="town-mail-summary" style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">กล่องจดหมายข้ามเครื่อง (Cross-Device Player Mail)</summary>
+                <summary id="town-mail-summary" style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">กล่องจดหมายข้ามเครื่อง</summary>
                 <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
-                  <p id="town-mail-status" role="status" aria-live="polite" style="margin:0; font-weight:700;">กดรีเฟรชเพื่อตรวจจดหมายจากเพื่อน (ส่งถึงกันได้แม้ผู้รับออฟไลน์)</p>
+                  <p id="town-mail-status" role="status" aria-live="polite" style="margin:0; font-weight:700;">กดรีเฟรชเพื่อตรวจจดหมายจากเพื่อน</p>
                   <div class="btn-group">
-                    <button id="btn-vps-mail-refresh" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="โหลดและรีเฟรชกล่องจดหมายข้ามเครื่อง">รีเฟรชกล่องจดหมาย</button>
+                    <button id="btn-vps-mail-refresh" type="button" class="btn btn-primary" aria-label="โหลดและรีเฟรชกล่องจดหมายข้ามเครื่อง">รีเฟรชกล่องจดหมาย</button>
                   </div>
                   <ul id="town-vps-mail-list" aria-label="รายการจดหมายในกล่องรับของคุณ" style="margin:0; padding-left:20px; line-height:1.7;">
                     <li class="muted">ยังไม่ได้โหลดกล่องจดหมาย</li>
@@ -1108,50 +1304,50 @@
                   <fieldset style="border:1px solid var(--border); border-radius:8px; padding:10px; margin:4px 0 0 0;">
                     <legend style="font-weight:700; padding:0 6px;">ส่งจดหมายถึงผู้เล่นอื่น</legend>
                     <div style="display:flex; flex-direction:column; gap:8px;">
-                      <label for="input-vps-mail-to" style="font-weight:700;">ชื่อผู้เล่นผู้รับ:</label>
-                      <input id="input-vps-mail-to" type="text" maxlength="48" placeholder="พิมพ์ชื่อตัวละครผู้รับ" style="padding:8px;" />
-                      <label for="input-vps-mail-subject" style="font-weight:700;">หัวข้อจดหมาย:</label>
-                      <input id="input-vps-mail-subject" type="text" maxlength="100" placeholder="เช่น นัดตีบอสคืนนี้" style="padding:8px;" />
-                      <label for="input-vps-mail-body" style="font-weight:700;">ข้อความจดหมาย:</label>
-                      <textarea id="input-vps-mail-body" rows="2" maxlength="1000" placeholder="พิมพ์เนื้อหาจดหมาย..." style="padding:8px;"></textarea>
-                      <button id="btn-vps-mail-send" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="ส่งจดหมายข้ามเครื่องถึงผู้เล่นที่ระบุ">ส่งจดหมาย</button>
+                      <label for="input-vps-mail-to">ชื่อผู้เล่นผู้รับ:</label>
+                      <input id="input-vps-mail-to" type="text" maxlength="48" placeholder="พิมพ์ชื่อตัวละครผู้รับ" />
+                      <label for="input-vps-mail-subject">หัวข้อจดหมาย:</label>
+                      <input id="input-vps-mail-subject" type="text" maxlength="100" placeholder="เช่น นัดตีบอสคืนนี้" />
+                      <label for="input-vps-mail-body">ข้อความจดหมาย:</label>
+                      <textarea id="input-vps-mail-body" rows="2" maxlength="1000" placeholder="พิมพ์เนื้อหาจดหมาย..."></textarea>
+                      <button id="btn-vps-mail-send" type="button" class="btn btn-primary" aria-label="ส่งจดหมายข้ามเครื่องถึงผู้เล่นที่ระบุ">ส่งจดหมาย</button>
                     </div>
                   </fieldset>
                 </div>
               </details>
 
               <details id="town-redeem-details">
-                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">แลกรับโค้ดกิจกรรมและผู้สนับสนุน (Redeem Code — แฟชั่น/ฉายา ไม่ Pay-to-Win)</summary>
+                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">แลกรับโค้ดกิจกรรมและคลังฉายา</summary>
                 <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
-                  <p class="muted" style="margin:0;">ใช้รับฉายา ของตกแต่งแฟชั่น หรือโบนัสกิจกรรมพิเศษจากผู้สนับสนุน (เช่น Glowly Dried Fruits) โดยไม่มีผลต่อความสมดุลการเล่น</p>
                   <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                    <label for="input-vps-redeem-code" style="font-weight:700;">รหัสโค้ด:</label>
-                    <input id="input-vps-redeem-code" type="text" maxlength="32" placeholder="เช่น GLOWLY2026" style="flex:1; min-width:160px; padding:8px; text-transform:uppercase;" />
-                    <button id="btn-vps-redeem-submit" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="ยืนยันแลกรับของรางวัลจากโค้ดกิจกรรม">แลกรับโค้ด</button>
+                    <label for="input-vps-redeem-code">รหัสโค้ด:</label>
+                    <input id="input-vps-redeem-code" type="text" maxlength="32" placeholder="เช่น GLOWLY2026" style="flex:1; min-width:160px; text-transform:uppercase;" />
+                    <button id="btn-vps-redeem-submit" type="button" class="btn btn-primary" aria-label="ยืนยันแลกรับของรางวัลจากโค้ดกิจกรรม">แลกรับโค้ด</button>
                   </div>
                   <p id="town-redeem-status" role="status" aria-live="polite" style="margin:0; font-weight:700;"></p>
                   <div id="town-redeem-wardrobe" style="margin-top:6px; border-top:1px solid var(--border); padding-top:8px;">
-                    <p id="town-redeem-active-title" role="status" aria-live="polite" style="margin:0 0 8px 0; font-weight:700;">ฉายาและของแต่งกายที่กำลังสวมใส่: ยังไม่ได้สวมใส่</p>
+                    <p id="town-redeem-active-title" role="status" aria-live="polite" style="margin:0 0 8px 0; font-weight:700;">ฉายาที่กำลังสวมใส่: ยังไม่ได้สวมใส่</p>
                     <div class="btn-group" style="margin-bottom:8px;">
-                      <button id="btn-vps-redeem-unequip" type="button" class="btn" style="min-height:44px;" aria-label="ถอดฉายาและของแต่งกายที่สวมใส่อยู่">ถอดฉายาที่สวมใส่อยู่</button>
+                      <button id="btn-vps-redeem-unequip" type="button" class="btn" aria-label="ถอดฉายาและของแต่งกายที่สวมใส่อยู่">ถอดฉายาที่สวมใส่อยู่</button>
                     </div>
-                    <ul id="town-redeem-collection-list" aria-label="คลังฉายาและของแต่งกายที่ปลดล็อกแล้ว (ซิงก์ข้ามเครื่อง)" style="margin:0; padding-left:20px; line-height:1.7;">
-                      <li class="muted">ยังไม่มีฉายาหรือของแต่งกายที่ปลดล็อกจากการแลกโค้ด</li>
+                    <ul id="town-redeem-collection-list" aria-label="คลังฉายาและของแต่งกายที่ปลดล็อกแล้ว" style="margin:0; padding-left:20px; line-height:1.7;">
+                      <li class="muted">ยังไม่มีฉายาหรือของแต่งกายที่ปลดล็อก</li>
                     </ul>
                   </div>
                 </div>
               </details>
             </section>
 
-            <!-- ส่วน E: เมนูพับเก็บ มินิเกมและเครื่องมือเสริม (ย้ายมินิเกม 4 กล่อง แถบเครื่องมือช่วยการเข้าถึง ประวัติข้อความ ความคิดเห็น และตั้งค่าเข้ามาไว้ที่นี่) -->
-            <section id="town-sec-e" aria-labelledby="town-extras-heading" style="margin-bottom:14px;">
-              <h3 id="town-extras-heading" class="sr-only">มินิเกมและเครื่องมือเสริม</h3>
-              <details id="th-extras-drawer" class="card">
-                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">มินิเกมและเครื่องมือเสริม (ทายปี, เรียงเหตุการณ์, สืบคดี, เสียงกลุ่ม, เครื่องมือช่วยเข้าถึง, ประวัติข้อความ, ตั้งค่า, ออกจากระบบ)</summary>
+            <!-- Drawer 5: มินิเกมและเครื่องมือเสริม -->
+            <section id="town-sec-e" class="th-town-drawer-card hidden" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="town-extras-heading">
+              <div class="th-town-drawer-head">
+                <h3 id="town-extras-heading" tabindex="-1">มินิเกม เครื่องมือเสริม และตั้งค่า</h3>
+                <button type="button" class="btn btn-town-drawer-close" aria-label="ปิดหน้าต่างมินิเกมและเครื่องมือเสริมกลับหน้าเล่นหลัก">ปิดหน้าต่าง (Esc)</button>
+              </div>
+              <details id="th-extras-drawer" open>
+                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">มินิเกมและเครื่องมือเสริม</summary>
                 <div style="margin-top:12px;">
-                  <!-- คอนเทนเนอร์เฉพาะสำหรับแถบเครื่องมือช่วยการเข้าถึง 5 ปุ่ม (แสดงหลังล็อกอินเท่านั้น) -->
                   <div id="th-a11y-tools-hub" aria-label="เครื่องมือช่วยการเข้าถึงด่วน"></div>
-                  <!-- คอนเทนเนอร์เฉพาะสำหรับมินิเกมทั้ง 4 กล่อง (แสดงหลังล็อกอินเท่านั้น) -->
                   <div id="th-minigames-hub" aria-label="มินิเกมประวัติศาสตร์และข้อความเสียงกลุ่ม"></div>
 
                   <div id="autosave-box" class="mission-box hidden" hidden aria-hidden="true">
@@ -1165,7 +1361,7 @@
 
                   <div id="autosave-corrupt-box" class="mission-box hidden" hidden aria-hidden="true" role="alert" style="border-color: var(--warn);">
                     <h4>พบข้อมูลบันทึกเดิมที่ไม่สมบูรณ์</h4>
-                    <p id="autosave-corrupt-desc" style="margin:0;">ข้อมูลบันทึกเดิมในเครื่องอ่านไม่ได้ครบถ้วน ระบบยังเก็บข้อมูลดิบเดิมไว้ให้โดยไม่ได้ลบทิ้งครับ</p>
+                    <p id="autosave-corrupt-desc" style="margin:0;">ระบบยังเก็บข้อมูลดิบเดิมไว้ให้โดยไม่ได้ลบทิ้ง</p>
                   </div>
 
                   <div id="mastery-progress-box" class="scene-box" style="margin:10px 0;">
@@ -1177,7 +1373,7 @@
                     <h4 id="th-history-log-heading" class="sr-only">ประวัติข้อความที่ผ่านมา</h4>
                     <details id="th-history-log-details">
                       <summary id="th-history-log-summary" aria-label="เปิดหรือปิดประวัติข้อความที่ผ่านมา 15 รายการล่าสุด" style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">ประวัติข้อความที่ผ่านมา (15 รายการล่าสุด)</summary>
-                      <p id="th-history-log-desc" class="muted" style="margin:6px 0;">เรียงข้อความใหม่สุดไว้ด้านบน เผื่อเสียงอ่านหน้าจอถูกขัดจังหวะจะได้ปัดอ่านทวนได้ทันที</p>
+                      <p id="th-history-log-desc" class="muted" style="margin:6px 0;">เรียงข้อความใหม่สุดไว้ด้านบน</p>
                       <ol id="th-message-history-log" reversed aria-label="รายการประวัติข้อความที่ผ่านมา 15 รายการล่าสุด" aria-describedby="th-history-log-desc" style="margin:6px 0 0 0; padding-left:22px;">
                         <li>ยังไม่มีประวัติข้อความในรอบนี้</li>
                       </ol>
@@ -1187,13 +1383,13 @@
                   <section id="th-quick-feedback-region" class="card" role="region" aria-labelledby="th-quick-feedback-heading" style="margin:10px 0; padding:10px 14px;">
                     <h4 id="th-quick-feedback-heading" class="sr-only">ช่องแสดงความคิดเห็นถึงผู้พัฒนา</h4>
                     <details id="th-quick-feedback-details">
-                      <summary id="th-quick-feedback-summary" aria-label="เปิดหรือปิดช่องแสดงความคิดเห็นถึงผู้พัฒนา" style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">ส่งความคิดเห็นถึงผู้พัฒนา (อะไรดี อะไรยาก เจอปัญหาอะไร)</summary>
+                      <summary id="th-quick-feedback-summary" aria-label="เปิดหรือปิดช่องแสดงความคิดเห็นถึงผู้พัฒนา" style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">ส่งความคิดเห็นถึงผู้พัฒนา</summary>
                       <form id="th-quick-feedback-form" aria-labelledby="th-quick-feedback-heading" novalidate style="margin-top:8px;">
-                        <label id="th-quick-feedback-label" for="th-quick-feedback-input" style="display:block; font-weight:700; margin-bottom:6px;">พิมพ์ข้อเสนอแนะหรือปัญหาที่พบ (ส่งตรงถึงผู้พัฒนา ไม่เก็บชื่อจริง)</label>
+                        <label id="th-quick-feedback-label" for="th-quick-feedback-input" style="display:block; font-weight:700; margin-bottom:6px;">พิมพ์ข้อเสนอแนะหรือปัญหาที่พบ (ไม่เก็บชื่อจริง)</label>
                         <p id="th-quick-feedback-hint" class="muted" style="margin:0 0 6px 0;">กรอกอย่างน้อย 3 ตัวอักษร สูงสุด 500 ตัวอักษร</p>
-                        <textarea id="th-quick-feedback-input" name="developer_feedback" rows="3" minlength="3" maxlength="500" required aria-required="true" aria-label="ช่องแสดงความคิดเห็นถึงผู้พัฒนา" aria-describedby="th-quick-feedback-hint th-quick-feedback-status" placeholder="พิมพ์ข้อเสนอแนะหรือปัญหาที่พบ..." style="width:100%; min-height:88px; padding:10px; border-radius:10px; border:1px solid var(--border, #555); background:var(--bg, #0b0e14); color:var(--text, #fff); font-size:1rem; box-sizing:border-box;"></textarea>
+                        <textarea id="th-quick-feedback-input" name="developer_feedback" rows="3" minlength="3" maxlength="500" required aria-required="true" aria-label="ช่องแสดงความคิดเห็นถึงผู้พัฒนา" aria-describedby="th-quick-feedback-hint th-quick-feedback-status" placeholder="พิมพ์ข้อเสนอแนะหรือปัญหาที่พบ..."></textarea>
                         <div class="btn-group" style="margin-top:8px;">
-                          <button id="btn-quick-feedback-send" type="submit" class="btn btn-primary" aria-label="ส่งความคิดเห็นถึงผู้พัฒนา" style="min-height:44px;">ส่งความคิดเห็น</button>
+                          <button id="btn-quick-feedback-send" type="submit" class="btn btn-primary" aria-label="ส่งความคิดเห็นถึงผู้พัฒนา">ส่งความคิดเห็น</button>
                         </div>
                         <p id="th-quick-feedback-status" class="muted" role="status" aria-live="polite" aria-atomic="true" style="margin:6px 0 0 0;"></p>
                       </form>
@@ -1201,8 +1397,10 @@
                   </section>
 
                   <nav aria-label="โหมดเสริม การตั้งค่า และบัญชีผู้ใช้" class="scene-box" style="margin:10px 0;">
-                    <h4 style="margin-top:0;">โหมดเสริม ตั้งค่าเสียง ความเป็นส่วนตัว และออกจากระบบ</h4>
+                    <h4 style="margin-top:0;">โหมดเสริม ตั้งค่า และบัญชีผู้ใช้</h4>
                     <div class="btn-group">
+                      <button id="btn-town-chat-repeat" type="button" class="btn" aria-label="อ่านข้อความแชตล่าสุดซ้ำ">อ่านแชตล่าสุดซ้ำ</button>
+                      <button id="btn-town-chat-sound" type="button" class="btn" aria-pressed="true" aria-label="เปิดหรือปิดเสียงแจ้งเตือนเมื่อมีข้อความแชตใหม่">เสียงแจ้งเตือนแชต: เปิดอยู่</button>
                       <button id="btn-town-hide-loc" type="button" class="btn" aria-pressed="false" aria-label="เปิดหรือปิดการซ่อนตำแหน่งเมืองและห้องจากผู้เล่นอื่น">ความเป็นส่วนตัวตำแหน่ง: แสดงเมืองและห้องอยู่</button>
                       <button id="btn-town-rename" type="button" class="btn" aria-label="เปลี่ยนชื่อตัวละครของคุณในโลกออนไลน์">เปลี่ยนชื่อตัวละคร</button>
                       <button id="btn-quick-play" type="button" class="btn" aria-label="เล่นเนื้อเรื่องประวัติศาสตร์ 8 ยุค">เล่นเนื้อเรื่องประวัติศาสตร์ 8 ยุค</button>
@@ -1210,11 +1408,11 @@
                       <button id="btn-menu-archives" type="button" class="btn" aria-label="เปิดคลังความรู้ประวัติศาสตร์">คลังความรู้ประวัติศาสตร์</button>
                       <button id="btn-menu-settings" type="button" class="btn" aria-label="เปิดหน้าตั้งค่าเสียง สีหน้าจอ และการช่วยเหลือ">ตั้งค่าและการช่วยเหลือ</button>
                       <button id="btn-menu-staff" type="button" class="btn" aria-label="เปิดเมนูสำหรับผู้ดูแลระบบ GameMaster">สำหรับผู้ดูแลระบบ (GameMaster)</button>
-                      <button id="btn-logout-to-welcome" type="button" class="btn" aria-label="ออกจากระบบและกลับสู่หน้าเข้าสู่ระบบ">ออกจากระบบ (กลับหน้าล็อกอิน)</button>
+                      <button id="btn-logout-to-welcome" type="button" class="btn" aria-label="ออกจากระบบและกลับสู่หน้าเข้าสู่ระบบ">ออกจากระบบ</button>
                     </div>
                   </nav>
 
-                  <div id="th-quick-pad" class="th-quick-pad" role="region" aria-label="ปุ่มควบคุมด่วนเพิ่มเติมสำหรับมือถือและคีย์บอร์ด">
+                  <div id="th-quick-pad" class="th-quick-pad" role="region" aria-label="ปุ่มควบคุมด่วนเพิ่มเติม">
                     <button id="btn-quick-where" type="button" class="btn" aria-label="อ่านตำแหน่งและหน้าจอปัจจุบันว่าฉันอยู่ที่ไหน">ฉันอยู่ที่ไหน</button>
                     <button id="btn-quick-back" type="button" class="btn" aria-label="ย้อนกลับไปยังหน้าเมืองออนไลน์หลัก">ย้อนกลับหน้าเมืองหลัก</button>
                     <button id="btn-quick-repeat" type="button" class="btn" aria-label="อ่านข้อความประกาศล่าสุดของเกมซ้ำ">อ่านข้อความล่าสุดซ้ำ</button>
@@ -1528,11 +1726,15 @@
             <div class="scene-box" style="margin-bottom:12px;">
               <h3 style="margin-top:0;">คู่มือ ความเป็นส่วนตัว และระบบ</h3>
               <div class="btn-group" style="flex-direction:column; align-items:stretch;">
+                <button id="btn-start-check-connection" type="button" class="btn btn-block" aria-label="ตรวจสอบสถานะการเชื่อมต่อเซิร์ฟเวอร์เกมออนไลน์">ตรวจสถานะการเชื่อมต่อเซิร์ฟเวอร์</button>
+                <p id="start-connection-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:2px 0 6px 0; font-weight:700;"></p>
+                <button id="btn-start-open-shortcuts" type="button" class="btn btn-block" aria-label="เปิดคู่มือปุ่มลัดและวิธีเล่นเกม">เปิดคู่มือปุ่มลัดและวิธีเล่น</button>
                 <button id="btn-help" type="button" class="btn btn-block">คู่มือการเล่นและคีย์ลัด</button>
                 <button id="btn-quick-status-read" type="button" class="btn btn-block">อ่านสรุปสถานะเกม (Alt+I)</button>
                 <button id="btn-view-governance" type="button" class="btn btn-block">ความเป็นส่วนตัว (PDPA) ความปลอดภัย และลิขสิทธิ์</button>
                 <button id="btn-quick-clear-cache" type="button" class="btn btn-block">ล้างแคชและรีเฟรช</button>
-                <a id="link-games4all-portal" href="https://tabgroup.tab.or.th/games4all/" class="btn btn-block" aria-label="กลับสู่ชุมชน">กลับสู่ชุมชน</a>
+                <a id="btn-community-home" href="https://tabgroup.tab.or.th/games4all/" class="btn btn-block" aria-label="กลับสู่ชุมชน">กลับสู่ชุมชน</a>
+                <a id="link-games4all-portal" href="https://tabgroup.tab.or.th/games4all/" class="hidden" hidden aria-hidden="true">กลับสู่ชุมชน</a>
               </div>
             </div>
 
@@ -2902,9 +3104,9 @@
         </div>
 
         <div class="box">
-          <h3>2. กระดานคะแนนนักสำรวจโลกออนไลน์ — โหมดฝึกซ้อม (Practice Mode)</h3>
-          <p id="gps-leaderboard-status" class="muted">กำลังโหลดอันดับคะแนนโหมดฝึกซ้อม (Practice Mode) จากเซิร์ฟเวอร์กลาง...</p>
-          <p id="practice-score-disclaimer" class="muted" style="margin:4px 0 8px 0; font-size:0.9rem;"><strong>โหมดฝึกซ้อม (Practice Mode):</strong> คะแนนกระดานอันดับ บอสโลก และ PvP ส่งมาจากอุปกรณ์ผู้เล่นโดยยังไม่มี Dedicated Game Server จึงใช้เพื่อการฝึกฝนและการเรียนรู้ ไม่ใช่ผลการแข่งขันที่ยืนยันความถูกต้อง</p>
+          <h3>2. กระดานคะแนนนักสำรวจโลกออนไลน์</h3>
+          <p id="gps-leaderboard-status" class="muted">กำลังโหลดอันดับคะแนนจากเซิร์ฟเวอร์ออนไลน์...</p>
+          <p id="practice-score-disclaimer" class="muted" style="margin:4px 0 8px 0; font-size:0.9rem;">อันดับคะแนนเชื่อมโยงกับเซิร์ฟเวอร์หลักออนไลน์และซิงก์สมุดพาสปอร์ตของคุณอัตโนมัติ</p>
           <div class="form-row" style="margin-top:8px;">
             <label for="input-leaderboard-name">ชื่อหรือนามแฝงสำหรับขึ้นกระดานอันดับ (ไม่ใช้ชื่อจริงตามหลัก PDPA):</label>
             <input id="input-leaderboard-name" type="text" maxlength="24" placeholder="เช่น นักเดินทาง99" />
@@ -3370,8 +3572,8 @@
 
     </main>
 
-    <footer role="contentinfo" class="muted" style="text-align:center; font-size:0.9rem; margin-top:16px; padding:10px;">
-      ออกแบบตามแนวทางมาตรฐาน WCAG 2.2 ระดับ AA และอยู่ระหว่างทดสอบบนอุปกรณ์จริง (VoiceOver, NVDA, TalkBack) | เซิร์ฟเวอร์หลัก VPS แบบเรียลไทม์ (รองรับสูงสุด 500 การเชื่อมต่อพร้อมกัน) พร้อมระบบสำรองอัตโนมัติ | ไม่เก็บข้อมูลส่วนตัวจริงตามหลัก PDPA
+    <footer role="contentinfo" class="muted" style="text-align:center; font-size:0.88rem; margin-top:12px; padding:8px;">
+      THAI HISTORY - LIFE THROUGH TIME (v32.0.0) · เกมออนไลน์เสียงประวัติศาสตร์ไทย เล่นฟรี รองรับ NVDA, VoiceOver และ TalkBack
     </footer>
 
   </div>
@@ -3403,50 +3605,50 @@
   <div id="th-live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="th-sr-status-overview" class="sr-only" role="region" aria-label="สรุปสถานะ" tabindex="0">สรุปสถานะปัจจุบัน: พร้อมออกเดินทางในประวัติศาสตร์ไทยครับ</div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v31.3.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v31.3.0)" };</script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v32.0.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v32.0.0)" };</script>
   <script>window.THAI_HISTORY_VPS_CONFIG = { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true };</script>
-  <script defer src="game_errlog.js?v=31.3.0"></script>
-  <script defer src="game_auto_healer.js?v=31.3.0"></script>
-  <script src="game_platform_compat.js?v=31.3.0"></script>
-  <script defer src="game_vps_client.js?v=31.3.0"></script>
-  <script defer src="game_homestead_farm.js?v=31.3.0"></script>
-  <script defer src="game_thai_fishing.js?v=31.3.0"></script>
-  <script defer src="game_online_rpg_world.js?v=31.3.0"></script>
-  <script defer src="game_staff_ranks.js?v=31.3.0"></script>
-  <script defer src="game_admin_dashboard.js?v=31.3.0"></script>
-  <script defer src="game_start_auth.js?v=31.3.0"></script>
-  <script defer src="game_audio.js?v=31.3.0"></script>
-  <script defer src="game_data.js?v=31.3.0"></script>
-  <script defer src="game_content_lore.js?v=31.3.0"></script>
-  <script defer src="game_content_world.js?v=31.3.0"></script>
-  <script defer src="game_engine.js?v=31.3.0"></script>
-  <script defer src="game_online.js?v=31.3.0"></script>
-  <script defer src="game_thai_lang.js?v=31.3.0"></script>
-  <script defer src="game_daily_year.js?v=31.3.0"></script>
-<script defer src="game_voice_chat.js?v=31.3.0"></script>
-<script defer src="game_timeline_sort.js?v=31.3.0"></script>
-<script defer src="game_detective.js?v=31.3.0"></script>
-  <script defer src="game_story_npc.js?v=31.3.0"></script>
-  <script defer src="game_ui_shell.js?v=31.3.0"></script>
-  <script defer src="game_nav_menu.js?v=31.3.0"></script>
-  <script defer src="game_soundscapes.js?v=31.3.0"></script>
-  <script defer src="game_war_combat_sfx.js?v=31.3.0"></script>
-  <script defer src="game_smart_ai.js?v=31.3.0"></script>
-  <script defer src="game_war_strategy.js?v=31.3.0"></script>
-  <script defer src="game_online_account.js?v=31.3.0"></script>
-  <script defer src="game_a11y_suite.js?v=31.3.0"></script>
-  <script defer src="game_real_audio.js?v=31.3.0"></script>
-  <script defer src="game_thailand_world_time.js?v=31.3.0"></script>
-  <script defer src="game_thai_culture_heritage.js?v=31.3.0"></script>
-  <script defer src="game_living_world.js?v=31.3.0"></script>
-  <script defer src="game_living_survival.js?v=31.3.0"></script>
-  <script defer src="game_historical_depth.js?v=31.3.0"></script>
-  <script defer src="game_character_and_ops.js?v=31.3.0"></script>
-  <script defer src="game_dark_horizon_systems.js?v=31.3.0"></script>
-  <script defer src="game_rpg_core.js?v=31.3.0"></script>
-  <script defer src="game_geo_explorer.js?v=31.3.0"></script>
-  <script defer src="game_npc_wisdom.js?v=31.3.0"></script>
-  <script src="game_royal_economy.js?v=31.3.0"></script>
-  <script defer src="game_audio_mmo_engine.js?v=31.3.0"></script>
+  <script defer src="game_errlog.js?v=32.0.0"></script>
+  <script defer src="game_auto_healer.js?v=32.0.0"></script>
+  <script src="game_platform_compat.js?v=32.0.0"></script>
+  <script defer src="game_vps_client.js?v=32.0.0"></script>
+  <script defer src="game_homestead_farm.js?v=32.0.0"></script>
+  <script defer src="game_thai_fishing.js?v=32.0.0"></script>
+  <script defer src="game_online_rpg_world.js?v=32.0.0"></script>
+  <script defer src="game_staff_ranks.js?v=32.0.0"></script>
+  <script defer src="game_admin_dashboard.js?v=32.0.0"></script>
+  <script defer src="game_start_auth.js?v=32.0.0"></script>
+  <script defer src="game_audio.js?v=32.0.0"></script>
+  <script defer src="game_data.js?v=32.0.0"></script>
+  <script defer src="game_content_lore.js?v=32.0.0"></script>
+  <script defer src="game_content_world.js?v=32.0.0"></script>
+  <script defer src="game_engine.js?v=32.0.0"></script>
+  <script defer src="game_online.js?v=32.0.0"></script>
+  <script defer src="game_thai_lang.js?v=32.0.0"></script>
+  <script defer src="game_daily_year.js?v=32.0.0"></script>
+<script defer src="game_voice_chat.js?v=32.0.0"></script>
+<script defer src="game_timeline_sort.js?v=32.0.0"></script>
+<script defer src="game_detective.js?v=32.0.0"></script>
+  <script defer src="game_story_npc.js?v=32.0.0"></script>
+  <script defer src="game_ui_shell.js?v=32.0.0"></script>
+  <script defer src="game_nav_menu.js?v=32.0.0"></script>
+  <script defer src="game_soundscapes.js?v=32.0.0"></script>
+  <script defer src="game_war_combat_sfx.js?v=32.0.0"></script>
+  <script defer src="game_smart_ai.js?v=32.0.0"></script>
+  <script defer src="game_war_strategy.js?v=32.0.0"></script>
+  <script defer src="game_online_account.js?v=32.0.0"></script>
+  <script defer src="game_a11y_suite.js?v=32.0.0"></script>
+  <script defer src="game_real_audio.js?v=32.0.0"></script>
+  <script defer src="game_thailand_world_time.js?v=32.0.0"></script>
+  <script defer src="game_thai_culture_heritage.js?v=32.0.0"></script>
+  <script defer src="game_living_world.js?v=32.0.0"></script>
+  <script defer src="game_living_survival.js?v=32.0.0"></script>
+  <script defer src="game_historical_depth.js?v=32.0.0"></script>
+  <script defer src="game_character_and_ops.js?v=32.0.0"></script>
+  <script defer src="game_dark_horizon_systems.js?v=32.0.0"></script>
+  <script defer src="game_rpg_core.js?v=32.0.0"></script>
+  <script defer src="game_geo_explorer.js?v=32.0.0"></script>
+  <script defer src="game_npc_wisdom.js?v=32.0.0"></script>
+  <script src="game_royal_economy.js?v=32.0.0"></script>
+  <script defer src="game_audio_mmo_engine.js?v=32.0.0"></script>
 </body>
 </html>

@@ -20,7 +20,7 @@
   const DEFAULT_API_BASE = "https://119-59-110-39.sslip.io";
   const DEFAULT_WS_URL = "wss://119-59-110-39.sslip.io/ws";
 
-  const CLIENT_VERSION = "31.3.0";
+  const CLIENT_VERSION = "32.0.0";
 
   const ALL_WS_COMMANDS = Object.freeze([
     "move",
@@ -65,6 +65,7 @@
   const FETCH_TIMEOUT_MS = 5500;
   const MAX_RECONNECT_DELAY_MS = 30000;
   const BASE_RECONNECT_DELAY_MS = 2000;
+  const MAX_RETRIES_BEFORE_FALLBACK = 3;
   const MAX_CHAT_HISTORY = 80;
 
   let ws = null;
@@ -82,6 +83,7 @@
     status: "idle", // idle | connecting | connected | reconnecting | fallback | disconnected | disabled
     wsAuthed: false,
     fallbackMode: false,
+    fallbackConfirmed: false,
     apiBase: DEFAULT_API_BASE,
     wsUrl: DEFAULT_WS_URL,
     enabled: true,
@@ -171,24 +173,24 @@
 
   function getStatusLabel() {
     if (!state.enabled) {
-      return "โหมดเซิร์ฟเวอร์สำรอง Firebase (ปิดใช้งาน VPS ชั่วคราว)";
+      return "กำลังใช้ระบบสำรอง Firebase (ปิดใช้งาน VPS ชั่วคราว)";
     }
     if (isConnected()) {
-      return "เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ (ออนไลน์เรียลไทม์)";
+      return "ออนไลน์ · เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ";
     }
-    if (state.status === "connecting") {
-      return "กำลังเชื่อมต่อเซิร์ฟเวอร์หลัก...";
+    if (state.status === "connecting" || state.status === "idle") {
+      return "กำลังเชื่อมต่อเซิร์ฟเวอร์...";
     }
-    if (state.status === "reconnecting") {
-      return "กำลังเชื่อมต่อเซิร์ฟเวอร์หลักใหม่... (ใช้ระบบสำรอง Firebase ชั่วคราว)";
+    if (state.status === "reconnecting" && !state.fallbackConfirmed) {
+      return "กำลังเชื่อมต่อเซิร์ฟเวอร์...";
     }
-    if (state.status === "fallback" || state.fallbackMode) {
-      return "เซิร์ฟเวอร์หลักขัดข้อง กำลังใช้ระบบสำรอง Firebase อัตโนมัติ";
+    if (state.status === "fallback" || state.fallbackConfirmed) {
+      return "กำลังใช้ระบบสำรอง Firebase ชั่วคราว (กำลังเชื่อมต่อเซิร์ฟเวอร์หลักใหม่)";
     }
     if (state.status === "disconnected") {
-      return "ตัดการเชื่อมต่อเซิร์ฟเวอร์หลักแล้ว";
+      return "ตัดการเชื่อมต่อเซิร์ฟเวอร์แล้ว";
     }
-    return "พร้อมเชื่อมต่อเซิร์ฟเวอร์หลักหลังเข้าสู่ระบบ";
+    return "กำลังเชื่อมต่อเซิร์ฟเวอร์...";
   }
 
   let lastAnnouncedMsg = "";
@@ -254,6 +256,7 @@
       connected: isConnected(),
       wsAuthed: state.wsAuthed,
       fallbackMode: state.fallbackMode,
+      fallbackConfirmed: state.fallbackConfirmed,
       apiBase: state.apiBase,
       wsUrl: state.wsUrl,
       enabled: state.enabled,
@@ -376,19 +379,22 @@
     const jitter = Math.floor(Math.random() * 450);
     const delay = expDelay + jitter;
 
-    state.status = "reconnecting";
+    const exhaustedRetries = state.reconnectAttempts >= MAX_RETRIES_BEFORE_FALLBACK;
     state.fallbackMode = true;
-    emit("status", { status: state.status, fallbackMode: true, retryInMs: delay });
+    state.fallbackConfirmed = exhaustedRetries;
+    state.status = exhaustedRetries ? "fallback" : "reconnecting";
+    emit("status", {
+      status: state.status,
+      fallbackMode: true,
+      fallbackConfirmed: state.fallbackConfirmed,
+      retryInMs: delay,
+      attempt: state.reconnectAttempts
+    });
 
-    const waitSec = Math.max(1, Math.round(delay / 1000));
-    if (state.reconnectAttempts === 1) {
+    // Stay calm during initial transient retries (attempts 1..2); only announce fallback after retries fail
+    if (state.reconnectAttempts === MAX_RETRIES_BEFORE_FALLBACK) {
       announceVpsStatus(
-        `การเชื่อมต่อเซิร์ฟเวอร์หลักขัดข้องชั่วคราว กำลังสลับใช้ระบบสำรองและพยายามเชื่อมต่อใหม่อัตโนมัติใน ${waitSec} วินาทีครับ`,
-        "assertive"
-      );
-    } else if (state.reconnectAttempts % 3 === 0) {
-      announceVpsStatus(
-        `กำลังพยายามเชื่อมต่อเซิร์ฟเวอร์หลักใหม่อัตโนมัติครั้งที่ ${state.reconnectAttempts} (รอ ${waitSec} วินาที) คุณยังเล่นต่อได้ตามปกติครับ`,
+        "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์หลักได้ชั่วคราว กำลังใช้ระบบสำรอง Firebase อัตโนมัติครับ",
         "polite"
       );
     }
@@ -786,6 +792,7 @@
         state.wsAuthed = true;
         state.status = "connected";
         state.fallbackMode = false;
+        state.fallbackConfirmed = false;
         state.reconnectAttempts = 0;
         state.lastError = null;
         if (msg.player) syncAuthoritativePlayerToLocal(msg.player);
@@ -804,12 +811,12 @@
         }
         startPingLoop();
         emit("auth_ok", msg);
-        emit("status", { status: "connected", fallbackMode: false });
+        emit("status", { status: "connected", fallbackMode: false, fallbackConfirmed: false });
         announceVpsStatus(
           wasReconnecting
-            ? "กลับมาเชื่อมต่อเซิร์ฟเวอร์หลักออนไลน์สำเร็จแล้วครับ"
-            : "เชื่อมต่อเซิร์ฟเวอร์เกมหลักออนไลน์เรียบร้อยแล้ว พร้อมเล่นร่วมกับเพื่อนแบบเรียลไทม์ครับ",
-          wasReconnecting ? "assertive" : "polite"
+            ? "กลับมาออนไลน์แล้ว"
+            : "เชื่อมต่อเซิร์ฟเวอร์สำเร็จ",
+          "polite"
         );
 
         // Sync desired zone if player moved before socket finished auth
@@ -1210,7 +1217,8 @@
     if (!cfg.enabled) {
       state.status = "disabled";
       state.fallbackMode = true;
-      emit("status", { status: "disabled", fallbackMode: true });
+      state.fallbackConfirmed = true;
+      emit("status", { status: "disabled", fallbackMode: true, fallbackConfirmed: true });
       return { ok: false, reason: "VPS_DISABLED", fallbackMode: true };
     }
 
@@ -1223,52 +1231,52 @@
     }
 
     shouldStayConnected = true;
-    state.status = state.reconnectAttempts > 0 ? "reconnecting" : "connecting";
-    emit("status", { status: state.status, fallbackMode: state.fallbackMode });
+    state.status = state.reconnectAttempts > 0 ? (state.fallbackConfirmed ? "fallback" : "reconnecting") : "connecting";
+    emit("status", { status: state.status, fallbackMode: state.fallbackMode, fallbackConfirmed: state.fallbackConfirmed });
 
     connectPromise = (async () => {
       try {
         const health = await fetchHealth();
         if (!health.ok) {
-          state.status = "fallback";
-          state.fallbackMode = true;
-          emit("status", { status: "fallback", fallbackMode: true, error: health.error });
           scheduleReconnect();
           return { ok: false, reason: "HEALTH_FAILED", fallbackMode: true };
         }
 
         const idToken = opts.idToken || (await resolveIdToken(false));
         if (!idToken) {
-          // User not signed in with Firebase yet; keep ready state without error spam
-          state.status = "fallback";
-          state.fallbackMode = true;
-          emit("status", { status: "fallback", fallbackMode: true, reason: "NO_ID_TOKEN" });
-          return { ok: false, reason: "NO_ID_TOKEN", fallbackMode: true };
+          // User not signed in with Firebase yet; keep calm idle state without alarming fallback flash
+          state.status = "idle";
+          state.fallbackMode = false;
+          state.fallbackConfirmed = false;
+          emit("status", { status: "idle", fallbackMode: false, fallbackConfirmed: false, reason: "NO_ID_TOKEN" });
+          return { ok: false, reason: "NO_ID_TOKEN", fallbackMode: false };
         }
 
         const sessionRes = await createSession(idToken);
         if (!sessionRes.ok) {
-          state.status = "fallback";
-          state.fallbackMode = true;
           const isBanned = sessionRes.status === 403 && sessionRes.error === "ACCOUNT_BANNED";
           const sessionMsg = (sessionRes.data && sessionRes.data.message)
             ? String(sessionRes.data.message)
-            : "ไม่สามารถเปิดเซสชันกับเซิร์ฟเวอร์หลักได้ชั่วคราว กำลังใช้ระบบสำรองครับ";
-          emit("status", { status: "fallback", fallbackMode: true, error: sessionRes.error, message: sessionMsg });
+            : "ไม่สามารถเปิดเซสชันได้ในขณะนี้";
           if (isBanned) {
             shouldStayConnected = false;
+            state.status = "disconnected";
+            state.fallbackMode = false;
+            state.fallbackConfirmed = false;
+            emit("status", { status: "disconnected", fallbackMode: false, error: sessionRes.error, message: sessionMsg });
             announceVpsStatus(sessionMsg, "assertive");
           } else {
             scheduleReconnect();
           }
-          return { ok: false, reason: sessionRes.error || "SESSION_FAILED", fallbackMode: true };
+          return { ok: false, reason: sessionRes.error || "SESSION_FAILED", fallbackMode: !isBanned };
         }
 
         const WsCtor = typeof global.WebSocket === "function" ? global.WebSocket : null;
         if (!WsCtor) {
           state.status = "fallback";
           state.fallbackMode = true;
-          emit("status", { status: "fallback", fallbackMode: true, reason: "WS_UNAVAILABLE" });
+          state.fallbackConfirmed = true;
+          emit("status", { status: "fallback", fallbackMode: true, fallbackConfirmed: true, reason: "WS_UNAVAILABLE" });
           return { ok: false, reason: "WS_UNAVAILABLE", fallbackMode: true };
         }
 
@@ -1295,9 +1303,6 @@
 
           const authTimeout = setTimeout(() => {
             if (!state.wsAuthed) {
-              state.status = "fallback";
-              state.fallbackMode = true;
-              emit("status", { status: "fallback", fallbackMode: true, error: "WS_AUTH_TIMEOUT" });
               try { if (ws) ws.close(); } catch (_e) {}
               scheduleReconnect();
               finish({ ok: false, reason: "WS_AUTH_TIMEOUT", fallbackMode: true });
@@ -1309,9 +1314,6 @@
             socket = new WsCtor(cfg.wsUrl);
           } catch (err) {
             clearTimeout(authTimeout);
-            state.status = "fallback";
-            state.fallbackMode = true;
-            emit("status", { status: "fallback", fallbackMode: true, error: err && err.message ? err.message : "WS_INIT_ERROR" });
             scheduleReconnect();
             finish({ ok: false, reason: "WS_INIT_ERROR", fallbackMode: true });
             return;
@@ -1326,6 +1328,7 @@
               socket.send(JSON.stringify({ type: "auth", token: idToken }));
             } catch (_err) {
               clearTimeout(authTimeout);
+              scheduleReconnect();
               finish({ ok: false, reason: "WS_AUTH_SEND_FAILED", fallbackMode: true });
             }
           };
@@ -1345,19 +1348,16 @@
               finish({ ok: true, connected: true, state: getState() });
             } else if (parsed.type === "error" && !state.wsAuthed) {
               clearTimeout(authTimeout);
-              state.status = "fallback";
-              state.fallbackMode = true;
+              scheduleReconnect();
               finish({ ok: false, reason: parsed.code || "AUTH_ERROR", fallbackMode: true });
             }
           };
 
           socket.onerror = () => {
             if (ws !== socket) return;
-            state.fallbackMode = true;
             if (!state.wsAuthed) {
               clearTimeout(authTimeout);
-              state.status = "fallback";
-              emit("status", { status: "fallback", fallbackMode: true, error: "WS_ERROR" });
+              scheduleReconnect();
               finish({ ok: false, reason: "WS_ERROR", fallbackMode: true });
             }
           };
@@ -1372,11 +1372,11 @@
             ws = null;
             state.wsAuthed = false;
             if (shouldStayConnected) {
-              state.fallbackMode = true;
               scheduleReconnect();
             } else {
               state.status = "disconnected";
-              emit("status", { status: "disconnected", fallbackMode: false });
+              state.fallbackConfirmed = false;
+              emit("status", { status: "disconnected", fallbackMode: false, fallbackConfirmed: false });
             }
             finish({ ok: false, reason: "WS_CLOSED", fallbackMode: shouldStayConnected });
           };
@@ -1394,6 +1394,7 @@
     clearTimers();
     state.wsAuthed = false;
     state.fallbackMode = false;
+    state.fallbackConfirmed = false;
     state.reconnectAttempts = 0;
     state.activeDuel = null;
     state.pendingDuel = null;
@@ -1411,7 +1412,7 @@
       } catch (_e) {}
     }
     state.status = "disconnected";
-    emit("status", { status: "disconnected", fallbackMode: false });
+    emit("status", { status: "disconnected", fallbackMode: false, fallbackConfirmed: false });
   }
 
   function sanitizeOutboundPacket(packet) {
