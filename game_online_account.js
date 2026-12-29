@@ -551,6 +551,154 @@
     }
   }
 
+  function getVpsClient() {
+    try {
+      return (typeof window !== "undefined" && window.ThaiHistoryVpsClient) ? window.ThaiHistoryVpsClient : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function detectDeviceLabel() {
+    try {
+      var ua = (typeof navigator !== "undefined" && navigator.userAgent) ? navigator.userAgent : "";
+      if (/iPhone|iPad|iPod/i.test(ua)) return "iOS VoiceOver";
+      if (/Android/i.test(ua)) return "Android TalkBack";
+      if (/Windows/i.test(ua)) return "Windows NVDA";
+      if (/Macintosh/i.test(ua)) return "macOS VoiceOver";
+    } catch (_) {}
+    return "Web Browser";
+  }
+
+  function buildVpsSaveSummary() {
+    var summary = {
+      displayName: state.accountName || "นักเดินทาง",
+      eraId: "sukhothai",
+      level: 1,
+      exp: 0,
+      gold: 100,
+      civicRep: 0,
+      encyclopediaScore: 0
+    };
+    try {
+      if (typeof window !== "undefined" && window.playerData && typeof window.playerData === "object") {
+        if (Number.isFinite(Number(window.playerData.level))) summary.level = Math.max(1, Math.floor(Number(window.playerData.level)));
+        if (Number.isFinite(Number(window.playerData.exp))) summary.exp = Math.max(0, Math.floor(Number(window.playerData.exp)));
+        if (Number.isFinite(Number(window.playerData.gold))) summary.gold = Math.max(0, Math.floor(Number(window.playerData.gold)));
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryGame && typeof window.ThaiHistoryGame.getCurrentEraId === "function") {
+        var era = window.ThaiHistoryGame.getCurrentEraId();
+        if (era) summary.eraId = String(era);
+      }
+      if (typeof localStorage !== "undefined") {
+        var rpgRaw = localStorage.getItem("th_rpg_core_v17_0");
+        if (rpgRaw) {
+          var rpg = JSON.parse(rpgRaw);
+          if (rpg && Number.isFinite(Number(rpg.level))) summary.level = Math.max(summary.level, Math.floor(Number(rpg.level)));
+          if (rpg && Number.isFinite(Number(rpg.exp))) summary.exp = Math.max(summary.exp, Math.floor(Number(rpg.exp)));
+        }
+        var econRaw = localStorage.getItem("th_royal_economy_v23");
+        if (econRaw) {
+          var econ = JSON.parse(econRaw);
+          if (econ && Number.isFinite(Number(econ.gold || econ.coins))) {
+            summary.gold = Math.max(summary.gold, Math.floor(Number(econ.gold || econ.coins)));
+          }
+        }
+        var socialRaw = localStorage.getItem("th_social5_progress_v1");
+        if (socialRaw) {
+          var social = JSON.parse(socialRaw);
+          if (social && typeof social === "object") {
+            summary.encyclopediaScore = Math.max(
+              summary.encyclopediaScore,
+              Number(social.score || social.completedCount || Object.keys(social).length || 0)
+            );
+          }
+        }
+        var cultureRaw = localStorage.getItem("th_thai_culture_v30_2") || localStorage.getItem("th_thai_multicultural_v30_2");
+        if (cultureRaw) {
+          var cult = JSON.parse(cultureRaw);
+          if (cult && typeof cult === "object") {
+            if (Number.isFinite(Number(cult.civicRep || cult.reputation))) {
+              summary.civicRep = Math.max(summary.civicRep, Math.floor(Number(cult.civicRep || cult.reputation)));
+            }
+            if (Number.isFinite(Number(cult.encyclopediaScore || cult.unlockedCount))) {
+              summary.encyclopediaScore = Math.max(summary.encyclopediaScore, Math.floor(Number(cult.encyclopediaScore || cult.unlockedCount)));
+            }
+          }
+        }
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryCulture && typeof window.ThaiHistoryCulture.getSummary === "function") {
+        var cs = window.ThaiHistoryCulture.getSummary();
+        if (cs && Number.isFinite(Number(cs.civicRep))) summary.civicRep = Math.max(summary.civicRep, Math.floor(Number(cs.civicRep)));
+        if (cs && Number.isFinite(Number(cs.encyclopediaScore))) summary.encyclopediaScore = Math.max(summary.encyclopediaScore, Math.floor(Number(cs.encyclopediaScore)));
+      }
+    } catch (_) {}
+    return summary;
+  }
+
+  function saveToVpsSave(snapOverride, idTokenOverride) {
+    var vps = getVpsClient();
+    if (!vps || typeof vps.saveCloudSave !== "function") {
+      return Promise.resolve({ ok: false, reason: "no_vps_client" });
+    }
+    var token = idTokenOverride || state.googleIdToken || "";
+    if (!token && !isFirebaseAuthenticatedUser()) {
+      return Promise.resolve({ ok: false, reason: "not_firebase_auth" });
+    }
+    var snap = (snapOverride && typeof snapOverride === "object") ? snapOverride : collectFullGameSnapshot();
+    var payload = {
+      deviceLabel: detectDeviceLabel(),
+      summary: buildVpsSaveSummary(),
+      saveData: {
+        keys: snap,
+        accountName: state.accountName || "",
+        revision: Number(state.revision) || 0,
+        syncedAt: Date.now()
+      }
+    };
+    return vps.saveCloudSave(payload, token || undefined).then(function (res) {
+      if (res && res.ok && res.data && res.data.save) {
+        if (Number(res.data.save.revision) > Number(state.revision || 0)) {
+          state.revision = Number(res.data.save.revision);
+        }
+        state.lastSyncedAt = Number(res.data.save.updatedAt) || Date.now();
+        return { ok: true, save: res.data.save };
+      }
+      return { ok: false, reason: (res && res.error) || "vps_save_failed" };
+    }).catch(function () {
+      return { ok: false, reason: "vps_save_error" };
+    });
+  }
+
+  function loadFromVpsSave(idTokenOverride) {
+    var vps = getVpsClient();
+    if (!vps || typeof vps.getCloudSave !== "function") {
+      return Promise.resolve({ ok: false, hasSave: false, reason: "no_vps_client" });
+    }
+    var token = idTokenOverride || state.googleIdToken || "";
+    return vps.getCloudSave(token || undefined).then(function (res) {
+      if (res && res.ok && res.data && res.data.hasSave && res.data.save) {
+        var sv = res.data.save;
+        var keysObj = (sv.saveData && sv.saveData.keys && typeof sv.saveData.keys === "object")
+          ? sv.saveData.keys
+          : (sv.saveData && typeof sv.saveData === "object" ? sv.saveData : null);
+        return {
+          ok: true,
+          hasSave: true,
+          source: "vps",
+          accountName: sv.displayName || (sv.saveData && sv.saveData.accountName) || "",
+          revision: Number(sv.revision) || 1,
+          updatedAt: Number(sv.updatedAt) || Date.now(),
+          snapshot: keysObj || {},
+          summary: sv
+        };
+      }
+      return { ok: Boolean(res && res.ok), hasSave: false };
+    }).catch(function () {
+      return { ok: false, hasSave: false, reason: "vps_load_error" };
+    });
+  }
+
   function pushCloudSaveNow(silent) {
     if (!state.loggedIn || !state.acctKey || !state.pinHash) return Promise.resolve(false);
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -685,12 +833,32 @@
       state.revision = (res && res.revision) ? Number(res.revision) : nextRev;
       state.lastSyncedAt = Date.now();
       state.syncStatus = "";
+      if (isFirebaseAuthenticatedUser()) {
+        saveToVpsSave(snap, state.googleIdToken).catch(function () {});
+      }
       if (health && typeof health.recordSaveSuccess === "function") health.recordSaveSuccess();
       saveSessionLocal();
       renderAccountUI();
       playA11yCue("sync_ok");
       if (!silent) announce("เซิร์ฟเวอร์ยืนยันการซิงก์ข้อมูลชุดที่ " + state.revision + " เรียบร้อยแล้วครับ", "polite");
       return true;
+    }).catch(function (err) {
+      if (isFirebaseAuthenticatedUser()) {
+        return saveToVpsSave(snap, state.googleIdToken).then(function (vpsRes) {
+          if (vpsRes && vpsRes.ok) {
+            state.lastSyncedAt = Date.now();
+            state.syncStatus = "";
+            if (health && typeof health.recordSaveSuccess === "function") health.recordSaveSuccess();
+            saveSessionLocal();
+            renderAccountUI();
+            playA11yCue("sync_ok");
+            if (!silent) announce("ซิงก์เซฟขึ้นเซิร์ฟเวอร์หลัก VPS ชุดที่ " + state.revision + " เรียบร้อยแล้วครับ", "polite");
+            return true;
+          }
+          throw err;
+        });
+      }
+      throw err;
     }).catch(function (err) {
       if (health && typeof health.recordSaveFailed === "function") health.recordSaveFailed();
       var msg = String((err && err.message) || "");
@@ -1052,9 +1220,22 @@
       state.googleIdToken = idToken || "";
       state.ownerUid = user.uid;
       try { localStorage.setItem("th_online_alias_v1", gAcct.accountName); } catch (_) {}
-      return core.fbGet("player_saves/" + user.uid, idToken).catch(function () { return null; }).then(function (privSave) {
-        if (privSave && typeof privSave === "object") return privSave;
-        return core.fbGet("player_accounts/" + gAcct.acctKey, idToken).catch(function () { return null; });
+      // v31.1.0: Check VPS SQLite /api/save as primary cross-device source of truth, falling back to Firebase RTDB
+      return loadFromVpsSave(idToken).then(function (vpsSave) {
+        if (vpsSave && vpsSave.ok && vpsSave.hasSave && vpsSave.snapshot) {
+          return {
+            accountName: vpsSave.accountName || gAcct.accountName,
+            pinHash: gAcct.pinHash,
+            revision: vpsSave.revision || 1,
+            updatedAt: vpsSave.updatedAt || Date.now(),
+            snapshot: vpsSave.snapshot,
+            source: "vps"
+          };
+        }
+        return core.fbGet("player_saves/" + user.uid, idToken).catch(function () { return null; }).then(function (privSave) {
+          if (privSave && typeof privSave === "object") return privSave;
+          return core.fbGet("player_accounts/" + gAcct.acctKey, idToken).catch(function () { return null; });
+        });
       }).then(function (existing) {
         if (existing && typeof existing === "object" && (existing.snapshot || existing.pinHash)) {
           state.loggedIn = true;
@@ -1073,12 +1254,16 @@
             }
           } catch (_) {}
           var count = applyFullGameSnapshot(existing.snapshot);
+          // Mirror legacy Firebase save onto VPS SQLite immediately so other devices get it from VPS
+          if (existing.source !== "vps") {
+            saveToVpsSave(existing.snapshot, idToken).catch(function () {});
+          }
           renderAccountUI();
           refreshInbox();
           announce(
             (providerName === "email"
               ? "เข้าสู่ระบบด้วยอีเมลสำเร็จแล้ว ชื่อ "
-              : "เข้าสู่ระบบด้วยบัญชี Google สำเร็จแล้ว ชื่อ ") + state.accountName + " ดึงข้อมูลเซฟ " + count + " หมวดเรียบร้อยครับ",
+              : "เข้าสู่ระบบด้วยบัญชี Google สำเร็จแล้ว ชื่อ ") + state.accountName + " ดึงข้อมูลเซฟข้ามเครื่อง " + count + " หมวดเรียบร้อยครับ",
             "assertive"
           );
           if (window.ThaiHistoryOnlineVillage && typeof window.ThaiHistoryOnlineVillage.onPlayerLogin === "function") {
@@ -1486,6 +1671,9 @@
     getGoogleIdToken: function () { return state.googleIdToken || ""; },
     getAuthProvider: function () { return state.authProvider || "pin"; },
     buildPinHashV2Async: buildPinHashV2Async,
+    buildVpsSaveSummary: buildVpsSaveSummary,
+    saveToVpsSave: saveToVpsSave,
+    loadFromVpsSave: loadFromVpsSave,
     pushCloudSaveNow: pushCloudSaveNow,
     scheduleAutoSync: scheduleAutoSync,
     refreshInbox: refreshInbox,

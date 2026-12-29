@@ -512,6 +512,148 @@
     });
   }
 
+  // =========================================================================
+  // v31.1.0 SUPER ADMIN SERVER-LEVEL CONTROLS (UID rlruYYwU5ZMJiVQYBv61oT87wPo1 ONLY)
+  // 1. Live Online Players Linear Overview (GET /api/admin/overview)
+  // 2. Live Server-Wide WebSocket Broadcast (POST /api/admin/broadcast)
+  // 3. Server Redeem Code Creator - Non-P2W Cosmetics/Titles (POST /api/admin/redeem/create)
+  // =========================================================================
+  function loadVpsAdminOverview(opts) {
+    var options = opts || {};
+    var statusEl = el("admin-vps-overview-status");
+    var listEl = el("admin-vps-online-players-list");
+    var triggerBtn = options.triggerEl || el("btn-admin-load-vps-overview");
+
+    if (statusEl) statusEl.textContent = "กำลังตรวจสอบสิทธิ์ผู้ดูแลสูงสุดและโหลดรายชื่อผู้เล่นออนไลน์สดจาก VPS...";
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTokMsg = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุด (Super Admin) ด้านบนก่อนครับ";
+        if (statusEl) statusEl.textContent = noTokMsg;
+        renderTextList(listEl, [], noTokMsg);
+        announce(noTokMsg, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.getAdminOverview !== "function") {
+        var noClientMsg = "ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์ VPS ครับ";
+        if (statusEl) statusEl.textContent = noClientMsg;
+        announce(noClientMsg, "assertive");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.getAdminOverview(tok).then(function (res) {
+        if (!res || !res.ok || !res.data) {
+          var denyMsg = (res && res.status === 403)
+            ? "ปฏิเสธการเข้าถึง (HTTP 403): เฉพาะผู้ดูแลสูงสุด Super Admin เท่านั้นที่ใช้งานได้ครับ"
+            : ((res && res.data && res.data.message) || "โหลดข้อมูลภาพรวมผู้เล่นสดจาก VPS ไม่สำเร็จครับ");
+          if (statusEl) statusEl.textContent = denyMsg;
+          renderTextList(listEl, [], denyMsg);
+          announce(denyMsg, "assertive");
+          restoreButtonFocusSafe(triggerBtn);
+          return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+        }
+        var d = res.data;
+        var players = Array.isArray(d.onlinePlayersList) ? d.onlinePlayersList : [];
+        var stats = d.stats || {};
+        var lines = players.map(function (p, idx) {
+          return (idx + 1) + ". " + String(p.displayName || "นักเดินทาง") +
+            " | เลเวล " + Number(p.level || 1) +
+            " | ทอง " + Number(p.gold || 0) +
+            " | โซน: " + String(p.eraId || "-") + " / " + String(p.cityId || "-") + " / " + String(p.roomId || "-") +
+            " (" + (p.locationHidden ? "ซ่อนตำแหน่ง" : ("พิกัด " + Number(p.x || 0) + "," + Number(p.y || 0))) + ")";
+        });
+        renderTextList(listEl, lines, "ยังไม่มีผู้เล่นเชื่อมต่อ WebSocket ออนไลน์อยู่ในขณะนี้");
+        var okMsg = "อัปเดตภาพรวม VPS แล้ว: ออนไลน์สด " + players.length + " คน | เซฟในระบบ " + Number(stats.totalSaves || 0) +
+          " บัญชี | กิลด์ " + Number(stats.totalGuilds || 0) + " กิลด์ | โค้ดกิจกรรม " + (Array.isArray(d.redeemCodes) ? d.redeemCodes.length : 0) + " โค้ด";
+        if (statusEl) statusEl.textContent = okMsg;
+        announce(okMsg, "polite");
+        restoreButtonFocusSafe(triggerBtn);
+        return { ok: true, data: d, players: players };
+      });
+    });
+  }
+
+  function sendVpsLiveBroadcast(message, severity) {
+    var statusEl = el("admin-vps-broadcast-status");
+    var txt = String(message || "").trim().slice(0, 320);
+    if (!txt) {
+      var emptyMsg = "กรุณาพิมพ์ข้อความประกาศสดก่อนกดส่งครับ";
+      if (statusEl) statusEl.textContent = emptyMsg;
+      announce(emptyMsg, "assertive");
+      return Promise.resolve({ ok: false, error: "EMPTY_MESSAGE" });
+    }
+    if (statusEl) statusEl.textContent = "กำลังส่งประกาศสดไปยังผู้เล่นออนไลน์ทุกคนบนเซิร์ฟเวอร์ VPS...";
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTok = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดก่อนส่งประกาศครับ";
+        if (statusEl) statusEl.textContent = noTok;
+        announce(noTok, "assertive");
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.sendAdminBroadcast !== "function") {
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.sendAdminBroadcast(txt, severity || "info", tok).then(function (res) {
+        if (res && res.ok && res.data) {
+          var recips = Number(res.data.recipients || 0);
+          var okMsg = "ส่งประกาศสดทั้งเซิร์ฟเวอร์ VPS สำเร็จแล้ว! (ผู้เล่นที่ออนไลน์รับข้อความทันที " + recips + " คน)";
+          if (statusEl) statusEl.textContent = okMsg;
+          announce(okMsg, "assertive");
+          return { ok: true, recipients: recips, data: res.data };
+        }
+        var errMsg = (res && res.status === 403)
+          ? "ปฏิเสธสิทธิ์ (HTTP 403): เฉพาะ Super Admin เท่านั้นที่ส่งประกาศทั้งเซิร์ฟเวอร์ได้ครับ"
+          : ((res && res.data && res.data.message) || "ส่งประกาศสดผ่าน VPS ไม่สำเร็จครับ");
+        if (statusEl) statusEl.textContent = errMsg;
+        announce(errMsg, "assertive");
+        return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+      });
+    });
+  }
+
+  function createVpsRedeemCode(payload) {
+    var statusEl = el("admin-redeem-status");
+    var p = payload && typeof payload === "object" ? payload : {};
+    var code = String(p.code || "").trim().toUpperCase();
+    var title = String(p.title || "").trim();
+    if (code.length < 4 || title.length < 2) {
+      var badMsg = "กรุณากรอกรหัสโค้ดอย่างน้อย 4 ตัวอักษร และชื่อของรางวัลอย่างน้อย 2 ตัวอักษรครับ";
+      if (statusEl) statusEl.textContent = badMsg;
+      announce(badMsg, "assertive");
+      return Promise.resolve({ ok: false, error: "INVALID_INPUT" });
+    }
+    if (statusEl) statusEl.textContent = "กำลังสร้างโค้ด " + code + " บนเซิร์ฟเวอร์ VPS...";
+    return getFreshAdminToken(false).then(function (tok) {
+      if (!tok) {
+        var noTok = "กรุณาเข้าสู่ระบบบัญชี Google ผู้ดูแลสูงสุดก่อนสร้างโค้ดกิจกรรมครับ";
+        if (statusEl) statusEl.textContent = noTok;
+        announce(noTok, "assertive");
+        return { ok: false, error: "NO_ADMIN_TOKEN" };
+      }
+      var vps = window.ThaiHistoryVpsClient;
+      if (!vps || typeof vps.createAdminRedeemCode !== "function") {
+        return { ok: false, error: "NO_VPS_CLIENT" };
+      }
+      return vps.createAdminRedeemCode(p, tok).then(function (res) {
+        if (res && res.ok && res.data && res.data.redeemCode) {
+          var rc = res.data.redeemCode;
+          var okMsg = "สร้างโค้ดกิจกรรม " + rc.code + " (" + rc.title + ") สำเร็จแล้ว! จำกัดสิทธิ์สูงสุด " + Number(rc.maxUses || 0) + " ครั้ง";
+          if (statusEl) statusEl.textContent = okMsg;
+          announce(okMsg, "assertive");
+          return { ok: true, redeemCode: rc };
+        }
+        var errMsg = (res && res.status === 403)
+          ? "ปฏิเสธสิทธิ์ (HTTP 403): เฉพาะ Super Admin เท่านั้นที่สร้างโค้ดได้ครับ"
+          : ((res && res.data && res.data.message) || "สร้างโค้ดไม่สำเร็จ (รหัสโค้ดอาจซ้ำหรือรูปแบบไม่ถูกต้อง)");
+        if (statusEl) statusEl.textContent = errMsg;
+        announce(errMsg, "assertive");
+        return { ok: false, status: (res && res.status) || 0, error: (res && res.error) || "FAILED" };
+      });
+    });
+  }
+
   function bindEvents() {
     var bStats = el("btn-admin-load-live-stats");
     if (bStats) bStats.addEventListener("click", loadLiveStats);
@@ -595,12 +737,62 @@
 
     var bCloudBugs = el("btn-admin-load-bugs-v2");
     if (bCloudBugs) bCloudBugs.addEventListener("click", loadCloudBugReportsSafe);
+
+    var bVpsOverview = el("btn-admin-load-vps-overview");
+    if (bVpsOverview) {
+      bVpsOverview.addEventListener("click", function () {
+        loadVpsAdminOverview({ triggerEl: bVpsOverview });
+      });
+    }
+
+    var bVpsBroadcast = el("btn-admin-vps-broadcast");
+    if (bVpsBroadcast) {
+      bVpsBroadcast.addEventListener("click", function () {
+        var inp = el("admin-vps-broadcast-input");
+        var sev = el("admin-vps-broadcast-severity");
+        sendVpsLiveBroadcast(inp ? inp.value : "", sev ? sev.value : "info").then(function (r) {
+          if (r && r.ok && inp) inp.value = "";
+        });
+      });
+    }
+
+    var bCreateRedeem = el("btn-admin-create-redeem");
+    if (bCreateRedeem) {
+      bCreateRedeem.addEventListener("click", function () {
+        var cInp = el("admin-redeem-code-input");
+        var tInp = el("admin-redeem-title-input");
+        var typeSel = el("admin-redeem-type-select");
+        var gInp = el("admin-redeem-gold-input");
+        var iInp = el("admin-redeem-item-input");
+        var mInp = el("admin-redeem-max-uses");
+        var rawItem = iInp ? String(iInp.value || "").trim() : "";
+        createVpsRedeemCode({
+          code: cInp ? cInp.value : "",
+          title: tInp ? tInp.value : "",
+          rewardType: typeSel ? typeSel.value : "sponsor_cosmetic",
+          rewardValue: tInp ? tInp.value : "",
+          rewardGold: gInp ? Number(gInp.value || 0) : 0,
+          itemId: rawItem ? ("cosmetic_" + rawItem.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 32)) : "",
+          itemName: rawItem,
+          maxUses: mInp ? Number(mInp.value || 100) : 100
+        }).then(function (r) {
+          if (r && r.ok) {
+            if (cInp) cInp.value = "";
+            if (tInp) tInp.value = "";
+            if (iInp) iInp.value = "";
+          }
+        });
+      });
+    }
   }
 
   window.TH_ADMIN_DASHBOARD = {
     loadLiveStats: loadLiveStats,
     loadSystemHealthDashboard: loadSystemHealthDashboard,
     loadVpsHealthStatus: loadVpsHealthStatus,
+    loadVpsAdminOverview: loadVpsAdminOverview,
+    sendVpsLiveBroadcast: sendVpsLiveBroadcast,
+    createVpsRedeemCode: createVpsRedeemCode,
     aggregatePresenceHealthSafe: aggregatePresenceHealthSafe,
     loadModerationReports: loadModerationReports,
     loadCloudBugReports: loadCloudBugReportsSafe
@@ -701,7 +893,8 @@
   function sendServerBroadcast(message) {
     var txt = String(message || "").trim().slice(0, 240);
     if (!txt) return Promise.reject(new Error("กรุณาพิมพ์ข้อความประกาศก่อนส่งครับ"));
-    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "31.0.0" }).then(function () {
+    sendVpsLiveBroadcast(txt, "info").catch(function () {});
+    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "31.1.0" }).then(function () {
       return logAdminAction("broadcast", "all_players", txt);
     }).then(function () {
       announce("ส่งประกาศด่วนถึงผู้เล่นทั้งเซิร์ฟเวอร์เรียบร้อยแล้วครับ", "assertive");

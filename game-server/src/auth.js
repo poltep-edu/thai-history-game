@@ -75,7 +75,13 @@ export function createAuthVerifier(config) {
       if (!DEV_UID_RE.test(uid)) {
         throw new Error('Invalid dev test UID');
       }
-      const displayName = sanitizeDisplayName(parts.slice(2).join(':'), uid);
+      let rawDevName = parts.slice(2).join(':');
+      try {
+        rawDevName = decodeURIComponent(rawDevName);
+      } catch {
+        // Keep raw string if not percent-encoded
+      }
+      const displayName = sanitizeDisplayName(rawDevName, uid);
       return {
         uid,
         displayName,

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -5,6 +6,10 @@ import Database from 'better-sqlite3';
 const STARTER_GOLD = 100;
 const MAX_SAFE_GOLD = 1_000_000_000;
 const MAX_SAFE_QTY = 100_000;
+const MAX_SAVE_BYTES = 200 * 1024;
+const MAX_GUILD_MEMBERS = 50;
+const MAX_REDEEM_BONUS_GOLD = 500; // Strictly non-Pay-to-Win activity bonus cap
+const REDEEM_CODE_RE = /^[A-Z0-9_-]{4,32}$/;
 
 function nowMs() {
   return Date.now();
@@ -28,6 +33,12 @@ function sanitizeText(raw, maxLen, fallback = '') {
     .trim()
     .slice(0, maxLen);
   return cleaned || fallback;
+}
+
+function clampInt(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
 }
 
 export function createDatabase(dbPath) {
@@ -54,9 +65,26 @@ export function createDatabase(dbPath) {
       level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
       exp INTEGER NOT NULL DEFAULT 0 CHECK (exp >= 0),
       gold INTEGER NOT NULL DEFAULT ${STARTER_GOLD} CHECK (gold >= 0),
+      civic_rep INTEGER NOT NULL DEFAULT 0 CHECK (civic_rep >= 0),
+      encyclopedia_score INTEGER NOT NULL DEFAULT 0 CHECK (encyclopedia_score >= 0),
       location_hidden INTEGER NOT NULL DEFAULT 0 CHECK (location_hidden IN (0, 1)),
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS player_saves (
+      uid TEXT PRIMARY KEY,
+      save_json TEXT NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+      era_id TEXT NOT NULL DEFAULT 'sukhothai',
+      level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
+      exp INTEGER NOT NULL DEFAULT 0 CHECK (exp >= 0),
+      gold INTEGER NOT NULL DEFAULT ${STARTER_GOLD} CHECK (gold >= 0),
+      civic_rep INTEGER NOT NULL DEFAULT 0 CHECK (civic_rep >= 0),
+      encyclopedia_score INTEGER NOT NULL DEFAULT 0 CHECK (encyclopedia_score >= 0),
+      device_label TEXT NOT NULL DEFAULT '',
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS inventory (
@@ -105,23 +133,118 @@ export function createDatabase(dbPath) {
       created_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS guilds (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      tag TEXT NOT NULL DEFAULT '',
+      description TEXT NOT NULL DEFAULT '',
+      era_id TEXT NOT NULL DEFAULT 'sukhothai',
+      leader_uid TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (leader_uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS guild_members (
+      guild_id TEXT NOT NULL,
+      uid TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('leader', 'officer', 'member')),
+      joined_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, uid),
+      FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE,
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS player_mail (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      from_uid TEXT NOT NULL,
+      from_name TEXT NOT NULL,
+      to_uid TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      body TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0 CHECK (is_read IN (0, 1)),
+      created_at INTEGER NOT NULL,
+      read_at INTEGER,
+      FOREIGN KEY (from_uid) REFERENCES players(uid) ON DELETE CASCADE,
+      FOREIGN KEY (to_uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS email_otps (
+      email TEXT PRIMARY KEY,
+      otp_hash TEXT NOT NULL,
+      salt TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+      request_count INTEGER NOT NULL DEFAULT 1 CHECK (request_count >= 1),
+      window_started_at INTEGER NOT NULL,
+      last_sent_at INTEGER NOT NULL,
+      verified_at INTEGER,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS redeem_codes (
+      code TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      reward_type TEXT NOT NULL DEFAULT 'cosmetic' CHECK (reward_type IN ('title', 'cosmetic', 'bonus', 'sponsor_cosmetic')),
+      reward_value TEXT NOT NULL DEFAULT '',
+      reward_gold INTEGER NOT NULL DEFAULT 0 CHECK (reward_gold >= 0 AND reward_gold <= ${MAX_REDEEM_BONUS_GOLD}),
+      item_id TEXT NOT NULL DEFAULT '',
+      item_name TEXT NOT NULL DEFAULT '',
+      max_uses INTEGER NOT NULL DEFAULT 100 CHECK (max_uses >= 1),
+      used_count INTEGER NOT NULL DEFAULT 0 CHECK (used_count >= 0),
+      expires_at INTEGER,
+      created_by TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1))
+    );
+
+    CREATE TABLE IF NOT EXISTS redeem_claims (
+      code TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      claimed_at INTEGER NOT NULL,
+      PRIMARY KEY (code, uid),
+      FOREIGN KEY (code) REFERENCES redeem_codes(code) ON DELETE CASCADE,
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_market_status_created
       ON market_listings(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_ledger_uid_created
       ON economy_ledger(uid, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_chat_channel_created
       ON chat_logs(channel, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_mail_to_uid_created
+      ON player_mail(to_uid, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_mail_from_uid_created
+      ON player_mail(from_uid, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_guild_members_guild
+      ON guild_members(guild_id, joined_at ASC);
   `);
+
+  // Safe migration for pre-v31.1.0 SQLite databases missing civic_rep / encyclopedia_score columns
+  const existingCols = new Set(db.prepare('PRAGMA table_info(players)').all().map((c) => c.name));
+  if (!existingCols.has('civic_rep')) {
+    db.exec('ALTER TABLE players ADD COLUMN civic_rep INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!existingCols.has('encyclopedia_score')) {
+    db.exec('ALTER TABLE players ADD COLUMN encyclopedia_score INTEGER NOT NULL DEFAULT 0');
+  }
 
   const stmts = {
     getPlayer: db.prepare(`
-      SELECT uid, display_name, era_id, city_id, room_id, x, y, level, exp, gold, location_hidden, created_at, updated_at
+      SELECT uid, display_name, era_id, city_id, room_id, x, y, level, exp, gold, civic_rep, encyclopedia_score, location_hidden, created_at, updated_at
       FROM players
       WHERE uid = ?
     `),
+    findPlayerByNameCI: db.prepare(`
+      SELECT uid, display_name
+      FROM players
+      WHERE LOWER(display_name) = LOWER(?)
+      LIMIT 1
+    `),
     insertPlayer: db.prepare(`
-      INSERT INTO players (uid, display_name, era_id, city_id, room_id, x, y, level, exp, gold, location_hidden, created_at, updated_at)
-      VALUES (?, ?, 'sukhothai', 'sukhothai_capital', 'town_square', 50, 50, 1, 0, ?, 0, ?, ?)
+      INSERT INTO players (uid, display_name, era_id, city_id, room_id, x, y, level, exp, gold, civic_rep, encyclopedia_score, location_hidden, created_at, updated_at)
+      VALUES (?, ?, 'sukhothai', 'sukhothai_capital', 'town_square', 50, 50, 1, 0, ?, 0, 0, 0, ?, ?)
     `),
     updatePlayerName: db.prepare(`
       UPDATE players SET display_name = ?, updated_at = ? WHERE uid = ?
@@ -143,6 +266,61 @@ export function createDatabase(dbPath) {
     updatePlayerProgress: db.prepare(`
       UPDATE players SET level = ?, exp = ?, gold = ?, updated_at = ? WHERE uid = ?
     `),
+    updatePlayerFromSave: db.prepare(`
+      UPDATE players
+      SET display_name = ?, era_id = ?, level = ?, exp = ?, gold = ?, civic_rep = ?, encyclopedia_score = ?, updated_at = ?
+      WHERE uid = ?
+    `),
+
+    // Player saves (cross-device cloud sync)
+    getPlayerSave: db.prepare(`
+      SELECT uid, save_json, revision, era_id, level, exp, gold, civic_rep, encyclopedia_score, device_label, updated_at
+      FROM player_saves
+      WHERE uid = ?
+    `),
+    upsertPlayerSave: db.prepare(`
+      INSERT INTO player_saves (uid, save_json, revision, era_id, level, exp, gold, civic_rep, encyclopedia_score, device_label, updated_at)
+      VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET
+        save_json = excluded.save_json,
+        revision = player_saves.revision + 1,
+        era_id = excluded.era_id,
+        level = excluded.level,
+        exp = excluded.exp,
+        gold = excluded.gold,
+        civic_rep = excluded.civic_rep,
+        encyclopedia_score = excluded.encyclopedia_score,
+        device_label = excluded.device_label,
+        updated_at = excluded.updated_at
+    `),
+
+    // Leaderboards (parameterized, separate prepared statements per sort key)
+    leaderboardByLevel: db.prepare(`
+      SELECT uid, display_name, level, exp, gold, civic_rep, encyclopedia_score, era_id, updated_at
+      FROM players
+      ORDER BY level DESC, exp DESC, civic_rep DESC, updated_at DESC
+      LIMIT ?
+    `),
+    leaderboardByGold: db.prepare(`
+      SELECT uid, display_name, level, exp, gold, civic_rep, encyclopedia_score, era_id, updated_at
+      FROM players
+      ORDER BY gold DESC, level DESC, updated_at DESC
+      LIMIT ?
+    `),
+    leaderboardByCivicRep: db.prepare(`
+      SELECT uid, display_name, level, exp, gold, civic_rep, encyclopedia_score, era_id, updated_at
+      FROM players
+      ORDER BY civic_rep DESC, level DESC, updated_at DESC
+      LIMIT ?
+    `),
+    leaderboardByEncyclopedia: db.prepare(`
+      SELECT uid, display_name, level, exp, gold, civic_rep, encyclopedia_score, era_id, updated_at
+      FROM players
+      ORDER BY encyclopedia_score DESC, level DESC, updated_at DESC
+      LIMIT ?
+    `),
+
+    // Economy ledger & inventory & market
     insertLedger: db.prepare(`
       INSERT INTO economy_ledger (uid, delta, balance_after, reason, ref_id, created_at)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -208,8 +386,152 @@ export function createDatabase(dbPath) {
       INSERT INTO chat_logs (channel, room_key, uid, display_name, message, created_at)
       VALUES (?, ?, ?, ?, ?, ?)
     `),
+
+    // Guilds
+    insertGuild: db.prepare(`
+      INSERT INTO guilds (id, name, tag, description, era_id, leader_uid, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `),
+    getGuildById: db.prepare(`
+      SELECT id, name, tag, description, era_id, leader_uid, created_at
+      FROM guilds
+      WHERE id = ?
+    `),
+    getGuildByNameCI: db.prepare(`
+      SELECT id FROM guilds WHERE LOWER(name) = LOWER(?) LIMIT 1
+    `),
+    updateGuildLeader: db.prepare(`
+      UPDATE guilds SET leader_uid = ? WHERE id = ?
+    `),
+    deleteGuild: db.prepare(`
+      DELETE FROM guilds WHERE id = ?
+    `),
+    insertGuildMember: db.prepare(`
+      INSERT INTO guild_members (guild_id, uid, role, joined_at)
+      VALUES (?, ?, ?, ?)
+    `),
+    getGuildMemberByUid: db.prepare(`
+      SELECT guild_id, uid, role, joined_at FROM guild_members WHERE uid = ?
+    `),
+    getGuildMembers: db.prepare(`
+      SELECT gm.guild_id, gm.uid, gm.role, gm.joined_at, p.display_name, p.level
+      FROM guild_members gm
+      JOIN players p ON p.uid = gm.uid
+      WHERE gm.guild_id = ?
+      ORDER BY CASE gm.role WHEN 'leader' THEN 0 WHEN 'officer' THEN 1 ELSE 2 END, gm.joined_at ASC
+    `),
+    countGuildMembers: db.prepare(`
+      SELECT COUNT(*) AS count FROM guild_members WHERE guild_id = ?
+    `),
+    deleteGuildMember: db.prepare(`
+      DELETE FROM guild_members WHERE guild_id = ? AND uid = ?
+    `),
+    promoteGuildMember: db.prepare(`
+      UPDATE guild_members SET role = 'leader' WHERE guild_id = ? AND uid = ?
+    `),
+    listGuilds: db.prepare(`
+      SELECT g.id, g.name, g.tag, g.description, g.era_id, g.leader_uid, g.created_at,
+             p.display_name AS leader_name,
+             (SELECT COUNT(*) FROM guild_members gm WHERE gm.guild_id = g.id) AS member_count
+      FROM guilds g
+      JOIN players p ON p.uid = g.leader_uid
+      ORDER BY member_count DESC, g.created_at DESC
+      LIMIT ?
+    `),
+
+    // Player Mail
+    insertMail: db.prepare(`
+      INSERT INTO player_mail (from_uid, from_name, to_uid, subject, body, is_read, created_at)
+      VALUES (?, ?, ?, ?, ?, 0, ?)
+    `),
+    getMailById: db.prepare(`
+      SELECT id, from_uid, from_name, to_uid, subject, body, is_read, created_at, read_at
+      FROM player_mail
+      WHERE id = ?
+    `),
+    getInboxMail: db.prepare(`
+      SELECT id, from_uid, from_name, to_uid, subject, body, is_read, created_at, read_at
+      FROM player_mail
+      WHERE to_uid = ?
+      ORDER BY created_at DESC, id DESC
+      LIMIT ?
+    `),
+    getSentMail: db.prepare(`
+      SELECT m.id, m.from_uid, m.from_name, m.to_uid, p.display_name AS to_name, m.subject, m.body, m.is_read, m.created_at, m.read_at
+      FROM player_mail m
+      LEFT JOIN players p ON p.uid = m.to_uid
+      WHERE m.from_uid = ?
+      ORDER BY m.created_at DESC, m.id DESC
+      LIMIT ?
+    `),
+    countUnreadMail: db.prepare(`
+      SELECT COUNT(*) AS count FROM player_mail WHERE to_uid = ? AND is_read = 0
+    `),
+    markMailRead: db.prepare(`
+      UPDATE player_mail SET is_read = 1, read_at = ? WHERE id = ? AND to_uid = ?
+    `),
+
+    // Email OTPs
+    getEmailOtp: db.prepare(`
+      SELECT email, otp_hash, salt, expires_at, attempts, request_count, window_started_at, last_sent_at, verified_at, created_at
+      FROM email_otps
+      WHERE email = ?
+    `),
+    upsertEmailOtp: db.prepare(`
+      INSERT INTO email_otps (email, otp_hash, salt, expires_at, attempts, request_count, window_started_at, last_sent_at, verified_at, created_at)
+      VALUES (?, ?, ?, ?, 0, ?, ?, ?, NULL, ?)
+      ON CONFLICT(email) DO UPDATE SET
+        otp_hash = excluded.otp_hash,
+        salt = excluded.salt,
+        expires_at = excluded.expires_at,
+        attempts = 0,
+        request_count = excluded.request_count,
+        window_started_at = excluded.window_started_at,
+        last_sent_at = excluded.last_sent_at,
+        verified_at = NULL
+    `),
+    incrementOtpAttempts: db.prepare(`
+      UPDATE email_otps SET attempts = attempts + 1 WHERE email = ?
+    `),
+    markOtpVerified: db.prepare(`
+      UPDATE email_otps SET verified_at = ? WHERE email = ?
+    `),
+
+    // Redeem Codes
+    insertRedeemCode: db.prepare(`
+      INSERT INTO redeem_codes (code, title, description, reward_type, reward_value, reward_gold, item_id, item_name, max_uses, used_count, expires_at, created_by, created_at, active)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 1)
+    `),
+    getRedeemCode: db.prepare(`
+      SELECT code, title, description, reward_type, reward_value, reward_gold, item_id, item_name, max_uses, used_count, expires_at, created_by, created_at, active
+      FROM redeem_codes
+      WHERE code = ?
+    `),
+    getRedeemClaim: db.prepare(`
+      SELECT code, uid, claimed_at FROM redeem_claims WHERE code = ? AND uid = ?
+    `),
+    incrementRedeemUse: db.prepare(`
+      UPDATE redeem_codes
+      SET used_count = used_count + 1
+      WHERE code = ? AND active = 1 AND used_count < max_uses
+    `),
+    insertRedeemClaim: db.prepare(`
+      INSERT INTO redeem_claims (code, uid, claimed_at) VALUES (?, ?, ?)
+    `),
+    listRedeemCodes: db.prepare(`
+      SELECT code, title, description, reward_type, reward_value, reward_gold, item_id, item_name, max_uses, used_count, expires_at, created_by, created_at, active
+      FROM redeem_codes
+      ORDER BY created_at DESC
+      LIMIT ?
+    `),
+
+    // Aggregate Stats
     countPlayers: db.prepare(`SELECT COUNT(*) AS count FROM players`),
     countOpenListings: db.prepare(`SELECT COUNT(*) AS count FROM market_listings WHERE status = 'open'`),
+    countSaves: db.prepare(`SELECT COUNT(*) AS count FROM player_saves`),
+    countGuilds: db.prepare(`SELECT COUNT(*) AS count FROM guilds`),
+    countMail: db.prepare(`SELECT COUNT(*) AS count FROM player_mail`),
+    countActiveRedeemCodes: db.prepare(`SELECT COUNT(*) AS count FROM redeem_codes WHERE active = 1`),
   };
 
   function serializePlayer(row) {
@@ -225,6 +547,8 @@ export function createDatabase(dbPath) {
       level: row.level,
       exp: row.exp,
       gold: row.gold,
+      civicRep: Number(row.civic_rep || 0),
+      encyclopediaScore: Number(row.encyclopedia_score || 0),
       locationHidden: Boolean(row.location_hidden),
       updatedAt: row.updated_at,
     };
@@ -249,6 +573,127 @@ export function createDatabase(dbPath) {
     stmts.insertLedger.run(cleanUid, STARTER_GOLD, STARTER_GOLD, 'starter_grant', 'init', ts);
     return serializePlayer(stmts.getPlayer.get(cleanUid));
   });
+
+  const upsertPlayerSaveTx = db.transaction((uid, payload = {}) => {
+    const player = stmts.getPlayer.get(uid);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+
+    const saveData = payload.saveData && typeof payload.saveData === 'object' ? payload.saveData : payload;
+    const rawJson = JSON.stringify(saveData);
+    if (Buffer.byteLength(rawJson, 'utf8') > MAX_SAVE_BYTES) {
+      throw new Error('SAVE_PAYLOAD_TOO_LARGE');
+    }
+
+    const summary = payload.summary && typeof payload.summary === 'object' ? payload.summary : saveData;
+    const nextName = sanitizeText(summary.displayName || player.display_name, 32, player.display_name);
+    const nextEra = sanitizeText(summary.eraId || summary.currentEra || player.era_id, 48, player.era_id);
+    const nextLevel = clampInt(summary.level, 1, 999, player.level);
+    const nextExp = clampInt(summary.exp, 0, 10_000_000, player.exp);
+    // Keep gold strictly non-negative and within sane bounds; never allow absurd client-forged jumps (> 100k per save)
+    const rawGold = Number(summary.gold);
+    let nextGold = player.gold;
+    if (Number.isFinite(rawGold) && rawGold >= 0) {
+      const clampedGold = Math.min(10_000_000, Math.round(rawGold));
+      if (clampedGold <= player.gold + 100_000) {
+        nextGold = clampedGold;
+      }
+    }
+    const nextCivicRep = clampInt(summary.civicRep, 0, 1_000_000, Number(player.civic_rep || 0));
+    const nextEncyc = clampInt(summary.encyclopediaScore, 0, 100_000, Number(player.encyclopedia_score || 0));
+    const deviceLabel = sanitizeText(payload.deviceLabel || '', 64, '');
+    const ts = nowMs();
+
+    stmts.upsertPlayerSave.run(
+      uid,
+      rawJson,
+      nextEra,
+      nextLevel,
+      nextExp,
+      nextGold,
+      nextCivicRep,
+      nextEncyc,
+      deviceLabel,
+      ts
+    );
+
+    stmts.updatePlayerFromSave.run(
+      nextName,
+      nextEra,
+      nextLevel,
+      nextExp,
+      nextGold,
+      nextCivicRep,
+      nextEncyc,
+      ts,
+      uid
+    );
+
+    const row = stmts.getPlayerSave.get(uid);
+    return {
+      uid: row.uid,
+      revision: row.revision,
+      eraId: row.era_id,
+      level: row.level,
+      exp: row.exp,
+      gold: row.gold,
+      civicRep: row.civic_rep,
+      encyclopediaScore: row.encyclopedia_score,
+      deviceLabel: row.device_label,
+      updatedAt: row.updated_at,
+      saveData: JSON.parse(row.save_json),
+    };
+  });
+
+  function getPlayerSave(uid) {
+    const row = stmts.getPlayerSave.get(uid);
+    if (!row) return null;
+    let parsed = {};
+    try {
+      parsed = JSON.parse(row.save_json);
+    } catch {
+      parsed = {};
+    }
+    return {
+      uid: row.uid,
+      revision: row.revision,
+      eraId: row.era_id,
+      level: row.level,
+      exp: row.exp,
+      gold: row.gold,
+      civicRep: row.civic_rep,
+      encyclopediaScore: row.encyclopedia_score,
+      deviceLabel: row.device_label,
+      updatedAt: row.updated_at,
+      saveData: parsed,
+    };
+  }
+
+  function getLeaderboard({ sortBy = 'level', limit = 30 } = {}) {
+    const safeLimit = Math.max(1, Math.min(100, Number.parseInt(String(limit), 10) || 30));
+    const key = String(sortBy || 'level').trim().toLowerCase();
+    let rows;
+    if (key === 'gold') {
+      rows = stmts.leaderboardByGold.all(safeLimit);
+    } else if (key === 'civic_rep' || key === 'civicrep' || key === 'reputation') {
+      rows = stmts.leaderboardByCivicRep.all(safeLimit);
+    } else if (key === 'encyclopedia' || key === 'encyclopedia_score' || key === 'knowledge') {
+      rows = stmts.leaderboardByEncyclopedia.all(safeLimit);
+    } else {
+      rows = stmts.leaderboardByLevel.all(safeLimit);
+    }
+    return rows.map((row, idx) => ({
+      rank: idx + 1,
+      uid: row.uid,
+      displayName: row.display_name,
+      level: row.level,
+      exp: row.exp,
+      gold: row.gold,
+      civicRep: Number(row.civic_rep || 0),
+      encyclopediaScore: Number(row.encyclopedia_score || 0),
+      eraId: row.era_id,
+      updatedAt: row.updated_at,
+    }));
+  }
 
   const adjustGoldTx = db.transaction((uid, delta, reason, refId = null) => {
     assertSafeNonZeroInt(delta, 'gold delta');
@@ -472,7 +917,6 @@ export function createDatabase(dbPath) {
 
     const ts = nowMs();
 
-    // Guarded atomic updates prevent double-buy or negative balance under any race condition.
     const markRes = stmts.markListingSold.run(buyerUid, ts, listingId);
     if (markRes.changes !== 1) {
       throw new Error('LISTING_ALREADY_SOLD');
@@ -516,6 +960,405 @@ export function createDatabase(dbPath) {
     };
   });
 
+  // ===== GUILDS =====
+  function serializeGuildWithMembers(guildRow) {
+    if (!guildRow) return null;
+    const members = stmts.getGuildMembers.all(guildRow.id).map((m) => ({
+      uid: m.uid,
+      displayName: m.display_name,
+      level: m.level,
+      role: m.role,
+      joinedAt: m.joined_at,
+    }));
+    return {
+      id: guildRow.id,
+      name: guildRow.name,
+      tag: guildRow.tag,
+      description: guildRow.description,
+      eraId: guildRow.era_id,
+      leaderUid: guildRow.leader_uid,
+      createdAt: guildRow.created_at,
+      memberCount: members.length,
+      members,
+    };
+  }
+
+  function getPlayerGuild(uid) {
+    const membership = stmts.getGuildMemberByUid.get(uid);
+    if (!membership) return null;
+    const guildRow = stmts.getGuildById.get(membership.guild_id);
+    return serializeGuildWithMembers(guildRow);
+  }
+
+  const createGuildTx = db.transaction((leaderUid, { name, tag = '', description = '', eraId = 'sukhothai' } = {}) => {
+    const player = stmts.getPlayer.get(leaderUid);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+
+    const existingMembership = stmts.getGuildMemberByUid.get(leaderUid);
+    if (existingMembership) throw new Error('ALREADY_IN_GUILD');
+
+    const cleanName = sanitizeText(name, 40);
+    if (cleanName.length < 2) throw new Error('INVALID_GUILD_NAME');
+
+    const dup = stmts.getGuildByNameCI.get(cleanName);
+    if (dup) throw new Error('GUILD_NAME_TAKEN');
+
+    const cleanTag = sanitizeText(tag, 8, '').toUpperCase();
+    const cleanDesc = sanitizeText(description, 160, '');
+    const cleanEra = sanitizeText(eraId || player.era_id, 48, 'sukhothai');
+    const guildId = `gld_${crypto.randomBytes(6).toString('hex')}`;
+    const ts = nowMs();
+
+    stmts.insertGuild.run(guildId, cleanName, cleanTag, cleanDesc, cleanEra, leaderUid, ts);
+    stmts.insertGuildMember.run(guildId, leaderUid, 'leader', ts);
+
+    return serializeGuildWithMembers(stmts.getGuildById.get(guildId));
+  });
+
+  const joinGuildTx = db.transaction((uid, guildId) => {
+    const player = stmts.getPlayer.get(uid);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+
+    const cleanGuildId = sanitizeText(guildId, 64);
+    const guildRow = stmts.getGuildById.get(cleanGuildId);
+    if (!guildRow) throw new Error('GUILD_NOT_FOUND');
+
+    const existingMembership = stmts.getGuildMemberByUid.get(uid);
+    if (existingMembership) {
+      if (existingMembership.guild_id === cleanGuildId) {
+        return serializeGuildWithMembers(guildRow);
+      }
+      throw new Error('ALREADY_IN_GUILD');
+    }
+
+    const cntRow = stmts.countGuildMembers.get(cleanGuildId);
+    if (Number(cntRow?.count || 0) >= MAX_GUILD_MEMBERS) {
+      throw new Error('GUILD_FULL');
+    }
+
+    stmts.insertGuildMember.run(cleanGuildId, uid, 'member', nowMs());
+    return serializeGuildWithMembers(stmts.getGuildById.get(cleanGuildId));
+  });
+
+  const leaveGuildTx = db.transaction((uid) => {
+    const membership = stmts.getGuildMemberByUid.get(uid);
+    if (!membership) throw new Error('NOT_IN_GUILD');
+
+    const guildId = membership.guild_id;
+    stmts.deleteGuildMember.run(guildId, uid);
+
+    const remaining = stmts.getGuildMembers.all(guildId);
+    if (remaining.length === 0) {
+      stmts.deleteGuild.run(guildId);
+      return { guildId, disbanded: true, guild: null };
+    }
+
+    if (membership.role === 'leader') {
+      const nextLeader = remaining[0];
+      stmts.updateGuildLeader.run(nextLeader.uid, guildId);
+      stmts.promoteGuildMember.run(guildId, nextLeader.uid);
+    }
+
+    return {
+      guildId,
+      disbanded: false,
+      guild: serializeGuildWithMembers(stmts.getGuildById.get(guildId)),
+    };
+  });
+
+  function listGuilds(limit = 30) {
+    const safeLimit = Math.max(1, Math.min(100, Number.parseInt(String(limit), 10) || 30));
+    return stmts.listGuilds.all(safeLimit).map((row) => ({
+      id: row.id,
+      name: row.name,
+      tag: row.tag,
+      description: row.description,
+      eraId: row.era_id,
+      leaderUid: row.leader_uid,
+      leaderName: row.leader_name,
+      memberCount: Number(row.member_count || 0),
+      createdAt: row.created_at,
+    }));
+  }
+
+  // ===== CROSS-DEVICE PLAYER MAIL =====
+  const sendMailTx = db.transaction((fromUid, { toUid = '', toName = '', subject = '', body = '' } = {}) => {
+    const sender = stmts.getPlayer.get(fromUid);
+    if (!sender) throw new Error('PLAYER_NOT_FOUND');
+
+    let recipient = null;
+    const cleanToUid = sanitizeText(toUid, 128);
+    if (cleanToUid) {
+      recipient = stmts.getPlayer.get(cleanToUid);
+    }
+    if (!recipient && toName) {
+      const cleanToName = sanitizeText(toName, 40);
+      const found = stmts.findPlayerByNameCI.get(cleanToName);
+      if (found) recipient = stmts.getPlayer.get(found.uid);
+    }
+    if (!recipient) throw new Error('RECIPIENT_NOT_FOUND');
+    if (recipient.uid === fromUid) throw new Error('CANNOT_MAIL_SELF');
+
+    const cleanSubject = sanitizeText(subject, 80, 'ข้อความจากผู้เล่น');
+    const cleanBody = sanitizeText(body, 500);
+    if (!cleanBody) throw new Error('EMPTY_MAIL_BODY');
+
+    const ts = nowMs();
+    const res = stmts.insertMail.run(fromUid, sender.display_name, recipient.uid, cleanSubject, cleanBody, ts);
+    const created = stmts.getMailById.get(Number(res.lastInsertRowid));
+    return {
+      id: created.id,
+      fromUid: created.from_uid,
+      fromName: created.from_name,
+      toUid: created.to_uid,
+      toName: recipient.display_name,
+      subject: created.subject,
+      body: created.body,
+      isRead: Boolean(created.is_read),
+      createdAt: created.created_at,
+      readAt: created.read_at,
+    };
+  });
+
+  function getPlayerMail(uid, limit = 50) {
+    const safeLimit = Math.max(1, Math.min(100, Number.parseInt(String(limit), 10) || 50));
+    const inbox = stmts.getInboxMail.all(uid, safeLimit).map((m) => ({
+      id: m.id,
+      fromUid: m.from_uid,
+      fromName: m.from_name,
+      toUid: m.to_uid,
+      subject: m.subject,
+      body: m.body,
+      isRead: Boolean(m.is_read),
+      createdAt: m.created_at,
+      readAt: m.read_at,
+    }));
+    const sent = stmts.getSentMail.all(uid, safeLimit).map((m) => ({
+      id: m.id,
+      fromUid: m.from_uid,
+      fromName: m.from_name,
+      toUid: m.to_uid,
+      toName: m.to_name || m.to_uid,
+      subject: m.subject,
+      body: m.body,
+      isRead: Boolean(m.is_read),
+      createdAt: m.created_at,
+      readAt: m.read_at,
+    }));
+    const unreadRow = stmts.countUnreadMail.get(uid);
+    return {
+      inbox,
+      sent,
+      unreadCount: Number(unreadRow?.count || 0),
+    };
+  }
+
+  function markMailRead(uid, mailId) {
+    const id = Number.parseInt(String(mailId), 10);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error('INVALID_MAIL_ID');
+    const mail = stmts.getMailById.get(id);
+    if (!mail || mail.to_uid !== uid) throw new Error('MAIL_NOT_FOUND');
+    const ts = nowMs();
+    stmts.markMailRead.run(ts, id, uid);
+    return { id, isRead: true, readAt: ts };
+  }
+
+  // ===== EMAIL OTP (6-DIGIT, 10-MIN EXPIRY, RATE LIMITED) =====
+  const createEmailOtpTx = db.transaction((email, otpHash, salt, opts = {}) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const ttlMs = Number(opts.ttlMs || 10 * 60 * 1000);
+    const cooldownMs = opts.cooldownMs !== undefined ? Number(opts.cooldownMs) : 60 * 1000;
+    const maxPerWindow = Number(opts.maxPerWindow || 5);
+    const windowMs = Number(opts.windowMs || 15 * 60 * 1000);
+    const ts = nowMs();
+
+    const existing = stmts.getEmailOtp.get(cleanEmail);
+    let nextWindowStart = ts;
+    let nextCount = 1;
+
+    if (existing) {
+      if (cooldownMs > 0 && ts - existing.last_sent_at < cooldownMs) {
+        const retryAfterSec = Math.ceil((cooldownMs - (ts - existing.last_sent_at)) / 1000);
+        const err = new Error('OTP_COOLDOWN');
+        err.retryAfterSec = retryAfterSec;
+        throw err;
+      }
+      if (ts - existing.window_started_at < windowMs) {
+        if (existing.request_count >= maxPerWindow) {
+          const retryAfterSec = Math.ceil((windowMs - (ts - existing.window_started_at)) / 1000);
+          const err = new Error('OTP_RATE_LIMITED');
+          err.retryAfterSec = retryAfterSec;
+          throw err;
+        }
+        nextWindowStart = existing.window_started_at;
+        nextCount = existing.request_count + 1;
+      }
+    }
+
+    const expiresAt = ts + ttlMs;
+    stmts.upsertEmailOtp.run(cleanEmail, otpHash, salt, expiresAt, nextCount, nextWindowStart, ts, ts);
+    return { email: cleanEmail, expiresAt, expiresInSec: Math.round(ttlMs / 1000) };
+  });
+
+  const verifyEmailOtpTx = db.transaction((email, rawCode, hashOtpFn) => {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanCode = String(rawCode || '').trim();
+    const row = stmts.getEmailOtp.get(cleanEmail);
+    const ts = nowMs();
+
+    if (!row) throw new Error('OTP_NOT_FOUND');
+    if (row.verified_at) throw new Error('OTP_ALREADY_USED');
+    if (ts > row.expires_at) throw new Error('OTP_EXPIRED');
+    if (row.attempts >= 5) throw new Error('OTP_TOO_MANY_ATTEMPTS');
+
+    const candidateHash = hashOtpFn(cleanCode, row.salt);
+    const a = Buffer.from(candidateHash, 'hex');
+    const b = Buffer.from(row.otp_hash, 'hex');
+    const match = a.length === b.length && crypto.timingSafeEqual(a, b);
+
+    if (!match) {
+      stmts.incrementOtpAttempts.run(cleanEmail);
+      throw new Error('OTP_INVALID');
+    }
+
+    stmts.markOtpVerified.run(ts, cleanEmail);
+    return { email: cleanEmail, verified: true, verifiedAt: ts };
+  });
+
+  // ===== SERVER-AUTHORITATIVE REDEEM CODES (ZERO PAY-TO-WIN) =====
+  const createRedeemCodeTx = db.transaction((adminUid, opts = {}) => {
+    const rawCode = String(opts.code || '').trim().toUpperCase();
+    if (!REDEEM_CODE_RE.test(rawCode)) {
+      throw new Error('INVALID_REDEEM_CODE');
+    }
+    const existing = stmts.getRedeemCode.get(rawCode);
+    if (existing) {
+      throw new Error('REDEEM_CODE_EXISTS');
+    }
+
+    const title = sanitizeText(opts.title, 80, rawCode);
+    const description = sanitizeText(opts.description, 200, '');
+    const rawType = String(opts.rewardType || 'cosmetic').trim().toLowerCase();
+    const rewardType = ['title', 'cosmetic', 'bonus', 'sponsor_cosmetic'].includes(rawType) ? rawType : 'cosmetic';
+    const rewardValue = sanitizeText(opts.rewardValue, 80, title);
+    const rewardGold = clampInt(opts.rewardGold, 0, MAX_REDEEM_BONUS_GOLD, 0);
+    const itemId = sanitizeText(opts.itemId, 64, '');
+    const itemName = sanitizeText(opts.itemName, 64, itemId ? title : '');
+    const maxUses = clampInt(opts.maxUses, 1, 100_000, 100);
+    const expiresInDays = Number(opts.expiresInDays);
+    const ts = nowMs();
+    const expiresAt = Number.isFinite(expiresInDays) && expiresInDays > 0
+      ? ts + Math.min(365, expiresInDays) * 24 * 60 * 60 * 1000
+      : null;
+
+    stmts.insertRedeemCode.run(
+      rawCode,
+      title,
+      description,
+      rewardType,
+      rewardValue,
+      rewardGold,
+      itemId,
+      itemName,
+      maxUses,
+      expiresAt,
+      sanitizeText(adminUid, 128, 'admin'),
+      ts
+    );
+
+    const row = stmts.getRedeemCode.get(rawCode);
+    return {
+      code: row.code,
+      title: row.title,
+      description: row.description,
+      rewardType: row.reward_type,
+      rewardValue: row.reward_value,
+      rewardGold: row.reward_gold,
+      itemId: row.item_id,
+      itemName: row.item_name,
+      maxUses: row.max_uses,
+      usedCount: row.used_count,
+      expiresAt: row.expires_at,
+      active: Boolean(row.active),
+      createdAt: row.created_at,
+    };
+  });
+
+  const redeemCodeTx = db.transaction((uid, rawCode) => {
+    const player = stmts.getPlayer.get(uid);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+
+    const code = String(rawCode || '').trim().toUpperCase();
+    if (!REDEEM_CODE_RE.test(code)) throw new Error('INVALID_REDEEM_CODE');
+
+    const row = stmts.getRedeemCode.get(code);
+    if (!row || !row.active) throw new Error('REDEEM_CODE_NOT_FOUND');
+
+    const ts = nowMs();
+    if (row.expires_at && ts > row.expires_at) {
+      throw new Error('REDEEM_CODE_EXPIRED');
+    }
+
+    const alreadyClaimed = stmts.getRedeemClaim.get(code, uid);
+    if (alreadyClaimed) {
+      throw new Error('REDEEM_ALREADY_CLAIMED');
+    }
+
+    const upd = stmts.incrementRedeemUse.run(code);
+    if (upd.changes !== 1) {
+      throw new Error('REDEEM_CODE_EXHAUSTED');
+    }
+
+    stmts.insertRedeemClaim.run(code, uid, ts);
+
+    if (row.reward_gold > 0) {
+      stmts.creditPlayerGold.run(row.reward_gold, ts, uid);
+      const updatedForLedger = stmts.getPlayer.get(uid);
+      stmts.insertLedger.run(uid, row.reward_gold, updatedForLedger.gold, `redeem:${code}`, code, ts);
+    }
+
+    if (row.item_id) {
+      addInventoryItemTx(uid, row.item_id, row.item_name || row.title, 1, {
+        cosmetic: true,
+        source: 'redeem',
+        code,
+        rewardType: row.reward_type,
+      });
+    }
+
+    return {
+      code: row.code,
+      title: row.title,
+      description: row.description,
+      rewardType: row.reward_type,
+      rewardValue: row.reward_value,
+      rewardGold: row.reward_gold,
+      itemId: row.item_id,
+      itemName: row.item_name,
+      claimedAt: ts,
+      player: serializePlayer(stmts.getPlayer.get(uid)),
+    };
+  });
+
+  function listRedeemCodes(limit = 50) {
+    const safeLimit = Math.max(1, Math.min(100, Number.parseInt(String(limit), 10) || 50));
+    return stmts.listRedeemCodes.all(safeLimit).map((row) => ({
+      code: row.code,
+      title: row.title,
+      description: row.description,
+      rewardType: row.reward_type,
+      rewardValue: row.reward_value,
+      rewardGold: row.reward_gold,
+      itemId: row.item_id,
+      itemName: row.item_name,
+      maxUses: row.max_uses,
+      usedCount: row.used_count,
+      expiresAt: row.expires_at,
+      active: Boolean(row.active),
+      createdAt: row.created_at,
+    }));
+  }
+
   function updatePlayerPosition(uid, { eraId, cityId, roomId, x, y, locationHidden }) {
     const existing = stmts.getPlayer.get(uid);
     if (!existing) throw new Error('PLAYER_NOT_FOUND');
@@ -550,6 +1393,9 @@ export function createDatabase(dbPath) {
     getOrCreatePlayer(uid, displayName) {
       return getOrCreatePlayerTx(uid, displayName);
     },
+    getPlayerSave,
+    upsertPlayerSaveTx,
+    getLeaderboard,
     updatePlayerPosition,
     adjustGoldTx,
     addExpAndGoldTx,
@@ -586,12 +1432,37 @@ export function createDatabase(dbPath) {
       return stmts.getLedgerForPlayer.all(uid, safeLimit);
     },
     logChatMessage,
+    // Guilds
+    getPlayerGuild,
+    createGuildTx,
+    joinGuildTx,
+    leaveGuildTx,
+    listGuilds,
+    // Mail
+    sendMailTx,
+    getPlayerMail,
+    markMailRead,
+    // Email OTP
+    createEmailOtpTx,
+    verifyEmailOtpTx,
+    // Redeem Codes
+    createRedeemCodeTx,
+    redeemCodeTx,
+    listRedeemCodes,
     getStats() {
       const playersRow = stmts.countPlayers.get();
       const listingsRow = stmts.countOpenListings.get();
+      const savesRow = stmts.countSaves.get();
+      const guildsRow = stmts.countGuilds.get();
+      const mailRow = stmts.countMail.get();
+      const redeemRow = stmts.countActiveRedeemCodes.get();
       return {
         totalRegisteredPlayers: Number(playersRow?.count || 0),
         openMarketListings: Number(listingsRow?.count || 0),
+        totalSaves: Number(savesRow?.count || 0),
+        totalGuilds: Number(guildsRow?.count || 0),
+        totalMail: Number(mailRow?.count || 0),
+        activeRedeemCodes: Number(redeemRow?.count || 0),
       };
     },
     close() {

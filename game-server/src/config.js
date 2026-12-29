@@ -48,6 +48,16 @@ export function loadConfig(env = process.env) {
   const maxConnections = parsePositiveInt(env.MAX_CONNECTIONS, 500, { min: 10, max: 2000 });
   const wsHeartbeatMs = parsePositiveInt(env.WS_HEARTBEAT_MS, 30000, { min: 5000, max: 120000 });
 
+  const smtpHost = String(env.SMTP_HOST || '').trim();
+  const smtpPort = parsePositiveInt(env.SMTP_PORT, 587, { min: 1, max: 65535 });
+  const smtpSecure = String(env.SMTP_SECURE || 'false').trim().toLowerCase() === 'true';
+  const smtpUser = String(env.SMTP_USER || '').trim();
+  const smtpPass = String(env.SMTP_PASS || '').trim();
+  const smtpFrom = String(env.SMTP_FROM || smtpUser || 'no-reply@thai-history-game.local').trim();
+  const smtpConfigured = Boolean(smtpHost && smtpUser && smtpPass);
+
+  const superAdminUid = 'rlruYYwU5ZMJiVQYBv61oT87wPo1';
+
   // Local test auth bypass is strictly disabled by default and never allowed in production.
   const devAuthBypass = !isProduction && String(env.DEV_AUTH_BYPASS || 'false').trim().toLowerCase() === 'true';
 
@@ -63,6 +73,16 @@ export function loadConfig(env = process.env) {
     rateLimitMsgMs,
     maxConnections,
     wsHeartbeatMs,
+    smtp: Object.freeze({
+      configured: smtpConfigured,
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpSecure,
+      user: smtpUser,
+      pass: smtpPass,
+      from: smtpFrom,
+    }),
+    superAdminUid,
     devAuthBypass,
   });
 }

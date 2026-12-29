@@ -1,13 +1,15 @@
 /* ============================================================================
- * THAI HISTORY – LIFE THROUGH TIME (v31.0.0)
+ * THAI HISTORY – LIFE THROUGH TIME (v31.1.0)
  * game_vps_client.js — Central Shared Real-Time VPS Client
  * ----------------------------------------------------------------------------
  * Single shared WebSocket + REST client for https://119-59-110-39.sslip.io
  * and wss://119-59-110-39.sslip.io/ws.
  *
- * - Supports all 20 server-authoritative WebSocket commands from game_loop.js
+ * - Supports all 25 server-authoritative WebSocket commands from game_loop.js
+ * - Supports v31.1.0 REST APIs: Cloud Saves, Live Leaderboard, Player Mail,
+ *   6-Digit Email OTP, Redeem Codes, and Super Admin Overview/Broadcast
  * - Auto-connects immediately after login, auto-reconnects on drop
- * - Gracefully falls back to Firebase RTDB only when VPS is unavailable
+ * - Gracefully falls back to Firebase RTDB / localStorage only when VPS is unavailable
  * - Never sends Firebase ID token in query string or stores it in localStorage
  * - Zero external dependencies, 100% original client code
  * ============================================================================ */
@@ -17,6 +19,8 @@
 
   const DEFAULT_API_BASE = "https://119-59-110-39.sslip.io";
   const DEFAULT_WS_URL = "wss://119-59-110-39.sslip.io/ws";
+
+  const CLIENT_VERSION = "31.1.0";
 
   const ALL_WS_COMMANDS = Object.freeze([
     "move",
@@ -38,7 +42,12 @@
     "boss_strike",
     "pvp_challenge",
     "pvp_accept",
-    "pvp_strike"
+    "pvp_strike",
+    "guild_create",
+    "guild_join",
+    "guild_leave",
+    "guild_chat",
+    "guild_list"
   ]);
 
   const FORBIDDEN_MUTATION_KEYS = new Set([
@@ -82,6 +91,12 @@
     player: null,
     boss: null,
     party: null,
+    guild: null,
+    guildsList: [],
+    unreadMailCount: 0,
+    mailInbox: [],
+    leaderboard: [],
+    lastAdminBroadcast: null,
     marketListings: [],
     activeDuel: null,
     pendingDuel: null,
@@ -213,6 +228,10 @@
       roomPlayers: getRoomPlayers(),
       boss: state.boss ? { ...state.boss } : null,
       party: state.party ? { ...state.party, members: Array.isArray(state.party.members) ? state.party.members.slice() : [] } : null,
+      guild: state.guild ? { ...state.guild, members: Array.isArray(state.guild.members) ? state.guild.members.slice() : [] } : null,
+      guildsList: state.guildsList.slice(),
+      unreadMailCount: Number(state.unreadMailCount || 0),
+      lastAdminBroadcast: state.lastAdminBroadcast ? { ...state.lastAdminBroadcast } : null,
       marketListings: state.marketListings.slice(),
       activeDuel: state.activeDuel ? { ...state.activeDuel } : null,
       pendingDuel: state.pendingDuel ? { ...state.pendingDuel } : null,
@@ -223,7 +242,8 @@
       chatHistory: state.chatHistory.slice(),
       lastError: state.lastError ? { ...state.lastError } : null,
       reconnectAttempts: state.reconnectAttempts,
-      label: getStatusLabel()
+      label: getStatusLabel(),
+      version: CLIENT_VERSION
     };
   }
 
@@ -400,6 +420,7 @@
       if (res.ok && res.data && res.data.status === "ok") {
         state.health = {
           status: String(res.data.status || "ok"),
+          version: String(res.data.version || CLIENT_VERSION),
           service: String(res.data.service || "thai-history-game-server"),
           uptimeSec: Number(res.data.uptimeSec || 0),
           onlinePlayers: Number(res.data.onlinePlayers || 0),
@@ -407,7 +428,10 @@
           activeRooms: Number(res.data.activeRooms || 0),
           activeParties: Number(res.data.activeParties || 0),
           totalRegisteredPlayers: Number(res.data.totalRegisteredPlayers || 0),
-          openMarketListings: Number(res.data.openMarketListings || 0)
+          openMarketListings: Number(res.data.openMarketListings || 0),
+          totalSaves: Number(res.data.totalSaves || 0),
+          totalGuilds: Number(res.data.totalGuilds || 0),
+          smtpConfigured: Boolean(res.data.smtpConfigured)
         };
         state.healthAt = Date.now();
         emit("health", state.health);
@@ -453,6 +477,180 @@
     }
   }
 
+  async function authedRestRequest(method, path, body, idToken) {
+    const cfg = getConfig();
+    if (!cfg.enabled) return { ok: false, status: 0, error: "VPS_DISABLED", data: null };
+    const token = idToken || (await resolveIdToken(false));
+    if (!token) return { ok: false, status: 401, error: "NO_ID_TOKEN", data: null };
+    const headers = {
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`
+    };
+    const fetchOpts = { method, headers };
+    if (body !== undefined && body !== null && method !== "GET") {
+      headers["Content-Type"] = "application/json";
+      fetchOpts.body = JSON.stringify(body);
+    }
+    try {
+      const res = await fetchJsonWithTimeout(`${cfg.apiBase}${path}`, fetchOpts);
+      if (res.ok) {
+        return { ok: true, status: res.status, data: res.data };
+      }
+      return {
+        ok: false,
+        status: res.status,
+        error: (res.data && (res.data.error || res.data.message)) || "REQUEST_FAILED",
+        data: res.data || null
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        error: err && err.message ? String(err.message) : "NETWORK_ERROR",
+        data: null
+      };
+    }
+  }
+
+  async function publicRestRequest(method, path, body) {
+    const cfg = getConfig();
+    if (!cfg.enabled) return { ok: false, status: 0, error: "VPS_DISABLED", data: null };
+    const headers = { Accept: "application/json" };
+    const fetchOpts = { method, headers };
+    if (body !== undefined && body !== null && method !== "GET") {
+      headers["Content-Type"] = "application/json";
+      fetchOpts.body = JSON.stringify(body);
+    }
+    try {
+      const res = await fetchJsonWithTimeout(`${cfg.apiBase}${path}`, fetchOpts);
+      if (res.ok) {
+        return { ok: true, status: res.status, data: res.data };
+      }
+      return {
+        ok: false,
+        status: res.status,
+        error: (res.data && (res.data.error || res.data.message)) || "REQUEST_FAILED",
+        data: res.data || null
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        error: err && err.message ? String(err.message) : "NETWORK_ERROR",
+        data: null
+      };
+    }
+  }
+
+  async function getCloudSave(idToken) {
+    return authedRestRequest("GET", "/api/save", null, idToken);
+  }
+
+  async function saveCloudSave(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    return authedRestRequest("POST", "/api/save", p, idToken);
+  }
+
+  async function getLeaderboard(sortBy, limit) {
+    const allowed = { level: 1, gold: 1, civic_rep: 1, encyclopedia_score: 1 };
+    const key = allowed[String(sortBy || "level")] ? String(sortBy) : "level";
+    const lim = Math.floor(clampNumber(limit, 1, 50, 20));
+    const res = await publicRestRequest("GET", `/api/leaderboard?sortBy=${encodeURIComponent(key)}&limit=${lim}`, null);
+    if (res.ok && res.data && Array.isArray(res.data.entries)) {
+      state.leaderboard = res.data.entries.slice();
+      emit("leaderboard_updated", { sortBy: key, entries: state.leaderboard.slice() });
+    }
+    return res;
+  }
+
+  async function getMail(limit, idToken) {
+    const lim = Math.floor(clampNumber(limit, 1, 50, 30));
+    const res = await authedRestRequest("GET", `/api/mail?limit=${lim}`, null, idToken);
+    if (res.ok && res.data) {
+      state.mailInbox = Array.isArray(res.data.inbox) ? res.data.inbox.slice() : [];
+      state.unreadMailCount = Number(res.data.unreadCount || 0);
+      emit("mail_inbox_updated", {
+        inbox: state.mailInbox.slice(),
+        unreadCount: state.unreadMailCount
+      });
+    }
+    return res;
+  }
+
+  async function sendMail(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    return authedRestRequest(
+      "POST",
+      "/api/mail/send",
+      {
+        toUid: p.toUid ? sanitizeUid(p.toUid) : undefined,
+        toName: p.toName ? String(p.toName).trim().slice(0, 64) : undefined,
+        subject: String(p.subject || "").trim().slice(0, 100),
+        body: String(p.body || "").trim().slice(0, 1000)
+      },
+      idToken
+    );
+  }
+
+  async function markMailRead(mailId, idToken) {
+    const id = String(mailId || "").trim().slice(0, 80);
+    if (!id) return { ok: false, status: 400, error: "INVALID_MAIL_ID", data: null };
+    const res = await authedRestRequest("POST", "/api/mail/read", { mailId: id }, idToken);
+    if (res.ok) {
+      state.mailInbox = state.mailInbox.map((m) => (m && m.id === id ? { ...m, isRead: true } : m));
+      state.unreadMailCount = state.mailInbox.filter((m) => m && !m.isRead).length;
+      emit("mail_read", { mailId: id, unreadCount: state.unreadMailCount });
+    }
+    return res;
+  }
+
+  async function requestEmailOtp(email) {
+    const clean = String(email || "").trim().toLowerCase().slice(0, 120);
+    if (!clean || clean.indexOf("@") === -1) {
+      return { ok: false, status: 400, error: "INVALID_EMAIL", data: null };
+    }
+    return publicRestRequest("POST", "/api/otp/request", { email: clean });
+  }
+
+  async function verifyEmailOtp(email, code) {
+    const clean = String(email || "").trim().toLowerCase().slice(0, 120);
+    const digits = String(code || "").replace(/\D+/g, "").slice(0, 6);
+    if (!clean || digits.length !== 6) {
+      return { ok: false, status: 400, error: "INVALID_OTP", data: null };
+    }
+    return publicRestRequest("POST", "/api/otp/verify", { email: clean, code: digits });
+  }
+
+  async function redeemCode(code, idToken) {
+    const clean = String(code || "").trim().toUpperCase().slice(0, 32);
+    if (!clean) return { ok: false, status: 400, error: "INVALID_CODE", data: null };
+    const res = await authedRestRequest("POST", "/api/redeem", { code: clean }, idToken);
+    if (res.ok && res.data && res.data.player) {
+      syncAuthoritativePlayerToLocal(res.data.player);
+      if (Array.isArray(res.data.inventory) && state.player) {
+        state.player.inventory = res.data.inventory.slice();
+      }
+      emit("redeem_claimed", res.data);
+    }
+    return res;
+  }
+
+  async function getAdminOverview(idToken) {
+    return authedRestRequest("GET", "/api/admin/overview", null, idToken);
+  }
+
+  async function sendAdminBroadcast(message, severity, idToken) {
+    const msg = String(message || "").trim().slice(0, 320);
+    if (!msg) return { ok: false, status: 400, error: "EMPTY_MESSAGE", data: null };
+    const sev = ["info", "event", "warning"].includes(String(severity || "")) ? String(severity) : "info";
+    return authedRestRequest("POST", "/api/admin/broadcast", { message: msg, severity: sev }, idToken);
+  }
+
+  async function createAdminRedeemCode(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    return authedRestRequest("POST", "/api/admin/redeem/create", p, idToken);
+  }
+
   function handleServerMessage(msg) {
     if (!msg || typeof msg !== "object" || !msg.type) return;
     const type = String(msg.type);
@@ -471,6 +669,10 @@
         if (Array.isArray(msg.roomPlayers)) setRoomPlayersList(msg.roomPlayers);
         if (msg.boss) state.boss = { ...msg.boss };
         if (msg.party !== undefined) state.party = msg.party || null;
+        if (msg.guild !== undefined) state.guild = msg.guild || null;
+        if (Number.isFinite(Number(msg.unreadMailCount))) {
+          state.unreadMailCount = Math.max(0, Number(msg.unreadMailCount));
+        }
         if (msg.moderation && typeof msg.moderation === "object") {
           state.moderation = {
             blocked: Array.isArray(msg.moderation.blocked) ? msg.moderation.blocked.slice() : [],
@@ -493,8 +695,9 @@
             y: z.y
           });
         }
-        // Load open market listings immediately so Market UI is always fresh
+        // Load open market listings and guild list immediately so UI is always fresh
         send({ type: "market_browse", limit: 40 });
+        send({ type: "guild_list", limit: 30 });
         return;
       }
 
@@ -544,11 +747,43 @@
         return;
       }
 
+      case "player_joined_zone": {
+        const p = clonePlayer(msg.player);
+        if (p && p.uid) {
+          roomPlayersMap.set(p.uid, p);
+          knownPlayersMap.set(p.uid, { ...p, lastSeen: Date.now() });
+        }
+        emit("player_joined_zone", {
+          player: p,
+          eraId: String(msg.eraId || (p && p.eraId) || ""),
+          cityId: String(msg.cityId || (p && p.cityId) || ""),
+          roomId: String(msg.roomId || (p && p.roomId) || ""),
+          ts: Number(msg.ts || Date.now())
+        });
+        return;
+      }
+
       case "player_left": {
         const uid = sanitizeUid(msg.uid);
         const departed = uid ? (roomPlayersMap.get(uid) || knownPlayersMap.get(uid) || null) : null;
         if (uid) roomPlayersMap.delete(uid);
         emit("player_left", { uid, player: departed ? { ...departed } : null });
+        return;
+      }
+
+      case "player_left_zone": {
+        const uid = sanitizeUid(msg.uid);
+        const departed = uid ? (roomPlayersMap.get(uid) || knownPlayersMap.get(uid) || null) : null;
+        if (uid) roomPlayersMap.delete(uid);
+        emit("player_left_zone", {
+          uid,
+          displayName: String(msg.displayName || (departed && departed.displayName) || "นักเดินทาง"),
+          eraId: String(msg.eraId || (departed && departed.eraId) || ""),
+          cityId: String(msg.cityId || (departed && departed.cityId) || ""),
+          roomId: String(msg.roomId || (departed && departed.roomId) || ""),
+          player: departed ? { ...departed } : null,
+          ts: Number(msg.ts || Date.now())
+        });
         return;
       }
 
@@ -737,6 +972,68 @@
         state.activeDuel = null;
         state.pendingDuel = null;
         emit("pvp_ended", msg);
+        return;
+      }
+
+      case "guild_updated": {
+        state.guild = msg.guild || null;
+        emit("guild_updated", msg);
+        return;
+      }
+
+      case "guild_left": {
+        state.guild = null;
+        emit("guild_left", msg);
+        return;
+      }
+
+      case "guild_chat_message": {
+        const item = {
+          channel: "guild",
+          guildId: String(msg.guildId || ""),
+          guildName: String(msg.guildName || ""),
+          fromUid: sanitizeUid(msg.fromUid),
+          displayName: String(msg.displayName || "สมาชิกกิลด์"),
+          message: String(msg.message || ""),
+          ts: Number(msg.ts || Date.now()),
+          source: "vps"
+        };
+        state.chatHistory.push(item);
+        if (state.chatHistory.length > MAX_CHAT_HISTORY) {
+          state.chatHistory.splice(0, state.chatHistory.length - MAX_CHAT_HISTORY);
+        }
+        emit("guild_chat_message", item);
+        return;
+      }
+
+      case "guild_list_result": {
+        state.guildsList = Array.isArray(msg.guilds) ? msg.guilds.slice() : [];
+        emit("guild_list_result", { guilds: state.guildsList.slice() });
+        return;
+      }
+
+      case "mail_received": {
+        if (msg.mail && typeof msg.mail === "object") {
+          state.mailInbox = [msg.mail].concat(state.mailInbox.filter((m) => m && m.id !== msg.mail.id));
+        }
+        state.unreadMailCount = Number.isFinite(Number(msg.unreadCount))
+          ? Math.max(0, Number(msg.unreadCount))
+          : (state.unreadMailCount + 1);
+        emit("mail_received", {
+          mail: msg.mail || null,
+          unreadCount: state.unreadMailCount
+        });
+        return;
+      }
+
+      case "admin_broadcast": {
+        state.lastAdminBroadcast = {
+          message: String(msg.message || ""),
+          severity: String(msg.severity || "info"),
+          fromAdmin: Boolean(msg.fromAdmin !== false),
+          ts: Number(msg.ts || Date.now())
+        };
+        emit("admin_broadcast", { ...state.lastAdminBroadcast });
         return;
       }
 
@@ -1166,6 +1463,43 @@
     return send({ type: "pvp_strike" });
   }
 
+  // 21. guild_create
+  function createGuild(name, tag, description) {
+    const cleanName = String(name || "").trim().slice(0, 48);
+    if (cleanName.length < 2) return false;
+    return send({
+      type: "guild_create",
+      name: cleanName,
+      tag: String(tag || "").trim().toUpperCase().slice(0, 8),
+      description: String(description || "").trim().slice(0, 160)
+    });
+  }
+
+  // 22. guild_join
+  function joinGuild(guildId) {
+    const id = String(guildId || "").trim().slice(0, 80);
+    if (!id) return false;
+    return send({ type: "guild_join", guildId: id });
+  }
+
+  // 23. guild_leave
+  function leaveGuild() {
+    return send({ type: "guild_leave" });
+  }
+
+  // 24. guild_chat
+  function sendGuildChat(message) {
+    const text = String(message || "").trim().slice(0, 300);
+    if (!text) return false;
+    return send({ type: "guild_chat", message: text });
+  }
+
+  // 25. guild_list
+  function listGuilds(limit) {
+    const lim = Math.floor(clampNumber(limit, 1, 50, 30));
+    return send({ type: "guild_list", limit: lim });
+  }
+
   function getBoss() {
     return state.boss ? { ...state.boss } : null;
   }
@@ -1174,6 +1508,24 @@
     return state.party
       ? { ...state.party, members: Array.isArray(state.party.members) ? state.party.members.slice() : [] }
       : null;
+  }
+
+  function getGuild() {
+    return state.guild
+      ? { ...state.guild, members: Array.isArray(state.guild.members) ? state.guild.members.slice() : [] }
+      : null;
+  }
+
+  function getGuildsList() {
+    return state.guildsList.slice();
+  }
+
+  function getUnreadMailCount() {
+    return Number(state.unreadMailCount || 0);
+  }
+
+  function getLastAdminBroadcast() {
+    return state.lastAdminBroadcast ? { ...state.lastAdminBroadcast } : null;
   }
 
   function getMarketListings() {
@@ -1210,6 +1562,10 @@
       const m = state.party.members.find((x) => x && (x.uid === clean || x === clean));
       if (m && typeof m === "object" && m.displayName) return m.displayName;
     }
+    if (state.guild && Array.isArray(state.guild.members)) {
+      const gm = state.guild.members.find((x) => x && x.uid === clean);
+      if (gm && gm.displayName) return gm.displayName;
+    }
     return "นักเดินทาง";
   }
 
@@ -1217,6 +1573,7 @@
   getConfig();
 
   const api = Object.freeze({
+    VERSION: CLIENT_VERSION,
     COMMANDS: ALL_WS_COMMANDS,
     connect,
     disconnect,
@@ -1232,13 +1589,17 @@
     getRoomPlayers,
     getBoss,
     getParty,
+    getGuild,
+    getGuildsList,
+    getUnreadMailCount,
+    getLastAdminBroadcast,
     getMarketListings,
     getActiveDuel,
     getPendingDuel,
     getModeration,
     getChatHistory,
     getPlayerNameByUid,
-    // All 20 WS commands
+    // All 25 WS commands
     move,
     changeZone,
     setPrivacy,
@@ -1258,7 +1619,25 @@
     strikeWorldBoss,
     challengePvp,
     acceptPvp,
-    strikePvp
+    strikePvp,
+    createGuild,
+    joinGuild,
+    leaveGuild,
+    sendGuildChat,
+    listGuilds,
+    // v31.1.0 REST APIs
+    getCloudSave,
+    saveCloudSave,
+    getLeaderboard,
+    getMail,
+    sendMail,
+    markMailRead,
+    requestEmailOtp,
+    verifyEmailOtp,
+    redeemCode,
+    getAdminOverview,
+    sendAdminBroadcast,
+    createAdminRedeemCode
   });
 
   if (global) {

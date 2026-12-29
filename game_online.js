@@ -4711,14 +4711,339 @@
           if (kind === "chat") renderTownSectionC();
         });
       }
+      // v31.1.0: Live Leaderboard, Real Online Guilds, Cross-Device Player Mail, and Redeem Code UI
+      function renderTownVpsGuildUI() {
+        var vps = window.ThaiHistoryVpsClient;
+        var stEl = getEl("town-guild-status");
+        var listEl = getEl("town-vps-guilds-list");
+        var chatEl = getEl("town-vps-guild-chat-log");
+        var btnLeave = getEl("btn-vps-guild-leave");
+        var myGuild = (vps && typeof vps.getGuild === "function") ? vps.getGuild() : null;
+        var guilds = (vps && typeof vps.getGuildsList === "function") ? vps.getGuildsList() : [];
+        if (stEl) {
+          if (myGuild && myGuild.name) {
+            stEl.textContent = "กิลด์ปัจจุบันของคุณ: " + myGuild.name + (myGuild.tag ? (" [" + myGuild.tag + "]") : "") + " | สมาชิก " + Number(myGuild.memberCount || (Array.isArray(myGuild.members) ? myGuild.members.length : 1)) + " คน";
+          } else {
+            stEl.textContent = "คุณยังไม่ได้สังกัดกิลด์ออนไลน์ สามารถสร้างกิลด์ใหม่หรือเลือกเข้าร่วมจากรายการด้านล่างได้ครับ";
+          }
+        }
+        if (btnLeave) {
+          btnLeave.disabled = !myGuild;
+        }
+        if (listEl) {
+          listEl.innerHTML = "";
+          if (!guilds.length) {
+            var li0 = document.createElement("li");
+            li0.className = "muted";
+            li0.textContent = "ยังไม่มีรายการกิลด์ออนไลน์ กดรีเฟรชรายชื่อกิลด์หรือสร้างกิลด์แรกได้เลยครับ";
+            listEl.appendChild(li0);
+          } else {
+            guilds.forEach(function (g) {
+              var li = document.createElement("li");
+              li.style.marginBottom = "8px";
+              var span = document.createElement("span");
+              span.textContent = String(g.name || "กิลด์") + (g.tag ? (" [" + g.tag + "]") : "") + " — สมาชิก " + Number(g.memberCount || 0) + " คน ";
+              li.appendChild(span);
+              if (!myGuild || myGuild.id !== g.id) {
+                var btnJ = document.createElement("button");
+                btnJ.type = "button";
+                btnJ.className = "btn";
+                btnJ.style.minHeight = "44px";
+                btnJ.setAttribute("data-join-guild-id", String(g.id || ""));
+                btnJ.setAttribute("aria-label", "เข้าร่วมกิลด์ " + String(g.name || ""));
+                btnJ.textContent = "เข้าร่วมกิลด์นี้";
+                li.appendChild(btnJ);
+              }
+              listEl.appendChild(li);
+            });
+          }
+        }
+        if (chatEl && vps && typeof vps.getChatHistory === "function") {
+          var gChats = vps.getChatHistory("guild").slice(-15);
+          chatEl.innerHTML = "";
+          if (!gChats.length) {
+            var cli0 = document.createElement("li");
+            cli0.className = "muted";
+            cli0.textContent = "ยังไม่มีข้อความในห้องแชตส่วนตัวของกิลด์";
+            chatEl.appendChild(cli0);
+          } else {
+            gChats.forEach(function (c) {
+              var cli = document.createElement("li");
+              cli.textContent = String(c.displayName || "สมาชิกกิลด์") + ": " + String(c.message || "");
+              chatEl.appendChild(cli);
+            });
+          }
+        }
+      }
+
+      function loadTownVpsLeaderboard(sortBy) {
+        var vps = window.ThaiHistoryVpsClient;
+        var stEl = getEl("town-leaderboard-status");
+        var listEl = getEl("town-leaderboard-list");
+        var sortKey = sortBy || "level";
+        var labels = {
+          level: "เลเวลสูงสุด",
+          gold: "เหรียญทองสูงสุด",
+          civic_rep: "บารมีพลเมืองสูงสุด",
+          encyclopedia_score: "คลังความรู้ 5 สาระสูงสุด"
+        };
+        if (stEl) stEl.textContent = "กำลังโหลดตารางจัดอันดับสด (" + (labels[sortKey] || sortKey) + ") จากเซิร์ฟเวอร์ VPS...";
+        if (!vps || typeof vps.getLeaderboard !== "function") {
+          if (stEl) stEl.textContent = "ไม่สามารถเชื่อมต่อตารางจัดอันดับ VPS ได้ในขณะนี้";
+          return;
+        }
+        vps.getLeaderboard(sortKey, 20).then(function (res) {
+          if (!res || !res.ok || !res.data || !Array.isArray(res.data.entries)) {
+            if (stEl) stEl.textContent = "โหลดตารางจัดอันดับไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ";
+            return;
+          }
+          var entries = res.data.entries;
+          if (listEl) {
+            listEl.innerHTML = "";
+            if (!entries.length) {
+              var liEmpty = document.createElement("li");
+              liEmpty.className = "muted";
+              liEmpty.textContent = "ยังไม่มีข้อมูลผู้เล่นในตารางจัดอันดับ";
+              listEl.appendChild(liEmpty);
+            } else {
+              entries.forEach(function (e) {
+                var li = document.createElement("li");
+                li.textContent = "อันดับ " + Number(e.rank || 0) + ": " + String(e.displayName || "นักเดินทาง") +
+                  " | เลเวล " + Number(e.level || 1) +
+                  " | ทอง " + Number(e.gold || 0) +
+                  " | บารมีพลเมือง " + Number(e.civicRep || 0) +
+                  " | คลังความรู้ " + Number(e.encyclopediaScore || 0);
+                listEl.appendChild(li);
+              });
+            }
+          }
+          var doneMsg = "โหลดตารางจัดอันดับสดหมวด" + (labels[sortKey] || sortKey) + "แล้ว จำนวน " + entries.length + " อันดับ";
+          if (stEl) stEl.textContent = doneMsg;
+          announceSR(doneMsg);
+        });
+      }
+
+      function loadTownVpsMailInbox() {
+        var vps = window.ThaiHistoryVpsClient;
+        var stEl = getEl("town-mail-status");
+        var listEl = getEl("town-vps-mail-list");
+        if (stEl) stEl.textContent = "กำลังโหลดกล่องจดหมายข้ามเครื่องจากเซิร์ฟเวอร์ VPS...";
+        if (!vps || typeof vps.getMail !== "function") {
+          if (stEl) stEl.textContent = "ระบบจดหมายข้ามเครื่องยังไม่พร้อมใช้งาน";
+          return;
+        }
+        vps.getMail(30).then(function (res) {
+          if (!res || !res.ok || !res.data) {
+            if (stEl) stEl.textContent = "โหลดกล่องจดหมายไม่สำเร็จ กรุณาตรวจสอบการเข้าสู่ระบบด้วยบัญชี Google หรืออีเมลครับ";
+            return;
+          }
+          var inbox = Array.isArray(res.data.inbox) ? res.data.inbox : [];
+          var unread = Number(res.data.unreadCount || 0);
+          if (listEl) {
+            listEl.innerHTML = "";
+            if (!inbox.length) {
+              var liEmpty = document.createElement("li");
+              liEmpty.className = "muted";
+              liEmpty.textContent = "ยังไม่มีจดหมายในกล่องรับของคุณ";
+              listEl.appendChild(liEmpty);
+            } else {
+              inbox.forEach(function (m) {
+                var li = document.createElement("li");
+                li.style.marginBottom = "10px";
+                var prefix = m.isRead ? "[อ่านแล้ว] " : "[ยังไม่ได้อ่าน] ";
+                var textSpan = document.createElement("span");
+                textSpan.textContent = prefix + "จาก " + String(m.fromName || "ผู้เล่น") + " | เรื่อง: " + String(m.subject || "-") + " — " + String(m.body || "") + " ";
+                li.appendChild(textSpan);
+                if (!m.isRead) {
+                  var btnRead = document.createElement("button");
+                  btnRead.type = "button";
+                  btnRead.className = "btn";
+                  btnRead.style.minHeight = "44px";
+                  btnRead.setAttribute("data-read-mail-id", String(m.id || ""));
+                  btnRead.setAttribute("aria-label", "ทำเครื่องหมายว่าอ่านจดหมายเรื่อง " + String(m.subject || "") + " แล้ว");
+                  btnRead.textContent = "ทำเครื่องหมายว่าอ่านแล้ว";
+                  li.appendChild(btnRead);
+                }
+                listEl.appendChild(li);
+              });
+            }
+          }
+          var msg = "โหลดกล่องจดหมายข้ามเครื่องแล้ว มีทั้งหมด " + inbox.length + " ฉบับ (ยังไม่ได้อ่าน " + unread + " ฉบับ)";
+          if (stEl) stEl.textContent = msg;
+          announceSR(msg);
+        });
+      }
+
+      var lbSortBtns = document.querySelectorAll("[data-lb-sort]");
+      for (var lbi = 0; lbi < lbSortBtns.length; lbi++) {
+        lbSortBtns[lbi].addEventListener("click", function () {
+          loadTownVpsLeaderboard(this.getAttribute("data-lb-sort") || "level");
+        });
+      }
+
+      var btnGuildCreate = getEl("btn-vps-guild-create");
+      if (btnGuildCreate) {
+        btnGuildCreate.addEventListener("click", function () {
+          var nameInp = getEl("input-vps-guild-name");
+          var tagInp = getEl("input-vps-guild-tag");
+          var gName = nameInp ? String(nameInp.value || "").trim() : "";
+          var gTag = tagInp ? String(tagInp.value || "").trim() : "";
+          if (gName.length < 2) {
+            announceSR("กรุณากรอกชื่อกิลด์อย่างน้อย 2 ตัวอักษรครับ");
+            if (nameInp) nameInp.focus();
+            return;
+          }
+          if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.createGuild === "function") {
+            window.ThaiHistoryAudioMMO.createGuild(gName, gTag, "กิลด์ประวัติศาสตร์ไทย");
+            if (nameInp) nameInp.value = "";
+            if (tagInp) tagInp.value = "";
+          }
+        });
+      }
+      var btnGuildList = getEl("btn-vps-guild-list");
+      if (btnGuildList) {
+        btnGuildList.addEventListener("click", function () {
+          if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.listGuilds === "function") {
+            window.ThaiHistoryAudioMMO.listGuilds(30);
+          }
+        });
+      }
+      var btnGuildLeave = getEl("btn-vps-guild-leave");
+      if (btnGuildLeave) {
+        btnGuildLeave.addEventListener("click", function () {
+          if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.leaveGuild === "function") {
+            window.ThaiHistoryAudioMMO.leaveGuild();
+          }
+        });
+      }
+      var guildsListEl = getEl("town-vps-guilds-list");
+      if (guildsListEl) {
+        guildsListEl.addEventListener("click", function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest("[data-join-guild-id]") : null;
+          if (!btn) return;
+          var gid = btn.getAttribute("data-join-guild-id");
+          if (gid && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.joinGuild === "function") {
+            window.ThaiHistoryAudioMMO.joinGuild(gid);
+          }
+        });
+      }
+      var btnGuildChatSend = getEl("btn-vps-guild-chat-send");
+      if (btnGuildChatSend) {
+        btnGuildChatSend.addEventListener("click", function () {
+          var inp = getEl("input-vps-guild-chat");
+          var txt = inp ? String(inp.value || "").trim() : "";
+          if (!txt) return;
+          if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.sendGuildChat === "function") {
+            window.ThaiHistoryAudioMMO.sendGuildChat(txt);
+            if (inp) inp.value = "";
+          }
+        });
+      }
+
+      var btnMailRefresh = getEl("btn-vps-mail-refresh");
+      if (btnMailRefresh) btnMailRefresh.addEventListener("click", loadTownVpsMailInbox);
+
+      var mailListEl = getEl("town-vps-mail-list");
+      if (mailListEl) {
+        mailListEl.addEventListener("click", function (ev) {
+          var btn = ev.target && ev.target.closest ? ev.target.closest("[data-read-mail-id]") : null;
+          if (!btn) return;
+          var mid = btn.getAttribute("data-read-mail-id");
+          if (mid && window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.markMailRead === "function") {
+            window.ThaiHistoryVpsClient.markMailRead(mid).then(function () {
+              loadTownVpsMailInbox();
+            });
+          }
+        });
+      }
+
+      var btnMailSend = getEl("btn-vps-mail-send");
+      if (btnMailSend) {
+        btnMailSend.addEventListener("click", function () {
+          var toInp = getEl("input-vps-mail-to");
+          var subjInp = getEl("input-vps-mail-subject");
+          var bodyInp = getEl("input-vps-mail-body");
+          var stEl = getEl("town-mail-status");
+          var toName = toInp ? String(toInp.value || "").trim() : "";
+          var subject = subjInp ? String(subjInp.value || "").trim() : "";
+          var body = bodyInp ? String(bodyInp.value || "").trim() : "";
+          if (!toName || !subject || !body) {
+            var warnMsg = "กรุณากรอกชื่อผู้รับ หัวข้อ และข้อความจดหมายให้ครบถ้วนครับ";
+            if (stEl) stEl.textContent = warnMsg;
+            announceSR(warnMsg);
+            return;
+          }
+          if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.sendMail === "function") {
+            if (stEl) stEl.textContent = "กำลังส่งจดหมายถึง " + toName + "...";
+            window.ThaiHistoryVpsClient.sendMail({ toName: toName, subject: subject, body: body }).then(function (res) {
+              if (res && res.ok) {
+                var okMsg = "ส่งจดหมายถึง " + toName + " เรียบร้อยแล้วครับ (แม้ผู้รับออฟไลน์ จดหมายจะรออยู่ในกล่องรับทุกเครื่อง)";
+                if (stEl) stEl.textContent = okMsg;
+                announceSR(okMsg);
+                if (subjInp) subjInp.value = "";
+                if (bodyInp) bodyInp.value = "";
+              } else {
+                var errMsg = (res && res.data && res.data.message) || "ส่งจดหมายไม่สำเร็จ กรุณาตรวจสอบชื่อผู้รับอีกครั้งครับ";
+                if (stEl) stEl.textContent = errMsg;
+                announceSR(errMsg);
+              }
+            });
+          }
+        });
+      }
+
+      var btnRedeem = getEl("btn-vps-redeem-submit");
+      if (btnRedeem) {
+        btnRedeem.addEventListener("click", function () {
+          var inp = getEl("input-vps-redeem-code");
+          var stEl = getEl("town-redeem-status");
+          var code = inp ? String(inp.value || "").trim().toUpperCase() : "";
+          if (!code) {
+            var emptyMsg = "กรุณากรอกรหัสโค้ดก่อนกดแลกรับครับ";
+            if (stEl) stEl.textContent = emptyMsg;
+            announceSR(emptyMsg);
+            if (inp) inp.focus();
+            return;
+          }
+          var claimer = (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.claimRedeemCode === "function")
+            ? window.ThaiHistoryAudioMMO.claimRedeemCode(code)
+            : (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.redeemCode === "function"
+                ? window.ThaiHistoryVpsClient.redeemCode(code)
+                : Promise.resolve({ ok: false, error: "VPS_UNAVAILABLE" }));
+          if (stEl) stEl.textContent = "กำลังตรวจสอบโค้ด " + code + " บนเซิร์ฟเวอร์...";
+          claimer.then(function (res) {
+            if (res && res.ok && res.data) {
+              var rew = res.data.reward || {};
+              var okMsg = "แลกรับโค้ด " + code + " สำเร็จ! ได้รับ " + String(rew.title || "ของรางวัลกิจกรรม") +
+                (rew.rewardGold > 0 ? (" และโบนัสกิจกรรม " + Number(rew.rewardGold) + " เหรียญ") : "");
+              if (stEl) stEl.textContent = okMsg;
+              announceSR(okMsg);
+              if (inp) inp.value = "";
+            } else {
+              var errMsg = (res && res.data && res.data.message) || "ไม่สามารถแลกรับโค้ดนี้ได้ (โค้ดไม่ถูกต้อง หมดอายุ หรือคุณเคยรับไปแล้ว)";
+              if (stEl) stEl.textContent = errMsg;
+              announceSR(errMsg);
+            }
+          });
+        });
+      }
+
       if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.subscribe === "function") {
         window.ThaiHistoryVpsClient.subscribe(function (evType) {
           if (!isTownActive()) return;
-          if (evType === "auth_ok" || evType === "zone_changed" || evType === "player_joined" || evType === "player_left" || evType === "pvp_challenged" || evType === "pvp_started" || evType === "pvp_ended" || evType === "party_update" || evType === "party_left") {
+          if (evType === "auth_ok" || evType === "zone_changed" || evType === "player_joined" || evType === "player_left" || evType === "player_joined_zone" || evType === "player_left_zone" || evType === "pvp_challenged" || evType === "pvp_started" || evType === "pvp_ended" || evType === "party_update" || evType === "party_left") {
             renderTownSectionB();
           }
           if (evType === "chat_message") {
             renderTownSectionC();
+          }
+          if (evType === "auth_ok" || evType === "guild_updated" || evType === "guild_left" || evType === "guild_list_result" || evType === "guild_chat_message") {
+            renderTownVpsGuildUI();
+          }
+          if (evType === "mail_received") {
+            var mSt = getEl("town-mail-status");
+            var unread = window.ThaiHistoryVpsClient.getUnreadMailCount ? window.ThaiHistoryVpsClient.getUnreadMailCount() : 1;
+            if (mSt) mSt.textContent = "คุณมีจดหมายใหม่ยังไม่ได้อ่าน " + unread + " ฉบับ กดปุ่มรีเฟรชกล่องจดหมายเพื่อเปิดอ่านครับ";
           }
         });
       }

@@ -40,6 +40,15 @@ function makeRoomKey(eraId, cityId, roomId) {
   return `${eraId}::${cityId}::${roomId}`;
 }
 
+function parseRoomKey(roomKey) {
+  const parts = String(roomKey || '').split('::');
+  return {
+    eraId: parts[0] || 'sukhothai',
+    cityId: parts[1] || 'sukhothai_capital',
+    roomId: parts[2] || 'town_square',
+  };
+}
+
 function sanitizeChatText(raw) {
   return String(raw ?? '')
     .replace(/[\u0000-\u001F\u007F]/g, '')
@@ -226,9 +235,19 @@ export function createGameLoop({ db, config, auth }) {
       }
     }
     if (!stillInOldRoom && !session.player?.locationHidden) {
+      const zone = parseRoomKey(oldRoomKey);
       broadcastToRoom(oldRoomKey, {
         type: 'player_left',
         uid: session.uid,
+        displayName: session.player?.displayName || 'ผู้เล่น',
+      });
+      broadcastToRoom(oldRoomKey, {
+        type: 'player_left_zone',
+        uid: session.uid,
+        displayName: session.player?.displayName || 'ผู้เล่น',
+        eraId: zone.eraId,
+        cityId: zone.cityId,
+        roomId: zone.roomId,
       });
     }
   }
@@ -330,11 +349,14 @@ export function createGameLoop({ db, config, auth }) {
       const roomKey = makeRoomKey(player.eraId, player.cityId, player.roomId);
       joinRoom(session, roomKey);
 
+      const mailSummary = db.getPlayerMail(player.uid, 1);
       safeSend(session.ws, {
         type: 'auth_ok',
         connectionId: session.connectionId,
         player,
         inventory: db.getInventory(player.uid),
+        guild: db.getPlayerGuild(player.uid),
+        unreadMailCount: mailSummary.unreadCount,
         roomPlayers: getRoomSnapshot(roomKey),
         boss: {
           id: worldBoss.id,
@@ -346,11 +368,23 @@ export function createGameLoop({ db, config, auth }) {
       });
 
       if (wasOffline && !player.locationHidden) {
+        const pub = publicPlayerView(player);
         broadcastToRoom(
           roomKey,
           {
             type: 'player_joined',
-            player: publicPlayerView(player),
+            player: pub,
+          },
+          { excludeUid: player.uid }
+        );
+        broadcastToRoom(
+          roomKey,
+          {
+            type: 'player_joined_zone',
+            player: pub,
+            eraId: player.eraId,
+            cityId: player.cityId,
+            roomId: player.roomId,
           },
           { excludeUid: player.uid }
         );
@@ -472,11 +506,23 @@ export function createGameLoop({ db, config, auth }) {
     });
 
     if (!updated.locationHidden) {
+      const pub = publicPlayerView(updated);
       broadcastToRoom(
         nextRoomKey,
         {
           type: 'player_joined',
-          player: publicPlayerView(updated),
+          player: pub,
+        },
+        { excludeUid: updated.uid }
+      );
+      broadcastToRoom(
+        nextRoomKey,
+        {
+          type: 'player_joined_zone',
+          player: pub,
+          eraId: updated.eraId,
+          cityId: updated.cityId,
+          roomId: updated.roomId,
         },
         { excludeUid: updated.uid }
       );
@@ -502,11 +548,35 @@ export function createGameLoop({ db, config, auth }) {
     });
 
     if (!wasHidden && locationHidden) {
-      broadcastToRoom(session.roomKey, { type: 'player_left', uid: updated.uid }, { excludeUid: updated.uid });
-    } else if (wasHidden && !locationHidden) {
+      broadcastToRoom(session.roomKey, { type: 'player_left', uid: updated.uid, displayName: updated.displayName }, { excludeUid: updated.uid });
       broadcastToRoom(
         session.roomKey,
-        { type: 'player_joined', player: publicPlayerView(updated) },
+        {
+          type: 'player_left_zone',
+          uid: updated.uid,
+          displayName: updated.displayName,
+          eraId: updated.eraId,
+          cityId: updated.cityId,
+          roomId: updated.roomId,
+        },
+        { excludeUid: updated.uid }
+      );
+    } else if (wasHidden && !locationHidden) {
+      const pub = publicPlayerView(updated);
+      broadcastToRoom(
+        session.roomKey,
+        { type: 'player_joined', player: pub },
+        { excludeUid: updated.uid }
+      );
+      broadcastToRoom(
+        session.roomKey,
+        {
+          type: 'player_joined_zone',
+          player: pub,
+          eraId: updated.eraId,
+          cityId: updated.cityId,
+          roomId: updated.roomId,
+        },
         { excludeUid: updated.uid }
       );
     }
@@ -976,6 +1046,141 @@ export function createGameLoop({ db, config, auth }) {
     }
   }
 
+  // ===== REAL ONLINE GUILDS (guild_create, guild_join, guild_leave, guild_chat, guild_list) =====
+  function broadcastToGuild(guild, payload, { filterSenderUid = null } = {}) {
+    if (!guild || !Array.isArray(guild.members)) return;
+    for (const m of guild.members) {
+      if (filterSenderUid && isBlockedOrMuted(m.uid, filterSenderUid)) continue;
+      sendToUid(m.uid, payload);
+    }
+  }
+
+  function handleGuildCreate(session, msg) {
+    try {
+      const guild = db.createGuildTx(session.uid, {
+        name: msg.name,
+        tag: msg.tag,
+        description: msg.description,
+        eraId: msg.eraId || session.player.eraId,
+      });
+      sendToUid(session.uid, {
+        type: 'guild_updated',
+        reason: 'created',
+        guild,
+      });
+    } catch (err) {
+      safeSend(session.ws, {
+        type: 'error',
+        code: err.message || 'GUILD_CREATE_FAILED',
+        message: 'Could not create guild',
+      });
+    }
+  }
+
+  function handleGuildJoin(session, msg) {
+    try {
+      const guild = db.joinGuildTx(session.uid, msg.guildId);
+      broadcastToGuild(guild, {
+        type: 'guild_updated',
+        reason: 'joined',
+        actorUid: session.uid,
+        actorName: session.player.displayName,
+        guild,
+      });
+    } catch (err) {
+      safeSend(session.ws, {
+        type: 'error',
+        code: err.message || 'GUILD_JOIN_FAILED',
+        message: 'Could not join guild',
+      });
+    }
+  }
+
+  function handleGuildLeave(session) {
+    try {
+      const res = db.leaveGuildTx(session.uid);
+      sendToUid(session.uid, {
+        type: 'guild_left',
+        guildId: res.guildId,
+        disbanded: res.disbanded,
+      });
+      if (!res.disbanded && res.guild) {
+        broadcastToGuild(res.guild, {
+          type: 'guild_updated',
+          reason: 'left',
+          actorUid: session.uid,
+          actorName: session.player.displayName,
+          guild: res.guild,
+        });
+      }
+    } catch (err) {
+      safeSend(session.ws, {
+        type: 'error',
+        code: err.message || 'GUILD_LEAVE_FAILED',
+        message: 'Could not leave guild',
+      });
+    }
+  }
+
+  function handleGuildChat(session, msg) {
+    const now = Date.now();
+    const lastChatAt = lastChatAtByUid.get(session.uid) || 0;
+    if (now - lastChatAt < config.rateLimitMsgMs) {
+      rateLimitedMessages += 1;
+      safeSend(session.ws, {
+        type: 'error',
+        code: 'RATE_LIMITED',
+        retryAfterMs: config.rateLimitMsgMs - (now - lastChatAt),
+        message: 'Please wait before sending another guild message',
+      });
+      return;
+    }
+
+    const guild = db.getPlayerGuild(session.uid);
+    if (!guild) {
+      safeSend(session.ws, { type: 'error', code: 'NOT_IN_GUILD', message: 'You are not in a guild' });
+      return;
+    }
+
+    const text = sanitizeChatText(msg.message);
+    if (!text) {
+      safeSend(session.ws, { type: 'error', code: 'EMPTY_MESSAGE', message: 'Message cannot be empty' });
+      return;
+    }
+
+    lastChatAtByUid.set(session.uid, now);
+    db.logChatMessage({
+      channel: 'guild',
+      roomKey: guild.id,
+      uid: session.uid,
+      displayName: session.player.displayName,
+      message: text,
+    });
+
+    broadcastToGuild(
+      guild,
+      {
+        type: 'guild_chat_message',
+        channel: 'guild',
+        guildId: guild.id,
+        guildName: guild.name,
+        fromUid: session.uid,
+        displayName: session.player.displayName,
+        message: text,
+        ts: now,
+      },
+      { filterSenderUid: session.uid }
+    );
+  }
+
+  function handleGuildList(session, msg) {
+    safeSend(session.ws, {
+      type: 'guild_list_result',
+      guilds: db.listGuilds(msg.limit),
+      myGuild: db.getPlayerGuild(session.uid),
+    });
+  }
+
   function handleMessage(session, rawData) {
     const rawStr = typeof rawData === 'string' ? rawData : rawData.toString('utf8');
     if (Buffer.byteLength(rawStr, 'utf8') > MAX_PAYLOAD_BYTES) {
@@ -1081,6 +1286,21 @@ export function createGameLoop({ db, config, auth }) {
         break;
       case 'pvp_strike':
         handlePvpStrike(session);
+        break;
+      case 'guild_create':
+        handleGuildCreate(session, msg);
+        break;
+      case 'guild_join':
+        handleGuildJoin(session, msg);
+        break;
+      case 'guild_leave':
+        handleGuildLeave(session);
+        break;
+      case 'guild_chat':
+        handleGuildChat(session, msg);
+        break;
+      case 'guild_list':
+        handleGuildList(session, msg);
         break;
       default:
         safeSend(session.ws, { type: 'error', code: 'UNKNOWN_COMMAND', message: 'Unknown command type' });
@@ -1219,8 +1439,86 @@ export function createGameLoop({ db, config, auth }) {
     duelIdByUid.clear();
   }
 
+  function broadcastAdminAnnouncement({ message, severity = 'info', adminUid = '' }) {
+    const cleanMessage = sanitizeChatText(message);
+    if (!cleanMessage) throw new Error('EMPTY_BROADCAST');
+    const safeSeverity = ['info', 'warning', 'event'].includes(String(severity || '').toLowerCase())
+      ? String(severity).toLowerCase()
+      : 'info';
+    const payload = {
+      type: 'admin_broadcast',
+      message: cleanMessage,
+      severity: safeSeverity,
+      fromAdmin: true,
+      ts: Date.now(),
+    };
+    let recipients = 0;
+    for (const session of connectionsById.values()) {
+      if (!session.authenticated) continue;
+      safeSend(session.ws, payload);
+      recipients += 1;
+    }
+    db.logChatMessage({
+      channel: 'admin_broadcast',
+      roomKey: null,
+      uid: adminUid || 'super_admin',
+      displayName: 'ผู้ดูแลระบบ',
+      message: cleanMessage,
+    });
+    return { recipients, broadcast: payload };
+  }
+
+  function notifyMailReceived(toUid, mail) {
+    if (!toUid || !mail) return;
+    sendToUid(toUid, {
+      type: 'mail_received',
+      mail,
+    });
+  }
+
+  function syncPlayerState(uid) {
+    const player = db.getPlayer(uid);
+    if (player) {
+      syncPlayerAcrossTabs(player);
+    }
+    return player;
+  }
+
+  function getOnlinePlayersDetailed() {
+    const list = [];
+    for (const [uid, connSet] of connectionsByUid.entries()) {
+      let latest = null;
+      for (const cid of connSet) {
+        const s = connectionsById.get(cid);
+        if (s && s.authenticated && s.player) {
+          latest = s.player;
+          break;
+        }
+      }
+      if (!latest) continue;
+      list.push({
+        uid: latest.uid,
+        displayName: latest.displayName,
+        level: latest.level,
+        gold: latest.gold,
+        eraId: latest.eraId,
+        cityId: latest.cityId,
+        roomId: latest.roomId,
+        locationHidden: Boolean(latest.locationHidden),
+        connections: connSet.size,
+      });
+    }
+    list.sort((a, b) => b.level - a.level || a.displayName.localeCompare(b.displayName));
+    return list;
+  }
+
   return {
     handleConnection,
+    sendToUid,
+    broadcastAdminAnnouncement,
+    notifyMailReceived,
+    syncPlayerState,
+    getOnlinePlayersDetailed,
     getTotalConnections() {
       return connectionsById.size;
     },

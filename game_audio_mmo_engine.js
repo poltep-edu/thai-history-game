@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "31.0.0";
+  var VERSION = "31.1.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var BACKUP_KEY = "th_rolling_backup_v22";
   var AMBIENCE_PREF_KEY = "th_spatial_ambience_v22";
@@ -2415,6 +2415,34 @@
     };
   }
 
+  var recentZoneCueTs = Object.create(null);
+  function shouldAnnounceZoneCue(key) {
+    var now = Date.now();
+    var prev = recentZoneCueTs[key] || 0;
+    if (now - prev < 1500) return false;
+    recentZoneCueTs[key] = now;
+    return true;
+  }
+
+  function showLiveAdminBroadcastBanner(message, severity) {
+    var clean = sanitizeInput(message || "", 320);
+    if (!clean) return;
+    if (typeof document !== "undefined") {
+      var banner = document.getElementById("global-broadcast-banner");
+      var textEl = document.getElementById("global-broadcast-text");
+      var prefix = severity === "warning" ? "[แจ้งเตือนด่วนจากผู้ดูแล] " : (severity === "event" ? "[ประกาศกิจกรรมพิเศษ] " : "[ประกาศจากผู้ดูแลเซิร์ฟเวอร์] ");
+      if (textEl) {
+        textEl.textContent = prefix + clean;
+      } else if (banner) {
+        banner.textContent = prefix + clean;
+      }
+      if (banner) {
+        banner.classList.remove("hidden");
+        banner.removeAttribute("hidden");
+      }
+    }
+  }
+
   function bindVpsBridge() {
     var vps = getVpsClient();
     if (!vps || typeof vps.subscribe !== "function" || vpsBridgeUnsub) return;
@@ -2436,44 +2464,52 @@
           rt.myPartyData = snap.party;
           emitUiEvent("party", { party: snap.party });
         }
+        if (snap && snap.guild) {
+          rt.myGuild = snap.guild;
+          emitUiEvent("guild", { guild: snap.guild });
+        }
         if (evType === "auth_ok") {
           rt.mode = "vps";
           sfx.friendOnline();
-          var cMsg = "เชื่อมต่อเซิร์ฟเวอร์ออนไลน์หลักสำเร็จ พร้อมเล่นร่วมกับผู้เล่นจริงแบบเรียลไทม์แล้ว";
+          var unreadCount = Number((payload && payload.unreadMailCount) || (snap && snap.unreadMailCount) || 0);
+          var cMsg = "เชื่อมต่อเซิร์ฟเวอร์ออนไลน์หลักสำเร็จ พร้อมเล่นร่วมกับผู้เล่นจริงแบบเรียลไทม์แล้ว" +
+            (unreadCount > 0 ? (" คุณมีจดหมายยังไม่ได้อ่าน " + unreadCount + " ฉบับ") : "");
           pushHistory("system", cMsg);
           speak(cMsg, "polite");
         }
         return;
       }
 
-      if (evType === "player_joined" && payload && payload.player) {
+      if ((evType === "player_joined" || evType === "player_joined_zone") && payload && payload.player) {
         var np = normalizeVpsPlayer(payload.player);
         if (np) {
           rt.players = rt.players.filter(function (x) { return x.uid !== np.uid; });
           rt.players.push(np);
           updateOnlineBadge();
-          if (np.uid !== myUid) {
+          if (np.uid !== myUid && shouldAnnounceZoneCue("join:" + np.uid)) {
             var stJ = getWorldSnapshot();
             var dx = Number(np.x || 0) - Number(stJ.posX || stJ.x || 0);
             var pan = Math.max(-0.9, Math.min(0.9, dx / 25));
             playSpatialPlayerCue("join", pan);
-            var jLine = np.alias + " เข้ามาในโซนเดียวกับคุณแล้ว (" + describePanDirectionThai(pan) + ")";
+            var jLine = np.alias + " เดินเข้ามาในโซนเดียวกับคุณแล้ว (" + describePanDirectionThai(pan) + ")";
             pushHistory("system", jLine);
             speak(jLine, "polite");
+            emitUiEvent("zone_presence", { action: "joined", player: np });
           }
         }
         return;
       }
 
-      if (evType === "player_left" && payload && payload.uid) {
-        var leftName = (payload.player && payload.player.displayName) || "ผู้เล่น";
+      if ((evType === "player_left" || evType === "player_left_zone") && payload && payload.uid) {
+        var leftName = payload.displayName || (payload.player && payload.player.displayName) || "ผู้เล่น";
         rt.players = rt.players.filter(function (x) { return x.uid !== payload.uid; });
         updateOnlineBadge();
-        if (payload.uid !== myUid) {
+        if (payload.uid !== myUid && shouldAnnounceZoneCue("leave:" + payload.uid)) {
           playSpatialPlayerCue("leave", 0);
-          var lLine = sanitizeInput(leftName, 40) + " ออกจากโซนนี้แล้ว";
+          var lLine = sanitizeInput(leftName, 40) + " เดินออกจากโซนนี้แล้ว";
           pushHistory("system", lLine);
           speak(lLine, "polite");
+          emitUiEvent("zone_presence", { action: "left", uid: payload.uid, displayName: leftName });
         }
         return;
       }
@@ -2665,12 +2701,171 @@
         return;
       }
 
+      if (evType === "guild_updated" && payload && payload.guild) {
+        rt.myGuild = payload.guild;
+        sfx.partyFanfare();
+        var gName = sanitizeInput(payload.guild.name || "กิลด์ออนไลน์", 48);
+        var gCount = Number(payload.guild.memberCount || (Array.isArray(payload.guild.members) ? payload.guild.members.length : 1));
+        var gLine = payload.reason === "created"
+          ? ("ก่อตั้งกิลด์ออนไลน์ " + gName + " สำเร็จแล้ว! สมาชิกปัจจุบัน " + gCount + " คน")
+          : (payload.reason === "joined"
+              ? ("กิลด์ " + gName + " มีสมาชิกเข้าร่วมใหม่ ตอนนี้มีสมาชิก " + gCount + " คน")
+              : ("อัปเดตสถานะกิลด์ " + gName + " สมาชิกปัจจุบัน " + gCount + " คน"));
+        pushHistory("system", gLine);
+        speak(gLine, "assertive");
+        emitUiEvent("guild", { guild: payload.guild, reason: payload.reason || "updated" });
+        return;
+      }
+
+      if (evType === "guild_left") {
+        rt.myGuild = null;
+        sfx.menuBack();
+        var glLine = (payload && payload.disbanded)
+          ? "คุณออกจากกิลด์แล้ว และกิลด์ถูกยุบเนื่องจากไม่มีสมาชิกเหลือ"
+          : "คุณออกจากกิลด์ออนไลน์เรียบร้อยแล้ว";
+        pushHistory("system", glLine);
+        speak(glLine, "assertive");
+        emitUiEvent("guild", { guild: null, reason: "left" });
+        return;
+      }
+
+      if (evType === "guild_chat_message" && payload) {
+        var gSender = sanitizeInput(payload.displayName || "สมาชิกกิลด์", 40);
+        if (isPlayerMuted(gSender, payload.fromUid)) return;
+        var gMsg = sanitizeInput(payload.message || "", 240);
+        var gcLine = "[กิลด์] " + gSender + ": " + gMsg;
+        pushHistory("chat", gcLine);
+        if (!myUid || payload.fromUid !== myUid) {
+          if (chatSoundEnabled) sfx.chatPing();
+          speak(gcLine, "polite");
+        }
+        emitUiEvent("guild_chat", payload);
+        return;
+      }
+
+      if (evType === "guild_list_result" && payload) {
+        rt.guildsList = Array.isArray(payload.guilds) ? payload.guilds.slice() : [];
+        emitUiEvent("guild_list", { guilds: rt.guildsList.slice() });
+        return;
+      }
+
+      if (evType === "mail_received" && payload) {
+        sfx.whisperPing();
+        var sender = sanitizeInput((payload.mail && payload.mail.fromName) || "เพื่อนร่วมเดินทาง", 40);
+        var subj = sanitizeInput((payload.mail && payload.mail.subject) || "จดหมายใหม่", 80);
+        var mLine = "คุณได้รับจดหมายใหม่จาก " + sender + " เรื่อง " + subj + " (ยังไม่ได้อ่าน " + Number(payload.unreadCount || 1) + " ฉบับ)";
+        pushHistory("whisper", mLine);
+        speak(mLine, "assertive");
+        emitUiEvent("mail", payload);
+        return;
+      }
+
+      if (evType === "admin_broadcast" && payload && payload.message) {
+        sfx.partyFanfare();
+        var bcText = sanitizeInput(payload.message, 320);
+        showLiveAdminBroadcastBanner(bcText, payload.severity || "info");
+        var bcLine = "ประกาศด่วนจากผู้ดูแลเซิร์ฟเวอร์: " + bcText;
+        pushHistory("system", bcLine);
+        speak(bcLine, "assertive");
+        emitUiEvent("broadcast", payload);
+        return;
+      }
+
       if (evType === "error" && payload && payload.message) {
         sfx.errorBuzz();
         var errLine = "เซิร์ฟเวอร์แจ้งเตือน: " + sanitizeInput(payload.message, 160);
         pushHistory("system", errLine);
         speak(errLine, "assertive");
       }
+    });
+  }
+
+  // --- v31.1.0 REAL ONLINE GUILDS, PLAYER MAIL, LEADERBOARD & REDEEM HELPERS ---
+  function createOnlineGuild(name, tag, description) {
+    var vps = getVpsClient();
+    if (!vps || !isVpsLive()) {
+      speak("กรุณาเชื่อมต่อเซิร์ฟเวอร์ออนไลน์หลักก่อนสร้างกิลด์ครับ", "assertive");
+      return { ok: false, reason: "vps_offline" };
+    }
+    var ok = vps.createGuild(name, tag, description);
+    return { ok: Boolean(ok) };
+  }
+
+  function joinOnlineGuild(guildId) {
+    var vps = getVpsClient();
+    if (!vps || !isVpsLive()) {
+      speak("กรุณาเชื่อมต่อเซิร์ฟเวอร์ออนไลน์หลักก่อนเข้าร่วมกิลด์ครับ", "assertive");
+      return { ok: false, reason: "vps_offline" };
+    }
+    return { ok: Boolean(vps.joinGuild(guildId)) };
+  }
+
+  function leaveOnlineGuild() {
+    var vps = getVpsClient();
+    if (!vps || !isVpsLive()) return { ok: false, reason: "vps_offline" };
+    return { ok: Boolean(vps.leaveGuild()) };
+  }
+
+  function sendOnlineGuildChat(message) {
+    var vps = getVpsClient();
+    if (!vps || !isVpsLive()) return { ok: false, reason: "vps_offline" };
+    return { ok: Boolean(vps.sendGuildChat(message)) };
+  }
+
+  function listOnlineGuilds(limit) {
+    var vps = getVpsClient();
+    if (!vps || !isVpsLive()) return { ok: false, reason: "vps_offline" };
+    return { ok: Boolean(vps.listGuilds(limit)) };
+  }
+
+  function fetchVpsLeaderboard(sortBy, limit) {
+    var vps = getVpsClient();
+    if (!vps || typeof vps.getLeaderboard !== "function") {
+      return Promise.resolve({ ok: false, error: "VPS_UNAVAILABLE", data: null });
+    }
+    return vps.getLeaderboard(sortBy || "level", limit || 20);
+  }
+
+  function fetchPlayerMail(limit) {
+    var vps = getVpsClient();
+    if (!vps || typeof vps.getMail !== "function") {
+      return Promise.resolve({ ok: false, error: "VPS_UNAVAILABLE", data: null });
+    }
+    return vps.getMail(limit || 30);
+  }
+
+  function sendPlayerMail(payload) {
+    var vps = getVpsClient();
+    if (!vps || typeof vps.sendMail !== "function") {
+      return Promise.resolve({ ok: false, error: "VPS_UNAVAILABLE", data: null });
+    }
+    return vps.sendMail(payload);
+  }
+
+  function markPlayerMailRead(mailId) {
+    var vps = getVpsClient();
+    if (!vps || typeof vps.markMailRead !== "function") {
+      return Promise.resolve({ ok: false, error: "VPS_UNAVAILABLE", data: null });
+    }
+    return vps.markMailRead(mailId);
+  }
+
+  function claimRedeemCode(code) {
+    var vps = getVpsClient();
+    if (!vps || typeof vps.redeemCode !== "function") {
+      return Promise.resolve({ ok: false, error: "VPS_UNAVAILABLE", data: null });
+    }
+    return vps.redeemCode(code).then(function (res) {
+      if (res && res.ok && res.data) {
+        sfx.partyFanfare();
+        var title = sanitizeInput((res.data.reward && res.data.reward.title) || "ของรางวัลโค้ดกิจกรรม", 80);
+        var msg = "แลกรับโค้ดสำเร็จ! ได้รับ " + title;
+        pushHistory("system", msg);
+        speak(msg, "assertive");
+      } else {
+        sfx.errorBuzz();
+      }
+      return res;
     });
   }
   bindVpsBridge();
@@ -3810,6 +4005,18 @@
     getBlockedPlayers: function () { return blockedPlayers.slice(); },
     isVpsConnected: isVpsLive,
     bindVpsBridge: bindVpsBridge,
+    createGuild: createOnlineGuild,
+    joinGuild: joinOnlineGuild,
+    leaveGuild: leaveOnlineGuild,
+    sendGuildChat: sendOnlineGuildChat,
+    listGuilds: listOnlineGuilds,
+    getMyGuild: function () { return (getVpsClient() && getVpsClient().getGuild) ? getVpsClient().getGuild() : (rt.myGuild || null); },
+    getGuildsList: function () { return (getVpsClient() && getVpsClient().getGuildsList) ? getVpsClient().getGuildsList() : (rt.guildsList || []); },
+    fetchVpsLeaderboard: fetchVpsLeaderboard,
+    fetchPlayerMail: fetchPlayerMail,
+    sendPlayerMail: sendPlayerMail,
+    markPlayerMailRead: markPlayerMailRead,
+    claimRedeemCode: claimRedeemCode,
     addFriend: addFriend,
     removeFriend: removeFriend,
     getFriends: function () { return friendList.slice(); },

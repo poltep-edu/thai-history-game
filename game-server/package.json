@@ -1,6 +1,6 @@
 {
   "name": "thai-history-game-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Server-authoritative real-time WebSocket and SQLite backend for THAI HISTORY - LIFE THROUGH TIME",
   "private": true,
   "type": "module",
@@ -18,6 +18,7 @@
     "express": "^4.21.2",
     "firebase-admin": "^13.0.2",
     "helmet": "^8.0.0",
+    "nodemailer": "^6.10.1",
     "ws": "^8.18.0"
   }
 }

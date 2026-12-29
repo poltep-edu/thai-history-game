@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Version v31.0.0)
+  THAI HISTORY – LIFE THROUGH TIME (Version v31.1.0)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -52,7 +52,7 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; connect-src 'self' https://119-59-110-39.sslip.io wss://119-59-110-39.sslip.io https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://*.firebasedatabase.app wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.googleapis.com https://www.gstatic.com https://accounts.google.com https://apis.google.com https://*.firebaseapp.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org https://restcountries.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v31.0.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v31.1.0) | จำลองชีวิตและเอาตัวรอดในประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -845,7 +845,7 @@
           </nav>
         </div>
         <h1>THAI HISTORY – LIFE THROUGH TIME</h1>
-        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ v31.0.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
+        <p id="version-subtitle" class="muted">เวอร์ชัน 1.0 (รุ่นทดสอบ v31.1.0) | เกมประวัติศาสตร์ไทย (สุโขทัย ถึง พ.ศ. 2569)</p>
       </div>
     </header>
 
@@ -888,6 +888,18 @@
                 <div id="start-alias-field-wrap" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
                   <label for="start-player-alias" style="font-weight:700; min-width:130px;">ชื่อตัวละคร (ตอนสมัคร):</label>
                   <input id="start-player-alias" type="text" maxlength="24" autocomplete="nickname" placeholder="เช่น ขุนแผน หรือ พิมพ์" style="flex:1; min-width:200px; padding:8px;" />
+                </div>
+                <div id="email-otp-wrap" class="hidden" hidden role="region" aria-label="ยืนยันตัวตนด้วยรหัส OTP 6 หลักทางอีเมลสำหรับผู้สมัครใหม่" style="padding:10px; border:1px solid var(--border); border-radius:8px; display:flex; flex-direction:column; gap:8px;">
+                  <p style="margin:0; font-weight:700;">ยืนยันอีเมลด้วยรหัส OTP 6 หลัก (เฉพาะสมัครด้วยอีเมลใหม่ — เข้าสู่ระบบ Google ไม่ต้องใช้ OTP)</p>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <button id="btn-auth-request-otp" type="button" class="btn" style="min-height:44px;" aria-label="ส่งรหัสยืนยัน OTP 6 หลักไปยังอีเมลที่กรอกไว้">ส่งรหัส OTP 6 หลักไปยังอีเมล</button>
+                  </div>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <label for="input-auth-otp" style="font-weight:700; min-width:130px;">รหัส OTP 6 หลัก:</label>
+                    <input id="input-auth-otp" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="กรอกตัวเลข 6 หลัก" style="flex:1; min-width:140px; padding:8px;" />
+                    <button id="btn-auth-verify-otp" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="ยืนยันรหัส OTP 6 หลักที่ได้รับทางอีเมล">ยืนยันรหัส OTP</button>
+                  </div>
+                  <p id="auth-otp-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:0; font-weight:700;"></p>
                 </div>
                 <label style="display:flex; align-items:center; gap:8px; min-height:44px; font-weight:600; cursor:pointer;">
                   <input id="start-remember-me" type="checkbox" checked />
@@ -1026,6 +1038,94 @@
                 <button id="btn-quick-fishing" type="button" class="btn" aria-label="เปิดระบบตกปลาริมน้ำประวัติศาสตร์ คีย์ลัด Shift+L">ตกปลา (Shift+L)</button>
                 <button id="btn-open-online-rpg-world" type="button" class="btn" aria-label="เปิดโลก RPG แฟนตาซีประวัติศาสตร์ไทย ครู NPC แต่งงานตามประเพณีไทย และสืบทอดตระกูล คีย์ลัด Alt+O">โลก RPG แต่งงานและครู NPC (Alt+O)</button>
               </div>
+            </section>
+
+            <!-- ส่วน D2 (v31.1.0): ตารางจัดอันดับสด กิลด์ออนไลน์ จดหมายข้ามเครื่อง และโค้ดกิจกรรม -->
+            <section id="town-sec-v311" class="scene-box" aria-labelledby="town-v311-heading" style="margin-bottom:14px;">
+              <h3 id="town-v311-heading" style="margin-top:0;">ชุมชนออนไลน์จริงข้ามเครื่อง (จัดอันดับ, กิลด์, จดหมาย, โค้ดกิจกรรม)</h3>
+
+              <details id="town-leaderboard-details" style="margin-bottom:10px;">
+                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">ตารางจัดอันดับผู้เล่นสดทั้งเซิร์ฟเวอร์ (Live Leaderboard)</summary>
+                <div style="margin-top:8px;">
+                  <div class="btn-group" role="group" aria-label="เลือกหมวดตารางจัดอันดับสด">
+                    <button id="btn-lb-sort-level" type="button" class="btn btn-primary" data-lb-sort="level" style="min-height:44px;" aria-label="ดูอันดับเลเวลสูงสุด">อันดับเลเวล</button>
+                    <button id="btn-lb-sort-gold" type="button" class="btn" data-lb-sort="gold" style="min-height:44px;" aria-label="ดูอันดับเหรียญทองสูงสุด">อันดับเหรียญทอง</button>
+                    <button id="btn-lb-sort-civic" type="button" class="btn" data-lb-sort="civic_rep" style="min-height:44px;" aria-label="ดูอันดับบารมีพลเมืองสูงสุด">อันดับบารมีพลเมือง</button>
+                    <button id="btn-lb-sort-encyc" type="button" class="btn" data-lb-sort="encyclopedia_score" style="min-height:44px;" aria-label="ดูอันดับคะแนนคลังความรู้ 5 สาระสูงสุด">อันดับคลังความรู้ 5 สาระ</button>
+                  </div>
+                  <p id="town-leaderboard-status" role="status" aria-live="polite" class="muted" style="margin:8px 0 6px 0; font-weight:700;">กดเลือกหมวดด้านบนเพื่อโหลดอันดับผู้เล่นสดจากเซิร์ฟเวอร์หลัก</p>
+                  <ol id="town-leaderboard-list" aria-label="รายการอันดับผู้เล่นสด" style="margin:0; padding-left:22px; line-height:1.7;">
+                    <li class="muted">ยังไม่ได้โหลดตารางจัดอันดับ</li>
+                  </ol>
+                </div>
+              </details>
+
+              <details id="town-guild-details" style="margin-bottom:10px;">
+                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">กิลด์ออนไลน์จริงและห้องแชตกิลด์ (Real Online Guilds)</summary>
+                <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+                  <p id="town-guild-status" role="status" aria-live="polite" style="margin:0; font-weight:700;">ยังไม่ได้สังกัดกิลด์ออนไลน์</p>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <label for="input-vps-guild-name" style="font-weight:700;">ชื่อกิลด์ใหม่:</label>
+                    <input id="input-vps-guild-name" type="text" maxlength="48" placeholder="เช่น สำนักประวัติศาสตร์ไทย" style="flex:1; min-width:180px; padding:8px;" />
+                    <label for="input-vps-guild-tag" style="font-weight:700;">แท็ก:</label>
+                    <input id="input-vps-guild-tag" type="text" maxlength="8" placeholder="THAI" style="width:90px; padding:8px;" />
+                    <button id="btn-vps-guild-create" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="สร้างกิลด์ออนไลน์ใหม่">สร้างกิลด์</button>
+                  </div>
+                  <div class="btn-group" role="group" aria-label="จัดการกิลด์ออนไลน์">
+                    <button id="btn-vps-guild-list" type="button" class="btn" style="min-height:44px;" aria-label="รีเฟรชรายชื่อกิลด์ออนไลน์ทั้งหมด">ดูรายชื่อกิลด์ทั้งหมด</button>
+                    <button id="btn-vps-guild-leave" type="button" class="btn" style="min-height:44px;" aria-label="ออกจากกิลด์ออนไลน์ปัจจุบัน">ออกจากกิลด์</button>
+                  </div>
+                  <ul id="town-vps-guilds-list" aria-label="รายชื่อกิลด์ออนไลน์ที่เปิดรับสมาชิก" style="margin:0; padding-left:20px; line-height:1.7;">
+                    <li class="muted">กดปุ่มดูรายชื่อกิลด์ทั้งหมดเพื่อค้นหากิลด์ครับ</li>
+                  </ul>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <label for="input-vps-guild-chat" style="font-weight:700;">แชตส่วนตัวกิลด์:</label>
+                    <input id="input-vps-guild-chat" type="text" maxlength="300" placeholder="พิมพ์ข้อความถึงสมาชิกในกิลด์..." style="flex:1; min-width:180px; padding:8px;" />
+                    <button id="btn-vps-guild-chat-send" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="ส่งข้อความเข้าห้องแชตกิลด์">ส่งแชตกิลด์</button>
+                  </div>
+                  <ul id="town-vps-guild-chat-log" aria-label="ประวัติแชตส่วนตัวของกิลด์" style="margin:0; padding-left:20px; max-height:160px; overflow-y:auto;">
+                    <li class="muted">ยังไม่มีข้อความในห้องแชตกิลด์</li>
+                  </ul>
+                </div>
+              </details>
+
+              <details id="town-mail-details" style="margin-bottom:10px;">
+                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">กล่องจดหมายข้ามเครื่อง (Cross-Device Player Mail)</summary>
+                <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+                  <p id="town-mail-status" role="status" aria-live="polite" style="margin:0; font-weight:700;">กดรีเฟรชเพื่อตรวจจดหมายจากเพื่อน (ส่งถึงกันได้แม้ผู้รับออฟไลน์)</p>
+                  <div class="btn-group">
+                    <button id="btn-vps-mail-refresh" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="โหลดและรีเฟรชกล่องจดหมายข้ามเครื่อง">รีเฟรชกล่องจดหมาย</button>
+                  </div>
+                  <ul id="town-vps-mail-list" aria-label="รายการจดหมายในกล่องรับของคุณ" style="margin:0; padding-left:20px; line-height:1.7;">
+                    <li class="muted">ยังไม่ได้โหลดกล่องจดหมาย</li>
+                  </ul>
+                  <fieldset style="border:1px solid var(--border); border-radius:8px; padding:10px; margin:4px 0 0 0;">
+                    <legend style="font-weight:700; padding:0 6px;">ส่งจดหมายถึงผู้เล่นอื่น</legend>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                      <label for="input-vps-mail-to" style="font-weight:700;">ชื่อผู้เล่นผู้รับ:</label>
+                      <input id="input-vps-mail-to" type="text" maxlength="48" placeholder="พิมพ์ชื่อตัวละครผู้รับ" style="padding:8px;" />
+                      <label for="input-vps-mail-subject" style="font-weight:700;">หัวข้อจดหมาย:</label>
+                      <input id="input-vps-mail-subject" type="text" maxlength="100" placeholder="เช่น นัดตีบอสคืนนี้" style="padding:8px;" />
+                      <label for="input-vps-mail-body" style="font-weight:700;">ข้อความจดหมาย:</label>
+                      <textarea id="input-vps-mail-body" rows="2" maxlength="1000" placeholder="พิมพ์เนื้อหาจดหมาย..." style="padding:8px;"></textarea>
+                      <button id="btn-vps-mail-send" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="ส่งจดหมายข้ามเครื่องถึงผู้เล่นที่ระบุ">ส่งจดหมาย</button>
+                    </div>
+                  </fieldset>
+                </div>
+              </details>
+
+              <details id="town-redeem-details">
+                <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">แลกรับโค้ดกิจกรรมและผู้สนับสนุน (Redeem Code — แฟชั่น/ฉายา ไม่ Pay-to-Win)</summary>
+                <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+                  <p class="muted" style="margin:0;">ใช้รับฉายา ของตกแต่งแฟชั่น หรือโบนัสกิจกรรมพิเศษจากผู้สนับสนุน (เช่น Glowly Dried Fruits) โดยไม่มีผลต่อความสมดุลการเล่น</p>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                    <label for="input-vps-redeem-code" style="font-weight:700;">รหัสโค้ด:</label>
+                    <input id="input-vps-redeem-code" type="text" maxlength="32" placeholder="เช่น GLOWLY2026" style="flex:1; min-width:160px; padding:8px; text-transform:uppercase;" />
+                    <button id="btn-vps-redeem-submit" type="button" class="btn btn-primary" style="min-height:44px;" aria-label="ยืนยันแลกรับของรางวัลจากโค้ดกิจกรรม">แลกรับโค้ด</button>
+                  </div>
+                  <p id="town-redeem-status" role="status" aria-live="polite" style="margin:0; font-weight:700;"></p>
+                </div>
+              </details>
             </section>
 
             <!-- ส่วน E: เมนูพับเก็บ มินิเกมและเครื่องมือเสริม (ย้ายมินิเกม 4 กล่อง แถบเครื่องมือช่วยการเข้าถึง ประวัติข้อความ ความคิดเห็น และตั้งค่าเข้ามาไว้ที่นี่) -->
@@ -2968,7 +3068,7 @@
         </div>
 
         <div id="admin-vps-health-box" class="scene-box" role="region" aria-labelledby="admin-vps-health-heading" style="margin-top:12px;">
-          <h3 id="admin-vps-health-heading">สถานะเซิร์ฟเวอร์เกมเรียลไทม์ VPS (Live /health Monitor v31.0.0)</h3>
+          <h3 id="admin-vps-health-heading">สถานะเซิร์ฟเวอร์เกมเรียลไทม์ VPS (Live /health Monitor v31.1.0)</h3>
           <p class="muted">ตรวจสอบความพร้อมของเซิร์ฟเวอร์เกมหลัก (WebSocket &amp; REST) แบบเรียลไทม์ แสดงเฉพาะตัวเลขรวมเชิงระบบเพื่อความปลอดภัยและเป็นมิตรกับโปรแกรมอ่านหน้าจอ</p>
           <p id="admin-vps-health-status" role="status" aria-live="polite" aria-atomic="true" style="font-weight:700; margin-top:6px;">กดปุ่มด้านล่างเพื่อดึงสถานะเซิร์ฟเวอร์ VPS สดจาก /health</p>
           <div class="btn-group" style="margin-top:8px;">
@@ -2978,6 +3078,57 @@
           <ul id="admin-vps-health-list" aria-label="รายการตัวชี้วัดเซิร์ฟเวอร์ VPS แบบสด" style="margin-top:10px; line-height:1.7;">
             <li>ยังไม่ได้ดึงข้อมูลสถานะจากเซิร์ฟเวอร์ VPS</li>
           </ul>
+        </div>
+
+        <div id="admin-vps-controls-box" class="scene-box" role="region" aria-labelledby="admin-vps-controls-heading" style="margin-top:12px;">
+          <h3 id="admin-vps-controls-heading">ศูนย์ควบคุมเซิร์ฟเวอร์ VPS ระดับผู้ดูแลสูงสุด (v31.1.0 Super Admin Only)</h3>
+          <p class="muted">ล็อกสิทธิ์ระดับเซิร์ฟเวอร์เฉพาะ UID ผู้ดูแลสูงสุดเท่านั้น ใช้งานง่ายแบบรายการเชิงเส้นสำหรับ NVDA, VoiceOver และ TalkBack</p>
+
+          <h4 style="margin-top:10px;">ก. รายชื่อผู้เล่นออนไลน์สดบน VPS (/api/admin/overview)</h4>
+          <p id="admin-vps-overview-status" role="status" aria-live="polite" style="font-weight:700;">กดปุ่มเพื่อโหลดรายชื่อผู้เล่นออนไลน์สดบนเซิร์ฟเวอร์ VPS</p>
+          <div class="btn-group">
+            <button id="btn-admin-load-vps-overview" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="โหลดรายชื่อผู้เล่นออนไลน์สดและสรุปเซิร์ฟเวอร์ VPS">โหลดรายชื่อผู้เล่นออนไลน์สด VPS</button>
+          </div>
+          <ul id="admin-vps-online-players-list" aria-label="รายชื่อผู้เล่นออนไลน์สดบนเซิร์ฟเวอร์ VPS" style="margin-top:8px; line-height:1.7;">
+            <li>ยังไม่ได้โหลดรายชื่อผู้เล่นออนไลน์สด</li>
+          </ul>
+
+          <h4 style="margin-top:14px;">ข. ประกาศสดทั้งเซิร์ฟเวอร์ผ่าน WebSocket (/api/admin/broadcast)</h4>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label for="admin-vps-broadcast-input" style="font-weight:700;">ข้อความประกาศสด (ผู้เล่นที่ออนไลน์จะได้ยินเสียงแจ้งเตือนทันที):</label>
+            <input id="admin-vps-broadcast-input" type="text" maxlength="320" placeholder="เช่น กิจกรรมพิเศษวันลอยกระทงเริ่มแล้วครับ!" style="padding:8px;" />
+            <label for="admin-vps-broadcast-severity" style="font-weight:700;">ระดับความสำคัญของประกาศ:</label>
+            <select id="admin-vps-broadcast-severity" style="padding:8px;">
+              <option value="info">ประกาศทั่วไป (Info)</option>
+              <option value="event">ประกาศกิจกรรมพิเศษ (Event)</option>
+              <option value="warning">แจ้งเตือนด่วน/ปิดปรับปรุง (Warning)</option>
+            </select>
+            <button id="btn-admin-vps-broadcast" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="ส่งประกาศสดผ่าน WebSocket ไปยังผู้เล่นออนไลน์ทุกคนบน VPS">ส่งประกาศสดทั้งเซิร์ฟเวอร์ VPS</button>
+            <p id="admin-vps-broadcast-status" role="status" aria-live="polite" style="margin:0; font-weight:700;"></p>
+          </div>
+
+          <h4 style="margin-top:14px;">ค. สร้างโค้ดแลกรับของรางวัลแฟชั่น/ฉายา (/api/admin/redeem/create — Zero Pay-to-Win)</h4>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <label for="admin-redeem-code-input" style="font-weight:700;">รหัสโค้ด (ตัวอักษรภาษาอังกฤษ/ตัวเลข 4-32 ตัว):</label>
+            <input id="admin-redeem-code-input" type="text" maxlength="32" placeholder="เช่น GLOWLY2026" style="padding:8px; text-transform:uppercase;" />
+            <label for="admin-redeem-title-input" style="font-weight:700;">ชื่อของรางวัล / ฉายาผู้สนับสนุน:</label>
+            <input id="admin-redeem-title-input" type="text" maxlength="80" placeholder="เช่น ฉายาผู้สนับสนุน Glowly Dried Fruits" style="padding:8px;" />
+            <label for="admin-redeem-type-select" style="font-weight:700;">ประเภทของรางวัล (ไม่ Pay-to-Win):</label>
+            <select id="admin-redeem-type-select" style="padding:8px;">
+              <option value="sponsor_cosmetic">ของตกแต่ง/ฉายาผู้สนับสนุน (Sponsor Cosmetic)</option>
+              <option value="cosmetic">ไอเทมแฟชั่นตกแต่ง (Cosmetic)</option>
+              <option value="title">ฉายาเกียรติยศ (Title)</option>
+              <option value="activity_bonus">โบนัสกิจกรรมพิเศษ (Activity Bonus)</option>
+            </select>
+            <label for="admin-redeem-item-input" style="font-weight:700;">ชื่อไอเทมแฟชั่น/เข็มกลัด (ไม่บังคับ):</label>
+            <input id="admin-redeem-item-input" type="text" maxlength="80" placeholder="เช่น เข็มกลัดผู้สนับสนุน Glowly (แฟชั่น)" style="padding:8px;" />
+            <label for="admin-redeem-gold-input" style="font-weight:700;">โบนัสเหรียญกิจกรรม (0 - 5000):</label>
+            <input id="admin-redeem-gold-input" type="number" min="0" max="5000" value="100" style="padding:8px;" />
+            <label for="admin-redeem-max-uses" style="font-weight:700;">จำนวนสิทธิ์สูงสุดที่แลกได้:</label>
+            <input id="admin-redeem-max-uses" type="number" min="1" max="100000" value="100" style="padding:8px;" />
+            <button id="btn-admin-create-redeem" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="สร้างโค้ดแลกรับของรางวัลใหม่บนเซิร์ฟเวอร์ VPS">สร้างโค้ดกิจกรรมบนเซิร์ฟเวอร์</button>
+            <p id="admin-redeem-status" role="status" aria-live="polite" style="margin:0; font-weight:700;"></p>
+          </div>
         </div>
 
         <div class="scene-box" style="margin-top:12px;">
@@ -3177,50 +3328,50 @@
   <div id="th-live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="th-sr-status-overview" class="sr-only" role="region" aria-label="สรุปสถานะ" tabindex="0">สรุปสถานะปัจจุบัน: พร้อมออกเดินทางในประวัติศาสตร์ไทยครับ</div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v31.0.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v31.0.0)" };</script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v31.1.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v31.1.0)" };</script>
   <script>window.THAI_HISTORY_VPS_CONFIG = { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true };</script>
-  <script defer src="game_errlog.js?v=31.0.0"></script>
-  <script defer src="game_auto_healer.js?v=31.0.0"></script>
-  <script src="game_platform_compat.js?v=31.0.0"></script>
-  <script defer src="game_vps_client.js?v=31.0.0"></script>
-  <script defer src="game_homestead_farm.js?v=31.0.0"></script>
-  <script defer src="game_thai_fishing.js?v=31.0.0"></script>
-  <script defer src="game_online_rpg_world.js?v=31.0.0"></script>
-  <script defer src="game_staff_ranks.js?v=31.0.0"></script>
-  <script defer src="game_admin_dashboard.js?v=31.0.0"></script>
-  <script defer src="game_start_auth.js?v=31.0.0"></script>
-  <script defer src="game_audio.js?v=31.0.0"></script>
-  <script defer src="game_data.js?v=31.0.0"></script>
-  <script defer src="game_content_lore.js?v=31.0.0"></script>
-  <script defer src="game_content_world.js?v=31.0.0"></script>
-  <script defer src="game_engine.js?v=31.0.0"></script>
-  <script defer src="game_online.js?v=31.0.0"></script>
-  <script defer src="game_thai_lang.js?v=31.0.0"></script>
-  <script defer src="game_daily_year.js?v=31.0.0"></script>
-<script defer src="game_voice_chat.js?v=31.0.0"></script>
-<script defer src="game_timeline_sort.js?v=31.0.0"></script>
-<script defer src="game_detective.js?v=31.0.0"></script>
-  <script defer src="game_story_npc.js?v=31.0.0"></script>
-  <script defer src="game_ui_shell.js?v=31.0.0"></script>
-  <script defer src="game_nav_menu.js?v=31.0.0"></script>
-  <script defer src="game_soundscapes.js?v=31.0.0"></script>
-  <script defer src="game_war_combat_sfx.js?v=31.0.0"></script>
-  <script defer src="game_smart_ai.js?v=31.0.0"></script>
-  <script defer src="game_war_strategy.js?v=31.0.0"></script>
-  <script defer src="game_online_account.js?v=31.0.0"></script>
-  <script defer src="game_a11y_suite.js?v=31.0.0"></script>
-  <script defer src="game_real_audio.js?v=31.0.0"></script>
-  <script defer src="game_thailand_world_time.js?v=31.0.0"></script>
-  <script defer src="game_thai_culture_heritage.js?v=31.0.0"></script>
-  <script defer src="game_living_world.js?v=31.0.0"></script>
-  <script defer src="game_living_survival.js?v=31.0.0"></script>
-  <script defer src="game_historical_depth.js?v=31.0.0"></script>
-  <script defer src="game_character_and_ops.js?v=31.0.0"></script>
-  <script defer src="game_dark_horizon_systems.js?v=31.0.0"></script>
-  <script defer src="game_rpg_core.js?v=31.0.0"></script>
-  <script defer src="game_geo_explorer.js?v=31.0.0"></script>
-  <script defer src="game_npc_wisdom.js?v=31.0.0"></script>
-  <script src="game_royal_economy.js?v=31.0.0"></script>
-  <script defer src="game_audio_mmo_engine.js?v=31.0.0"></script>
+  <script defer src="game_errlog.js?v=31.1.0"></script>
+  <script defer src="game_auto_healer.js?v=31.1.0"></script>
+  <script src="game_platform_compat.js?v=31.1.0"></script>
+  <script defer src="game_vps_client.js?v=31.1.0"></script>
+  <script defer src="game_homestead_farm.js?v=31.1.0"></script>
+  <script defer src="game_thai_fishing.js?v=31.1.0"></script>
+  <script defer src="game_online_rpg_world.js?v=31.1.0"></script>
+  <script defer src="game_staff_ranks.js?v=31.1.0"></script>
+  <script defer src="game_admin_dashboard.js?v=31.1.0"></script>
+  <script defer src="game_start_auth.js?v=31.1.0"></script>
+  <script defer src="game_audio.js?v=31.1.0"></script>
+  <script defer src="game_data.js?v=31.1.0"></script>
+  <script defer src="game_content_lore.js?v=31.1.0"></script>
+  <script defer src="game_content_world.js?v=31.1.0"></script>
+  <script defer src="game_engine.js?v=31.1.0"></script>
+  <script defer src="game_online.js?v=31.1.0"></script>
+  <script defer src="game_thai_lang.js?v=31.1.0"></script>
+  <script defer src="game_daily_year.js?v=31.1.0"></script>
+<script defer src="game_voice_chat.js?v=31.1.0"></script>
+<script defer src="game_timeline_sort.js?v=31.1.0"></script>
+<script defer src="game_detective.js?v=31.1.0"></script>
+  <script defer src="game_story_npc.js?v=31.1.0"></script>
+  <script defer src="game_ui_shell.js?v=31.1.0"></script>
+  <script defer src="game_nav_menu.js?v=31.1.0"></script>
+  <script defer src="game_soundscapes.js?v=31.1.0"></script>
+  <script defer src="game_war_combat_sfx.js?v=31.1.0"></script>
+  <script defer src="game_smart_ai.js?v=31.1.0"></script>
+  <script defer src="game_war_strategy.js?v=31.1.0"></script>
+  <script defer src="game_online_account.js?v=31.1.0"></script>
+  <script defer src="game_a11y_suite.js?v=31.1.0"></script>
+  <script defer src="game_real_audio.js?v=31.1.0"></script>
+  <script defer src="game_thailand_world_time.js?v=31.1.0"></script>
+  <script defer src="game_thai_culture_heritage.js?v=31.1.0"></script>
+  <script defer src="game_living_world.js?v=31.1.0"></script>
+  <script defer src="game_living_survival.js?v=31.1.0"></script>
+  <script defer src="game_historical_depth.js?v=31.1.0"></script>
+  <script defer src="game_character_and_ops.js?v=31.1.0"></script>
+  <script defer src="game_dark_horizon_systems.js?v=31.1.0"></script>
+  <script defer src="game_rpg_core.js?v=31.1.0"></script>
+  <script defer src="game_geo_explorer.js?v=31.1.0"></script>
+  <script defer src="game_npc_wisdom.js?v=31.1.0"></script>
+  <script src="game_royal_economy.js?v=31.1.0"></script>
+  <script defer src="game_audio_mmo_engine.js?v=31.1.0"></script>
 </body>
 </html>
