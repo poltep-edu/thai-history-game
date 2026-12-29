@@ -3353,7 +3353,7 @@
           b.style.borderColor = isSel ? "#38bdf8" : "#475569";
         });
         var ci2 = modalEl.querySelector("#lw-unified-cmd-input");
-        if (ci2) ci2.placeholder = "พิมพ์แชตช่อง[" + getLiveChannelLabel() + "] หรือคำสั่ง /who, /w ชื่อ ข้อความ, /p ข้อความ";
+        if (ci2) ci2.placeholder = "พิมพ์แชตช่อง[" + getLiveChannelLabel() + "] หรือคำสั่ง /who, /w, /p, /g, /guild, /mail, /rank, /redeem, /title";
         refreshLiveChatFeedInPlace();
       });
     });
@@ -3364,65 +3364,11 @@
       var val = String(cmdInp.value || "").trim();
       cmdInp.value = "";
       if (val) {
-        var low = val.toLowerCase();
-        if (val.charAt(0) === "/" && window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.handleSlashCommand === "function") {
-          var rpgWRes = window.ThaiHistoryOnlineRPG.handleSlashCommand(val);
-          if (rpgWRes) { return; }
-        }
-        if (val.charAt(0) === "/" && window.ThaiHistoryFishing && typeof window.ThaiHistoryFishing.handleSlashCommand === "function") {
-          var fishCmdRes = window.ThaiHistoryFishing.handleSlashCommand(val);
-          if (fishCmdRes) { return; }
-        }
-        if (val.charAt(0) === "/" && window.ThaiHistoryHomestead && typeof window.ThaiHistoryHomestead.handleSlashCommand === "function") {
-          var hfCmdRes = window.ThaiHistoryHomestead.handleSlashCommand(val);
-          if (hfCmdRes) { return; }
-        }
-                if (val.charAt(0) === "/" && window.ThaiHistoryStaffRanks && typeof window.ThaiHistoryStaffRanks.handleSlashCommand === "function") {
-          var staffCmdRes = window.ThaiHistoryStaffRanks.handleSlashCommand(val);
-          if (staffCmdRes) { return; }
-        }
-        if (low.indexOf("/p ") === 0) {
-          if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.sendPartyChat(val.slice(3));
-        } else if (low.indexOf("/mute ") === 0) {
-          if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.mutePlayer(val.slice(6));
-        } else if (low.indexOf("/unmute ") === 0) {
-          if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.unmutePlayer(val.slice(8));
-        } else if (low.indexOf("/friend ") === 0) {
-          if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.addFriend(val.slice(8));
-        } else if (low.indexOf("/unfriend ") === 0) {
-          if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.removeFriend(val.slice(10));
-        } else if (low === "/who") {
-          announceWhosOnline();
-        } else if (low === "/boss") {
-          if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.strikeWorldBoss();
-          else announceWorldBossAndOnline();
-        } else if (low.indexOf("/party") === 0 && window.ThaiHistoryAudioMMO) {
-          var pArg = val.slice(6).trim();
-          if (pArg.toLowerCase() === "leave") window.ThaiHistoryAudioMMO.leaveBossParty();
-          else window.ThaiHistoryAudioMMO.createBossParty(pArg);
-        } else if (low.indexOf("/gift ") === 0 && window.ThaiHistoryAudioMMO) {
-          var gp = val.slice(6).trim().split(/\s+/);
-          window.ThaiHistoryAudioMMO.sendGiftToPlayer(gp[0], Number(gp[1] || 50));
-        } else if (low === "/pvp" && window.ThaiHistoryAudioMMO) {
-          window.ThaiHistoryAudioMMO.createOrJoinPvpDuel();
-        } else if (low.indexOf("/guild") === 0 && window.ThaiHistoryAudioMMO) {
-          window.ThaiHistoryAudioMMO.contributeEraGuild((val.slice(6).trim() || "sukhothai").toLowerCase());
-        } else if (low.indexOf("/w ") === 0) {
-          var wp = val.slice(3).trim();
-          var spIdx = wp.indexOf(" ");
-          if (spIdx > 0 && window.ThaiHistoryAudioMMO) {
-            window.ThaiHistoryAudioMMO.sendWhisper(wp.slice(0, spIdx), wp.slice(spIdx + 1));
-          } else {
-            announce("วิธีใช้: /w ชื่อผู้เล่น ข้อความ", "polite");
-          }
-        } else if (low.indexOf("/ch ") === 0 || low === "/ch") {
-          var chArg = low.split(/\s+/)[1] || "";
-          cycleChatChannel(chArg);
-          if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.setChannel(liveOnline.activeChannel);
-        } else if (val.charAt(0) !== "/") {
+        var handled = handleLivingWorldSlashCommand(val);
+        if (!handled && val.charAt(0) !== "/") {
           if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.sendChat(val);
           else sendLiveChatMessage(val);
-        } else if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.executeSlashCommand === "function") {
+        } else if (!handled && window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.executeSlashCommand === "function") {
           var r = window.ThaiHistoryRPG.executeSlashCommand(val);
           updateWalkHudOnly(r.message || "");
         }
@@ -4349,11 +4295,244 @@
     adjustGold: adjustGold,
     publishWorldState: publishWorldState,
     reloadState: reloadState,
+    handleSlashCommand: handleLivingWorldSlashCommand,
     openWorld: openWorld,
     openWorldTab: openWorldTab,
     selectEraAndCity: selectEraAndCity,
     closeWorld: closeWorld
   };
+
+  function handleLivingWorldSlashCommand(rawInput) {
+    var val = String(rawInput || "").trim();
+    if (!val || val.charAt(0) !== "/") return false;
+    var low = val.toLowerCase();
+    var mmo = (typeof window !== "undefined" && window.ThaiHistoryAudioMMO) ? window.ThaiHistoryAudioMMO : null;
+
+    if (typeof window !== "undefined" && window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.handleSlashCommand === "function") {
+      if (window.ThaiHistoryOnlineRPG.handleSlashCommand(val)) return true;
+    }
+    if (typeof window !== "undefined" && window.ThaiHistoryFishing && typeof window.ThaiHistoryFishing.handleSlashCommand === "function") {
+      if (window.ThaiHistoryFishing.handleSlashCommand(val)) return true;
+    }
+    if (typeof window !== "undefined" && window.ThaiHistoryHomestead && typeof window.ThaiHistoryHomestead.handleSlashCommand === "function") {
+      if (window.ThaiHistoryHomestead.handleSlashCommand(val)) return true;
+    }
+    if (typeof window !== "undefined" && window.ThaiHistoryStaffRanks && typeof window.ThaiHistoryStaffRanks.handleSlashCommand === "function") {
+      if (window.ThaiHistoryStaffRanks.handleSlashCommand(val)) return true;
+    }
+
+    if (low.indexOf("/p ") === 0) {
+      if (mmo) mmo.sendPartyChat(val.slice(3));
+      return true;
+    }
+    if (low === "/g" || low.indexOf("/g ") === 0) {
+      var gMsg = val.slice(2).trim();
+      if (!gMsg) {
+        announce("วิธีใช้แชตกิลด์: /g ข้อความ", "polite");
+      } else if (mmo && typeof mmo.sendGuildChat === "function") {
+        var gSent = mmo.sendGuildChat(gMsg);
+        if (!gSent || !gSent.ok) {
+          announce("ส่งข้อความกิลด์ไม่ได้ กรุณาตรวจสอบว่าเชื่อมต่อ VPS และสังกัดกิลด์แล้ว", "assertive");
+        }
+      }
+      return true;
+    }
+    if (low === "/guild" || low.indexOf("/guild ") === 0) {
+      var gArg = val.slice(6).trim();
+      var gArgLow = gArg.toLowerCase();
+      if (!mmo) return true;
+      if (!gArg) {
+        var myG = typeof mmo.getMyGuild === "function" ? mmo.getMyGuild() : null;
+        if (myG) {
+          announce("กิลด์ของคุณ: " + myG.name + " [" + (myG.tag || "GLD") + "] สมาชิก " + Number(myG.memberCount || (Array.isArray(myG.members) ? myG.members.length : 1)) + " คน (ใช้ /g ข้อความ เพื่อแชตกิลด์ หรือ /guild leave เพื่อออก)", "assertive");
+        } else {
+          announce("คุณยังไม่ได้สังกัดกิลด์ออนไลน์ ใช้ /guild list ดูรายชื่อ, /guild create ชื่อกิลด์ แท็ก หรือ /guild join รหัสกิลด์", "polite");
+        }
+        return true;
+      }
+      if (gArgLow === "list") {
+        if (typeof mmo.listGuilds === "function") mmo.listGuilds(30);
+        var gl = typeof mmo.getGuildsList === "function" ? mmo.getGuildsList() : [];
+        announce(gl.length ? ("กิลด์ออนไลน์ที่เปิดรับ " + gl.length + " กิลด์: " + gl.slice(0, 5).map(function (x) { return x.name + " [" + (x.tag || "GLD") + "] รหัส " + x.id; }).join(", ")) : "ส่งคำขอดึงรายชื่อกิลด์ออนไลน์จากเซิร์ฟเวอร์หลักแล้วครับ", "assertive");
+        return true;
+      }
+      if (gArgLow === "leave") {
+        if (typeof mmo.leaveGuild === "function") mmo.leaveGuild();
+        return true;
+      }
+      if (gArgLow.indexOf("create ") === 0) {
+        var cParts = gArg.slice(7).trim().split(/\s+/);
+        var cTag = cParts.length >= 2 && /^[A-Za-z0-9]{2,6}$/.test(cParts[cParts.length - 1]) ? cParts.pop() : "THAI";
+        var cName = cParts.join(" ").trim();
+        if (cName.length < 2) {
+          announce("วิธีสร้างกิลด์: /guild create ชื่อกิลด์ แท็ก (ชื่ออย่างน้อย 2 ตัวอักษร)", "assertive");
+        } else if (typeof mmo.createGuild === "function") {
+          mmo.createGuild(cName, cTag.toUpperCase(), "");
+        }
+        return true;
+      }
+      if (gArgLow.indexOf("join ") === 0) {
+        var jQuery = gArg.slice(5).trim();
+        var glAll = typeof mmo.getGuildsList === "function" ? mmo.getGuildsList() : [];
+        var matched = glAll.find(function (x) {
+          return x && (String(x.id || "") === jQuery || String(x.name || "").toLowerCase() === jQuery.toLowerCase() || String(x.tag || "").toLowerCase() === jQuery.toLowerCase());
+        });
+        if (typeof mmo.joinGuild === "function") mmo.joinGuild(matched ? matched.id : jQuery);
+        return true;
+      }
+      if (gArgLow === "sukhothai" || gArgLow === "ayutthaya" || gArgLow === "thonburi" || gArgLow === "rattanakosin") {
+        mmo.contributeEraGuild(gArgLow);
+        return true;
+      }
+      announce("คำสั่งกิลด์: /guild list, /guild create ชื่อกิลด์ แท็ก, /guild join รหัส, /guild leave หรือ /g ข้อความ", "polite");
+      return true;
+    }
+    if (low === "/mail" || low.indexOf("/mail ") === 0) {
+      if (!mmo) return true;
+      var mArg = val.slice(5).trim();
+      if (!mArg) {
+        if (typeof mmo.fetchPlayerMail === "function") {
+          mmo.fetchPlayerMail(10).then(function (res) {
+            if (!res || !res.ok || !res.data) {
+              announce((res && res.message) || "ไม่สามารถโหลดกล่องจดหมายจากเซิร์ฟเวอร์หลักได้", "assertive");
+              return;
+            }
+            var inbox = Array.isArray(res.data.inbox) ? res.data.inbox : [];
+            var unread = Number(res.data.unreadCount || 0);
+            if (!inbox.length) {
+              announce("กล่องจดหมายข้ามเครื่องว่างอยู่ ไม่มีจดหมายค้างอ่านครับ", "polite");
+            } else {
+              var preview = inbox.slice(0, 3).map(function (m) {
+                return (m.isRead ? "[อ่านแล้ว] " : "[ใหม่] ") + "จาก " + (m.fromName || "ผู้เล่น") + " เรื่อง " + (m.subject || "");
+              }).join(" | ");
+              announce("กล่องจดหมายมีทั้งหมด " + inbox.length + " ฉบับ (ยังไม่ได้อ่าน " + unread + " ฉบับ): " + preview, "assertive");
+            }
+          });
+        }
+        return true;
+      }
+      var mParts = mArg.split("|").map(function (s) { return s.trim(); });
+      if (mParts.length < 3 || !mParts[0] || !mParts[1] || !mParts[2]) {
+        announce("วิธีส่งจดหมาย: /mail ชื่อผู้รับ | หัวข้อ | ข้อความ (ใช้เครื่องหมาย | คั่น)", "assertive");
+        return true;
+      }
+      if (typeof mmo.sendPlayerMail === "function") {
+        mmo.sendPlayerMail({ toName: mParts[0], subject: mParts[1], body: mParts.slice(2).join(" | ") }).then(function (res) {
+          if (res && res.ok) {
+            announce("ส่งจดหมายถึง " + mParts[0] + " เรื่อง " + mParts[1] + " เรียบร้อยแล้ว", "assertive");
+          } else {
+            announce((res && (res.message || (res.data && res.data.message))) || "ส่งจดหมายไม่สำเร็จ กรุณาตรวจสอบชื่อผู้รับ", "assertive");
+          }
+        });
+      }
+      return true;
+    }
+    if (low === "/rank" || low.indexOf("/rank ") === 0) {
+      if (!mmo || typeof mmo.fetchVpsLeaderboard !== "function") return true;
+      var rkRaw = val.slice(5).trim().toLowerCase();
+      var sortKey = "level";
+      var sortThai = "เลเวลสูงสุด";
+      if (rkRaw === "gold" || rkRaw === "เหรียญ") { sortKey = "gold"; sortThai = "เหรียญทองสูงสุด"; }
+      else if (rkRaw === "civic" || rkRaw === "civic_rep" || rkRaw === "บารมี") { sortKey = "civic_rep"; sortThai = "บารมีพลเมืองสูงสุด"; }
+      else if (rkRaw === "encyc" || rkRaw === "encyclopedia" || rkRaw === "encyclopedia_score" || rkRaw === "ความรู้" || rkRaw === "สาระ") { sortKey = "encyclopedia_score"; sortThai = "คลังความรู้ 5 สาระสูงสุด"; }
+      mmo.fetchVpsLeaderboard(sortKey, 5).then(function (res) {
+        var entries = (res && res.ok && res.data && Array.isArray(res.data.entries)) ? res.data.entries : [];
+        if (!entries.length) {
+          announce("ยังไม่มีข้อมูลกระดานอันดับในหมวด" + sortThai, "polite");
+          return;
+        }
+        var lines = entries.map(function (e, idx) {
+          return "อันดับ " + Number(e.rank || (idx + 1)) + " " + (e.displayName || "นักเดินทาง") + " (Lv." + Number(e.level || 1) + ", เหรียญ " + Number(e.gold || 0) + ")";
+        }).join(" | ");
+        announce("กระดานอันดับ " + sortThai + " 5 อันดับแรก: " + lines, "assertive");
+      });
+      return true;
+    }
+    if (low === "/redeem" || low.indexOf("/redeem ") === 0) {
+      var rCode = val.slice(7).trim().toUpperCase();
+      if (!rCode) {
+        announce("วิธีแลกโค้ดกิจกรรม: /redeem รหัสโค้ด (เช่น /redeem THAI2026)", "polite");
+      } else if (mmo && typeof mmo.claimRedeemCode === "function") {
+        mmo.claimRedeemCode(rCode);
+      }
+      return true;
+    }
+    if (low === "/title" || low.indexOf("/title ") === 0) {
+      if (!mmo) return true;
+      var tArg = val.slice(6).trim();
+      var tArgLow = tArg.toLowerCase();
+      if (!tArg) {
+        var wd = typeof mmo.getRedeemedCollection === "function" ? mmo.getRedeemedCollection() : { equippedTitle: "", items: [] };
+        announce(
+          (wd.equippedTitle ? ("ฉายาที่สวมใส่อยู่ตอนนี้: " + wd.equippedTitle) : "ยังไม่ได้สวมใส่ฉายาใด") +
+          " | มีในคลังทั้งหมด " + wd.items.length + " ชิ้น (ใช้ /title ชื่อหรือรหัส เพื่อสวมใส่ หรือ /title off เพื่อถอด)",
+          "assertive"
+        );
+      } else if (tArgLow === "off" || tArgLow === "none" || tArg === "ถอด") {
+        if (typeof mmo.unequipRedeemedTitle === "function") mmo.unequipRedeemedTitle();
+      } else {
+        if (typeof mmo.equipRedeemedTitle === "function") mmo.equipRedeemedTitle(tArg);
+      }
+      return true;
+    }
+    if (low.indexOf("/mute ") === 0) {
+      if (mmo) mmo.mutePlayer(val.slice(6));
+      return true;
+    }
+    if (low.indexOf("/unmute ") === 0) {
+      if (mmo) mmo.unmutePlayer(val.slice(8));
+      return true;
+    }
+    if (low.indexOf("/friend ") === 0) {
+      if (mmo) mmo.addFriend(val.slice(8));
+      return true;
+    }
+    if (low.indexOf("/unfriend ") === 0) {
+      if (mmo) mmo.removeFriend(val.slice(10));
+      return true;
+    }
+    if (low === "/who") {
+      announceWhosOnline();
+      return true;
+    }
+    if (low === "/boss") {
+      if (mmo) mmo.strikeWorldBoss();
+      else announceWorldBossAndOnline();
+      return true;
+    }
+    if (low.indexOf("/party") === 0 && mmo) {
+      var pArg = val.slice(6).trim();
+      if (pArg.toLowerCase() === "leave") mmo.leaveBossParty();
+      else mmo.createBossParty(pArg);
+      return true;
+    }
+    if (low.indexOf("/gift ") === 0 && mmo) {
+      var gp = val.slice(6).trim().split(/\s+/);
+      mmo.sendGiftToPlayer(gp[0], Number(gp[1] || 50));
+      return true;
+    }
+    if (low === "/pvp" && mmo) {
+      mmo.createOrJoinPvpDuel();
+      return true;
+    }
+    if (low.indexOf("/w ") === 0) {
+      var wp = val.slice(3).trim();
+      var spIdx = wp.indexOf(" ");
+      if (spIdx > 0 && mmo) {
+        mmo.sendWhisper(wp.slice(0, spIdx), wp.slice(spIdx + 1));
+      } else {
+        announce("วิธีใช้: /w ชื่อผู้เล่น ข้อความ", "polite");
+      }
+      return true;
+    }
+    if (low.indexOf("/ch ") === 0 || low === "/ch") {
+      var chArg = low.split(/\s+/)[1] || "";
+      cycleChatChannel(chArg);
+      if (mmo) mmo.setChannel(liveOnline.activeChannel);
+      return true;
+    }
+    return false;
+  }
 
   function ensureWorldSubscriptions() {
     if (_lwSubscribed || typeof window === "undefined") return;

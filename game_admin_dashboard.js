@@ -513,7 +513,7 @@
   }
 
   // =========================================================================
-  // v31.1.0 SUPER ADMIN SERVER-LEVEL CONTROLS (UID rlruYYwU5ZMJiVQYBv61oT87wPo1 ONLY)
+  // v31.2.0 SUPER ADMIN SERVER-LEVEL CONTROLS (UID rlruYYwU5ZMJiVQYBv61oT87wPo1 ONLY)
   // 1. Live Online Players Linear Overview (GET /api/admin/overview)
   // 2. Live Server-Wide WebSocket Broadcast (POST /api/admin/broadcast)
   // 3. Server Redeem Code Creator - Non-P2W Cosmetics/Titles (POST /api/admin/redeem/create)
@@ -894,7 +894,7 @@
     var txt = String(message || "").trim().slice(0, 240);
     if (!txt) return Promise.reject(new Error("กรุณาพิมพ์ข้อความประกาศก่อนส่งครับ"));
     sendVpsLiveBroadcast(txt, "info").catch(function () {});
-    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "31.1.0" }).then(function () {
+    return fbAdminWrite("PUT", "admin_broadcast", { message: txt, ts: Date.now(), version: "31.2.0" }).then(function () {
       return logAdminAction("broadcast", "all_players", txt);
     }).then(function () {
       announce("ส่งประกาศด่วนถึงผู้เล่นทั้งเซิร์ฟเวอร์เรียบร้อยแล้วครับ", "assertive");

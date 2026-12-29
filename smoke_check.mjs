@@ -70,8 +70,8 @@ for (const f of DYNAMIC_INDEX_JS_FILES) {
   const fullPath = path.join(ROOT, f);
   const exists = fs.existsSync(fullPath);
   check(`Active index.html JS file exists: ${f}`, exists);
-  check(`index.html loads ${f}?v=31.1.0`, html.includes(`${f}?v=31.1.0`));
-  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=31.1.0`, swMandatoryBlock.includes(`./${f}?v=31.1.0`));
+  check(`index.html loads ${f}?v=31.2.0`, html.includes(`${f}?v=31.2.0`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=31.2.0`, swMandatoryBlock.includes(`./${f}?v=31.2.0`));
   if (exists) {
     let syntaxOk = true;
     let syntaxErr = "";
@@ -86,8 +86,8 @@ for (const f of DELETED_OBSOLETE_FILES) {
 check("package.json version is 30.0.0", pkg.version === "30.0.0");
 check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
   html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
-check("sw.js cache version is v31.1.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v31.1.0"'));
+check("sw.js cache version is v31.2.0 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v31.2.0"'));
 
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -362,12 +362,12 @@ function makeMockEnv(extraWindow = {}) {
   check("v30.0.0 game_online.js loads firebase-database-compat.js for true WebSocket realtime",
     onlSrc21.includes("firebase-database-compat.js"));
   check("v30.0.0 game_audio_mmo_engine.js wires onDisconnect(), child_added, value, F2 audio menu & StereoPanner",
-    mmo.VERSION === "31.1.0" &&
+    mmo.VERSION === "31.2.0" &&
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=31.1.0") &&
-    sw.includes("./game_audio_mmo_engine.js?v=31.1.0"));
+    html.includes("game_audio_mmo_engine.js?v=31.2.0") &&
+    sw.includes("./game_audio_mmo_engine.js?v=31.2.0"));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
@@ -390,7 +390,7 @@ function makeMockEnv(extraWindow = {}) {
   const gldRes = mmo22.contributeEraGuild("ayutthaya");
   const ambToggle = mmo22.toggleSpatialAmbience();
   check("v30.0.0 Co-op Boss Party (+25% synergy EXP), Live Market listing, Live PvP, Era Guild & Spatial Ambience execute cleanly",
-    mmo22.VERSION === "31.1.0" &&
+    mmo22.VERSION === "31.2.0" &&
     pty.ok && pty.code.startsWith("GRP_") && pty.code.length === 39 &&
     bossPartyHit.ok && bossPartyHit.partyBonus === true &&
     mktList.ok && pvpRes.ok && gldRes.ok && gldRes.score === 25 &&
@@ -410,7 +410,7 @@ console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=31.1.0", idxSrc.includes("game_royal_economy.js?v=31.1.0"));
+  check("v25 index.html loads game_royal_economy.js?v=31.2.0", idxSrc.includes("game_royal_economy.js?v=31.2.0"));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -539,8 +539,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=31.1.0", idxSrc.includes("game_platform_compat.js?v=31.1.0"));
-  check("v25 sw.js precaches game_platform_compat.js?v=31.1.0", swSrc.includes("game_platform_compat.js?v=31.1.0"));
+  check("v25 index.html loads game_platform_compat.js?v=31.2.0", idxSrc.includes("game_platform_compat.js?v=31.2.0"));
+  check("v25 sw.js precaches game_platform_compat.js?v=31.2.0", swSrc.includes("game_platform_compat.js?v=31.2.0"));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -689,7 +689,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=31.1.0")
+    html26.includes("game_staff_ranks.js?v=31.2.0")
   );
 }
 
@@ -780,7 +780,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=31.1.0") &&
+    html27.includes("game_homestead_farm.js?v=31.2.0") &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -832,8 +832,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=31.1.0") &&
-    sw29.includes("./game_thai_fishing.js?v=31.1.0") &&
+    html29.includes("game_thai_fishing.js?v=31.2.0") &&
+    sw29.includes("./game_thai_fishing.js?v=31.2.0") &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -942,8 +942,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
-    html30.includes("game_online_rpg_world.js?v=31.1.0") &&
-    sw30.includes("./game_online_rpg_world.js?v=31.1.0") &&
+    html30.includes("game_online_rpg_world.js?v=31.2.0") &&
+    sw30.includes("./game_online_rpg_world.js?v=31.2.0") &&
     oaSrc30.includes("th_online_rpg_dynasty_v30") &&
     html30.includes("btn-open-online-rpg-world") &&
     html30.includes("btn-quick-online-world")
@@ -1941,12 +1941,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const lwSrc32 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
     const onSrc32 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
-    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=31.1.0 and cached in sw.js?v=31.1.0",
+    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=31.2.0 and cached in sw.js?v=31.2.0",
       fs.existsSync(chPath) &&
-      html.includes('src="game_thai_culture_heritage.js?v=31.1.0"') &&
-      sw.includes('./game_thai_culture_heritage.js?v=31.1.0') &&
-      html.includes("v31.1.0") &&
-      sw.includes('CACHE_PREFIX + "v31.1.0"')
+      html.includes('src="game_thai_culture_heritage.js?v=31.2.0"') &&
+      sw.includes('./game_thai_culture_heritage.js?v=31.2.0') &&
+      html.includes("v31.2.0") &&
+      sw.includes('CACHE_PREFIX + "v31.2.0"')
     );
 
     const chSrc = fs.readFileSync(chPath, "utf8");
@@ -2220,7 +2220,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     // 1. CSP, THAI_HISTORY_VPS_CONFIG, accessible status DOM & v30.3.0 asset sync
     const cspLine = (html.match(/<meta\s+http-equiv="Content-Security-Policy"[^>]+>/i) || [""])[0];
-    check("v30.3 [1] index.html CSP connect-src allows https://119-59-110-39.sslip.io & wss://119-59-110-39.sslip.io, sets THAI_HISTORY_VPS_CONFIG & v31.1.0",
+    check("v30.3 [1] index.html CSP connect-src allows https://119-59-110-39.sslip.io & wss://119-59-110-39.sslip.io, sets THAI_HISTORY_VPS_CONFIG & v31.2.0",
       cspLine.includes("https://119-59-110-39.sslip.io") &&
       cspLine.includes("wss://119-59-110-39.sslip.io") &&
       html.includes("window.THAI_HISTORY_VPS_CONFIG") &&
@@ -2228,8 +2228,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       html.includes('wsUrl: "wss://119-59-110-39.sslip.io/ws"') &&
       html.includes("enabled: true") &&
       html.includes('id="town-vps-status"') &&
-      html.includes("v31.1.0") &&
-      sw.includes('CACHE_PREFIX + "v31.1.0"')
+      html.includes("v31.2.0") &&
+      sw.includes('CACHE_PREFIX + "v31.2.0"')
     );
 
     // 2. VM runtime verification: VPS happy path (/health -> /api/session Bearer -> WSS auth -> change_zone -> chat -> incoming events)
@@ -2454,19 +2454,19 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const onSrc31 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
     // 1. Asset wiring, script load order & Admin VPS Health DOM
-    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=31.1.0"');
-    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=31.1.0"');
-    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=31.1.0"');
-    const idxOnlPos = html.indexOf('src="game_online.js?v=31.1.0"');
-    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=31.1.0"');
-    check("v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v31.1.0, and Admin VPS /health UI present",
+    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=31.2.0"');
+    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=31.2.0"');
+    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=31.2.0"');
+    const idxOnlPos = html.indexOf('src="game_online.js?v=31.2.0"');
+    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=31.2.0"');
+    check("v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v31.2.0, and Admin VPS /health UI present",
       fs.existsSync(vpsClientPath) &&
       idxVpsPos > 0 &&
       idxVpsPos < idxRpgPos &&
       idxVpsPos < idxAdmPos &&
       idxVpsPos < idxOnlPos &&
       idxVpsPos < idxMmoPos &&
-      sw.includes('./game_vps_client.js?v=31.1.0') &&
+      sw.includes('./game_vps_client.js?v=31.2.0') &&
       html.includes('id="admin-vps-health-box"') &&
       html.includes('id="admin-vps-health-status"') &&
       html.includes('id="btn-admin-load-vps-health"') &&
@@ -2836,8 +2836,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       !/\sonclick\s*=/i.test(html)
     );
   }
-  // ===== v31.1.0 COMPLETE 100% SERVER-AUTHORITATIVE MMORPG BACKEND & CROSS-DEVICE CLOUD SYNC AUDIT =====
-  console.log("\n=== 14. v31.1.0 COMPLETE 100% SERVER-AUTHORITATIVE MMORPG BACKEND & CROSS-DEVICE CLOUD SYNC AUDIT ===");
+  // ===== v31.2.0 COMPLETE 100% SERVER-AUTHORITATIVE MMORPG BACKEND & CROSS-DEVICE CLOUD SYNC AUDIT =====
+  console.log("\n=== 14. v31.2.0 COMPLETE 100% SERVER-AUTHORITATIVE MMORPG BACKEND & CROSS-DEVICE CLOUD SYNC AUDIT ===");
   {
     const vpsSrc311 = fs.readFileSync(path.join(ROOT, "game_vps_client.js"), "utf8");
     const accSrc311 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
@@ -2848,8 +2848,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const gsServerSrc = fs.readFileSync(path.join(ROOT, "game-server", "src", "server.js"), "utf8");
     const gsDbSrc = fs.readFileSync(path.join(ROOT, "game-server", "src", "db.js"), "utf8");
 
-    // 1. DOM accessibility & v31.1.0 UI containers + Backend schema/endpoints presence
-    check("v31.1 [1] index.html has accessible Email OTP, Town Hub v31.1.0 drawers (Leaderboard/Guild/Mail/Redeem), and Super Admin VPS controls with zero role=application & zero onclick",
+    // 1. DOM accessibility & v31.2.0 UI containers + Backend schema/endpoints presence
+    check("v31.1 [1] index.html has accessible Email OTP, Town Hub v31.2.0 drawers (Leaderboard/Guild/Mail/Redeem), and Super Admin VPS controls with zero role=application & zero onclick",
       html.includes('id="email-otp-wrap"') &&
       html.includes('id="btn-auth-request-otp"') &&
       html.includes('id="input-auth-otp"') &&
@@ -2879,7 +2879,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       gsServerSrc.includes("/api/admin/redeem/create")
     );
 
-    // 2. Integrated VM runtime test for v31.1.0 VPS Client (25 WS cmds + 12 REST APIs), Account Cloud Save, Audio MMO live events, OTP Auth & Super Admin VPS panel
+    // 2. Integrated VM runtime test for v31.2.0 VPS Client (25 WS cmds + 12 REST APIs), Account Cloud Save, Audio MMO live events, OTP Auth & Super Admin VPS panel
     const wsPackets311 = [];
     const fetchLog311 = [];
     const announced311 = [];
@@ -3035,7 +3035,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
           });
         }
         if (url.endsWith("/api/admin/broadcast")) {
-          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, recipients: 2, message: "ยินดีต้อนรับสู่ v31.1.0" }) });
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, recipients: 2, message: "ยินดีต้อนรับสู่ v31.2.0" }) });
         }
         if (url.endsWith("/api/admin/redeem/create")) {
           return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, redeemCode: { code: "GLOWLY2026", title: "นักชิมผลไม้อบแห้ง", maxUses: 500 } }) });
@@ -3099,8 +3099,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const mailRead = await MMO311.markPlayerMailRead("mail_1");
     const redeemRes = await MMO311.claimRedeemCode("GLOWLY2026");
 
-    check("v31.1 [2] VPS Client v31.1.0 exposes 25 WS commands (all 5 Guild commands dispatched) & all REST helpers (Cloud Save, Leaderboard, Mail, Redeem) execute cleanly",
-      VPS311.VERSION === "31.1.0" &&
+    check("v31.1 [2] VPS Client v31.2.0 exposes 25 WS commands (all 5 Guild commands dispatched) & all REST helpers (Cloud Save, Leaderboard, Mail, Redeem) execute cleanly",
+      VPS311.VERSION === "31.2.0" &&
       VPS311.COMMANDS.length === 25 &&
       missingGuild.length === 0 &&
       ACC311.version === "30.0.0" &&
@@ -3122,7 +3122,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       { type: "guild_updated", guild: { id: "gld_001", name: "สมาคมสุโขทัย", members: [{ uid: "rlruYYwU5ZMJiVQYBv61oT87wPo1" }] } },
       { type: "guild_chat_message", guildId: "gld_001", guildName: "สมาคมสุโขทัย", fromUid: "u_ally_1", displayName: "แม่จันทร์", message: "พร้อมลุยศึกอยุธยาแล้ว" },
       { type: "mail_received", mail: { fromName: "ขุนแผน", subject: "ของฝากสุโขทัย" }, unreadCount: 1 },
-      { type: "admin_broadcast", message: "ประกาศเซิร์ฟเวอร์ทดสอบ v31.1.0", severity: "event" }
+      { type: "admin_broadcast", message: "ประกาศเซิร์ฟเวอร์ทดสอบ v31.2.0", severity: "event" }
     ].forEach((ev) => activeWs311.onmessage({ data: JSON.stringify(ev) }));
     const newAnn311 = announced311.slice(prevAnn311).join(" | ");
 
@@ -3130,8 +3130,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       newAnn311.includes("หมื่นทิพย์") &&
       newAnn311.includes("พร้อมลุยศึกอยุธยาแล้ว") &&
       newAnn311.includes("ของฝากสุโขทัย") &&
-      newAnn311.includes("ประกาศเซิร์ฟเวอร์ทดสอบ v31.1.0") &&
-      domMap311["global-broadcast-text"].textContent.includes("ประกาศเซิร์ฟเวอร์ทดสอบ v31.1.0"),
+      newAnn311.includes("ประกาศเซิร์ฟเวอร์ทดสอบ v31.2.0") &&
+      domMap311["global-broadcast-text"].textContent.includes("ประกาศเซิร์ฟเวอร์ทดสอบ v31.2.0"),
       "ann=" + newAnn311 + " | banner=" + domMap311["global-broadcast-text"].textContent
     );
 
@@ -3151,7 +3151,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     // 5. Super Admin VPS Overview, Live Broadcast & Redeem Code Creator
     const admOv = await ADM311.loadVpsAdminOverview();
-    const admBc = await ADM311.sendVpsLiveBroadcast("ยินดีต้อนรับสู่ v31.1.0", "event");
+    const admBc = await ADM311.sendVpsLiveBroadcast("ยินดีต้อนรับสู่ v31.2.0", "event");
     const admRd = await ADM311.createVpsRedeemCode({
       code: "GLOWLY2026",
       title: "นักชิมผลไม้อบแห้ง",
@@ -3173,6 +3173,134 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       fetchLog311.some((c) => c.url.endsWith("/api/admin/overview") && c.headers.Authorization === "Bearer mock_v311_super_token") &&
       fetchLog311.some((c) => c.url.endsWith("/api/admin/broadcast") && c.headers.Authorization === "Bearer mock_v311_super_token") &&
       fetchLog311.some((c) => c.url.endsWith("/api/admin/redeem/create") && c.headers.Authorization === "Bearer mock_v311_super_token")
+    );
+
+    // ===== 15. v31.2.0 POLISH: F2 AUDIO MENU PARITY, LIVING WORLD SLASH COMMANDS, REDEEM WARDROBE, MOBILE KEEPALIVE FLUSH, THAI ERRORS, OTP CLEANUP & VPS FOOTER =====
+    console.log("\n=== 15. v31.2.0 POLISH: F2 AUDIO MENU, SLASH COMMANDS, REDEEM WARDROBE, MOBILE KEEPALIVE & VPS FOOTER AUDIT ===");
+
+    // 15.1 F2 Audio Menu live VPS labels + 4 new submenus
+    const rootMenuLive = MMO311.buildRootMenu();
+    const menuLabels = (rootMenuLive && Array.isArray(rootMenuLive.items)) ? rootMenuLive.items.map((x) => x.label) : [];
+    check("v31.2 [1] F2 Audio Menu displays live VPS status on Boss/PvP and includes Guild, Mail, Leaderboard & Redeem Wardrobe submenus",
+      rootMenuLive && rootMenuLive.title.includes("v31.2.0") &&
+      menuLabels.some((l) => l.includes("บอสโลก") && l.includes("ออนไลน์จริง VPS")) &&
+      menuLabels.some((l) => l.includes("PvP") && l.includes("ออนไลน์จริง VPS")) &&
+      menuLabels.some((l) => l.includes("กิลด์ออนไลน์")) &&
+      menuLabels.some((l) => l.includes("กล่องจดหมายข้ามเครื่อง")) &&
+      menuLabels.some((l) => l.includes("กระดานอันดับผู้เล่นเรียลไทม์")) &&
+      menuLabels.some((l) => l.includes("Redeem Code") && l.includes("คลังฉายา")) &&
+      typeof MMO311.openOnlineGuildMenu === "function" &&
+      typeof MMO311.openPlayerMailMenu === "function" &&
+      typeof MMO311.openLeaderboardMenu === "function" &&
+      typeof MMO311.openRedeemWardrobeMenu === "function"
+    );
+
+    // 15.2 Redeem Wardrobe persistence, equip/unequip & cross-device sync compatibility
+    const wdAfterRedeem = MMO311.getRedeemedCollection();
+    const eqRes1 = MMO311.equipRedeemedTitle("GLOWLY2026");
+    const titleOn = MMO311.getEquippedTitle();
+    const uneqRes1 = MMO311.unequipRedeemedTitle();
+    const titleOff = MMO311.getEquippedTitle();
+    const eqRes2 = MMO311.equipRedeemedTitle("GLOWLY2026");
+    check("v31.2 [2] Redeem Wardrobe saves to th_redeemed_rewards_v31 (auto-syncable via isSyncableThKey), supports equip/unequip & preserves 58 static SYNCED_LOCAL_KEYS",
+      wdAfterRedeem.items.some((x) => x.code === "GLOWLY2026") &&
+      eqRes1 && eqRes1.ok === true &&
+      titleOn === "นักชิมผลไม้อบแห้ง" &&
+      uneqRes1 && uneqRes1.ok === true &&
+      titleOff === "" &&
+      eqRes2 && eqRes2.ok === true &&
+      MMO311.getEquippedTitle() === "นักชิมผลไม้อบแห้ง" &&
+      ACC311.isSyncableThKey("th_redeemed_rewards_v31") === true &&
+      ACC311.SYNCED_LOCAL_KEYS.length === 58 &&
+      Boolean(store311["th_redeemed_rewards_v31"])
+    );
+
+    // 15.3 Mobile keepalive cloud save flush (visibilitychange + pagehide + keepalive:true without AbortSignal)
+    let keepaliveSeen = false;
+    let keepaliveSignalWasUndefined = false;
+    const origFetch311 = ctx311.fetch;
+    ctx311.fetch = (url, opts) => {
+      if (url.endsWith("/api/save") && opts && opts.method === "POST" && opts.keepalive === true) {
+        keepaliveSeen = true;
+        keepaliveSignalWasUndefined = (opts.signal === undefined);
+      }
+      return origFetch311(url, opts);
+    };
+    const kaSaveRes = await ACC311.saveToVpsSave({ th_redeemed_rewards_v31: store311["th_redeemed_rewards_v31"] }, "mock_v311_super_token", { keepalive: true });
+    check("v31.2 [3] Mobile cloud save flush supports fetch keepalive:true without AbortSignal & binds visibilitychange/pagehide",
+      kaSaveRes && kaSaveRes.ok === true && kaSaveRes.keepalive === true &&
+      keepaliveSeen === true &&
+      keepaliveSignalWasUndefined === true &&
+      typeof ACC311.flushCloudSaveKeepalive === "function" &&
+      accSrc311.includes('addEventListener("visibilitychange"') &&
+      accSrc311.includes('addEventListener("pagehide"')
+    );
+
+    // 15.4 Living World slash commands (/g, /guild, /mail, /rank, /redeem, /title)
+    const lwSrc312 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+    const lwCtx312 = {
+      console, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, Map, Set,
+      parseInt, parseFloat, isNaN, isFinite,
+      setTimeout, clearTimeout, setInterval: () => 99, clearInterval: () => {},
+      navigator: { userAgent: "Windows NT", onLine: true },
+      localStorage: ctx311.localStorage,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => {},
+      document: ctx311.document,
+      ThaiHistoryAudioMMO: MMO311,
+      announce: (m) => announced311.push(String(m)),
+      thAnnounce: (m) => announced311.push(String(m))
+    };
+    lwCtx312.window = lwCtx312;
+    lwCtx312.globalThis = lwCtx312;
+    vm.createContext(lwCtx312);
+    vm.runInContext(lwSrc312, lwCtx312, { filename: "game_living_world.js" });
+    const LW312 = lwCtx312.ThaiHistoryLivingWorld;
+    const cmdOk = [
+      LW312.handleSlashCommand("/g สวัสดีกิลด์"),
+      LW312.handleSlashCommand("/guild list"),
+      LW312.handleSlashCommand("/mail"),
+      LW312.handleSlashCommand("/rank gold"),
+      LW312.handleSlashCommand("/redeem GLOWLY2026"),
+      LW312.handleSlashCommand("/title"),
+      LW312.handleSlashCommand("/title off"),
+      LW312.handleSlashCommand("/title GLOWLY2026")
+    ].every((r) => r === true);
+    check("v31.2 [4] Living World slash commands (/g, /guild, /mail, /rank, /redeem, /title) dispatch cleanly without altering Arrow-key walking",
+      typeof LW312.handleSlashCommand === "function" &&
+      cmdOk === true &&
+      MMO311.getEquippedTitle() === "นักชิมผลไม้อบแห้ง"
+    );
+
+    // 15.5 Town Hub unread mail badge, focus-safe <details> toggle auto-load, Redeem Wardrobe DOM & accurate VPS footer
+    const onlSrc312 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+    const gsLoopSrc = fs.readFileSync(path.join(ROOT, "game-server", "src", "game_loop.js"), "utf8");
+    const footerMatch = html.match(/<footer[^>]*>[\s\S]*?<\/footer>/i);
+    const footerText = footerMatch ? footerMatch[0] : "";
+    check("v31.2 [5] Town Hub unread mail badge (#town-mail-summary), Redeem Wardrobe UI, focus-safe <details> toggle auto-load & truthful VPS footer (WCAG + PDPA intact)",
+      html.includes('id="town-mail-summary"') &&
+      html.includes('id="town-redeem-wardrobe"') &&
+      html.includes('id="town-redeem-active-title"') &&
+      html.includes('id="town-redeem-collection-list"') &&
+      html.includes('id="btn-vps-redeem-unequip"') &&
+      onlSrc312.includes("updateTownMailSummaryBadge") &&
+      onlSrc312.includes("renderTownRedeemWardrobe") &&
+      onlSrc312.includes('addEventListener("toggle"') &&
+      footerText.includes("เซิร์ฟเวอร์หลัก VPS แบบเรียลไทม์ (รองรับสูงสุด 500 การเชื่อมต่อพร้อมกัน) พร้อมระบบสำรองอัตโนมัติ") &&
+      footerText.includes("WCAG 2.2") &&
+      footerText.includes("PDPA") &&
+      !footerText.includes("Firebase Spark")
+    );
+
+    // 15.6 Backend Thai errors, automatic expired OTP cleanup & version 31.2.0
+    check("v31.2 [6] Backend game-server/ provides Thai API/WS errors, automatic expired OTP cleanup timer & /health version 31.2.0",
+      gsServerSrc.includes("formatThaiApiError") &&
+      gsServerSrc.includes("otpCleanupTimer") &&
+      gsServerSrc.includes("purgeExpiredEmailOtps") &&
+      gsServerSrc.includes("version: '31.2.0'") &&
+      gsDbSrc.includes("deleteExpiredEmailOtps") &&
+      gsLoopSrc.includes("WS_ERROR_THAI")
     );
   }
 }

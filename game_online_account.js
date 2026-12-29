@@ -636,7 +636,7 @@
     return summary;
   }
 
-  function saveToVpsSave(snapOverride, idTokenOverride) {
+  function saveToVpsSave(snapOverride, idTokenOverride, opts) {
     var vps = getVpsClient();
     if (!vps || typeof vps.saveCloudSave !== "function") {
       return Promise.resolve({ ok: false, reason: "no_vps_client" });
@@ -656,18 +656,53 @@
         syncedAt: Date.now()
       }
     };
-    return vps.saveCloudSave(payload, token || undefined).then(function (res) {
+    var useKeepalive = Boolean(opts && opts.keepalive);
+    return vps.saveCloudSave(payload, token || undefined, { keepalive: useKeepalive }).then(function (res) {
       if (res && res.ok && res.data && res.data.save) {
         if (Number(res.data.save.revision) > Number(state.revision || 0)) {
           state.revision = Number(res.data.save.revision);
         }
         state.lastSyncedAt = Number(res.data.save.updatedAt) || Date.now();
-        return { ok: true, save: res.data.save };
+        return { ok: true, save: res.data.save, keepalive: useKeepalive };
       }
-      return { ok: false, reason: (res && res.error) || "vps_save_failed" };
+      return { ok: false, reason: (res && res.error) || "vps_save_failed", keepalive: useKeepalive };
     }).catch(function () {
-      return { ok: false, reason: "vps_save_error" };
+      return { ok: false, reason: "vps_save_error", keepalive: useKeepalive };
     });
+  }
+
+  var lastKeepaliveFlushAt = 0;
+  var mobileFlushListenersBound = false;
+
+  function flushCloudSaveKeepalive(reason, opts) {
+    if (!state.loggedIn) {
+      return { ok: false, flushed: false, reason: "not_logged_in" };
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return { ok: false, flushed: false, reason: "offline" };
+    }
+    var now = Date.now();
+    if (!(opts && opts.force) && (now - lastKeepaliveFlushAt) < 1200) {
+      return { ok: true, flushed: false, reason: "throttled" };
+    }
+    lastKeepaliveFlushAt = now;
+    if (state.syncTimer) {
+      clearTimeout(state.syncTimer);
+      state.syncTimer = null;
+    }
+    var snap = collectFullGameSnapshot();
+    var vpsDispatched = false;
+    if (isFirebaseAuthenticatedUser() || state.googleIdToken) {
+      vpsDispatched = true;
+      saveToVpsSave(snap, state.googleIdToken || undefined, { keepalive: true }).catch(function () {});
+    }
+    return {
+      ok: true,
+      flushed: vpsDispatched,
+      keepalive: true,
+      trigger: String(reason || "manual"),
+      ts: now
+    };
   }
 
   function loadFromVpsSave(idTokenOverride) {
@@ -1479,6 +1514,23 @@
         );
       }
     });
+
+    // v31.2.0 Mobile-safe auto cloud save flush on tab switch / app switch / screen lock (iOS VoiceOver & Android TalkBack)
+    if (!mobileFlushListenersBound) {
+      mobileFlushListenersBound = true;
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "hidden") {
+            flushCloudSaveKeepalive("visibilitychange");
+          }
+        });
+      }
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("pagehide", function () {
+          flushCloudSaveKeepalive("pagehide");
+        });
+      }
+    }
   }
 
   function clearLocalTempCacheKeepCloud() {
@@ -1674,6 +1726,7 @@
     buildVpsSaveSummary: buildVpsSaveSummary,
     saveToVpsSave: saveToVpsSave,
     loadFromVpsSave: loadFromVpsSave,
+    flushCloudSaveKeepalive: flushCloudSaveKeepalive,
     pushCloudSaveNow: pushCloudSaveNow,
     scheduleAutoSync: scheduleAutoSync,
     refreshInbox: refreshInbox,

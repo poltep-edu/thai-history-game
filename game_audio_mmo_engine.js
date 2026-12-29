@@ -16,12 +16,13 @@
 (function () {
   "use strict";
 
-  var VERSION = "31.1.0";
+  var VERSION = "31.2.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var BACKUP_KEY = "th_rolling_backup_v22";
   var AMBIENCE_PREF_KEY = "th_spatial_ambience_v22";
   var SPEECH_MODE_KEY = "th_speech_mode_v23";
   var VOLUME_PREF_KEY = "th_master_volume_v23";
+  var REDEEM_WARDROBE_KEY = "th_redeemed_rewards_v31";
   var speechMode = (function () { try { return (typeof localStorage !== "undefined" && localStorage.getItem(SPEECH_MODE_KEY) === "tts") ? "tts" : "aria"; } catch (_) { return "aria"; } })();
   var masterVolume = (function () { try { var v = typeof localStorage !== "undefined" ? parseFloat(localStorage.getItem(VOLUME_PREF_KEY)) : NaN; return isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.8; } catch (_) { return 0.8; } })();
   var assertiveSlotToggle = false;
@@ -2850,22 +2851,169 @@
     return vps.markMailRead(mailId);
   }
 
+  function loadRedeemWardrobe() {
+    var empty = { equippedCode: "", equippedTitle: "", items: [] };
+    try {
+      if (typeof localStorage === "undefined") return empty;
+      var raw = localStorage.getItem(REDEEM_WARDROBE_KEY);
+      if (!raw) return empty;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return empty;
+      var items = Array.isArray(parsed.items)
+        ? parsed.items.filter(function (x) { return x && typeof x === "object" && (x.code || x.title); }).slice(0, 60)
+        : [];
+      return {
+        equippedCode: String(parsed.equippedCode || "").trim().toUpperCase().slice(0, 32),
+        equippedTitle: sanitizeInput(parsed.equippedTitle || "", 80),
+        items: items
+      };
+    } catch (_) {
+      return empty;
+    }
+  }
+
+  function saveRedeemWardrobe(wardrobe) {
+    var safe = {
+      equippedCode: String((wardrobe && wardrobe.equippedCode) || "").trim().toUpperCase().slice(0, 32),
+      equippedTitle: sanitizeInput((wardrobe && wardrobe.equippedTitle) || "", 80),
+      items: Array.isArray(wardrobe && wardrobe.items) ? wardrobe.items.slice(0, 60) : []
+    };
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(REDEEM_WARDROBE_KEY, JSON.stringify(safe));
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount) {
+        if (typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
+          window.ThaiHistoryOnlineAccount.scheduleAutoSync();
+        }
+        if (typeof window.ThaiHistoryOnlineAccount.saveToVpsSave === "function" && window.ThaiHistoryOnlineAccount.isLoggedIn && window.ThaiHistoryOnlineAccount.isLoggedIn()) {
+          window.ThaiHistoryOnlineAccount.saveToVpsSave().catch(function () {});
+        }
+      }
+    } catch (_) {}
+    return safe;
+  }
+
+  function getRedeemedCollection() {
+    var w = loadRedeemWardrobe();
+    return {
+      equippedCode: w.equippedCode,
+      equippedTitle: w.equippedTitle,
+      items: w.items.map(function (it) { return Object.assign({}, it); })
+    };
+  }
+
+  function getEquippedTitle() {
+    return loadRedeemWardrobe().equippedTitle || "";
+  }
+
+  function recordRedeemedReward(reward) {
+    if (!reward || typeof reward !== "object") return getRedeemedCollection();
+    var w = loadRedeemWardrobe();
+    var codeClean = String(reward.code || ("CODE_" + Date.now())).trim().toUpperCase().slice(0, 32);
+    var titleClean = sanitizeInput(reward.title || reward.itemName || ("รางวัลโค้ด " + codeClean), 80);
+    var rType = String(reward.rewardType || "title").trim().toLowerCase().slice(0, 24);
+    var entry = {
+      code: codeClean,
+      title: titleClean,
+      rewardType: rType,
+      rewardValue: Number(reward.rewardValue || 0),
+      itemId: sanitizeInput(reward.itemId || "", 48),
+      itemName: sanitizeInput(reward.itemName || titleClean, 80),
+      claimedAt: Number(reward.claimedAt || Date.now())
+    };
+    var existingIdx = w.items.findIndex(function (x) { return x && String(x.code || "").toUpperCase() === codeClean; });
+    if (existingIdx >= 0) {
+      w.items[existingIdx] = Object.assign({}, w.items[existingIdx], entry);
+    } else {
+      w.items.unshift(entry);
+    }
+    if (!w.equippedCode && (rType === "title" || rType === "cosmetic" || rType === "item" || entry.title)) {
+      w.equippedCode = entry.code;
+      w.equippedTitle = entry.title;
+    }
+    var saved = saveRedeemWardrobe(w);
+    emitUiEvent("redeem", { action: "recorded", item: entry, wardrobe: saved });
+    return saved;
+  }
+
+  function equipRedeemedTitle(codeOrTitle) {
+    var query = String(codeOrTitle || "").trim();
+    if (!query) {
+      return { ok: false, message: "กรุณาระบุรหัสหรือชื่อฉายาที่ต้องการสวมใส่" };
+    }
+    var w = loadRedeemWardrobe();
+    var qUpper = query.toUpperCase();
+    var qLow = query.toLowerCase();
+    var found = w.items.find(function (x) {
+      return x && (
+        String(x.code || "").toUpperCase() === qUpper ||
+        String(x.title || "").toLowerCase() === qLow ||
+        String(x.itemName || "").toLowerCase() === qLow
+      );
+    });
+    if (!found) {
+      sfx.errorBuzz();
+      var notFoundMsg = "ไม่พบฉายาหรือของแต่งกาย \"" + sanitizeInput(query, 48) + "\" ในคลังที่ปลดล็อกแล้ว";
+      speak(notFoundMsg, "assertive");
+      return { ok: false, message: notFoundMsg };
+    }
+    w.equippedCode = String(found.code || "").toUpperCase();
+    w.equippedTitle = sanitizeInput(found.title || found.itemName || found.code, 80);
+    var saved = saveRedeemWardrobe(w);
+    sfx.menuSelect();
+    var okMsg = "สวมใส่ฉายาและของแต่งกาย \"" + saved.equippedTitle + "\" เรียบร้อยแล้ว และบันทึกซิงก์ข้ามเครื่องให้อัตโนมัติ";
+    pushHistory("system", okMsg);
+    speak(okMsg, "assertive");
+    emitUiEvent("redeem", { action: "equip", item: found, wardrobe: saved });
+    return { ok: true, equippedCode: saved.equippedCode, equippedTitle: saved.equippedTitle, item: found, message: okMsg };
+  }
+
+  function unequipRedeemedTitle() {
+    var w = loadRedeemWardrobe();
+    if (!w.equippedCode && !w.equippedTitle) {
+      var noneMsg = "คุณยังไม่ได้สวมใส่ฉายาหรือของแต่งกายใดอยู่ในตอนนี้";
+      speak(noneMsg, "polite");
+      return { ok: true, changed: false, message: noneMsg };
+    }
+    w.equippedCode = "";
+    w.equippedTitle = "";
+    var saved = saveRedeemWardrobe(w);
+    sfx.menuBack();
+    var msg = "ถอดฉายาและของแต่งกายที่สวมใส่อยู่ออกเรียบร้อยแล้ว";
+    pushHistory("system", msg);
+    speak(msg, "assertive");
+    emitUiEvent("redeem", { action: "unequip", wardrobe: saved });
+    return { ok: true, changed: true, wardrobe: saved, message: msg };
+  }
+
   function claimRedeemCode(code) {
     var vps = getVpsClient();
     if (!vps || typeof vps.redeemCode !== "function") {
-      return Promise.resolve({ ok: false, error: "VPS_UNAVAILABLE", data: null });
+      return Promise.resolve({ ok: false, error: "VPS_UNAVAILABLE", message: "ไม่สามารถติดต่อเซิร์ฟเวอร์หลักได้ในขณะนี้", data: null });
     }
-    return vps.redeemCode(code).then(function (res) {
+    var cleanCode = String(code || "").trim().toUpperCase().slice(0, 32);
+    return vps.redeemCode(cleanCode).then(function (res) {
       if (res && res.ok && res.data) {
         sfx.partyFanfare();
-        var title = sanitizeInput((res.data.reward && res.data.reward.title) || "ของรางวัลโค้ดกิจกรรม", 80);
-        var msg = "แลกรับโค้ดสำเร็จ! ได้รับ " + title;
+        var rewardObj = Object.assign({ code: cleanCode }, (res.data.reward && typeof res.data.reward === "object") ? res.data.reward : {});
+        var title = sanitizeInput(rewardObj.title || "ของรางวัลโค้ดกิจกรรม", 80);
+        rewardObj.title = title;
+        var wardrobe = recordRedeemedReward(rewardObj);
+        var msg = (res.data && res.data.message)
+          ? sanitizeInput(res.data.message, 160)
+          : ("แลกรับโค้ดสำเร็จ! ได้รับ " + title + " และบันทึกลงคลังฉายาข้ามเครื่องแล้ว");
         pushHistory("system", msg);
         speak(msg, "assertive");
-      } else {
-        sfx.errorBuzz();
+        emitUiEvent("redeem", { action: "claimed", reward: rewardObj, wardrobe: wardrobe });
+        return Object.assign({}, res, { wardrobe: wardrobe, message: msg });
       }
-      return res;
+      sfx.errorBuzz();
+      var errThai = sanitizeInput((res && (res.message || (res.data && res.data.message))) || "ไม่สามารถแลกรับโค้ดกิจกรรมนี้ได้", 160);
+      speak(errThai, "assertive");
+      return Object.assign({}, res || { ok: false }, { message: errThai });
     });
   }
   bindVpsBridge();
@@ -3442,19 +3590,39 @@
   var menuOpen = false;
 
   function buildRootMenu() {
-    var bossLabel = rt.worldBoss ? ("บอสโลก [โหมดฝึกซ้อม (Practice Mode)]: " + rt.worldBoss.name + " (" + rt.worldBoss.hp + "/" + rt.worldBoss.maxHp + ")") : "บอสโลกร่วมเซิร์ฟเวอร์ — โหมดฝึกซ้อม (Practice Mode)";
+    var vpsLive = isVpsLive();
+    var bossModeTag = vpsLive ? "[ออนไลน์จริง VPS]" : "[โหมดฝึกซ้อม (Practice Mode)]";
+    var bossLabel = rt.worldBoss
+      ? ("บอสโลก " + bossModeTag + ": " + rt.worldBoss.name + " (" + rt.worldBoss.hp + "/" + rt.worldBoss.maxHp + ")")
+      : ("บอสโลกร่วมเซิร์ฟเวอร์ — " + (vpsLive ? "ออนไลน์จริง VPS" : "โหมดฝึกซ้อม (Practice Mode)"));
+    var pvpModeTag = vpsLive ? "ออนไลน์จริง VPS" : "โหมดฝึกซ้อม (Practice Mode)";
+    var pvpLabel = "ลานประลอง PvP สด — " + pvpModeTag + " (" + rt.duels.length + " ห้อง)";
     var partyLabel = rt.myPartyCode ? ("ปาร์ตี้และภารกิจร่วมทีม (สมาชิก " + getPartyMembers().length + " คน)") : ("ปาร์ตี้และภารกิจร่วมทีม (" + rt.parties.length + " ทีมเปิดรับ)");
     var reqBadge = rt.incomingFriendRequests.length + rt.incomingMeetInvites.length;
     var friendLabel = "เพื่อนออนไลน์และคำขอเป็นเพื่อน (" + friendList.length + " คน" + (reqBadge ? (", รอตอบรับ " + reqBadge) : "") + ")";
+    var vps = getVpsClient();
+    var myGuildNow = (vps && typeof vps.getGuild === "function") ? vps.getGuild() : (rt.myGuild || null);
+    var guildsListNow = (vps && typeof vps.getGuildsList === "function") ? vps.getGuildsList() : (rt.guildsList || []);
+    var onlineGuildLabel = myGuildNow
+      ? ("กิลด์ออนไลน์ (VPS): " + sanitizeInput(myGuildNow.name || "กิลด์", 40) + " [" + sanitizeInput(myGuildNow.tag || "GLD", 8) + "] สมาชิก " + Number(myGuildNow.memberCount || (Array.isArray(myGuildNow.members) ? myGuildNow.members.length : 1)) + " คน")
+      : ("กิลด์ออนไลน์จริง (VPS) (" + guildsListNow.length + " กิลด์เปิดรับ)");
+    var unreadMail = (vps && typeof vps.getUnreadMailCount === "function") ? Number(vps.getUnreadMailCount() || 0) : 0;
+    var mailLabel = "กล่องจดหมายข้ามเครื่อง" + (unreadMail > 0 ? (" (ยังไม่ได้อ่าน " + unreadMail + " ฉบับ)") : " (ไม่มีจดหมายค้างอ่าน)");
+    var wd = getRedeemedCollection();
+    var redeemLabel = "แลกโค้ดกิจกรรม (Redeem Code) และคลังฉายา/ของแต่งกาย (" + wd.items.length + " ชิ้น" + (wd.equippedTitle ? (" | สวมใส่: " + wd.equippedTitle) : "") + ")";
     return {
       title: "เมนูเกมออนไลน์ (v" + VERSION + ")",
       items: [
         { label: "คนออนไลน์และส่องโปรไฟล์ (" + Math.max(1, rt.players.length) + " คน)", run: function () { openOnlinePlayersSubmenu(); } },
         { label: friendLabel, run: function () { openFriendsSubmenu(); } },
         { label: partyLabel, run: function () { openPartySubmenu(); } },
+        { label: onlineGuildLabel, run: function () { openOnlineGuildSubmenu(); } },
+        { label: mailLabel, run: function () { openPlayerMailSubmenu(); } },
+        { label: "กระดานอันดับผู้เล่นเรียลไทม์ (เลเวล/เหรียญ/บารมี/ความรู้ 5 สาระ)", run: function () { openLeaderboardSubmenu(); } },
+        { label: redeemLabel, run: function () { openRedeemWardrobeSubmenu(); } },
         { label: bossLabel, run: function () { openWorldBossSubmenu(); } },
         { label: "ตลาดประมูลสดข้ามผู้เล่น (" + rt.marketListings.length + " รายการ)", run: function () { openMarketSubmenu(); } },
-        { label: "ลานประลอง PvP สด — โหมดฝึกซ้อม (Practice Mode) (" + rt.duels.length + " ห้อง)", run: function () { openPvpSubmenu(); } },
+        { label: pvpLabel, run: function () { openPvpSubmenu(); } },
         { label: "สำนักประวัติศาสตร์ 4 ยุค (ร่วมสมทบคะแนน)", run: function () { openEraGuildSubmenu(); } },
         { label: "บ้านเมือง เศรษฐกิจ และชีวิตประจำวัน (ข่าว/ใบสั่งซื้อ/ผู้ช่วย/คลังหลวง/ทำบุญ/ประชัน/ตำนาน)", run: function () { openRoyalEconomySubmenu(); } },
         { label: "บ้าน ที่ดิน ไร่นา ปลูกผัก ใส่ปุ๋ย ความหิว และขายของทุกชนิด (Shift+F)", run: function () { closeAudioMenu(); if (window.ThaiHistoryHomestead) window.ThaiHistoryHomestead.openPanel(); } },
@@ -3630,6 +3798,222 @@
     }
     items.push({ label: "จับคู่หรือเปิดห้องดวลสด PvP (" + rt.duels.length + " ห้องออนไลน์)", run: function () { createOrJoinPvpDuel(); } });
     pushSubmenu("ลานประลอง PvP สด" + (isVpsLive() ? " (เซิร์ฟเวอร์หลัก)" : " (ระบบสำรอง)"), items);
+  }
+
+  function openOnlineGuildSubmenu() {
+    var vps = getVpsClient();
+    var myGuild = (vps && typeof vps.getGuild === "function") ? vps.getGuild() : (rt.myGuild || null);
+    var guilds = (vps && typeof vps.getGuildsList === "function") ? vps.getGuildsList() : (rt.guildsList || []);
+    var items = [];
+    if (myGuild) {
+      var mems = Array.isArray(myGuild.members) ? myGuild.members : [];
+      var memText = mems.length
+        ? mems.map(function (m) { return sanitizeInput(m.displayName || m.alias || m.uid || "สมาชิก", 32); }).join(", ")
+        : (Number(myGuild.memberCount || 1) + " คน");
+      items.push({
+        label: "ข้อมูลกิลด์ปัจจุบัน: " + sanitizeInput(myGuild.name || "กิลด์", 48) + " [" + sanitizeInput(myGuild.tag || "GLD", 8) + "] — ฟังรายชื่อสมาชิก",
+        run: function () {
+          speak("คุณอยู่ในกิลด์ " + (myGuild.name || "") + " แท็ก " + (myGuild.tag || "") + " สมาชิก: " + memText + " พิมพ์ /g ตามด้วยข้อความในแชตเพื่อคุยกับกิลด์ได้ทันที", "assertive");
+        }
+      });
+      items.push({
+        label: "วิธีส่งข้อความแชตกิลด์: พิมพ์ /g ข้อความ ในช่องแชต",
+        run: function () { speak("วิธีแชตกิลด์: พิมพ์ /g เว้นวรรค ตามด้วยข้อความ ในช่องแชตโลกเดินจริงครับ", "polite"); }
+      });
+      items.push({
+        label: "ออกจากกิลด์ออนไลน์ปัจจุบัน",
+        run: function () {
+          leaveOnlineGuild();
+          stepBackMenu();
+        }
+      });
+    } else {
+      items.push({
+        label: "รีเฟรชรายชื่อกิลด์ออนไลน์ทั้งหมดจาก VPS",
+        run: function () {
+          listOnlineGuilds(30);
+          speak("กำลังดึงรายชื่อกิลด์ออนไลน์ล่าสุดจากเซิร์ฟเวอร์หลักครับ", "polite");
+        }
+      });
+      items.push({
+        label: "วิธีสร้างกิลด์ใหม่: พิมพ์ /guild create ชื่อกิลด์ แท็ก ในช่องแชต",
+        run: function () { speak("วิธีสร้างกิลด์ใหม่: พิมพ์ /guild create ชื่อกิลด์ แท็ก ในช่องแชต หรือสร้างจากหน้าเมืองออนไลน์ครับ", "polite"); }
+      });
+      if (guilds.length > 0) {
+        guilds.slice(0, 15).forEach(function (g) {
+          items.push({
+            label: "[เข้าร่วมกิลด์] " + sanitizeInput(g.name || "กิลด์", 40) + " [" + sanitizeInput(g.tag || "GLD", 8) + "] (สมาชิก " + Number(g.memberCount || 1) + " คน)",
+            run: function () {
+              joinOnlineGuild(g.id);
+              stepBackMenu();
+            }
+          });
+        });
+      } else {
+        items.push({
+          label: "ยังไม่มีรายชื่อกิลด์ที่โหลดมา (กดรีเฟรชด้านบน หรือสร้างกิลด์แรกของเซิร์ฟเวอร์)",
+          run: function () {
+            listOnlineGuilds(30);
+            speak("ส่งคำขอดึงรายชื่อกิลด์แล้ว หากยังไม่มีกิลด์สามารถพิมพ์ /guild create ชื่อกิลด์ แท็ก ได้เลยครับ", "polite");
+          }
+        });
+      }
+    }
+    pushSubmenu("กิลด์ออนไลน์จริง (VPS)", items);
+  }
+
+  function openPlayerMailSubmenu() {
+    var buildMailItems = function (inbox) {
+      var list = Array.isArray(inbox) ? inbox : [];
+      var items = [
+        {
+          label: "รีเฟรชกล่องจดหมายจากเซิร์ฟเวอร์หลัก VPS",
+          run: function () {
+            fetchPlayerMail(20).then(function (res) {
+              var fresh = (res && res.ok && res.data && Array.isArray(res.data.inbox)) ? res.data.inbox : [];
+              if (menuOpen && menuStack.length && menuStack[menuStack.length - 1].title.indexOf("กล่องจดหมาย") === 0) {
+                menuStack[menuStack.length - 1].items = buildMailItems(fresh);
+                menuIndex = 0;
+                renderAudioMenu(true);
+              }
+              speak("โหลดกล่องจดหมายล่าสุดแล้ว มีทั้งหมด " + fresh.length + " ฉบับ", "polite");
+            });
+          }
+        },
+        {
+          label: "วิธีส่งจดหมายผ่านแชต: พิมพ์ /mail ชื่อผู้รับ | หัวข้อ | ข้อความ",
+          run: function () { speak("วิธีส่งจดหมายข้ามเครื่อง: พิมพ์ /mail ชื่อผู้รับ | หัวข้อ | ข้อความ ในช่องแชต หรือส่งจากหน้าเมืองออนไลน์ครับ", "polite"); }
+        }
+      ];
+      if (!list.length) {
+        items.push({
+          label: "ยังไม่มีจดหมายในกล่องขาเข้าตอนนี้",
+          run: function () { speak("กล่องจดหมายว่างอยู่ครับ", "polite"); }
+        });
+      } else {
+        list.slice(0, 15).forEach(function (m) {
+          var badge = m.isRead ? "[อ่านแล้ว] " : "[ยังไม่อ่าน] ";
+          var fromName = sanitizeInput(m.fromName || "ผู้เล่น", 40);
+          var subj = sanitizeInput(m.subject || "(ไม่มีหัวข้อ)", 80);
+          var bodyText = sanitizeInput(m.body || "", 400);
+          items.push({
+            label: badge + "จาก " + fromName + ": " + subj,
+            run: function () {
+              speak("จดหมายจาก " + fromName + " เรื่อง " + subj + " เนื้อหา: " + bodyText, "assertive");
+              if (!m.isRead && m.id) {
+                m.isRead = true;
+                markPlayerMailRead(m.id).then(function () {
+                  if (menuOpen && menuStack.length && menuStack[menuStack.length - 1].title.indexOf("กล่องจดหมาย") === 0) {
+                    menuStack[menuStack.length - 1].items = buildMailItems(list);
+                    renderAudioMenu(false);
+                  }
+                });
+              }
+            }
+          });
+        });
+      }
+      return items;
+    };
+    pushSubmenu("กล่องจดหมายข้ามเครื่อง (กำลังโหลด...)", buildMailItems([]));
+    fetchPlayerMail(20).then(function (res) {
+      var fresh = (res && res.ok && res.data && Array.isArray(res.data.inbox)) ? res.data.inbox : [];
+      var unread = (res && res.ok && res.data) ? Number(res.data.unreadCount || 0) : 0;
+      if (menuOpen && menuStack.length && menuStack[menuStack.length - 1].title.indexOf("กล่องจดหมาย") === 0) {
+        menuStack[menuStack.length - 1].title = "กล่องจดหมายข้ามเครื่อง (ยังไม่อ่าน " + unread + " ฉบับ)";
+        menuStack[menuStack.length - 1].items = buildMailItems(fresh);
+        menuIndex = 0;
+        renderAudioMenu(true);
+      }
+    });
+  }
+
+  function openLeaderboardSubmenu() {
+    var openCategory = function (sortBy, labelThai) {
+      pushSubmenu("กระดานอันดับ: " + labelThai + " (กำลังโหลด...)", [
+        { label: "กำลังดึงข้อมูลอันดับล่าสุดจาก VPS...", run: function () {} }
+      ]);
+      fetchVpsLeaderboard(sortBy, 15).then(function (res) {
+        var entries = (res && res.ok && res.data && Array.isArray(res.data.entries)) ? res.data.entries : [];
+        var items = entries.length
+          ? entries.map(function (e, idx) {
+              var rankNum = Number(e.rank || (idx + 1));
+              var line = "อันดับ " + rankNum + ": " + sanitizeInput(e.displayName || "นักเดินทาง", 40) +
+                " | เลเวล " + Number(e.level || 1) +
+                " | เหรียญ " + Number(e.gold || 0) +
+                " | บารมี " + Number(e.civicRep || 0) +
+                " | ความรู้ 5 สาระ " + Number(e.encyclopediaScore || 0);
+              return {
+                label: line,
+                run: function () { speak(line, "assertive"); }
+              };
+            })
+          : [{ label: "ยังไม่มีข้อมูลอันดับในหมวดนี้ หรือเซิร์ฟเวอร์ยังไม่พร้อม", run: function () { speak("ยังไม่มีข้อมูลอันดับในหมวดนี้ครับ", "polite"); } }];
+        if (menuOpen && menuStack.length && menuStack[menuStack.length - 1].title.indexOf("กระดานอันดับ: " + labelThai) === 0) {
+          menuStack[menuStack.length - 1].title = "กระดานอันดับ: " + labelThai + " (" + entries.length + " อันดับ)";
+          menuStack[menuStack.length - 1].items = items;
+          menuIndex = 0;
+          renderAudioMenu(true);
+        }
+      });
+    };
+    pushSubmenu("กระดานอันดับผู้เล่นเรียลไทม์ (VPS)", [
+      { label: "อันดับเลเวลสูงสุด (Level)", run: function () { openCategory("level", "เลเวลสูงสุด"); } },
+      { label: "อันดับเหรียญทองสูงสุด (Gold)", run: function () { openCategory("gold", "เหรียญทองสูงสุด"); } },
+      { label: "อันดับบารมีพลเมืองสูงสุด (Civic Reputation)", run: function () { openCategory("civic_rep", "บารมีพลเมือง"); } },
+      { label: "อันดับคลังความรู้ 5 สาระสูงสุด (Encyclopedia)", run: function () { openCategory("encyclopedia_score", "คลังความรู้ 5 สาระ"); } }
+    ]);
+  }
+
+  function openRedeemWardrobeSubmenu() {
+    var wd = getRedeemedCollection();
+    var items = [
+      {
+        label: wd.equippedTitle
+          ? ("ฉายาและของแต่งกายที่กำลังสวมใส่: " + wd.equippedTitle)
+          : "ยังไม่ได้สวมใส่ฉายาหรือของแต่งกายจาก Redeem Code",
+        run: function () {
+          speak(wd.equippedTitle ? ("คุณกำลังสวมใส่ " + wd.equippedTitle + " อยู่ครับ") : "คุณยังไม่ได้สวมใส่ฉายาใดครับ", "polite");
+        }
+      }
+    ];
+    if (wd.equippedTitle) {
+      items.push({
+        label: "ถอดฉายาและของแต่งกายที่สวมใส่อยู่",
+        run: function () {
+          unequipRedeemedTitle();
+          menuStack.pop();
+          openRedeemWardrobeSubmenu();
+        }
+      });
+    }
+    if (wd.items.length > 0) {
+      wd.items.forEach(function (it) {
+        var isEq = wd.equippedCode && String(it.code || "").toUpperCase() === wd.equippedCode;
+        items.push({
+          label: (isEq ? "[กำลังสวมใส่อยู่] " : "[กด Enter เพื่อสวมใส่] ") + sanitizeInput(it.title || it.itemName || it.code, 72) + " (รหัส: " + sanitizeInput(it.code, 24) + ")",
+          run: function () {
+            if (isEq) {
+              speak("คุณกำลังสวมใส่ " + (it.title || it.code) + " อยู่แล้วครับ", "polite");
+            } else {
+              equipRedeemedTitle(it.code);
+              menuStack.pop();
+              openRedeemWardrobeSubmenu();
+            }
+          }
+        });
+      });
+    } else {
+      items.push({
+        label: "ยังไม่มีฉายาหรือของแต่งกายที่ปลดล็อก — พิมพ์ /redeem รหัสโค้ด ในช่องแชตเพื่อแลกรับ",
+        run: function () { speak("พิมพ์ /redeem เว้นวรรค ตามด้วยรหัสโค้ดกิจกรรมในช่องแชต หรือกรอกในหน้าเมืองออนไลน์เพื่อปลดล็อกฉายาและของแต่งกายครับ", "polite"); }
+      });
+    }
+    items.push({
+      label: "วิธีแลกโค้ดใหม่ในแชต: พิมพ์ /redeem รหัสโค้ด",
+      run: function () { speak("วิธีแลกโค้ดกิจกรรม: พิมพ์ /redeem ตามด้วยรหัสโค้ดในช่องแชต แล้วฉายาหรือของแต่งกายจะถูกบันทึกซิงก์ข้ามเครื่องให้อัตโนมัติครับ", "polite"); }
+    });
+    pushSubmenu("แลกโค้ดกิจกรรมและคลังฉายา (" + wd.items.length + " ชิ้น)", items);
   }
 
   function openEraGuildSubmenu() {
@@ -4017,6 +4401,11 @@
     sendPlayerMail: sendPlayerMail,
     markPlayerMailRead: markPlayerMailRead,
     claimRedeemCode: claimRedeemCode,
+    getRedeemedCollection: getRedeemedCollection,
+    recordRedeemedReward: recordRedeemedReward,
+    equipRedeemedTitle: equipRedeemedTitle,
+    unequipRedeemedTitle: unequipRedeemedTitle,
+    getEquippedTitle: getEquippedTitle,
     addFriend: addFriend,
     removeFriend: removeFriend,
     getFriends: function () { return friendList.slice(); },
@@ -4053,7 +4442,12 @@
     getSpeechMode: function () { return speechMode; },
     adjustMasterVolume: adjustMasterVolume,
     getMasterVolume: function () { return masterVolume; },
+    buildRootMenu: buildRootMenu,
     openAudioMenu: openAudioMenu,
+    openOnlineGuildMenu: function () { openAudioMenu(); openOnlineGuildSubmenu(); },
+    openPlayerMailMenu: function () { openAudioMenu(); openPlayerMailSubmenu(); },
+    openLeaderboardMenu: function () { openAudioMenu(); openLeaderboardSubmenu(); },
+    openRedeemWardrobeMenu: function () { openAudioMenu(); openRedeemWardrobeSubmenu(); },
     openMarketMenu: function () { openAudioMenu(); openMarketSubmenu(); },
     openWorldBossMenu: function () { openAudioMenu(); openWorldBossSubmenu(); },
     openRoyalEconomyMenu: openRoyalEconomyMenu,

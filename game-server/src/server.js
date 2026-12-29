@@ -18,6 +18,42 @@ function hashOtpCode(code, salt) {
   return crypto.createHash('sha256').update(`${salt}:${code}`).digest('hex');
 }
 
+function formatThaiApiError(code, fallbackThai, extra = {}) {
+  const retrySec = Number(extra.retryAfterSec || 60);
+  const map = {
+    MISSING_TOKEN: 'กรุณาเข้าสู่ระบบบัญชี Google หรืออีเมลก่อนใช้งานฟีเจอร์นี้ครับ',
+    INVALID_TOKEN: 'สิทธิ์การเข้าสู่ระบบหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้งครับ',
+    FORBIDDEN_ADMIN: 'ปฏิเสธการเข้าถึง: เฉพาะผู้ดูแลสูงสุด (Super Admin) เท่านั้นที่ใช้งานคำสั่งนี้ได้ครับ',
+    SAVE_PAYLOAD_TOO_LARGE: 'ข้อมูลเซฟมีขนาดใหญ่เกินกำหนด (สูงสุด 200 KB) กรุณาลองใหม่อีกครั้งครับ',
+    SAVE_FAILED: 'ไม่สามารถบันทึกเซฟขึ้นเซิร์ฟเวอร์ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ',
+    RECIPIENT_NOT_FOUND: 'ไม่พบชื่อตัวละครผู้รับในระบบ กรุณาตรวจสอบตัวสะกดชื่อผู้เล่นให้ถูกต้องครับ',
+    CANNOT_MAIL_SELF: 'ไม่สามารถส่งจดหมายถึงตัวเองได้ครับ',
+    INVALID_MAIL_SUBJECT: 'กรุณากรอกหัวข้อจดหมายให้เรียบร้อยครับ',
+    INVALID_MAIL_BODY: 'กรุณากรอกข้อความจดหมายให้เรียบร้อยครับ',
+    MAIL_NOT_FOUND: 'ไม่พบจดหมายฉบับนี้ในกล่องรับของคุณครับ',
+    INVALID_MAIL_ID: 'รหัสจดหมายไม่ถูกต้องครับ',
+    INVALID_EMAIL: 'รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบเช่น example@gmail.com ครับ',
+    OTP_COOLDOWN: `กรุณารอสักครู่ (${retrySec} วินาที) ก่อนกดขอรหัส OTP ใหม่อีกครั้งครับ`,
+    OTP_RATE_LIMITED: `ขอรหัส OTP ถี่เกินกำหนด กรุณารออีกประมาณ ${Math.max(1, Math.ceil(retrySec / 60))} นาทีแล้วลองใหม่ครับ`,
+    INVALID_OTP_FORMAT: 'กรุณากรอกอีเมลและรหัส OTP ตัวเลข 6 หลักให้ครบถ้วนครับ',
+    OTP_NOT_FOUND: 'ยังไม่ได้ขอรหัส OTP สำหรับอีเมลนี้ กรุณากดปุ่มส่งรหัส OTP ก่อนครับ',
+    OTP_ALREADY_USED: 'รหัส OTP นี้ถูกใช้งานไปแล้วครับ',
+    OTP_EXPIRED: 'รหัส OTP หมดอายุแล้ว (เกิน 10 นาที) กรุณากดส่งรหัสใหม่ครับ',
+    OTP_TOO_MANY_ATTEMPTS: 'กรอกรหัส OTP ผิดเกิน 5 ครั้ง กรุณากดขอรหัสใหม่ครับ',
+    OTP_INVALID: 'รหัส OTP 6 หลักไม่ถูกต้อง กรุณาตรวจสอบจากอีเมลแล้วลองใหม่ครับ',
+    INVALID_REDEEM_CODE: 'รูปแบบรหัสโค้ดไม่ถูกต้อง (ต้องเป็นตัวอักษรภาษาอังกฤษหรือตัวเลข 4-32 ตัว)ครับ',
+    REDEEM_CODE_NOT_FOUND: 'ไม่พบรหัสโค้ดนี้ในระบบหรือโค้ดถูกปิดใช้งานแล้วครับ',
+    REDEEM_CODE_EXPIRED: 'โค้ดกิจกรรมนี้หมดอายุแล้วครับ',
+    REDEEM_ALREADY_CLAIMED: 'คุณเคยแลกรับโค้ดกิจกรรมนี้ไปแล้วครับ (จำกัด 1 บัญชีต่อ 1 ครั้ง)',
+    REDEEM_CODE_EXHAUSTED: 'โค้ดกิจกรรมนี้ถูกแลกรับครบจำนวนสิทธิ์แล้วครับ',
+    REDEEM_CODE_EXISTS: 'รหัสโค้ดนี้มีอยู่ในระบบแล้ว กรุณาตั้งชื่อโค้ดใหม่ครับ',
+    INVALID_BROADCAST_MESSAGE: 'กรุณาพิมพ์ข้อความประกาศอย่างน้อย 1 ตัวอักษรครับ',
+    FORBIDDEN_ORIGIN: 'ไม่อนุญาตให้เชื่อมต่อจากโดเมนนี้ครับ',
+    INTERNAL_ERROR: 'เซิร์ฟเวอร์ขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งครับ',
+  };
+  return map[code] || fallbackThai || 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้งครับ';
+}
+
 export function createGameServer(overrides = {}) {
   const baseConfig = loadConfig();
   const config = Object.freeze({ ...baseConfig, ...overrides });
@@ -82,7 +118,12 @@ export function createGameServer(overrides = {}) {
   async function requireAuth(req, res) {
     const token = auth.extractBearerToken(req);
     if (!token) {
-      res.status(401).json({ ok: false, error: 'Missing Bearer token' });
+      res.status(401).json({
+        ok: false,
+        code: 'MISSING_TOKEN',
+        error: 'Missing Bearer token',
+        message: formatThaiApiError('MISSING_TOKEN'),
+      });
       return null;
     }
     try {
@@ -90,7 +131,12 @@ export function createGameServer(overrides = {}) {
       const player = db.getOrCreatePlayer(verified.uid, verified.displayName);
       return { verified, player };
     } catch {
-      res.status(401).json({ ok: false, error: 'Invalid or expired authentication token' });
+      res.status(401).json({
+        ok: false,
+        code: 'INVALID_TOKEN',
+        error: 'Invalid or expired authentication token',
+        message: formatThaiApiError('INVALID_TOKEN'),
+      });
       return null;
     }
   }
@@ -99,10 +145,36 @@ export function createGameServer(overrides = {}) {
     const ctx = await requireAuth(req, res);
     if (!ctx) return null;
     if (ctx.verified.uid !== config.superAdminUid) {
-      res.status(403).json({ ok: false, error: 'Forbidden: Super Admin access required' });
+      res.status(403).json({
+        ok: false,
+        code: 'FORBIDDEN_ADMIN',
+        error: 'Forbidden: Super Admin access required',
+        message: formatThaiApiError('FORBIDDEN_ADMIN'),
+      });
       return null;
     }
     return ctx;
+  }
+
+  // Automatic periodic cleanup of expired email_otps (runs at startup & every 15 minutes)
+  try {
+    db.purgeExpiredEmailOtps();
+  } catch {
+    // Non-fatal on startup
+  }
+  const otpCleanupIntervalMs = Math.max(
+    1000,
+    Number(config.otpCleanupIntervalMs || 15 * 60 * 1000)
+  );
+  const otpCleanupTimer = setInterval(() => {
+    try {
+      db.purgeExpiredEmailOtps();
+    } catch {
+      // Ignore transient cleanup errors
+    }
+  }, otpCleanupIntervalMs);
+  if (typeof otpCleanupTimer.unref === 'function') {
+    otpCleanupTimer.unref();
   }
 
   // Privacy-safe health endpoint: aggregate metrics only, strictly zero PII.
@@ -112,7 +184,7 @@ export function createGameServer(overrides = {}) {
     res.status(200).json({
       status: 'ok',
       service: 'thai-history-game-server',
-      version: '31.1.0',
+      version: '31.2.0',
       uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
       onlinePlayers: loopMetrics.onlinePlayers,
       totalConnections: loopMetrics.totalConnections,
@@ -171,7 +243,12 @@ export function createGameServer(overrides = {}) {
     } catch (err) {
       const code = err?.message || 'SAVE_FAILED';
       const status = code === 'SAVE_PAYLOAD_TOO_LARGE' ? 413 : 400;
-      res.status(status).json({ ok: false, code, error: 'Could not persist player save' });
+      res.status(status).json({
+        ok: false,
+        code,
+        error: 'Could not persist player save',
+        message: formatThaiApiError(code, 'ไม่สามารถบันทึกเซฟขึ้นเซิร์ฟเวอร์ได้ในขณะนี้ครับ'),
+      });
     }
   });
 
@@ -215,7 +292,12 @@ export function createGameServer(overrides = {}) {
     } catch (err) {
       const code = err?.message || 'MAIL_SEND_FAILED';
       const status = code === 'RECIPIENT_NOT_FOUND' ? 404 : 400;
-      res.status(status).json({ ok: false, code, error: 'Could not send mail' });
+      res.status(status).json({
+        ok: false,
+        code,
+        error: 'Could not send mail',
+        message: formatThaiApiError(code, 'ไม่สามารถส่งจดหมายได้ กรุณาตรวจสอบข้อมูลอีกครั้งครับ'),
+      });
     }
   });
 
@@ -224,11 +306,16 @@ export function createGameServer(overrides = {}) {
     if (!ctx) return;
     try {
       const resRead = db.markMailRead(ctx.player.uid, req.body?.mailId);
-      res.status(200).json({ ok: true, ...resRead });
+      res.status(200).json({ ok: true, ...resRead, message: 'ทำเครื่องหมายว่าอ่านจดหมายเรียบร้อยแล้วครับ' });
     } catch (err) {
       const code = err?.message || 'MAIL_READ_FAILED';
       const status = code === 'MAIL_NOT_FOUND' ? 404 : 400;
-      res.status(status).json({ ok: false, code, error: 'Could not mark mail as read' });
+      res.status(status).json({
+        ok: false,
+        code,
+        error: 'Could not mark mail as read',
+        message: formatThaiApiError(code, 'ไม่สามารถอัปเดตสถานะการอ่านจดหมายได้ครับ'),
+      });
     }
   });
 
@@ -236,7 +323,12 @@ export function createGameServer(overrides = {}) {
   app.post('/api/otp/request', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email || email.length > 160 || !EMAIL_RE.test(email)) {
-      res.status(400).json({ ok: false, code: 'INVALID_EMAIL', error: 'Invalid email address' });
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_EMAIL',
+        error: 'Invalid email address',
+        message: formatThaiApiError('INVALID_EMAIL'),
+      });
       return;
     }
 
@@ -255,15 +347,22 @@ export function createGameServer(overrides = {}) {
     } catch (err) {
       const codeErr = err?.message || 'OTP_REQUEST_FAILED';
       if (codeErr === 'OTP_COOLDOWN' || codeErr === 'OTP_RATE_LIMITED') {
+        const retryAfterSec = Number(err.retryAfterSec || 60);
         res.status(429).json({
           ok: false,
           code: codeErr,
-          retryAfterSec: Number(err.retryAfterSec || 60),
+          retryAfterSec,
           error: 'Too many OTP requests, please wait before trying again',
+          message: formatThaiApiError(codeErr, '', { retryAfterSec }),
         });
         return;
       }
-      res.status(400).json({ ok: false, code: codeErr, error: 'Could not generate OTP' });
+      res.status(400).json({
+        ok: false,
+        code: codeErr,
+        error: 'Could not generate OTP',
+        message: formatThaiApiError(codeErr, 'ไม่สามารถสร้างรหัส OTP ได้ในขณะนี้ครับ'),
+      });
       return;
     }
 
@@ -313,15 +412,25 @@ export function createGameServer(overrides = {}) {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const code = String(req.body?.code || '').trim();
     if (!EMAIL_RE.test(email) || !OTP_CODE_RE.test(code)) {
-      res.status(400).json({ ok: false, code: 'INVALID_OTP_FORMAT', error: 'Email and 6-digit OTP code are required' });
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_OTP_FORMAT',
+        error: 'Email and 6-digit OTP code are required',
+        message: formatThaiApiError('INVALID_OTP_FORMAT'),
+      });
       return;
     }
     try {
       const result = db.verifyEmailOtpTx(email, code, hashOtpCode);
-      res.status(200).json({ ok: true, ...result });
+      res.status(200).json({ ok: true, ...result, message: 'ยืนยันรหัส OTP 6 หลักเรียบร้อยแล้วครับ' });
     } catch (err) {
       const errCode = err?.message || 'OTP_INVALID';
-      res.status(400).json({ ok: false, code: errCode, error: 'OTP verification failed' });
+      res.status(400).json({
+        ok: false,
+        code: errCode,
+        error: 'OTP verification failed',
+        message: formatThaiApiError(errCode),
+      });
     }
   });
 
@@ -347,11 +456,17 @@ export function createGameServer(overrides = {}) {
         reward,
         player: updatedPlayer,
         inventory,
+        message: `แลกรับโค้ด ${reward.code} สำเร็จ! ได้รับ ${reward.title}`,
       });
     } catch (err) {
       const codeErr = err?.message || 'REDEEM_FAILED';
       const status = codeErr === 'REDEEM_CODE_NOT_FOUND' ? 404 : 400;
-      res.status(status).json({ ok: false, code: codeErr, error: 'Redeem code rejected' });
+      res.status(status).json({
+        ok: false,
+        code: codeErr,
+        error: 'Redeem code rejected',
+        message: formatThaiApiError(codeErr),
+      });
     }
   });
 
@@ -388,9 +503,16 @@ export function createGameServer(overrides = {}) {
       res.status(200).json({
         ok: true,
         ...result,
+        message: `ส่งประกาศสดไปยังผู้เล่นออนไลน์ ${Number(result.recipients || 0)} คนเรียบร้อยแล้ว`,
       });
     } catch (err) {
-      res.status(400).json({ ok: false, code: err?.message || 'BROADCAST_FAILED', error: 'Invalid broadcast message' });
+      const errCode = err?.message || 'BROADCAST_FAILED';
+      res.status(400).json({
+        ok: false,
+        code: errCode,
+        error: 'Invalid broadcast message',
+        message: formatThaiApiError(errCode, 'ข้อความประกาศไม่ถูกต้อง กรุณากรอกข้อความก่อนส่งครับ'),
+      });
     }
   });
 
@@ -402,18 +524,35 @@ export function createGameServer(overrides = {}) {
       res.status(201).json({
         ok: true,
         redeemCode,
+        message: `สร้างโค้ดกิจกรรม ${redeemCode.code} สำเร็จแล้ว`,
       });
     } catch (err) {
-      res.status(400).json({ ok: false, code: err?.message || 'CREATE_REDEEM_FAILED', error: 'Could not create redeem code' });
+      const errCode = err?.message || 'CREATE_REDEEM_FAILED';
+      res.status(400).json({
+        ok: false,
+        code: errCode,
+        error: 'Could not create redeem code',
+        message: formatThaiApiError(errCode, 'ไม่สามารถสร้างโค้ดกิจกรรมได้ กรุณาตรวจสอบข้อมูลอีกครั้งครับ'),
+      });
     }
   });
 
   app.use((err, _req, res, _next) => {
     if (err && err.message === 'Origin not allowed by CORS') {
-      res.status(403).json({ ok: false, error: 'Forbidden origin' });
+      res.status(403).json({
+        ok: false,
+        code: 'FORBIDDEN_ORIGIN',
+        error: 'Forbidden origin',
+        message: formatThaiApiError('FORBIDDEN_ORIGIN'),
+      });
       return;
     }
-    res.status(500).json({ ok: false, error: 'Internal server error' });
+    res.status(500).json({
+      ok: false,
+      code: 'INTERNAL_ERROR',
+      error: 'Internal server error',
+      message: formatThaiApiError('INTERNAL_ERROR'),
+    });
   });
 
   const httpServer = http.createServer(app);
@@ -477,6 +616,7 @@ export function createGameServer(overrides = {}) {
     if (closed) return;
     closed = true;
 
+    clearInterval(otpCleanupTimer);
     gameLoop.shutdown();
 
     await new Promise((resolve) => {

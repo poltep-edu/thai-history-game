@@ -62,10 +62,53 @@ function clampCoord(value, fallback = 50) {
   return Math.max(0, Math.min(1000, Math.round(num)));
 }
 
+const WS_ERROR_THAI = {
+  AUTH_REQUIRED: 'กรุณายืนยันตัวตนก่อนใช้งานเซิร์ฟเวอร์ครับ',
+  UNAUTHENTICATED: 'กรุณาเข้าสู่ระบบก่อนส่งคำสั่งครับ',
+  FORBIDDEN_MUTATION: 'ไม่อนุญาตให้แก้ไขเหรียญทองหรือค่าประสบการณ์จากฝั่งเครื่องผู้เล่นครับ',
+  RATE_LIMITED: 'ส่งคำสั่งถี่เกินไป กรุณารอสักครู่แล้วลองใหม่ครับ',
+  INVALID_MOVE: 'พิกัดการเดินไม่ถูกต้องครับ',
+  INVALID_ZONE: 'ข้อมูลโซนหรือห้องไม่ถูกต้องครับ',
+  INVALID_CHANNEL: 'ไม่รองรับช่องแชตที่เลือกครับ',
+  EMPTY_MESSAGE: 'กรุณาพิมพ์ข้อความก่อนกดส่งครับ',
+  NOT_IN_PARTY: 'คุณยังไม่ได้อยู่ในปาร์ตี้ครับ',
+  PARTY_NOT_FOUND: 'ไม่พบห้องปาร์ตี้นี้แล้วครับ',
+  PARTY_FULL: 'ห้องปาร์ตี้นี้มีสมาชิกเต็มแล้วครับ',
+  INVALID_TARGET: 'ไม่พบผู้เล่นปลายทางที่ระบุครับ',
+  WHISPER_BLOCKED: 'ไม่สามารถส่งข้อความกระซิบถึงผู้เล่นนี้ได้ครับ',
+  LIST_LIMIT_REACHED: 'รายชื่อบล็อกหรือปิดเสียงเต็มจำนวนสูงสุดแล้วครับ',
+  INSUFFICIENT_GOLD: 'เหรียญทองของคุณไม่เพียงพอครับ',
+  GIFT_FAILED: 'ไม่สามารถส่งของขวัญเหรียญทองได้ในขณะนี้ครับ',
+  MARKET_LIST_FAILED: 'ไม่สามารถลงขายสินค้าในตลาดได้ กรุณาตรวจสอบข้อมูลครับ',
+  MARKET_CANCEL_FAILED: 'ไม่สามารถยกเลิกรายการขายนี้ได้ครับ',
+  MARKET_BUY_FAILED: 'ไม่สามารถซื้อรายการสินค้านี้ได้ (สินค้าอาจถูกซื้อไปแล้วหรือเหรียญไม่พอ)ครับ',
+  LISTING_ALREADY_SOLD: 'สินค้านี้ถูกผู้เล่นอื่นซื้อไปแล้วครับ',
+  BOSS_COOLDOWN: 'กำลังพักคูลดาวน์การโจมตีบอสโลก กรุณารอสักครู่แล้วตีใหม่ครับ',
+  PVP_INVALID_TARGET: 'คู่ต่อสู้ไม่ได้ออนไลน์อยู่ในขณะนี้ครับ',
+  PVP_BUSY: 'คุณหรือคู่ต่อสู้กำลังประลองอยู่ในรอบอื่นครับ',
+  PVP_NOT_FOUND: 'ไม่พบคำท้าดวล PvP นี้แล้วครับ',
+  PVP_NOT_ACTIVE: 'ยังไม่มีการประลอง PvP ที่เปิดอยู่ครับ',
+  PVP_NOT_YOUR_TURN: 'ยังไม่ถึงตาของคุณ กรุณารอคู่ต่อสู้โจมตีก่อนครับ',
+  ALREADY_IN_GUILD: 'คุณสังกัดกิลด์อยู่แล้ว หากต้องการย้ายกรุณาออกจากกิลด์เดิมก่อนครับ',
+  INVALID_GUILD_NAME: 'ชื่อกิลด์ต้องมีความยาวอย่างน้อย 2 ตัวอักษรครับ',
+  GUILD_NAME_TAKEN: 'ชื่อกิลด์นี้มีผู้ใช้งานแล้ว กรุณาตั้งชื่ออื่นครับ',
+  GUILD_NOT_FOUND: 'ไม่พบกิลด์ที่คุณเลือกครับ',
+  GUILD_FULL: 'กิลด์นี้มีสมาชิกเต็มจำนวนแล้วครับ',
+  NOT_IN_GUILD: 'คุณยังไม่ได้สังกัดกิลด์ออนไลน์ครับ',
+  PAYLOAD_TOO_LARGE: 'ข้อความหรือข้อมูลมีขนาดใหญ่เกินกำหนดครับ',
+  INVALID_JSON: 'รูปแบบข้อมูลไม่ถูกต้องครับ',
+  INVALID_PACKET: 'ไม่ระบุประเภทคำสั่งครับ',
+  UNKNOWN_COMMAND: 'ไม่พบคำสั่งนี้บนเซิร์ฟเวอร์ครับ',
+};
+
 function safeSend(ws, payload) {
   if (!ws || ws.readyState !== 1) return;
   try {
-    ws.send(JSON.stringify(payload));
+    let out = payload;
+    if (payload && payload.type === 'error' && payload.code && WS_ERROR_THAI[payload.code]) {
+      out = { ...payload, message: WS_ERROR_THAI[payload.code] };
+    }
+    ws.send(JSON.stringify(out));
   } catch {
     // Ignore transient send errors on closing sockets.
   }

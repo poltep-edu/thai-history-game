@@ -109,7 +109,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const body = await res.json();
 
     assert.equal(body.status, 'ok');
-    assert.equal(body.version, '31.1.0');
+    assert.equal(body.version, '31.2.0');
     assert.equal(typeof body.onlinePlayers, 'number');
     assert.equal(typeof body.totalConnections, 'number');
     assert.equal(typeof body.activeRooms, 'number');
@@ -602,5 +602,57 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     } finally {
       playerConn.ws.close();
     }
+  });
+
+  it('returns clear Thai error messages (HTTP & WS) and automatically purges expired email_otps', async () => {
+    // 1. Health reports v31.2.0
+    const healthRes = await fetch(`${baseUrl}/health`);
+    const health = await healthRes.json();
+    assert.equal(health.version, '31.2.0');
+
+    // 2. Unauthenticated request returns clear Thai message
+    const unauthRes = await fetch(`${baseUrl}/api/save`);
+    assert.equal(unauthRes.status, 401);
+    const unauthBody = await unauthRes.json();
+    assert.ok(typeof unauthBody.message === 'string' && /[\u0E00-\u0E7F]/.test(unauthBody.message));
+
+    // 3. Invalid redeem code returns clear Thai message
+    const badRedeemRes = await fetch(`${baseUrl}/api/redeem`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${makeDevToken('thai_err_tester', 'ผู้ทดสอบไทย')}`,
+      },
+      body: JSON.stringify({ code: 'NONEXISTENT99' }),
+    });
+    assert.equal(badRedeemRes.status, 404);
+    const badRedeemBody = await badRedeemRes.json();
+    assert.equal(badRedeemBody.code, 'REDEEM_CODE_NOT_FOUND');
+    assert.ok(/[\u0E00-\u0E7F]/.test(badRedeemBody.message));
+
+    // 4. WebSocket error (guild_chat while not in guild) returns clear Thai message
+    const wsConn = await connectAuthenticatedClient(baseWsUrl, makeDevToken('thai_err_tester', 'ผู้ทดสอบไทย'));
+    try {
+      const errP = waitForMessage(wsConn.ws, (m) => m.type === 'error' && m.code === 'NOT_IN_GUILD');
+      wsConn.ws.send(JSON.stringify({ type: 'guild_chat', message: 'ทดสอบแชตตอนยังไม่มีกิลด์' }));
+      const wsErr = await errP;
+      assert.ok(typeof wsErr.message === 'string' && /[\u0E00-\u0E7F]/.test(wsErr.message));
+    } finally {
+      wsConn.ws.close();
+    }
+
+    // 5. Expired OTP cleanup removes expired rows from email_otps cleanly
+    const expireReq = await fetch(`${baseUrl}/api/otp/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'cleanup-check@example.com' }),
+    });
+    assert.equal(expireReq.status, 200);
+    const beforeCount = server.db.countEmailOtps();
+    assert.ok(beforeCount >= 1);
+    const futureTs = Date.now() + 2 * 60 * 60 * 1000;
+    const purged = server.db.purgeExpiredEmailOtps(futureTs);
+    assert.ok(purged >= 1);
+    assert.equal(server.db.countEmailOtps(), 0);
   });
 });

@@ -1,12 +1,12 @@
 /* ============================================================================
- * THAI HISTORY – LIFE THROUGH TIME (v31.1.0)
+ * THAI HISTORY – LIFE THROUGH TIME (v31.2.0)
  * game_vps_client.js — Central Shared Real-Time VPS Client
  * ----------------------------------------------------------------------------
  * Single shared WebSocket + REST client for https://119-59-110-39.sslip.io
  * and wss://119-59-110-39.sslip.io/ws.
  *
  * - Supports all 25 server-authoritative WebSocket commands from game_loop.js
- * - Supports v31.1.0 REST APIs: Cloud Saves, Live Leaderboard, Player Mail,
+ * - Supports v31.2.0 REST APIs: Cloud Saves (with mobile keepalive flush), Live Leaderboard, Player Mail,
  *   6-Digit Email OTP, Redeem Codes, and Super Admin Overview/Broadcast
  * - Auto-connects immediately after login, auto-reconnects on drop
  * - Gracefully falls back to Firebase RTDB / localStorage only when VPS is unavailable
@@ -20,7 +20,7 @@
   const DEFAULT_API_BASE = "https://119-59-110-39.sslip.io";
   const DEFAULT_WS_URL = "wss://119-59-110-39.sslip.io/ws";
 
-  const CLIENT_VERSION = "31.1.0";
+  const CLIENT_VERSION = "31.2.0";
 
   const ALL_WS_COMMANDS = Object.freeze([
     "move",
@@ -387,19 +387,25 @@
     if (!fetchFn) {
       throw new Error("FETCH_UNAVAILABLE");
     }
+    const opts = options ? { ...options } : {};
+    const useKeepalive = Boolean(opts.keepalive);
     let controller = null;
     let timer = null;
-    if (typeof AbortController === "function") {
+    // Skip AbortController when keepalive=true so iOS Safari / Android Chrome can flush on pagehide/visibilitychange
+    if (!useKeepalive && typeof AbortController === "function") {
       controller = new AbortController();
       timer = setTimeout(() => {
         try { controller.abort(); } catch (_e) {}
       }, FETCH_TIMEOUT_MS);
     }
     try {
-      const res = await fetchFn(url, {
-        ...(options || {}),
-        signal: controller ? controller.signal : undefined
-      });
+      if (useKeepalive) {
+        opts.keepalive = true;
+      }
+      if (controller) {
+        opts.signal = controller.signal;
+      }
+      const res = await fetchFn(url, opts);
       const data = await res.json().catch(() => ({}));
       return { ok: Boolean(res.ok), status: Number(res.status || 0), data };
     } finally {
@@ -477,16 +483,20 @@
     }
   }
 
-  async function authedRestRequest(method, path, body, idToken) {
+  async function authedRestRequest(method, path, body, idToken, reqOpts) {
     const cfg = getConfig();
-    if (!cfg.enabled) return { ok: false, status: 0, error: "VPS_DISABLED", data: null };
-    const token = idToken || (await resolveIdToken(false));
-    if (!token) return { ok: false, status: 401, error: "NO_ID_TOKEN", data: null };
+    if (!cfg.enabled) return { ok: false, status: 0, error: "VPS_DISABLED", message: "ระบบเซิร์ฟเวอร์หลัก VPS ถูกปิดใช้งานชั่วคราว", data: null };
+    // Avoid awaiting resolveIdToken when idToken is already supplied so keepalive fetches dispatch synchronously on pagehide
+    const token = idToken ? String(idToken) : (await resolveIdToken(false));
+    if (!token) return { ok: false, status: 401, error: "NO_ID_TOKEN", message: "กรุณาเข้าสู่ระบบด้วยบัญชี Google หรืออีเมลก่อนใช้งาน", data: null };
     const headers = {
       Accept: "application/json",
       Authorization: `Bearer ${token}`
     };
     const fetchOpts = { method, headers };
+    if (reqOpts && reqOpts.keepalive) {
+      fetchOpts.keepalive = true;
+    }
     if (body !== undefined && body !== null && method !== "GET") {
       headers["Content-Type"] = "application/json";
       fetchOpts.body = JSON.stringify(body);
@@ -494,12 +504,18 @@
     try {
       const res = await fetchJsonWithTimeout(`${cfg.apiBase}${path}`, fetchOpts);
       if (res.ok) {
-        return { ok: true, status: res.status, data: res.data };
+        return {
+          ok: true,
+          status: res.status,
+          message: (res.data && typeof res.data.message === "string") ? res.data.message : "",
+          data: res.data
+        };
       }
       return {
         ok: false,
         status: res.status,
         error: (res.data && (res.data.error || res.data.message)) || "REQUEST_FAILED",
+        message: (res.data && typeof res.data.message === "string") ? res.data.message : "",
         data: res.data || null
       };
     } catch (err) {
@@ -507,16 +523,20 @@
         ok: false,
         status: 0,
         error: err && err.message ? String(err.message) : "NETWORK_ERROR",
+        message: "ไม่สามารถติดต่อเซิร์ฟเวอร์หลักได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
         data: null
       };
     }
   }
 
-  async function publicRestRequest(method, path, body) {
+  async function publicRestRequest(method, path, body, reqOpts) {
     const cfg = getConfig();
-    if (!cfg.enabled) return { ok: false, status: 0, error: "VPS_DISABLED", data: null };
+    if (!cfg.enabled) return { ok: false, status: 0, error: "VPS_DISABLED", message: "ระบบเซิร์ฟเวอร์หลัก VPS ถูกปิดใช้งานชั่วคราว", data: null };
     const headers = { Accept: "application/json" };
     const fetchOpts = { method, headers };
+    if (reqOpts && reqOpts.keepalive) {
+      fetchOpts.keepalive = true;
+    }
     if (body !== undefined && body !== null && method !== "GET") {
       headers["Content-Type"] = "application/json";
       fetchOpts.body = JSON.stringify(body);
@@ -524,12 +544,18 @@
     try {
       const res = await fetchJsonWithTimeout(`${cfg.apiBase}${path}`, fetchOpts);
       if (res.ok) {
-        return { ok: true, status: res.status, data: res.data };
+        return {
+          ok: true,
+          status: res.status,
+          message: (res.data && typeof res.data.message === "string") ? res.data.message : "",
+          data: res.data
+        };
       }
       return {
         ok: false,
         status: res.status,
         error: (res.data && (res.data.error || res.data.message)) || "REQUEST_FAILED",
+        message: (res.data && typeof res.data.message === "string") ? res.data.message : "",
         data: res.data || null
       };
     } catch (err) {
@@ -537,6 +563,7 @@
         ok: false,
         status: 0,
         error: err && err.message ? String(err.message) : "NETWORK_ERROR",
+        message: "ไม่สามารถติดต่อเซิร์ฟเวอร์หลักได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
         data: null
       };
     }
@@ -546,9 +573,10 @@
     return authedRestRequest("GET", "/api/save", null, idToken);
   }
 
-  async function saveCloudSave(payload, idToken) {
+  async function saveCloudSave(payload, idToken, opts) {
     const p = payload && typeof payload === "object" ? payload : {};
-    return authedRestRequest("POST", "/api/save", p, idToken);
+    const keepalive = Boolean(opts && opts.keepalive);
+    return authedRestRequest("POST", "/api/save", p, idToken, { keepalive });
   }
 
   async function getLeaderboard(sortBy, limit) {

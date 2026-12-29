@@ -1,5 +1,5 @@
-// Build rev: 31.1.0-server-authoritative-cloud-sync
-/* THAI HISTORY – LIFE THROUGH TIME (v31.1.0 Service Worker)
+// Build rev: 31.2.0-vps-polish-f2-wardrobe-keepalive
+/* THAI HISTORY – LIFE THROUGH TIME (v31.2.0 Service Worker)
  * Scoped strictly to caches prefixed with "thai-history-life-through-time-"
  * so other sites hosted on the same GitHub Pages origin (poltep-edu.github.io)
  * are never touched, even if they also start with "thai-history-".
@@ -14,56 +14,56 @@
 "use strict";
 
 var CACHE_PREFIX = "thai-history-life-through-time-";
-var CACHE_VERSION = CACHE_PREFIX + "v31.1.0";
+var CACHE_VERSION = CACHE_PREFIX + "v31.2.0";
 
 var MANDATORY_ASSETS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon.svg",
-  "./game_errlog.js?v=31.1.0",
-  "./game_auto_healer.js?v=31.1.0",
-  './game_platform_compat.js?v=31.1.0',
-  "./game_vps_client.js?v=31.1.0",
-  "./game_homestead_farm.js?v=31.1.0",
-  "./game_thai_fishing.js?v=31.1.0",
-  "./game_online_rpg_world.js?v=31.1.0",
-  "./game_staff_ranks.js?v=31.1.0",
-  "./game_admin_dashboard.js?v=31.1.0",
-  "./game_start_auth.js?v=31.1.0",
-  "./game_audio.js?v=31.1.0",
-  "./game_data.js?v=31.1.0",
-  "./game_content_lore.js?v=31.1.0",
-  "./game_content_world.js?v=31.1.0",
-  "./game_engine.js?v=31.1.0",
-  "./game_online.js?v=31.1.0",
-  "./game_thai_lang.js?v=31.1.0",
-  "./game_daily_year.js?v=31.1.0",
-  "./game_voice_chat.js?v=31.1.0",
-  "./game_timeline_sort.js?v=31.1.0",
-  "./game_detective.js?v=31.1.0",
-  "./game_story_npc.js?v=31.1.0",
-  "./game_ui_shell.js?v=31.1.0",
-  "./game_nav_menu.js?v=31.1.0",
-  "./game_soundscapes.js?v=31.1.0",
-  "./game_war_combat_sfx.js?v=31.1.0",
-  "./game_smart_ai.js?v=31.1.0",
-  "./game_war_strategy.js?v=31.1.0",
-  "./game_online_account.js?v=31.1.0",
-  "./game_a11y_suite.js?v=31.1.0",
-  "./game_living_world.js?v=31.1.0",
-  "./game_living_survival.js?v=31.1.0",
-  "./game_real_audio.js?v=31.1.0",
-  "./game_thailand_world_time.js?v=31.1.0",
-  "./game_thai_culture_heritage.js?v=31.1.0",
-  "./game_historical_depth.js?v=31.1.0",
-  "./game_character_and_ops.js?v=31.1.0",
-  "./game_dark_horizon_systems.js?v=31.1.0",
-  "./game_rpg_core.js?v=31.1.0",
-  "./game_geo_explorer.js?v=31.1.0",
-  "./game_npc_wisdom.js?v=31.1.0",
-  './game_royal_economy.js?v=31.1.0',
-  "./game_audio_mmo_engine.js?v=31.1.0"
+  "./game_errlog.js?v=31.2.0",
+  "./game_auto_healer.js?v=31.2.0",
+  './game_platform_compat.js?v=31.2.0',
+  "./game_vps_client.js?v=31.2.0",
+  "./game_homestead_farm.js?v=31.2.0",
+  "./game_thai_fishing.js?v=31.2.0",
+  "./game_online_rpg_world.js?v=31.2.0",
+  "./game_staff_ranks.js?v=31.2.0",
+  "./game_admin_dashboard.js?v=31.2.0",
+  "./game_start_auth.js?v=31.2.0",
+  "./game_audio.js?v=31.2.0",
+  "./game_data.js?v=31.2.0",
+  "./game_content_lore.js?v=31.2.0",
+  "./game_content_world.js?v=31.2.0",
+  "./game_engine.js?v=31.2.0",
+  "./game_online.js?v=31.2.0",
+  "./game_thai_lang.js?v=31.2.0",
+  "./game_daily_year.js?v=31.2.0",
+  "./game_voice_chat.js?v=31.2.0",
+  "./game_timeline_sort.js?v=31.2.0",
+  "./game_detective.js?v=31.2.0",
+  "./game_story_npc.js?v=31.2.0",
+  "./game_ui_shell.js?v=31.2.0",
+  "./game_nav_menu.js?v=31.2.0",
+  "./game_soundscapes.js?v=31.2.0",
+  "./game_war_combat_sfx.js?v=31.2.0",
+  "./game_smart_ai.js?v=31.2.0",
+  "./game_war_strategy.js?v=31.2.0",
+  "./game_online_account.js?v=31.2.0",
+  "./game_a11y_suite.js?v=31.2.0",
+  "./game_living_world.js?v=31.2.0",
+  "./game_living_survival.js?v=31.2.0",
+  "./game_real_audio.js?v=31.2.0",
+  "./game_thailand_world_time.js?v=31.2.0",
+  "./game_thai_culture_heritage.js?v=31.2.0",
+  "./game_historical_depth.js?v=31.2.0",
+  "./game_character_and_ops.js?v=31.2.0",
+  "./game_dark_horizon_systems.js?v=31.2.0",
+  "./game_rpg_core.js?v=31.2.0",
+  "./game_geo_explorer.js?v=31.2.0",
+  "./game_npc_wisdom.js?v=31.2.0",
+  './game_royal_economy.js?v=31.2.0',
+  "./game_audio_mmo_engine.js?v=31.2.0"
 ];
 
 var OPTIONAL_ASSETS = [

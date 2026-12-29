@@ -496,6 +496,16 @@ export function createDatabase(dbPath) {
     markOtpVerified: db.prepare(`
       UPDATE email_otps SET verified_at = ? WHERE email = ?
     `),
+    deleteExpiredEmailOtps: db.prepare(`
+      DELETE FROM email_otps
+      WHERE (expires_at < ? AND last_sent_at < ?)
+         OR (verified_at IS NOT NULL AND verified_at < ?)
+    `),
+    deleteExpiredEmailOtpsImmediate: db.prepare(`
+      DELETE FROM email_otps
+      WHERE expires_at < ?
+    `),
+    countEmailOtps: db.prepare(`SELECT COUNT(*) AS count FROM email_otps`),
 
     // Redeem Codes
     insertRedeemCode: db.prepare(`
@@ -1225,6 +1235,18 @@ export function createDatabase(dbPath) {
     return { email: cleanEmail, verified: true, verifiedAt: ts };
   });
 
+  function purgeExpiredEmailOtps(nowOverride, opts = {}) {
+    const ts = Number.isFinite(Number(nowOverride)) ? Number(nowOverride) : nowMs();
+    if (opts && opts.respectRateWindow === false) {
+      const info = stmts.deleteExpiredEmailOtpsImmediate.run(ts);
+      return Number(info?.changes || 0);
+    }
+    const rateWindowCutoff = ts - 15 * 60 * 1000;
+    const verifiedRetentionCutoff = ts - 24 * 60 * 60 * 1000;
+    const info = stmts.deleteExpiredEmailOtps.run(ts, rateWindowCutoff, verifiedRetentionCutoff);
+    return Number(info?.changes || 0);
+  }
+
   // ===== SERVER-AUTHORITATIVE REDEEM CODES (ZERO PAY-TO-WIN) =====
   const createRedeemCodeTx = db.transaction((adminUid, opts = {}) => {
     const rawCode = String(opts.code || '').trim().toUpperCase();
@@ -1445,6 +1467,10 @@ export function createDatabase(dbPath) {
     // Email OTP
     createEmailOtpTx,
     verifyEmailOtpTx,
+    purgeExpiredEmailOtps,
+    countEmailOtps() {
+      return Number(stmts.countEmailOtps.get()?.count || 0);
+    },
     // Redeem Codes
     createRedeemCodeTx,
     redeemCodeTx,
