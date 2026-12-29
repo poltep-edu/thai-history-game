@@ -4208,6 +4208,11 @@
           ? "ความเป็นส่วนตัวตำแหน่ง: กำลังซ่อนตำแหน่งอยู่ (กดเพื่อแสดง)"
           : "ความเป็นส่วนตัวตำแหน่ง: แสดงเมืองและห้องอยู่ (กดเพื่อซ่อน)";
       }
+      try {
+        if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.renderEnvironmentPanels === "function") {
+          window.ThaiHistoryWorldTime.renderEnvironmentPanels();
+        }
+      } catch (_) {}
     }
 
     function renderTownSectionB() {
@@ -4687,6 +4692,11 @@
           ev.preventDefault();
           if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.openWorldTab === "function") {
             window.ThaiHistoryLivingWorld.openWorldTab("bag");
+          }
+        } else if ((kl === "t" || (window.ThaiHistoryPlatform && typeof window.ThaiHistoryPlatform.normalizeKey === "function" && window.ThaiHistoryPlatform.normalizeKey(ev) === "t")) && !ev.shiftKey) {
+          ev.preventDefault();
+          if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
+            window.ThaiHistoryWorldTime.announceFullReport();
           }
         }
       });

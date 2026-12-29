@@ -112,7 +112,8 @@
     { id: "temple", name: "ศาลาวัด ศาลเจ้า และศูนย์เรียนรู้", rx: 0.24, ry: 0.78, terrain: "temple", hasDoor: true, desc: "ศาลาวัดเงียบสงบ พักฟื้นพลังงาน ทำบุญเสริมโชค เสี่ยงเซียมซี และคุยกับปราชญ์" },
     { id: "stable", name: "โรงคอกพาหนะ สถานีเดินทาง และเรือนสัตว์เลี้ยง", rx: 0.50, ry: 0.88, terrain: "dirt", hasDoor: true, desc: "โรงคอกและสถานี ซื้อเปลี่ยนยานพาหนะ ออกเดินทางข้ามเมือง และดูแลสัตว์เลี้ยงคู่ใจ" },
     { id: "wilds", name: "ทุ่งนาและป่าชานเมือง", rx: 0.80, ry: 0.80, terrain: "grass", hasDoor: false, desc: "พื้นที่กว้างชานเมือง เดินเก็บสมุนไพร แร่เหล็ก ไม้ไผ่ และชิ้นส่วนจารึกบนพื้นจริง" },
-    { id: "ruins", name: "โบราณสถานและซากเรือล่ม", rx: 0.90, ry: 0.90, terrain: "ruins", hasDoor: true, desc: "ทางเข้าซากโบราณสถานและซากเรือสำเภาล่ม ค้นหาวัตถุโบราณและหีบปริศนา" }
+    { id: "ruins", name: "โบราณสถานและซากเรือล่ม", rx: 0.90, ry: 0.90, terrain: "ruins", hasDoor: true, desc: "ทางเข้าซากโบราณสถานและซากเรือสำเภาล่ม ค้นหาวัตถุโบราณและหีบปริศนา" },
+    { id: "bank", name: "ธนาคาร พระคลังหลวง และหอสมุด", rx: 0.76, ry: 0.24, terrain: "stone", hasDoor: true, desc: "อาคารปิดเงียบสงบสำหรับฝากถอนทรัพย์สิน ศึกษาพงศาวดาร และติดต่อราชการ (เปิดทำการ 08:30–16:30 น.)" }
   ];
 
   // Thai Historical Seasonal Festivals (auto-activated by real calendar month)
@@ -166,7 +167,9 @@
 
     grilled_tapian: { id: "grilled_tapian", name: "ปลาตะเพียนย่างเกลือ", cat: "consumable", price: 36, sell: 30, consumable: true, energyRestore: 28, hungerRestore: 48, desc: "อาหารปรุงสุกหอมกรุ่น ฟื้นความอิ่ม 48 และพลังงาน 28" },
     tom_yum_chon: { id: "tom_yum_chon", name: "ต้มยำปลาช่อนสมุนไพร", cat: "consumable", price: 78, sell: 65, consumable: true, energyRestore: 52, hungerRestore: 78, desc: "อาหารไทยรสเด็ด ฟื้นความอิ่ม 78 และพลังงาน 52" },
-    herbal_elixir: { id: "herbal_elixir", name: "ยาต้มสมุนไพรหลวง", cat: "consumable", price: 52, sell: 40, consumable: true, energyRestore: 55, hungerRestore: 20, desc: "ฟื้นฟูพลังงาน 55 หน่วยและลดความหิว 20 หน่วย" },
+    herbal_elixir: { id: "herbal_elixir", name: "ยาต้มสมุนไพรหลวง", cat: "consumable", price: 52, sell: 40, consumable: true, energyRestore: 55, hungerRestore: 20, desc: "ฟื้นฟูพลังงาน 55 หน่วย ลดความหิว 20 หน่วย และช่วยคลายอาการเหนื่อยแดด" },
+    drinking_water: { id: "drinking_water", name: "น้ำดื่มสะอาด", cat: "consumable", price: 10, sell: 4, consumable: true, energyRestore: 15, hungerRestore: 5, curesWeather: "water", desc: "น้ำดื่มเย็นสะอาด ฟื้นพลังงาน 15 หน่วย และหายจากอาการเหนื่อยแดดได้ทันที" },
+    thai_umbrella: { id: "thai_umbrella", name: "ร่มกระดาษสาและร่มกันแดดฝน", cat: "consumable", price: 35, sell: 16, consumable: false, energyRestore: 5, curesWeather: "umbrella", desc: "พกติดตัวช่วยกันแดดและฝนกลางแจ้ง หรือกดใช้เพื่อคลายอาการตัวเปียกและเหนื่อยแดดทันที" },
 
     wild_herb: { id: "wild_herb", name: "สมุนไพรป่าหายาก", cat: "material", price: 20, sell: 15, desc: "เก็บได้จากการเดินสำรวจพื้นป่าชานเมือง ใช้ปรุงอาหารและยา" },
     iron_ore: { id: "iron_ore", name: "ก้อนแร่เหล็กดิบ", cat: "material", price: 24, sell: 16, desc: "เก็บได้จากชานเมืองหรือซื้อที่ตลาด ใช้ตีเครื่องมือ" },
@@ -1013,6 +1016,15 @@
           force: Boolean(forceFlag)
         });
       }
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.syncAudioWithSnapshot === "function") {
+        window.ThaiHistoryWorldTime.syncAudioWithSnapshot(window.ThaiHistoryWorldTime.getSnapshot({
+          eraId: state.eraId,
+          cityId: state.cityId,
+          roomId: state.indoorRoom || state.districtId || "square",
+          districtId: state.districtId,
+          indoorRoom: state.indoorRoom
+        }));
+      }
     } catch (_) {}
   }
 
@@ -1545,7 +1557,22 @@
     playWorldSfx("door_open", 0);
     saveState();
     publishWorldState("room", "indoor");
-    var msg = "เปิดประตูเดินเข้าไปภายใน" + target.name + "แล้ว | " + target.desc + " (กดปุ่มออกจากอาคาร หรือ Backspace เพื่อกลับออกไปบนถนน)";
+    var envNote = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.onLocationChange === "function") {
+        var locRes = window.ThaiHistoryWorldTime.onLocationChange({
+          eraId: state.eraId,
+          cityId: state.cityId,
+          roomId: target.id,
+          districtId: target.id,
+          indoorRoom: target.id
+        });
+        if (locRes && locRes.snapshot && locRes.snapshot.facility && locRes.snapshot.facility.message) {
+          envNote = " | " + locRes.snapshot.facility.message;
+        }
+      }
+    } catch (_) {}
+    var msg = "เปิดประตูเดินเข้าไปภายใน" + target.name + "แล้ว | " + target.desc + envNote + " (กดปุ่มออกจากอาคาร หรือ Backspace เพื่อกลับออกไปบนถนน)";
     announce(msg, "polite");
     renderModal();
     return { ok: true, indoorRoom: target.id, message: msg };
@@ -1562,6 +1589,17 @@
     playWorldSfx("door_close", 0);
     saveState();
     publishWorldState("room", "walking");
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.onLocationChange === "function") {
+        window.ThaiHistoryWorldTime.onLocationChange({
+          eraId: state.eraId,
+          cityId: state.cityId,
+          roomId: state.districtId || "square",
+          districtId: state.districtId || "square",
+          indoorRoom: null
+        });
+      }
+    } catch (_) {}
     var msg = "เปิดประตูเดินออกจาก" + prev.name + " กลับมาบนถนนพิกัด (" + state.posX + ", " + state.posY + ") แล้ว";
     announce(msg, "polite");
     renderModal();
@@ -1623,6 +1661,18 @@
 
     if (moved >= 5) consumeHunger(1);
     if (typeof window !== "undefined" && window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.advanceEnvironmentTick === "function") { window.ThaiHistoryLivingSurvival.advanceEnvironmentTick(moved); }
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.onWalkStep === "function") {
+        window.ThaiHistoryWorldTime.onWalkStep({
+          eraId: state.eraId,
+          cityId: state.cityId,
+          roomId: state.indoorRoom || state.districtId || "square",
+          districtId: state.districtId || "square",
+          indoorRoom: state.indoorRoom,
+          hasUmbrella: getItemCount("thai_umbrella") > 0
+        });
+      }
+    } catch (_) {}
     var terrain = getTerrainAt(state.posX, state.posY);
     playTerrainFootstep(terrain);
     syncLiveAmbience();
@@ -2135,8 +2185,19 @@
   function restAtTemple() {
     state.energy = state.maxEnergy;
     playWorldSfx("temple", 0);
+    var bonusNote = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.getSnapshot === "function") {
+        var wtSnap = window.ThaiHistoryWorldTime.getSnapshot({ eraId: state.eraId, cityId: state.cityId, roomId: "temple", indoorRoom: "temple" });
+        if (wtSnap && wtSnap.lunar && wtSnap.lunar.isWanPhra) {
+          addXp(wtSnap.lunar.templeXpBonusFlat || 25);
+          bonusNote = " (วันพระรับโบนัสความรู้พิเศษ +" + (wtSnap.lunar.templeXpBonusFlat || 25) + " XP!)";
+        }
+        window.ThaiHistoryWorldTime.recoverBodyWeatherStatus("shelter");
+      }
+    } catch (_) {}
     saveState();
-    var msg = "พักผ่อนและดื่มน้ำที่ศาลาวัด พลังงานฟื้นเต็ม " + state.energy + "/" + state.maxEnergy + " แล้ว!";
+    var msg = "พักผ่อนและดื่มน้ำที่ศาลาวัด พลังงานฟื้นเต็ม " + state.energy + "/" + state.maxEnergy + " แล้ว!" + bonusNote;
     announce(msg, "polite");
     renderModal();
     return { ok: true, energy: state.energy, message: msg };
@@ -2150,13 +2211,24 @@
     }
     state.gold -= 20;
     state.luckCharges = (Number(state.luckCharges) || 0) + 5;
-    addXp(15);
+    var xpEarned = 15;
+    var wanPhraExtra = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.getSnapshot === "function") {
+        var wtSnap2 = window.ThaiHistoryWorldTime.getSnapshot({ eraId: state.eraId, cityId: state.cityId, roomId: "temple", indoorRoom: "temple" });
+        if (wtSnap2 && wtSnap2.lunar && wtSnap2.lunar.isWanPhra) {
+          xpEarned += (wtSnap2.lunar.templeXpBonusFlat || 25);
+          wanPhraExtra = " (โบนัสวันพระ +" + (wtSnap2.lunar.templeXpBonusFlat || 25) + " XP)";
+        }
+      }
+    } catch (_) {}
+    addXp(xpEarned);
     playWorldSfx("temple", 0);
     saveState();
-    var msg = "ทำบุญถวายทานเรียบร้อย ได้รับพรเพิ่มโชค 5 ครั้ง (รวม " + state.luckCharges + " ครั้ง) และ 15 XP";
+    var msg = "ทำบุญถวายทานเรียบร้อย ได้รับพรเพิ่มโชค 5 ครั้ง (รวม " + state.luckCharges + " ครั้ง) และ " + xpEarned + " XP" + wanPhraExtra;
     announce(msg, "polite");
     renderModal();
-    return { ok: true, luckCharges: state.luckCharges, message: msg };
+    return { ok: true, luckCharges: state.luckCharges, xpEarned: xpEarned, message: msg };
   }
 
   function drawFortuneStick() {
@@ -2577,17 +2649,29 @@
 
   function useConsumable(itemId) {
     var def = ITEMS[itemId];
-    if (!def || (!def.energyRestore && !def.hungerRestore)) return { ok: false, message: "ไอเทมนี้ไม่สามารถกินหรือใช้ฟื้นพลังได้" };
-    if (!removeItem(itemId, 1)) {
+    if (!def || (!def.energyRestore && !def.hungerRestore && !def.curesWeather)) return { ok: false, message: "ไอเทมนี้ไม่สามารถกินหรือใช้ฟื้นพลังได้" };
+    if (getItemCount(itemId) < 1) {
       var none = "ไม่มี " + def.name + " ในกระเป๋า";
       announce(none, "assertive");
       return { ok: false, message: none };
     }
+    if (def.consumable !== false) {
+      removeItem(itemId, 1);
+    }
     if (def.energyRestore) state.energy = Math.min(state.maxEnergy, state.energy + def.energyRestore);
     if (def.hungerRestore) state.hunger = Math.min(state.maxHunger, state.hunger + def.hungerRestore);
+    var weatherNote = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.recoverBodyWeatherStatus === "function") {
+        if (def.curesWeather || itemId === "herbal_elixir") {
+          var rec = window.ThaiHistoryWorldTime.recoverBodyWeatherStatus(def.curesWeather || "water");
+          if (rec && rec.changed && rec.message) weatherNote = " | " + rec.message;
+        }
+      }
+    } catch (_) {}
     playWorldSfx("temple", 0);
     saveState();
-    var msg = "ใช้ " + def.name + " แล้ว! พลังงาน " + state.energy + "/" + state.maxEnergy + " ความอิ่ม " + state.hunger + "%";
+    var msg = "ใช้ " + def.name + " แล้ว! พลังงาน " + state.energy + "/" + state.maxEnergy + " ความอิ่ม " + state.hunger + "%" + weatherNote;
     announce(msg, "polite");
     renderModal();
     return { ok: true, energy: state.energy, hunger: state.hunger, message: msg };
@@ -3062,10 +3146,11 @@
       '  <div style="display:flex;gap:6px;"><button type="button" id="lw-open-audio-menu-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#d97706;color:#fff;border:none;font-weight:700;cursor:pointer;">เมนูเกมเสียง (F2)</button><button type="button" id="lw-close-btn" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#dc2626;color:#fff;border:none;font-weight:700;cursor:pointer;">ออกจากโลก (Shift+Esc)</button></div>',
       '</div>',
       '<p style="margin:6px 0;font-size:0.95rem;color:#e2e8f0;">' + escHtml(era.name) + ' | ' + escHtml(city.name) + ' (' + sz + 'x' + sz + ' ก้าว) | พาหนะ: ' + escHtml(veh.name) + '</p>',
-      '<p style="margin:4px 0 8px 0;font-size:0.95rem;color:#fbbf24;">เลเวล ' + state.level + ' | เหรียญ ' + state.gold + ' | แรง ' + state.energy + '/' + state.maxEnergy + ' | อิ่ม ' + state.hunger + '% | พรโชค ' + state.luckCharges + '</p>',
+      '<p style="margin:4px 0 6px 0;font-size:0.95rem;color:#fbbf24;">เลเวล ' + state.level + ' | เหรียญ ' + state.gold + ' | แรง ' + state.energy + '/' + state.maxEnergy + ' | อิ่ม ' + state.hunger + '% | พรโชค ' + state.luckCharges + '</p>',
+      '<p id="lw-world-env-bar" style="margin:0 0 8px 0;padding:8px 10px;background:#111827;border:1px solid #60a5fa;border-radius:8px;font-size:0.92rem;color:#f8fafc;font-weight:600;">กำลังโหลดเวลาประเทศไทยและสภาพอากาศ...</p>',
       festBanner,
       '<div id="lw-live-region" style="padding:10px;background:#1e293b;border-left:4px solid #38bdf8;border-radius:6px;margin-bottom:10px;font-size:0.95rem;">' + escHtml(state.lastLog) + '</div>',
-      '<div id="lw-walk-stage" tabindex="0" role="region" aria-roledescription="พื้นที่เดินสำรวจด้วยปุ่มลูกศร" aria-label="แผนที่ ' + escHtml(city.name) + '" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:8px;font-size:0.95rem;color:#bbf7d0;outline:none;"><span aria-hidden="true"><strong>โหมดเดินสด MMORPG:</strong> ลูกศรเดิน | W คนออนไลน์ | A โต้ตอบ | S เรดาร์ | D กระเป๋า | C พิกัด | V ขุดแร่ | K ต่อสู้ | P สกิล | Q ปราชญ์ | L แผนที่จริง | / แชต | ? คีย์ลัด</span></div>',
+      '<div id="lw-walk-stage" tabindex="0" role="region" aria-roledescription="พื้นที่เดินสำรวจด้วยปุ่มลูกศร" aria-label="แผนที่ ' + escHtml(city.name) + '" style="padding:10px 12px;background:#0b1220;border:2px solid #22c55e;border-radius:10px;margin-bottom:8px;font-size:0.95rem;color:#bbf7d0;outline:none;"><span aria-hidden="true"><strong>โหมดเดินสด MMORPG:</strong> ลูกศรเดิน | T วันเวลาและอากาศ | W คนออนไลน์ | A โต้ตอบ | S เรดาร์ | D กระเป๋า | C พิกัด | V ขุดแร่ | K ต่อสู้ | P สกิล | Q ปราชญ์ | L แผนที่จริง | / แชต | ? คีย์ลัด</span></div>',
       (function () {
         var rpgSummary = "";
         try {
@@ -3089,6 +3174,7 @@
       '<div id="lw-inline-cockpit-panel" style="display:none;margin:10px 0;padding:12px;background:#181410;border:2px solid #f2c14e;border-radius:10px;color:#f7f1e1;"></div>',
       '<div id="lw-sighted-map-wrap" style="margin-bottom:8px;text-align:center;"><canvas id="lw-sighted-map-canvas" width="460" height="200" aria-hidden="true" style="max-width:100%;height:auto;border:2px solid #38bdf8;border-radius:10px;background:#17202a;"></canvas></div>',
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" role="toolbar" aria-label="ปุ่มควบคุมเสียงและเศรษฐกิจด่วน">' +
+        '<button type="button" id="lw-btn-world-time" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#1d4ed8;color:#fff;border:none;font-weight:700;cursor:pointer;" aria-label="ตรวจสอบวันเวลา ฤดูกาล สภาพอากาศ และสิ่งแวดล้อม คีย์ลัด T">วันเวลาและอากาศ (T)</button>' +
         '<button type="button" id="lw-btn-royal-econ" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#0f766e;color:#fff;border:none;font-weight:700;cursor:pointer;">บ้านเมืองและเศรษฐกิจ (Shift+E)</button>' +
         '<button type="button" id="lw-btn-repeat-last" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#334155;color:#fff;border:none;font-weight:700;cursor:pointer;">อ่านซ้ำ (Shift+R)</button>' +
         '<button type="button" id="lw-btn-vol-down" style="min-height:44px;padding:4px 10px;border-radius:8px;background:#334155;color:#fff;border:none;font-weight:700;cursor:pointer;">เบาเสียง (-)</button>' +
@@ -3111,6 +3197,17 @@
     ].join("");
 
     wireModalEvents();
+    var wtBtn = modalEl.querySelector("#lw-btn-world-time");
+    if (wtBtn) wtBtn.addEventListener("click", function () {
+      if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
+        window.ThaiHistoryWorldTime.announceFullReport();
+      }
+    });
+    try {
+      if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.renderEnvironmentPanels === "function") {
+        window.ThaiHistoryWorldTime.renderEnvironmentPanels();
+      }
+    } catch (_) {}
     var amBtn = modalEl.querySelector("#lw-open-audio-menu-btn");
     if (amBtn) amBtn.addEventListener("click", function () { if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.openAudioMenu(); });
     var reBtn = modalEl.querySelector("#lw-btn-royal-econ");
@@ -3896,12 +3993,19 @@
     if (k === "u") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("guild"); return; }
     if (k === "l") { ev.preventDefault(); if (window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.openGeoPanel === "function") window.ThaiHistoryGeoExplorer.openGeoPanel("map"); return; }
     if (k === "q") { ev.preventDefault(); if (window.ThaiHistoryNpcWisdom && typeof window.ThaiHistoryNpcWisdom.openPanel === "function") window.ThaiHistoryNpcWisdom.openPanel("temple_monk"); return; }
-    if (ev.key === "/" || k === "t") {
+    if (k === "t" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      ev.preventDefault();
+      if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
+        window.ThaiHistoryWorldTime.announceFullReport();
+      }
+      return;
+    }
+    if (ev.key === "/") {
       ev.preventDefault();
       var ciEl = modalEl ? modalEl.querySelector("#lw-unified-cmd-input") : null;
       if (ciEl) {
         ciEl.focus();
-        if (ev.key === "/" && !ciEl.value) ciEl.value = "/";
+        if (!ciEl.value) ciEl.value = "/";
         announce("แชต", "polite");
       }
       return;

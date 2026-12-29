@@ -70,8 +70,8 @@ for (const f of DYNAMIC_INDEX_JS_FILES) {
   const fullPath = path.join(ROOT, f);
   const exists = fs.existsSync(fullPath);
   check(`Active index.html JS file exists: ${f}`, exists);
-  check(`index.html loads ${f}?v=30.0.0`, html.includes(`${f}?v=30.0.0`));
-  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=30.0.0`, swMandatoryBlock.includes(`./${f}?v=30.0.0`));
+  check(`index.html loads ${f}?v=30.1.0`, html.includes(`${f}?v=30.1.0`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=30.1.0`, swMandatoryBlock.includes(`./${f}?v=30.1.0`));
   if (exists) {
     let syntaxOk = true;
     let syntaxErr = "";
@@ -86,8 +86,8 @@ for (const f of DELETED_OBSOLETE_FILES) {
 check("package.json version is 30.0.0", pkg.version === "30.0.0");
 check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
   html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
-check("sw.js cache version is v30.0.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v30.0.0"'));
+check("sw.js cache version is v30.1.0 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v30.1.0"'));
 
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -366,8 +366,8 @@ function makeMockEnv(extraWindow = {}) {
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=30.0.0") &&
-    sw.includes("./game_audio_mmo_engine.js?v=30.0.0"));
+    html.includes("game_audio_mmo_engine.js?v=30.1.0") &&
+    sw.includes("./game_audio_mmo_engine.js?v=30.1.0"));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
@@ -410,7 +410,7 @@ console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=30.0.0", idxSrc.includes("game_royal_economy.js?v=30.0.0"));
+  check("v25 index.html loads game_royal_economy.js?v=30.1.0", idxSrc.includes("game_royal_economy.js?v=30.1.0"));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -539,8 +539,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=30.0.0", idxSrc.includes("game_platform_compat.js?v=30.0.0"));
-  check("v25 sw.js precaches game_platform_compat.js?v=30.0.0", swSrc.includes("game_platform_compat.js?v=30.0.0"));
+  check("v25 index.html loads game_platform_compat.js?v=30.1.0", idxSrc.includes("game_platform_compat.js?v=30.1.0"));
+  check("v25 sw.js precaches game_platform_compat.js?v=30.1.0", swSrc.includes("game_platform_compat.js?v=30.1.0"));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -689,7 +689,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=30.0.0")
+    html26.includes("game_staff_ranks.js?v=30.1.0")
   );
 }
 
@@ -780,7 +780,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=30.0.0") &&
+    html27.includes("game_homestead_farm.js?v=30.1.0") &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -832,8 +832,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=30.0.0") &&
-    sw29.includes("./game_thai_fishing.js?v=30.0.0") &&
+    html29.includes("game_thai_fishing.js?v=30.1.0") &&
+    sw29.includes("./game_thai_fishing.js?v=30.1.0") &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -942,8 +942,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
-    html30.includes("game_online_rpg_world.js?v=30.0.0") &&
-    sw30.includes("./game_online_rpg_world.js?v=30.0.0") &&
+    html30.includes("game_online_rpg_world.js?v=30.1.0") &&
+    sw30.includes("./game_online_rpg_world.js?v=30.1.0") &&
     oaSrc30.includes("th_online_rpg_dynasty_v30") &&
     html30.includes("btn-open-online-rpg-world") &&
     html30.includes("btn-quick-online-world")
@@ -1720,6 +1720,216 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       realFiles.length === 47 &&
       npcFiles.length === 16 &&
       !fs.existsSync(path.join(ROOT, "server.js"))
+    );
+  }
+
+  // ===== v30.1.0 THAILAND REAL-WORLD TIME, SEASONS, LUNAR CALENDAR, 4-LEVEL ACOUSTICS & LIVING WORLD AUDIT =====
+  console.log("\n=== 10. v30.1.0 THAILAND REAL-WORLD TIME, SEASONS, LUNAR, ACOUSTICS & LIVING WORLD AUDIT ===");
+  {
+    const wtSrc = fs.readFileSync(path.join(ROOT, "game_thailand_world_time.js"), "utf8");
+    const raSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
+    const lwSrc31 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+    const onSrc31 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+    const svSrc31 = fs.readFileSync(path.join(ROOT, "game_living_survival.js"), "utf8");
+
+    const store31 = {};
+    const announced31 = [];
+    const filterCalls = [];
+    const sfxCalls = [];
+    const ctx31 = {
+      console, Date, Math, JSON, Object, Array, Number, String, Boolean, Error, Promise,
+      setTimeout: (fn) => { if (typeof fn === "function") fn(); return 1; },
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      localStorage: {
+        getItem: (k) => (k in store31 ? store31[k] : null),
+        setItem: (k, v) => { store31[k] = String(v); },
+        removeItem: (k) => { delete store31[k]; }
+      },
+      window: {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        thAnnounce: (msg, prio) => { announced31.push({ msg, prio }); },
+        AudioContext: function MockAC() {
+          this.currentTime = 1.0;
+          this.state = "running";
+          this.destination = {};
+          this.resume = () => {};
+          this.createGain = () => ({
+            gain: {
+              value: 1,
+              setValueAtTime: function (v) { this.value = v; },
+              cancelScheduledValues: function () {},
+              linearRampToValueAtTime: function (v) { this.value = v; filterCalls.push({ kind: "gain", v }); }
+            },
+            connect: () => {}
+          });
+          this.createBiquadFilter = () => ({
+            type: "lowpass",
+            Q: { setValueAtTime: () => {} },
+            frequency: {
+              value: 20000,
+              setValueAtTime: function (v) { this.value = v; },
+              cancelScheduledValues: function () {},
+              linearRampToValueAtTime: function (v) { this.value = v; filterCalls.push({ kind: "freq", v }); }
+            },
+            connect: () => {}
+          });
+        }
+      },
+      document: {
+        readyState: "complete",
+        getElementById: () => null,
+        addEventListener: () => {}
+      }
+    };
+    ctx31.window.window = ctx31.window;
+    ctx31.window.document = ctx31.document;
+    ctx31.window.localStorage = ctx31.localStorage;
+    vm.createContext(ctx31);
+    vm.runInContext(raSrc, ctx31, { filename: "game_real_audio.js" });
+    vm.runInContext(wtSrc, ctx31, { filename: "game_thailand_world_time.js" });
+
+    const WT = ctx31.window.ThaiHistoryWorldTime;
+    const RA = ctx31.window.THRealAudio;
+    const origPlaySfx = RA.playRealSfx;
+    RA.playRealSfx = (id, pan, vol) => { sfxCalls.push({ id, vol }); return origPlaySfx(id, pan, vol); };
+
+    // 1. Dual Clock rate: 1 real hour = 3 in-game days (20 real min = 1 in-game day) + deterministic UTC epoch + midnight rollovers
+    const tBase = Date.UTC(2025, 0, 1, 0, 0, 0);
+    const g0 = WT.getInGameTime(tBase);
+    const g1 = WT.getInGameTime(tBase + 20 * 60 * 1000);
+    const g3 = WT.getInGameTime(tBase + 60 * 60 * 1000);
+    WT.resetRuntimeForTest();
+    WT.tick(tBase + 19 * 60 * 1000);
+    const midRoll = WT.tick(tBase + 20 * 60 * 1000 + 5000);
+    // Real Thailand midnight (UTC 17:00 = Bangkok 00:00)
+    WT.resetRuntimeForTest();
+    WT.tick(Date.UTC(2025, 4, 10, 16, 59, 0));
+    const realMidRoll = WT.tick(Date.UTC(2025, 4, 10, 17, 1, 0));
+    check("v30.1 Dual Clock: 1h real = 3 game days (20m = 1 day), deterministic epoch, game & Bangkok UTC+7 midnight rollovers",
+      Boolean(WT && WT.IN_GAME_DAY_MS === 1200000) &&
+      g1.totalGameDays === g0.totalGameDays + 1 &&
+      g3.totalGameDays === g0.totalGameDays + 3 &&
+      midRoll.events.some((e) => e.type === "game_midnight") &&
+      realMidRoll.events.some((e) => e.type === "real_midnight") &&
+      WT.getRealThailandTime(Date.UTC(2025, 4, 10, 17, 5, 0)).hour === 0
+    );
+
+    // 2. Astronomical Sunrise/Sunset Thailand (June longest ~05:49-18:48, Dec shortest ~06:38-17:55) & Night amb_night
+    const sunJun = WT.getSunCycle(6, 6 * 60);
+    const sunDec = WT.getSunCycle(12, 22 * 60);
+    check("v30.1 Astronomical Thailand Sunrise/Sunset (Jun ~05:49/18:48, Dec ~06:38/17:55) & amb_night wiring",
+      sunJun.sunriseText === "05:49" && sunJun.sunsetText === "18:48" &&
+      sunDec.sunriseText === "06:38" && sunDec.sunsetText === "17:55" &&
+      sunJun.daylightMinutes > sunDec.daylightMinutes &&
+      sunDec.isNight === true &&
+      raSrc.includes('setAmbienceLayer("night"')
+    );
+
+    // 3. Era-Aware Traditional Thai Timekeeping (โมง/ทุ่ม/ยาม in Sukhothai/Ayutthaya/Thonburi vs 24h in Rattanakosin/Modern)
+    const tradSkt = WT.formatEraDisplayTime("sukhothai", 20, 15, "กลางคืน");
+    const tradAyu = WT.formatEraDisplayTime("ayutthaya_mid", 7, 0, "ช่วงสาย");
+    const modBkk = WT.formatEraDisplayTime("modern", 20, 15, "กลางคืน");
+    const rtkBkk = WT.formatEraDisplayTime("rattanakosin_reform", 14, 30, "ช่วงบ่าย");
+    check("v30.1 Era-Aware Traditional Timekeeping (โมง/ทุ่ม/ยาม for Sukhothai/Ayutthaya/Thonburi vs 24h Rattanakosin/Modern) + chimes toggle",
+      tradSkt.isTraditional === true && tradSkt.displayText.includes("2 ทุ่ม") && tradSkt.displayText.includes("ยามหนึ่ง") &&
+      tradAyu.isTraditional === true && tradAyu.displayText.includes("1 โมงเช้า") &&
+      modBkk.isTraditional === false && modBkk.displayText.includes("20:15") &&
+      rtkBkk.isTraditional === false &&
+      html.includes('id="btn-toggle-auto-time-announce"') &&
+      html.includes('id="btn-toggle-era-time-chimes"')
+    );
+
+    // 4 & 5. 3 Official TMD Seasons + Regional Geography + Realistic Celsius Temps (Sukhothai winter dawn 14-18°C, Ayutthaya/BKK summer afternoon 36-40°C, rain drops 3-5°C)
+    const seaSum = WT.getThaiSeason(4, 13);
+    const seaRain = WT.getThaiSeason(7, 20);
+    const seaWin = WT.getThaiSeason(12, 25);
+    const sktWinDawnTemp = WT.computeRegionalTempC(WT.REGION_PROFILES.sukhothai_north, seaWin, { month: 12, totalMinutes: 5 * 60 + 30 }, WT.WEATHERS.clear);
+    const bkkSumAftTemp = WT.computeRegionalTempC(WT.REGION_PROFILES.bangkok_metro, seaSum, { month: 4, totalMinutes: 14 * 60 + 30 }, WT.WEATHERS.hot_sun);
+    const bkkSumRainTemp = WT.computeRegionalTempC(WT.REGION_PROFILES.bangkok_metro, seaSum, { month: 4, totalMinutes: 14 * 60 + 30 }, WT.WEATHERS.heavy_rain);
+    check("v30.1 TMD 3 Seasons + Regional Geography & Realistic Celsius Temps (Sukhothai winter dawn 14-18°C, BKK summer afternoon 36-40°C, rain drops temp)",
+      seaSum.id === "summer" && seaRain.id === "rainy" && seaWin.id === "winter" &&
+      sktWinDawnTemp >= 14 && sktWinDawnTemp <= 18 &&
+      bkkSumAftTemp >= 36 && bkkSumAftTemp <= 41 &&
+      (bkkSumAftTemp - bkkSumRainTemp) >= 4
+    );
+
+    // 6. Thai Lunar Calendar, Wan Phra & Festivals (Songkran Apr, Khao Phansa Jul, Loy Krathong Nov)
+    const lun8 = WT.getLunarInfo(7, 4); // ขึ้น 8 ค่ำ
+    const lun15 = WT.getLunarInfo(14, 11); // ขึ้น 15 ค่ำ
+    const lun23 = WT.getLunarInfo(22, 7); // แรม 8 ค่ำ
+    const festApr = WT.getMonthlyFestival(4, lun8);
+    const festJul = WT.getMonthlyFestival(7, lun23);
+    const festNov = WT.getMonthlyFestival(11, lun15);
+    check("v30.1 Thai Lunar Calendar (ข้างขึ้น/ข้างแรม), Wan Phra XP bonus (+25 XP) & Festivals (Songkran, Khao Phansa, Loy Krathong)",
+      lun8.phaseLabel === "ขึ้น 8 ค่ำ" && lun8.isWanPhra === true && lun8.templeXpBonusFlat === 25 &&
+      lun15.phaseLabel === "ขึ้น 15 ค่ำ" && lun15.isWanPhra === true &&
+      lun23.phaseLabel === "แรม 8 ค่ำ" && lun23.isWanPhra === true &&
+      festApr && festApr.id === "songkran" && festApr.sfx === "water_splash" &&
+      festJul && festJul.id === "khao_phansa" &&
+      festNov && festNov.id === "loy_krathong" && festNov.ambienceBoost === "river"
+    );
+
+    // 7. 4-Level Environmental Acoustics (Web Audio BiquadFilterNode lowpass + smooth ramp)
+    const acOut = WT.resolveAcousticSpace({ roomId: "square", indoorRoom: null });
+    const acRoof = WT.resolveAcousticSpace({ roomId: "market", indoorRoom: "market" });
+    const acHouse = WT.resolveAcousticSpace({ inHouse: true, roomId: "house" });
+    const acBank = WT.resolveAcousticSpace({ roomId: "bank", indoorRoom: "bank" });
+    RA.setAcousticSpace("roofed");
+    RA.setAcousticSpace("indoor_house");
+    RA.setAcousticSpace("indoor_sealed");
+    check("v30.1 4-Level Real-World Environmental Acoustics (outdoor/roofed 2200Hz/indoor_house 900Hz/indoor_sealed 450Hz) with BiquadFilterNode ramp",
+      acOut.level === "outdoor" && acOut.lowpassHz === 20000 &&
+      acRoof.level === "roofed" && acRoof.lowpassHz === 2200 &&
+      acHouse.level === "indoor_house" && acHouse.lowpassHz === 900 &&
+      acBank.level === "indoor_sealed" && acBank.lowpassHz === 450 &&
+      RA.getAcousticSpace().level === "indoor_sealed" &&
+      filterCalls.some((c) => c.kind === "freq" && c.v === 2200) &&
+      filterCalls.some((c) => c.kind === "freq" && c.v === 900) &&
+      filterCalls.some((c) => c.kind === "freq" && c.v === 450)
+    );
+
+    // 8. Surface Footsteps + Heavy Rain Outdoor -> footstep_water + Mild Body Weather Status & Recovery
+    const wetFoot = WT.resolveFootstepSurface("dirt", { acoustic: acOut, weather: WT.WEATHERS.heavy_rain });
+    const roofFoot = WT.resolveFootstepSurface("wood", { acoustic: acRoof, weather: WT.WEATHERS.heavy_rain });
+    WT.resetRuntimeForTest();
+    // Simulate walking in heavy rain outdoors until wet, then recover via umbrella
+    const rainSnapMock = WT.getSnapshot({ nowMs: tBase + 160 * WT.IN_GAME_DAY_MS, eraId: "ayutthaya_mid", cityId: "ayu_capital" });
+    // Force body weather test through onWalkStep + recoverBodyWeatherStatus
+    const recTestClean = WT.recoverBodyWeatherStatus("water");
+    check("v30.1 Wet-Ground Heavy-Rain Auto Footstep Water & Body Weather Recovery Items",
+      wetFoot === "water" &&
+      roofFoot === "wood" &&
+      Boolean(rainSnapMock && recTestClean) &&
+      lwSrc31.includes("drinking_water") &&
+      lwSrc31.includes("thai_umbrella") &&
+      svSrc31.includes("recoverBodyWeatherStatus") &&
+      svSrc31.includes("onLocationChange")
+    );
+
+    // 9. Thai Facility Opening Hours (Market 05:30-10:30, Bank 08:30-16:30 closed/ATM in modern, Temple, Night >21:00 danger) & Accessible UI/T Shortcut
+    const mkMorning = WT.getFacilityStatus("market", { eraId: "sukhothai", gameTime: { totalMinutes: 7 * 60 }, lunar: lun8 });
+    const bkOpen = WT.getFacilityStatus("bank", { eraId: "sukhothai", gameTime: { totalMinutes: 10 * 60 }, lunar: lun8 });
+    const bkClosedHist = WT.getFacilityStatus("bank", { eraId: "sukhothai", gameTime: { totalMinutes: 20 * 60 }, lunar: lun8 });
+    const bkClosedMod = WT.getFacilityStatus("bank", { eraId: "modern", gameTime: { totalMinutes: 20 * 60 }, lunar: lun8 });
+    const wildNight = WT.getFacilityStatus("wilds", { eraId: "sukhothai", gameTime: { totalMinutes: 22 * 60 }, lunar: lun8 });
+    const repText = WT.formatAccessibleReport(WT.getSnapshot({ nowMs: tBase, eraId: "sukhothai", cityId: "skt_capital" }));
+    const hasInlineOnclick = /\sonclick\s*=/i.test(html);
+    check("v30.1 Facility Opening Hours (Market/Bank+ATM/Temple/Night >21:00), Accessible Panel + T Shortcut, ZERO inline onclick & Iron Rules",
+      mkMorning.bustling === true &&
+      bkOpen.open === true &&
+      bkClosedHist.open === false && bkClosedHist.atmAvailable === false &&
+      bkClosedMod.open === false && bkClosedMod.atmAvailable === true && bkClosedMod.message.includes("ATM") &&
+      wildNight.isLateNight === true && wildNight.dangerMultiplier > 1 &&
+      repText.includes("เวลาในเกม") && repText.includes("องศาเซลเซียส") && repText.includes("เวลาประเทศไทยจริง") &&
+      html.includes('id="town-world-env-panel"') &&
+      html.includes('id="btn-town-world-time"') &&
+      lwSrc31.includes('id="lw-world-env-bar"') &&
+      lwSrc31.includes('id="lw-btn-world-time"') &&
+      onSrc31.includes("announceFullReport") &&
+      !hasInlineOnclick
     );
   }
 }

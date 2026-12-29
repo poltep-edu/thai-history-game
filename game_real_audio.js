@@ -99,10 +99,94 @@
   loadSettings();
 
   var audioCtx = null;
+  var exteriorLowpassFilter = null;
+  var exteriorBusGain = null;
   var bufferCache = {};
   var inflightLoads = {};
   var activeAmbience = {}; // key -> { source, gain, panner }
   var preloaded = false;
+
+  // 4-Level Real-World Environmental Acoustics
+  var ACOUSTIC_PRESETS = {
+    outdoor:       { level: "outdoor",       lowpassHz: 20000, exteriorGain: 1.0,  windGain: 1.0  },
+    roofed:        { level: "roofed",        lowpassHz: 2200,  exteriorGain: 0.72, windGain: 0.45 },
+    indoor_house:  { level: "indoor_house",  lowpassHz: 900,   exteriorGain: 0.38, windGain: 0.22 },
+    indoor_sealed: { level: "indoor_sealed", lowpassHz: 450,   exteriorGain: 0.14, windGain: 0.08 }
+  };
+  var currentAcoustic = {
+    level: "outdoor",
+    lowpassHz: 20000,
+    exteriorGain: 1.0,
+    windGain: 1.0
+  };
+
+  function isExteriorAmbienceId(id) {
+    return (
+      id === "amb_rain" || id === "amb_raining" || id === "amb_wind" ||
+      id === "amb_city" || id === "amb_forest" || id === "amb_river" ||
+      id === "amb_night" || id === "amb_rainforest"
+    );
+  }
+
+  function ensureExteriorAcousticBus(ctx) {
+    if (!ctx) return null;
+    if (!exteriorLowpassFilter && typeof ctx.createBiquadFilter === "function") {
+      try {
+        exteriorBusGain = ctx.createGain();
+        exteriorBusGain.gain.setValueAtTime(currentAcoustic.exteriorGain, ctx.currentTime);
+        exteriorLowpassFilter = ctx.createBiquadFilter();
+        exteriorLowpassFilter.type = "lowpass";
+        exteriorLowpassFilter.frequency.setValueAtTime(currentAcoustic.lowpassHz, ctx.currentTime);
+        exteriorLowpassFilter.Q.setValueAtTime(0.7, ctx.currentTime);
+        exteriorBusGain.connect(exteriorLowpassFilter);
+        exteriorLowpassFilter.connect(ctx.destination);
+      } catch (e) {
+        exteriorLowpassFilter = null;
+        exteriorBusGain = null;
+      }
+    }
+    return exteriorBusGain;
+  }
+
+  function setAcousticSpace(spaceLevel, customProfile) {
+    var key = String(spaceLevel || "outdoor").toLowerCase();
+    var preset = ACOUSTIC_PRESETS[key] || ACOUSTIC_PRESETS.outdoor;
+    var targetHz = (customProfile && typeof customProfile.lowpassHz === "number") ? customProfile.lowpassHz : preset.lowpassHz;
+    var targetGain = (customProfile && typeof customProfile.exteriorGain === "number") ? customProfile.exteriorGain : preset.exteriorGain;
+    var targetWind = (customProfile && typeof customProfile.windGain === "number") ? customProfile.windGain : preset.windGain;
+
+    currentAcoustic = {
+      level: preset.level,
+      lowpassHz: Math.max(250, Math.min(20000, targetHz)),
+      exteriorGain: Math.max(0.05, Math.min(1.0, targetGain)),
+      windGain: Math.max(0.02, Math.min(1.0, targetWind))
+    };
+
+    var ctx = ensureContext();
+    if (ctx) {
+      ensureExteriorAcousticBus(ctx);
+      var now = ctx.currentTime;
+      if (exteriorLowpassFilter && exteriorLowpassFilter.frequency) {
+        try {
+          exteriorLowpassFilter.frequency.cancelScheduledValues(now);
+          exteriorLowpassFilter.frequency.setValueAtTime(exteriorLowpassFilter.frequency.value || 20000, now);
+          exteriorLowpassFilter.frequency.linearRampToValueAtTime(currentAcoustic.lowpassHz, now + 0.45);
+        } catch (e) {}
+      }
+      if (exteriorBusGain && exteriorBusGain.gain) {
+        try {
+          exteriorBusGain.gain.cancelScheduledValues(now);
+          exteriorBusGain.gain.setValueAtTime(exteriorBusGain.gain.value || 1.0, now);
+          exteriorBusGain.gain.linearRampToValueAtTime(currentAcoustic.exteriorGain, now + 0.45);
+        } catch (e2) {}
+      }
+    }
+    return Object.assign({}, currentAcoustic);
+  }
+
+  function getAcousticSpace() {
+    return Object.assign({}, currentAcoustic);
+  }
 
   function ensureContext() {
     if (typeof window === "undefined") return null;
@@ -202,8 +286,8 @@
       "door_open", "door_close", "cloth", "coins", "bell_temple", "drum_hit", "forge_hit",
       "online", "offline", "pm", "notify", "buy", "newchar", "newadmin", "newmotd", "newnote",
       "restart", "garbage", "fishing_cast", "fish_catch", "levelup", "magic_cast",
-      "item_use", "item_inspect", "water_splash",
-      "amb_wind", "amb_river"
+      "item_use", "item_inspect", "water_splash", "thunder",
+      "amb_wind", "amb_river", "amb_rain", "amb_raining", "amb_night"
     ];
     for (var i = 0; i < coreIds.length; i++) {
       (function (sid) {
@@ -340,6 +424,11 @@
 
   function playSurfaceStep(surfaceOrCtx, pan) {
     var surface = inferSurface(surfaceOrCtx);
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.resolveFootstepSurface === "function") {
+        surface = window.ThaiHistoryWorldTime.resolveFootstepSurface(surface);
+      }
+    } catch (_) {}
     var id = "footstep_" + surface;
     if (!SOUND_MANIFEST[id]) id = "footstep_dirt";
     if (pan && typeof pan === "object") {
@@ -401,7 +490,12 @@
       } else {
         src.connect(gain);
       }
-      gain.connect(c.destination);
+      var destNode = c.destination;
+      if (isExteriorAmbienceId(id)) {
+        var extBus = ensureExteriorAcousticBus(c);
+        if (extBus) destNode = extBus;
+      }
+      gain.connect(destNode);
       src.start(0);
       activeAmbience[id] = { source: src, gain: gain, panner: panner };
     }).catch(function () {});
@@ -446,13 +540,58 @@
     var isForestOrRuins = (roomId === "ruins" || roomId === "dungeon" || roomId === "homestead" || eraId === "suvarnabhumi" || eraId === "sukhothai");
     var isCityZone = (roomId === "market" || roomId === "square" || roomId === "palace" || eraId.indexOf("rattanakosin") >= 0 || eraId.indexOf("modern") >= 0);
 
-    var damp = indoor ? 0.45 : 1.0;
+    var damp = indoor ? 0.55 : 1.0;
     setAmbienceLayer("city", isCityZone ? (0.48 * damp) : 0, 0.1);
     setAmbienceLayer("river", isRiverZone ? (0.55 * damp) : 0, -0.35);
     setAmbienceLayer("forest", (isForestOrRuins && !isCityZone) ? (0.52 * damp) : (isForestOrRuins ? (0.24 * damp) : 0), 0.25);
     setAmbienceLayer("fire", isForgeOrFire ? (0.58 * damp) : 0, 0.3);
     setAmbienceLayer("wind", (!indoor && (roomId === "ruins" || roomId === "dungeon" || roomId === "arena")) ? 0.35 : 0, -0.2);
+
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.getSnapshot === "function") {
+        var wtSnap = window.ThaiHistoryWorldTime.getSnapshot({
+          eraId: eraId,
+          cityId: cityId,
+          roomId: roomId,
+          indoorRoom: indoor ? roomId : null
+        });
+        setAcousticSpace(wtSnap.acoustic.level, wtSnap.acoustic);
+        syncLivingWorldAudio(wtSnap);
+      }
+    } catch (_) {}
     return true;
+  }
+
+  function syncLivingWorldAudio(snapshot) {
+    if (!snapshot || !settings.enabled) return false;
+    try {
+      if (snapshot.acoustic && snapshot.acoustic.level) {
+        setAcousticSpace(snapshot.acoustic.level, snapshot.acoustic);
+      }
+      var w = snapshot.weather || {};
+      var sun = snapshot.sun || {};
+      var windMult = (snapshot.acoustic && typeof snapshot.acoustic.windGain === "number") ? snapshot.acoustic.windGain : 1.0;
+
+      // Rain layers: light_rain uses amb_rain.mp3, heavy_rain / thunderstorm uses amb_raining.mp3
+      setAmbienceLayer("rain", w.id === "light_rain" ? 0.68 : 0, 0);
+      setAmbienceLayer("raining", (w.id === "heavy_rain" || w.id === "thunderstorm") ? 0.85 : 0, 0);
+
+      // Night ambience uses verified sounds/real/amb_night.mp3
+      var nightVol = sun.isNight ? 0.52 : (sun.periodId === "dusk" || sun.periodId === "pre_dawn" ? 0.28 : 0);
+      setAmbienceLayer("night", nightVol, 0.15);
+
+      // Wind scales smoothly with acoustic shelter
+      var baseWind = w.id === "thunderstorm" ? 0.72 : (w.isWindy ? 0.48 : 0.14);
+      setAmbienceLayer("wind", baseWind * windMult, -0.2);
+
+      // Loy Krathong festival boosts river ambience gently
+      if (snapshot.festival && snapshot.festival.ambienceBoost === "river") {
+        setAmbienceLayer("river", 0.55, -0.35);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   // ===== OPT-IN MOBILE SHAKE / MOTION CONTROLLER (OFF BY DEFAULT FOR VOICEOVER SAFETY) =====
@@ -638,6 +777,10 @@
     stopAllAmbience: stopAllAmbience,
     updateEnvironmentAmbience: updateEnvironmentAmbience,
     transitionZoneAmbience: transitionZoneAmbience,
+    syncLivingWorldAudio: syncLivingWorldAudio,
+    setAcousticSpace: setAcousticSpace,
+    getAcousticSpace: getAcousticSpace,
+    ACOUSTIC_PRESETS: ACOUSTIC_PRESETS,
     getCurrentZoneAmbienceKey: function () { return currentZoneAmbienceKey; },
     motion: {
       isEnabled: function () { return !!settings.motionEnabled; },

@@ -470,9 +470,18 @@
         sState.bodyTemp = Number(Math.min(38.5, sState.bodyTemp + 0.6).toFixed(1));
       }
     }
+    var weatherClearNote = "";
+    if (kind === "clean_water") {
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.recoverBodyWeatherStatus === "function") {
+          var recW = window.ThaiHistoryWorldTime.recoverBodyWeatherStatus("water");
+          if (recW && recW.changed && recW.message) weatherClearNote = " | " + recW.message;
+        }
+      } catch (_) {}
+    }
     saveSurvivalState();
     var msg = kind === "clean_water"
-      ? "ดื่มน้ำสะอาดชื่นใจ! ความชุ่มชื้นฟื้นเป็น " + sState.thirst + "% อุณหภูมิ " + sState.bodyTemp + " องศา"
+      ? ("ดื่มน้ำสะอาดชื่นใจ! ความชุ่มชื้นฟื้นเป็น " + sState.thirst + "% อุณหภูมิ " + sState.bodyTemp + " องศา" + weatherClearNote)
       : ("ดื่มน้ำดิบแก้ขัด ความชุ่มชื้น " + sState.thirst + "%" + (sick ? " แต่ปวดท้องและมีไข้เล็กน้อย ควรต้มน้ำก่อนดื่ม!" : ""));
     announce(msg, "polite");
     return { ok: true, thirst: sState.thirst, sick: sick, message: msg };
@@ -643,9 +652,18 @@
     }
     sState.house.inside = !!enter;
     if (sState.house.inside) sState.bodyTemp = 37.0;
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.onLocationChange === "function") {
+        window.ThaiHistoryWorldTime.onLocationChange({
+          inHouse: sState.house.inside,
+          roomId: sState.house.inside ? "house" : "square",
+          indoorRoom: sState.house.inside ? "house" : null
+        });
+      }
+    } catch (_) {}
     saveSurvivalState();
     var msg = sState.house.inside
-      ? "เปิดประตูเข้าสู่" + HOUSE_LEVELS[sState.house.level].name + "ส่วนตัวแล้ว อากาศอบอุ่นปลอดภัย"
+      ? "เปิดประตูเข้าสู่" + HOUSE_LEVELS[sState.house.level].name + "ส่วนตัวแล้ว อากาศอบอุ่นปลอดภัย เสียงฝนและลมภายนอกเบาลงชัดเจน"
       : "ปิดประตูเดินออกจากเรือนส่วนตัวกลับสู่เมืองแล้ว";
     announce(msg, "polite");
     return { ok: true, inside: sState.house.inside, message: msg };
