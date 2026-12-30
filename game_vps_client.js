@@ -20,7 +20,7 @@
   const DEFAULT_API_BASE = "https://119-59-110-39.sslip.io";
   const DEFAULT_WS_URL = "wss://119-59-110-39.sslip.io/ws";
 
-  const CLIENT_VERSION = "32.0.0";
+  const CLIENT_VERSION = "33.0.0";
 
   const ALL_WS_COMMANDS = Object.freeze([
     "move",
@@ -47,7 +47,25 @@
     "guild_join",
     "guild_leave",
     "guild_chat",
-    "guild_list"
+    "guild_list",
+    // v33.0.0 Living Real-Time World, Boss AI, Co-op Raids, Atomic Escrow Trade, Friends, Guild Quests & World Events
+    "npc_strike",
+    "boss_dodge",
+    "raid_create",
+    "raid_join",
+    "raid_action",
+    "raid_leave",
+    "raid_list",
+    "trade_propose",
+    "trade_offer",
+    "trade_lock",
+    "trade_confirm",
+    "trade_cancel",
+    "friend_add",
+    "friend_remove",
+    "friend_list",
+    "guild_quest_status",
+    "world_event_join"
   ]);
 
   const FORBIDDEN_MUTATION_KEYS = new Set([
@@ -104,6 +122,15 @@
     pendingDuel: null,
     moderation: { blocked: [], muted: [] },
     chatHistory: [],
+    // v33.0.0 Living Real-Time World State
+    roomEntities: [],
+    bossTelegraph: null,
+    activeWorldEvent: null,
+    activeRaid: null,
+    openRaids: [],
+    activeTrade: null,
+    friends: [],
+    guildQuest: null,
     lastError: null,
     lastEventAt: 0,
     reconnectAttempts: 0,
@@ -279,6 +306,14 @@
         muted: state.moderation.muted.slice()
       },
       chatHistory: state.chatHistory.slice(),
+      roomEntities: state.roomEntities.map((e) => ({ ...e })),
+      bossTelegraph: state.bossTelegraph ? { ...state.bossTelegraph } : null,
+      activeWorldEvent: state.activeWorldEvent ? { ...state.activeWorldEvent } : null,
+      activeRaid: state.activeRaid ? { ...state.activeRaid, members: Array.isArray(state.activeRaid.members) ? state.activeRaid.members.slice() : [] } : null,
+      openRaids: state.openRaids.slice(),
+      activeTrade: state.activeTrade ? { ...state.activeTrade } : null,
+      friends: state.friends.slice(),
+      guildQuest: state.guildQuest ? { ...state.guildQuest } : null,
       lastError: state.lastError ? { ...state.lastError } : null,
       reconnectAttempts: state.reconnectAttempts,
       label: getStatusLabel(),
@@ -492,6 +527,10 @@
           openMarketListings: Number(res.data.openMarketListings || 0),
           totalSaves: Number(res.data.totalSaves || 0),
           totalGuilds: Number(res.data.totalGuilds || 0),
+          activeRaids: Number(res.data.activeRaids || 0),
+          activeTrades: Number(res.data.activeTrades || 0),
+          livingEntities: Number(res.data.livingEntities || 0),
+          activeWorldEventTitle: res.data.activeWorldEventTitle ? String(res.data.activeWorldEventTitle) : null,
           smtpConfigured: Boolean(res.data.smtpConfigured)
         };
         state.healthAt = Date.now();
@@ -778,6 +817,80 @@
     return authedRestRequest("POST", "/api/admin/smtp/test", clean ? { toEmail: clean } : {}, idToken);
   }
 
+  // v33.0.0 Forgot Password via 6-Digit Email OTP & Living World REST APIs
+  async function requestPasswordResetOtp(email) {
+    const clean = String(email || "").trim().toLowerCase().slice(0, 120);
+    if (!clean || clean.indexOf("@") === -1) {
+      return { ok: false, status: 400, error: "INVALID_EMAIL", message: "กรุณากรอกอีเมลให้ถูกต้อง", data: null };
+    }
+    return publicRestRequest("POST", "/api/auth/reset-password-otp/request", { email: clean });
+  }
+
+  async function confirmPasswordResetOtp(email, code, newPassword) {
+    const clean = String(email || "").trim().toLowerCase().slice(0, 120);
+    const digits = String(code || "").replace(/\D+/g, "").slice(0, 6);
+    const pwd = String(newPassword || "");
+    if (!clean || clean.indexOf("@") === -1) {
+      return { ok: false, status: 400, error: "INVALID_EMAIL", message: "กรุณากรอกอีเมลให้ถูกต้อง", data: null };
+    }
+    if (digits.length !== 6) {
+      return { ok: false, status: 400, error: "INVALID_OTP", message: "กรุณากรอกรหัส OTP ตัวเลข 6 หลัก", data: null };
+    }
+    if (pwd.length < 6) {
+      return { ok: false, status: 400, error: "WEAK_PASSWORD", message: "รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร", data: null };
+    }
+    return publicRestRequest("POST", "/api/auth/reset-password-otp/confirm", {
+      email: clean,
+      code: digits,
+      newPassword: pwd
+    });
+  }
+
+  async function getWorldState() {
+    const res = await publicRestRequest("GET", "/api/world/state", null);
+    if (res.ok && res.data) {
+      if (res.data.boss) state.boss = { ...res.data.boss };
+      if (res.data.activeWorldEvent !== undefined) state.activeWorldEvent = res.data.activeWorldEvent || null;
+      if (Array.isArray(res.data.openRaids)) state.openRaids = res.data.openRaids.slice();
+      emit("world_state_updated", res.data);
+    }
+    return res;
+  }
+
+  async function getFriendsRest(idToken) {
+    const res = await authedRestRequest("GET", "/api/friends", null, idToken);
+    if (res.ok && res.data && Array.isArray(res.data.friends)) {
+      state.friends = res.data.friends.slice();
+      emit("friends_list_result", { friends: state.friends.slice() });
+    }
+    return res;
+  }
+
+  async function addFriendRest(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    return authedRestRequest(
+      "POST",
+      "/api/friends/add",
+      {
+        friendUid: p.friendUid ? sanitizeUid(p.friendUid) : undefined,
+        friendName: p.friendName ? String(p.friendName).trim().slice(0, 64) : undefined
+      },
+      idToken
+    );
+  }
+
+  async function removeFriendRest(friendUid, idToken) {
+    const uid = sanitizeUid(friendUid);
+    if (!uid) return { ok: false, status: 400, error: "INVALID_TARGET", data: null };
+    return authedRestRequest("POST", "/api/friends/remove", { friendUid: uid }, idToken);
+  }
+
+  async function triggerAdminWorldEvent(eventKey, idToken) {
+    return authedRestRequest("POST", "/api/admin/world-event/trigger", {
+      eventKey: eventKey ? String(eventKey).trim().slice(0, 48) : undefined
+    }, idToken);
+  }
+
   function handleServerMessage(msg) {
     if (!msg || typeof msg !== "object" || !msg.type) return;
     const type = String(msg.type);
@@ -797,9 +910,16 @@
         state.lastError = null;
         if (msg.player) syncAuthoritativePlayerToLocal(msg.player);
         if (Array.isArray(msg.roomPlayers)) setRoomPlayersList(msg.roomPlayers);
-        if (msg.boss) state.boss = { ...msg.boss };
+        if (msg.boss) {
+          state.boss = { ...msg.boss };
+          state.bossTelegraph = msg.boss.activeTelegraph ? { ...msg.boss.activeTelegraph } : null;
+        }
         if (msg.party !== undefined) state.party = msg.party || null;
         if (msg.guild !== undefined) state.guild = msg.guild || null;
+        if (Array.isArray(msg.roomEntities)) state.roomEntities = msg.roomEntities.map((e) => ({ ...e }));
+        if (msg.activeWorldEvent !== undefined) state.activeWorldEvent = msg.activeWorldEvent || null;
+        if (msg.guildQuest !== undefined) state.guildQuest = msg.guildQuest || null;
+        if (Array.isArray(msg.friends)) state.friends = msg.friends.slice();
         if (Number.isFinite(Number(msg.unreadMailCount))) {
           state.unreadMailCount = Math.max(0, Number(msg.unreadMailCount));
         }
@@ -869,6 +989,8 @@
       case "zone_changed": {
         if (msg.player) syncAuthoritativePlayerToLocal(msg.player);
         if (Array.isArray(msg.roomPlayers)) setRoomPlayersList(msg.roomPlayers);
+        if (Array.isArray(msg.roomEntities)) state.roomEntities = msg.roomEntities.map((e) => ({ ...e }));
+        if (msg.activeWorldEvent !== undefined) state.activeWorldEvent = msg.activeWorldEvent || null;
         emit("zone_changed", msg);
         return;
       }
@@ -1204,6 +1326,195 @@
         return;
       }
 
+      // v33.0.0 Living Real-Time World Entities, Boss AI, Co-op Raids, Escrow Trade, Friends, Guild Quests & World Events
+      case "entity_moved": {
+        const eid = String(msg.entityId || "");
+        if (eid) {
+          const idx = state.roomEntities.findIndex((e) => e && e.id === eid);
+          if (idx >= 0) {
+            state.roomEntities[idx] = {
+              ...state.roomEntities[idx],
+              x: Number(msg.x || 0),
+              y: Number(msg.y || 0),
+              hp: Number.isFinite(Number(msg.hp)) ? Number(msg.hp) : state.roomEntities[idx].hp,
+              maxHp: Number.isFinite(Number(msg.maxHp)) ? Number(msg.maxHp) : state.roomEntities[idx].maxHp
+            };
+          } else {
+            state.roomEntities.push({
+              id: eid,
+              name: String(msg.name || "ศัตรูในพื้นที่"),
+              x: Number(msg.x || 0),
+              y: Number(msg.y || 0),
+              hp: Number(msg.hp || 100),
+              maxHp: Number(msg.maxHp || 100),
+              alive: true
+            });
+          }
+        }
+        emit("entity_moved", msg);
+        return;
+      }
+
+      case "entity_damaged": {
+        const eid = String(msg.entityId || "");
+        if (eid) {
+          const idx = state.roomEntities.findIndex((e) => e && e.id === eid);
+          if (idx >= 0) {
+            state.roomEntities[idx] = {
+              ...state.roomEntities[idx],
+              hp: Number(msg.hp || 0),
+              maxHp: Number.isFinite(Number(msg.maxHp)) ? Number(msg.maxHp) : state.roomEntities[idx].maxHp,
+              alive: Number(msg.hp || 0) > 0
+            };
+          }
+        }
+        emit("entity_damaged", msg);
+        return;
+      }
+
+      case "entity_defeated": {
+        const eid = String(msg.entityId || "");
+        if (eid) {
+          state.roomEntities = state.roomEntities.filter((e) => e && e.id !== eid);
+        }
+        emit("entity_defeated", msg);
+        return;
+      }
+
+      case "entity_respawned": {
+        if (msg.entity && msg.entity.id) {
+          const filtered = state.roomEntities.filter((e) => e && e.id !== msg.entity.id);
+          filtered.push({ ...msg.entity });
+          state.roomEntities = filtered;
+        }
+        emit("entity_respawned", msg);
+        return;
+      }
+
+      case "boss_telegraph": {
+        state.bossTelegraph = {
+          id: String(msg.telegraphId || ""),
+          bossId: String(msg.bossId || ""),
+          bossName: String(msg.bossName || (state.boss && state.boss.name) || "บอสโลก"),
+          attackName: String(msg.attackName || "ท่าโจมตีหนัก"),
+          direction: String(msg.direction || "center"),
+          pan: Number(msg.pan || 0),
+          resolveAt: Number(msg.resolveAt || (Date.now() + 3000)),
+          dodgeWindowMs: Number(msg.dodgeWindowMs || 3000),
+          dodged: false
+        };
+        emit("boss_telegraph", { ...state.bossTelegraph });
+        return;
+      }
+
+      case "boss_dodge_ok": {
+        if (state.bossTelegraph) state.bossTelegraph.dodged = true;
+        emit("boss_dodge_ok", msg);
+        return;
+      }
+
+      case "boss_attack_resolved": {
+        state.bossTelegraph = null;
+        emit("boss_attack_resolved", msg);
+        return;
+      }
+
+      case "raid_update": {
+        state.activeRaid = msg.raid ? { ...msg.raid } : null;
+        emit("raid_update", msg);
+        return;
+      }
+
+      case "raid_action_result":
+      case "raid_wave_cleared":
+      case "raid_enemy_attack": {
+        if (msg.raid) state.activeRaid = { ...msg.raid };
+        emit(type, msg);
+        return;
+      }
+
+      case "raid_victory": {
+        if (msg.raid) state.activeRaid = { ...msg.raid };
+        emit("raid_victory", msg);
+        state.activeRaid = null;
+        return;
+      }
+
+      case "raid_left": {
+        state.activeRaid = null;
+        emit("raid_left", msg);
+        return;
+      }
+
+      case "raid_list_result": {
+        state.openRaids = Array.isArray(msg.raids) ? msg.raids.slice() : [];
+        emit("raid_list_result", { raids: state.openRaids.slice() });
+        return;
+      }
+
+      case "trade_updated": {
+        state.activeTrade = msg.trade ? { ...msg.trade } : null;
+        emit("trade_updated", msg);
+        return;
+      }
+
+      case "trade_completed": {
+        state.activeTrade = null;
+        if (state.player && Number.isFinite(Number(msg.gold))) {
+          state.player.gold = Number(msg.gold);
+        }
+        if (state.player && Array.isArray(msg.inventory)) {
+          state.player.inventory = msg.inventory.slice();
+        }
+        if (global && global.playerData && Number.isFinite(Number(msg.gold))) {
+          global.playerData.gold = Number(msg.gold);
+        }
+        emit("trade_completed", msg);
+        return;
+      }
+
+      case "trade_cancelled": {
+        state.activeTrade = null;
+        emit("trade_cancelled", msg);
+        return;
+      }
+
+      case "friends_list_result": {
+        state.friends = Array.isArray(msg.friends) ? msg.friends.slice() : [];
+        emit("friends_list_result", { friends: state.friends.slice(), reason: msg.reason || "list" });
+        return;
+      }
+
+      case "friend_online": {
+        const fUid = sanitizeUid(msg.uid);
+        if (fUid && Array.isArray(state.friends)) {
+          state.friends = state.friends.map((f) => (f && f.friendUid === fUid
+            ? { ...f, online: true, eraId: msg.eraId || f.eraId, cityId: msg.cityId || f.cityId, roomId: msg.roomId || f.roomId }
+            : f));
+        }
+        emit("friend_online", msg);
+        return;
+      }
+
+      case "guild_quest_update":
+      case "guild_quest_completed": {
+        if (msg.quest) state.guildQuest = { ...msg.quest };
+        emit(type, msg);
+        return;
+      }
+
+      case "world_event_started": {
+        state.activeWorldEvent = msg.event ? { ...msg.event } : null;
+        emit("world_event_started", msg);
+        return;
+      }
+
+      case "world_event_joined": {
+        if (msg.event) state.activeWorldEvent = { ...msg.event };
+        emit("world_event_joined", msg);
+        return;
+      }
+
       default:
         emit(type, msg);
     }
@@ -1399,6 +1710,10 @@
     state.activeDuel = null;
     state.pendingDuel = null;
     state.party = null;
+    state.roomEntities = [];
+    state.bossTelegraph = null;
+    state.activeRaid = null;
+    state.activeTrade = null;
     roomPlayersMap.clear();
     if (ws) {
       const s = ws;
@@ -1660,6 +1975,162 @@
     return send({ type: "guild_list", limit: lim });
   }
 
+  // 26. npc_strike — attack a living server-spawned historical enemy in current room
+  function strikeRoomEntity(entityId) {
+    const eid = String(entityId || "").trim().slice(0, 80);
+    const pkt = { type: "npc_strike" };
+    if (eid) pkt.entityId = eid;
+    return send(pkt);
+  }
+
+  // 27. boss_dodge — dodge an incoming 3-second telegraphed World Boss attack (G key)
+  function dodgeWorldBoss() {
+    return send({ type: "boss_dodge" });
+  }
+
+  // 28. raid_create — create a synchronized party co-op historical raid
+  function createCoopRaid(scenarioId, role) {
+    const sc = String(scenarioId || "ayutthaya_wall").trim().slice(0, 48);
+    const r = ["warrior", "guardian", "healer"].includes(String(role || "").toLowerCase())
+      ? String(role).toLowerCase()
+      : "warrior";
+    return send({ type: "raid_create", scenarioId: sc, role: r });
+  }
+
+  // 29. raid_join — join an open party co-op raid
+  function joinCoopRaid(raidId, role) {
+    const id = String(raidId || "").trim().slice(0, 80);
+    if (!id) return false;
+    const r = ["warrior", "guardian", "healer"].includes(String(role || "").toLowerCase())
+      ? String(role).toLowerCase()
+      : "warrior";
+    return send({ type: "raid_join", raidId: id, role: r });
+  }
+
+  // 30. raid_action — execute strike | guard | heal inside an active raid
+  function performRaidAction(action) {
+    const act = ["strike", "guard", "heal"].includes(String(action || "").toLowerCase())
+      ? String(action).toLowerCase()
+      : "strike";
+    return send({ type: "raid_action", action: act });
+  }
+
+  // 31. raid_leave
+  function leaveCoopRaid() {
+    return send({ type: "raid_leave" });
+  }
+
+  // 32. raid_list
+  function listCoopRaids() {
+    return send({ type: "raid_list" });
+  }
+
+  // 33. trade_propose — initiate 2-step atomic P2P escrow trade
+  function proposeTrade(targetUid) {
+    const uid = sanitizeUid(targetUid);
+    if (!uid) return false;
+    return send({ type: "trade_propose", targetUid: uid });
+  }
+
+  // 34. trade_offer — uses offerGold (never 'gold') to strictly uphold zero-forbidden-keys contract
+  function setTradeOffer(offerGold, items, tradeId) {
+    const amt = Math.floor(clampNumber(offerGold, 0, 500000, 0));
+    const safeItems = Array.isArray(items)
+      ? items.slice(0, 5).map((it) => ({
+          id: sanitizeZoneId(it && it.id, "item"),
+          qty: Math.floor(clampNumber(it && it.qty, 1, 20, 1))
+        }))
+      : [];
+    const pkt = { type: "trade_offer", offerGold: amt, items: safeItems };
+    if (tradeId) pkt.tradeId = String(tradeId).trim().slice(0, 80);
+    return send(pkt);
+  }
+
+  // 35. trade_lock
+  function lockTrade(tradeId) {
+    const pkt = { type: "trade_lock" };
+    if (tradeId) pkt.tradeId = String(tradeId).trim().slice(0, 80);
+    return send(pkt);
+  }
+
+  // 36. trade_confirm
+  function confirmTrade(tradeId) {
+    const pkt = { type: "trade_confirm" };
+    if (tradeId) pkt.tradeId = String(tradeId).trim().slice(0, 80);
+    return send(pkt);
+  }
+
+  // 37. trade_cancel
+  function cancelTrade(tradeId) {
+    const pkt = { type: "trade_cancel" };
+    if (tradeId) pkt.tradeId = String(tradeId).trim().slice(0, 80);
+    return send(pkt);
+  }
+
+  // 38. friend_add
+  function addFriend(friendUidOrName, friendName) {
+    const val = String(friendUidOrName || "").trim();
+    if (!val) return false;
+    if (friendName) {
+      return send({ type: "friend_add", friendUid: sanitizeUid(val), friendName: String(friendName).trim().slice(0, 64) });
+    }
+    return send({ type: "friend_add", friendName: val.slice(0, 64), friendUid: sanitizeUid(val) });
+  }
+
+  // 39. friend_remove
+  function removeFriend(friendUid) {
+    const uid = sanitizeUid(friendUid);
+    if (!uid) return false;
+    return send({ type: "friend_remove", friendUid: uid });
+  }
+
+  // 40. friend_list
+  function listFriends() {
+    return send({ type: "friend_list" });
+  }
+
+  // 41. guild_quest_status
+  function getGuildQuestStatus() {
+    return send({ type: "guild_quest_status" });
+  }
+
+  // 42. world_event_join
+  function joinWorldEvent() {
+    return send({ type: "world_event_join" });
+  }
+
+  function getRoomEntities() {
+    return state.roomEntities.map((e) => ({ ...e }));
+  }
+
+  function getBossTelegraph() {
+    return state.bossTelegraph ? { ...state.bossTelegraph } : null;
+  }
+
+  function getActiveWorldEvent() {
+    return state.activeWorldEvent ? { ...state.activeWorldEvent } : null;
+  }
+
+  function getActiveRaid() {
+    return state.activeRaid ? { ...state.activeRaid, members: Array.isArray(state.activeRaid.members) ? state.activeRaid.members.slice() : [] } : null;
+  }
+
+  function getOpenRaids() {
+    return state.openRaids.slice();
+  }
+
+  function getActiveTrade() {
+    return state.activeTrade ? { ...state.activeTrade } : null;
+  }
+
+  function getFriends() {
+    return state.friends.slice();
+  }
+
+  function getGuildQuest() {
+    return state.guildQuest ? { ...state.guildQuest } : null;
+  }
+
   function getBoss() {
     return state.boss ? { ...state.boss } : null;
   }
@@ -1759,7 +2230,15 @@
     getModeration,
     getChatHistory,
     getPlayerNameByUid,
-    // All 25 WS commands
+    getRoomEntities,
+    getBossTelegraph,
+    getActiveWorldEvent,
+    getActiveRaid,
+    getOpenRaids,
+    getActiveTrade,
+    getFriends,
+    getGuildQuest,
+    // All 42 WS commands
     move,
     changeZone,
     setPrivacy,
@@ -1785,7 +2264,25 @@
     leaveGuild,
     sendGuildChat,
     listGuilds,
-    // v31.1.0 - v31.3.0 REST APIs
+    // v33.0.0 17 new WS commands
+    strikeRoomEntity,
+    dodgeWorldBoss,
+    createCoopRaid,
+    joinCoopRaid,
+    performRaidAction,
+    leaveCoopRaid,
+    listCoopRaids,
+    proposeTrade,
+    setTradeOffer,
+    lockTrade,
+    confirmTrade,
+    cancelTrade,
+    addFriend,
+    removeFriend,
+    listFriends,
+    getGuildQuestStatus,
+    joinWorldEvent,
+    // v31.1.0 - v33.0.0 REST APIs
     getCloudSave,
     saveCloudSave,
     getLeaderboard,
@@ -1794,6 +2291,13 @@
     markMailRead,
     requestEmailOtp,
     verifyEmailOtp,
+    requestPasswordResetOtp,
+    confirmPasswordResetOtp,
+    getWorldState,
+    getFriendsRest,
+    addFriendRest,
+    removeFriendRest,
+    triggerAdminWorldEvent,
     redeemCode,
     getAdminOverview,
     sendAdminBroadcast,

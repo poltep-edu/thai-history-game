@@ -102,9 +102,46 @@ export function createAuthVerifier(config) {
     };
   }
 
+  async function resetUserPasswordByEmail(rawEmail, newPassword) {
+    const email = String(rawEmail || '').trim().toLowerCase();
+    const pass = String(newPassword || '');
+    if (!email || !email.includes('@')) {
+      throw new Error('INVALID_EMAIL');
+    }
+    if (pass.length < 6 || pass.length > 128) {
+      throw new Error('WEAK_PASSWORD');
+    }
+    if (config.devAuthBypass && !config.isProduction) {
+      return {
+        ok: true,
+        email,
+        uid: `dev_reset_${email.replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
+        isDevBypass: true,
+      };
+    }
+    const auth = ensureFirebaseAuth();
+    let userRecord;
+    try {
+      userRecord = await auth.getUserByEmail(email);
+    } catch (err) {
+      if (err && (err.code === 'auth/user-not-found' || String(err.message || '').includes('user-not-found'))) {
+        throw new Error('ACCOUNT_NOT_FOUND');
+      }
+      throw err;
+    }
+    await auth.updateUser(userRecord.uid, { password: pass });
+    return {
+      ok: true,
+      email,
+      uid: userRecord.uid,
+      isDevBypass: false,
+    };
+  }
+
   return {
     verifyIdToken,
     extractBearerToken,
+    resetUserPasswordByEmail,
   };
 }
 

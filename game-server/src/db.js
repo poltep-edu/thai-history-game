@@ -214,6 +214,38 @@ export function createDatabase(dbPath) {
       banned_at INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS player_friends (
+      uid TEXT NOT NULL,
+      friend_uid TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (uid, friend_uid),
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE,
+      FOREIGN KEY (friend_uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS guild_quests (
+      guild_id TEXT NOT NULL,
+      week_key TEXT NOT NULL,
+      quest_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      target_count INTEGER NOT NULL CHECK (target_count >= 1),
+      progress_count INTEGER NOT NULL DEFAULT 0 CHECK (progress_count >= 0),
+      reward_gold INTEGER NOT NULL DEFAULT 150,
+      reward_civic_rep INTEGER NOT NULL DEFAULT 30,
+      completed_at INTEGER,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (guild_id, week_key),
+      FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS world_event_claims (
+      event_cycle_id TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      claimed_at INTEGER NOT NULL,
+      PRIMARY KEY (event_cycle_id, uid),
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_market_status_created
       ON market_listings(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_ledger_uid_created
@@ -226,6 +258,10 @@ export function createDatabase(dbPath) {
       ON player_mail(from_uid, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_guild_members_guild
       ON guild_members(guild_id, joined_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_friends_friend_uid
+      ON player_friends(friend_uid);
+    CREATE INDEX IF NOT EXISTS idx_guild_quests_week
+      ON guild_quests(week_key);
   `);
 
   // Safe migration for pre-v31.1.0 SQLite databases missing civic_rep / encyclopedia_score columns
@@ -578,6 +614,58 @@ export function createDatabase(dbPath) {
     `),
     pingQuery: db.prepare(`SELECT 1 AS ok`),
 
+    // v33.0.0 Friends, Weekly Guild Quests, World Event Claims & Civic Rep
+    addPlayerCivicRep: db.prepare(`
+      UPDATE players
+      SET civic_rep = civic_rep + ?, updated_at = ?
+      WHERE uid = ?
+    `),
+    insertFriend: db.prepare(`
+      INSERT OR IGNORE INTO player_friends (uid, friend_uid, created_at)
+      VALUES (?, ?, ?)
+    `),
+    deleteFriend: db.prepare(`
+      DELETE FROM player_friends WHERE uid = ? AND friend_uid = ?
+    `),
+    countFriendsForUser: db.prepare(`
+      SELECT COUNT(*) AS count FROM player_friends WHERE uid = ?
+    `),
+    listFriendsForUser: db.prepare(`
+      SELECT f.friend_uid, f.created_at AS added_at,
+             p.display_name, p.level, p.era_id, p.city_id, p.room_id, p.location_hidden
+      FROM player_friends f
+      JOIN players p ON p.uid = f.friend_uid
+      WHERE f.uid = ?
+      ORDER BY p.display_name ASC
+      LIMIT 100
+    `),
+    getFriendFollowers: db.prepare(`
+      SELECT uid FROM player_friends WHERE friend_uid = ?
+    `),
+    getGuildQuest: db.prepare(`
+      SELECT guild_id, week_key, quest_id, title, target_count, progress_count, reward_gold, reward_civic_rep, completed_at, updated_at
+      FROM guild_quests
+      WHERE guild_id = ? AND week_key = ?
+    `),
+    insertGuildQuest: db.prepare(`
+      INSERT OR IGNORE INTO guild_quests (guild_id, week_key, quest_id, title, target_count, progress_count, reward_gold, reward_civic_rep, completed_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 0, ?, ?, NULL, ?)
+    `),
+    updateGuildQuestProgress: db.prepare(`
+      UPDATE guild_quests
+      SET progress_count = ?, completed_at = ?, updated_at = ?
+      WHERE guild_id = ? AND week_key = ?
+    `),
+    getWorldEventClaim: db.prepare(`
+      SELECT event_cycle_id, uid, claimed_at
+      FROM world_event_claims
+      WHERE event_cycle_id = ? AND uid = ?
+    `),
+    insertWorldEventClaim: db.prepare(`
+      INSERT INTO world_event_claims (event_cycle_id, uid, claimed_at)
+      VALUES (?, ?, ?)
+    `),
+
     // Aggregate Stats
     countPlayers: db.prepare(`SELECT COUNT(*) AS count FROM players`),
     countOpenListings: db.prepare(`SELECT COUNT(*) AS count FROM market_listings WHERE status = 'open'`),
@@ -586,6 +674,7 @@ export function createDatabase(dbPath) {
     countMail: db.prepare(`SELECT COUNT(*) AS count FROM player_mail`),
     countActiveRedeemCodes: db.prepare(`SELECT COUNT(*) AS count FROM redeem_codes WHERE active = 1`),
     countBannedUsers: db.prepare(`SELECT COUNT(*) AS count FROM banned_users`),
+    countFriends: db.prepare(`SELECT COUNT(*) AS count FROM player_friends`),
   };
 
   function serializePlayer(row) {
@@ -1544,6 +1633,342 @@ export function createDatabase(dbPath) {
     };
   }
 
+  // ===== v33.0.0 FRIENDS, ATOMIC P2P TRADE ESCROW, WEEKLY GUILD QUESTS & WORLD EVENTS =====
+  const WEEKLY_GUILD_QUEST_POOL = [
+    {
+      questId: 'sukhothai_trade_guard',
+      title: 'คุ้มกันเส้นทางค้าขายสุโขทัยและปราบโจรป่า',
+      targetCount: 10,
+      rewardGold: 150,
+      rewardCivicRep: 30,
+    },
+    {
+      questId: 'ayutthaya_wall_defense',
+      title: 'รวมพลังกิลด์ป้องกันกำแพงกรุงศรีอยุธยา',
+      targetCount: 12,
+      rewardGold: 180,
+      rewardCivicRep: 35,
+    },
+    {
+      questId: 'chaophraya_junk_escort',
+      title: 'คุ้มกันขบวนเรือสำเภาเจ้าพระยาและต้านบอสโลก',
+      targetCount: 10,
+      rewardGold: 160,
+      rewardCivicRep: 30,
+    },
+    {
+      questId: 'thai_heritage_guardians',
+      title: 'พิทักษ์คลังภูมิปัญญาและมรดกประวัติศาสตร์ไทย',
+      targetCount: 8,
+      rewardGold: 140,
+      rewardCivicRep: 40,
+    },
+  ];
+
+  function getCurrentWeekKey(ts = nowMs()) {
+    const d = new Date(ts);
+    const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    const dayNum = utc.getUTCDay() || 7;
+    utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+    return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+  }
+
+  function serializeGuildQuest(row) {
+    if (!row) return null;
+    return {
+      guildId: row.guild_id,
+      weekKey: row.week_key,
+      questId: row.quest_id,
+      title: row.title,
+      targetCount: Number(row.target_count || 10),
+      progressCount: Number(row.progress_count || 0),
+      rewardGold: Number(row.reward_gold || 150),
+      rewardCivicRep: Number(row.reward_civic_rep || 30),
+      completed: Boolean(row.completed_at),
+      completedAt: row.completed_at || null,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  const addCivicRepTx = db.transaction((uid, repDelta) => {
+    const delta = clampInt(repDelta, 1, 10_000, 0);
+    if (delta <= 0) throw new Error('INVALID_CIVIC_REP');
+    const player = stmts.getPlayer.get(uid);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+    const ts = nowMs();
+    stmts.addPlayerCivicRep.run(delta, ts, uid);
+    return serializePlayer(stmts.getPlayer.get(uid));
+  });
+
+  const addFriendTx = db.transaction((uid, targetIdentifier) => {
+    const cleanUid = sanitizeText(uid, 128);
+    const cleanTarget = sanitizeText(targetIdentifier, 128);
+    if (!cleanUid || !cleanTarget) throw new Error('FRIEND_NOT_FOUND');
+
+    let target = stmts.getPlayer.get(cleanTarget);
+    if (!target) {
+      const byName = stmts.findPlayerByNameCI.get(cleanTarget);
+      if (byName && byName.uid) {
+        target = stmts.getPlayer.get(byName.uid);
+      }
+    }
+    if (!target) throw new Error('FRIEND_NOT_FOUND');
+    if (target.uid === cleanUid) throw new Error('CANNOT_FRIEND_SELF');
+
+    const countRow = stmts.countFriendsForUser.get(cleanUid);
+    if (Number(countRow?.count || 0) >= 100) {
+      throw new Error('FRIEND_LIST_FULL');
+    }
+
+    const ts = nowMs();
+    stmts.insertFriend.run(cleanUid, target.uid, ts);
+    return {
+      friend: {
+        uid: target.uid,
+        displayName: target.display_name,
+        level: target.level,
+        eraId: target.era_id,
+        cityId: target.city_id,
+        roomId: target.room_id,
+        locationHidden: Boolean(target.location_hidden),
+        addedAt: ts,
+      },
+    };
+  });
+
+  const removeFriendTx = db.transaction((uid, friendUid) => {
+    const cleanUid = sanitizeText(uid, 128);
+    const cleanFriend = sanitizeText(friendUid, 128);
+    if (!cleanUid || !cleanFriend) throw new Error('FRIEND_NOT_FOUND');
+    const res = stmts.deleteFriend.run(cleanUid, cleanFriend);
+    return { removed: Number(res?.changes || 0) > 0, friendUid: cleanFriend };
+  });
+
+  function listFriends(uid) {
+    const cleanUid = sanitizeText(uid, 128);
+    if (!cleanUid) return [];
+    return stmts.listFriendsForUser.all(cleanUid).map((row) => ({
+      uid: row.friend_uid,
+      displayName: row.display_name,
+      level: row.level,
+      eraId: row.location_hidden ? 'hidden' : row.era_id,
+      cityId: row.location_hidden ? 'hidden' : row.city_id,
+      roomId: row.location_hidden ? 'hidden' : row.room_id,
+      locationHidden: Boolean(row.location_hidden),
+      addedAt: row.added_at,
+    }));
+  }
+
+  function getFriendFollowerUids(uid) {
+    const cleanUid = sanitizeText(uid, 128);
+    if (!cleanUid) return [];
+    return stmts.getFriendFollowers.all(cleanUid).map((row) => row.uid);
+  }
+
+  function normalizeTradeOffer(raw) {
+    const offer = raw && typeof raw === 'object' ? raw : {};
+    const gold = Number.isFinite(Number(offer.gold)) ? Math.max(0, Math.min(MAX_SAFE_GOLD, Math.floor(Number(offer.gold)))) : 0;
+    const itemsIn = Array.isArray(offer.items) ? offer.items : [];
+    const merged = new Map();
+    for (const it of itemsIn.slice(0, 8)) {
+      if (!it || typeof it !== 'object') continue;
+      const itemId = sanitizeText(it.itemId, 64);
+      const qty = Number.isFinite(Number(it.qty)) ? Math.floor(Number(it.qty)) : 0;
+      if (!itemId || qty <= 0 || qty > MAX_SAFE_QTY) continue;
+      merged.set(itemId, Math.min(MAX_SAFE_QTY, (merged.get(itemId) || 0) + qty));
+    }
+    const items = Array.from(merged.entries()).map(([itemId, qty]) => ({ itemId, qty }));
+    return { gold, items };
+  }
+
+  const executeTradeEscrowTx = db.transaction((uidA, rawOfferA, uidB, rawOfferB, tradeId = '') => {
+    const cleanA = sanitizeText(uidA, 128);
+    const cleanB = sanitizeText(uidB, 128);
+    if (!cleanA || !cleanB || cleanA === cleanB) {
+      throw new Error('INVALID_TRADE_PARTIES');
+    }
+    const playerA = stmts.getPlayer.get(cleanA);
+    const playerB = stmts.getPlayer.get(cleanB);
+    if (!playerA || !playerB) throw new Error('PLAYER_NOT_FOUND');
+
+    const offerA = normalizeTradeOffer(rawOfferA);
+    const offerB = normalizeTradeOffer(rawOfferB);
+    if (offerA.gold === 0 && offerA.items.length === 0 && offerB.gold === 0 && offerB.items.length === 0) {
+      throw new Error('EMPTY_TRADE_OFFER');
+    }
+
+    if (playerA.gold < offerA.gold || playerB.gold < offerB.gold) {
+      throw new Error('INSUFFICIENT_GOLD');
+    }
+
+    // Verify both inventories before mutating anything
+    const resolvedItemsA = [];
+    for (const reqItem of offerA.items) {
+      const row = stmts.getInventoryItem.get(cleanA, reqItem.itemId);
+      if (!row || row.qty < reqItem.qty) throw new Error('INSUFFICIENT_ITEM');
+      resolvedItemsA.push({ ...reqItem, itemName: row.item_name, metaJson: row.meta_json || '{}', currentQty: row.qty });
+    }
+    const resolvedItemsB = [];
+    for (const reqItem of offerB.items) {
+      const row = stmts.getInventoryItem.get(cleanB, reqItem.itemId);
+      if (!row || row.qty < reqItem.qty) throw new Error('INSUFFICIENT_ITEM');
+      resolvedItemsB.push({ ...reqItem, itemName: row.item_name, metaJson: row.meta_json || '{}', currentQty: row.qty });
+    }
+
+    const ts = nowMs();
+    const refId = sanitizeText(tradeId, 80, `trade:${ts}`);
+
+    // Move gold safely via guarded debits
+    if (offerA.gold > 0) {
+      const resA = stmts.debitPlayerGoldGuarded.run(offerA.gold, ts, cleanA, offerA.gold);
+      if (resA.changes !== 1) throw new Error('INSUFFICIENT_GOLD');
+      stmts.creditPlayerGold.run(offerA.gold, ts, cleanB);
+    }
+    if (offerB.gold > 0) {
+      const resB = stmts.debitPlayerGoldGuarded.run(offerB.gold, ts, cleanB, offerB.gold);
+      if (resB.changes !== 1) throw new Error('INSUFFICIENT_GOLD');
+      stmts.creditPlayerGold.run(offerB.gold, ts, cleanA);
+    }
+
+    const netDeltaA = offerB.gold - offerA.gold;
+    const netDeltaB = offerA.gold - offerB.gold;
+    const afterGoldA = stmts.getPlayer.get(cleanA).gold;
+    const afterGoldB = stmts.getPlayer.get(cleanB).gold;
+
+    if (netDeltaA !== 0) {
+      stmts.insertLedger.run(cleanA, netDeltaA, afterGoldA, 'p2p_trade', refId, ts);
+    }
+    if (netDeltaB !== 0) {
+      stmts.insertLedger.run(cleanB, netDeltaB, afterGoldB, 'p2p_trade', refId, ts);
+    }
+
+    // Move items atomically (debit both first, then credit both so same itemId swaps safely)
+    for (const it of resolvedItemsA) {
+      const rem = it.currentQty - it.qty;
+      if (rem <= 0) stmts.deleteInventoryItem.run(cleanA, it.itemId);
+      else stmts.upsertInventoryItem.run(cleanA, it.itemId, it.itemName, rem, it.metaJson, ts);
+    }
+    for (const it of resolvedItemsB) {
+      const rem = it.currentQty - it.qty;
+      if (rem <= 0) stmts.deleteInventoryItem.run(cleanB, it.itemId);
+      else stmts.upsertInventoryItem.run(cleanB, it.itemId, it.itemName, rem, it.metaJson, ts);
+    }
+
+    for (const it of resolvedItemsA) {
+      const destRow = stmts.getInventoryItem.get(cleanB, it.itemId);
+      const nextQty = Math.min(MAX_SAFE_QTY, Number(destRow?.qty || 0) + it.qty);
+      stmts.upsertInventoryItem.run(cleanB, it.itemId, destRow?.item_name || it.itemName, nextQty, destRow?.meta_json || it.metaJson, ts);
+    }
+    for (const it of resolvedItemsB) {
+      const destRow = stmts.getInventoryItem.get(cleanA, it.itemId);
+      const nextQty = Math.min(MAX_SAFE_QTY, Number(destRow?.qty || 0) + it.qty);
+      stmts.upsertInventoryItem.run(cleanA, it.itemId, destRow?.item_name || it.itemName, nextQty, destRow?.meta_json || it.metaJson, ts);
+    }
+
+    return {
+      tradeId: refId,
+      playerA: serializePlayer(stmts.getPlayer.get(cleanA)),
+      playerB: serializePlayer(stmts.getPlayer.get(cleanB)),
+      offerA: { gold: offerA.gold, items: resolvedItemsA.map((i) => ({ itemId: i.itemId, itemName: i.itemName, qty: i.qty })) },
+      offerB: { gold: offerB.gold, items: resolvedItemsB.map((i) => ({ itemId: i.itemId, itemName: i.itemName, qty: i.qty })) },
+      completedAt: ts,
+    };
+  });
+
+  const getOrCreateWeeklyGuildQuestTx = db.transaction((guildId) => {
+    const cleanGuildId = sanitizeText(guildId, 80);
+    if (!cleanGuildId) throw new Error('GUILD_NOT_FOUND');
+    const weekKey = getCurrentWeekKey();
+    let row = stmts.getGuildQuest.get(cleanGuildId, weekKey);
+    if (!row) {
+      let hash = 0;
+      const seedStr = `${cleanGuildId}:${weekKey}`;
+      for (let i = 0; i < seedStr.length; i += 1) {
+        hash = ((hash << 5) - hash + seedStr.charCodeAt(i)) | 0;
+      }
+      const picked = WEEKLY_GUILD_QUEST_POOL[Math.abs(hash) % WEEKLY_GUILD_QUEST_POOL.length];
+      const ts = nowMs();
+      stmts.insertGuildQuest.run(
+        cleanGuildId,
+        weekKey,
+        picked.questId,
+        picked.title,
+        picked.targetCount,
+        picked.rewardGold,
+        picked.rewardCivicRep,
+        ts
+      );
+      row = stmts.getGuildQuest.get(cleanGuildId, weekKey);
+    }
+    return serializeGuildQuest(row);
+  });
+
+  const advanceGuildQuestTx = db.transaction((guildId, delta = 1) => {
+    const cleanGuildId = sanitizeText(guildId, 80);
+    if (!cleanGuildId) throw new Error('GUILD_NOT_FOUND');
+    const step = clampInt(delta, 1, 5, 1);
+    const quest = getOrCreateWeeklyGuildQuestTx(cleanGuildId);
+    if (quest.completed) {
+      return { quest, justCompleted: false, rewardedUids: [] };
+    }
+    const ts = nowMs();
+    const nextProgress = Math.min(quest.targetCount, quest.progressCount + step);
+    const justCompleted = nextProgress >= quest.targetCount;
+    const completedAt = justCompleted ? ts : null;
+    stmts.updateGuildQuestProgress.run(nextProgress, completedAt, ts, cleanGuildId, quest.weekKey);
+
+    const rewardedUids = [];
+    if (justCompleted) {
+      const members = stmts.getGuildMembers.all(cleanGuildId);
+      for (const m of members) {
+        const p = stmts.getPlayer.get(m.uid);
+        if (!p) continue;
+        const nextGold = Math.min(MAX_SAFE_GOLD, p.gold + quest.rewardGold);
+        const actualGold = nextGold - p.gold;
+        if (actualGold > 0) {
+          stmts.creditPlayerGold.run(actualGold, ts, m.uid);
+          stmts.insertLedger.run(m.uid, actualGold, nextGold, 'guild_weekly_quest', `${cleanGuildId}:${quest.weekKey}`, ts);
+        }
+        stmts.addPlayerCivicRep.run(quest.rewardCivicRep, ts, m.uid);
+        rewardedUids.push(m.uid);
+      }
+    }
+
+    const updated = serializeGuildQuest(stmts.getGuildQuest.get(cleanGuildId, quest.weekKey));
+    return { quest: updated, justCompleted, rewardedUids };
+  });
+
+  const claimWorldEventRewardTx = db.transaction((uid, eventCycleId, { expDelta = 50, goldDelta = 60, civicRepDelta = 15, reason = 'world_event' } = {}) => {
+    const cleanUid = sanitizeText(uid, 128);
+    const cleanCycle = sanitizeText(eventCycleId, 96);
+    if (!cleanUid || !cleanCycle) throw new Error('INVALID_WORLD_EVENT');
+    const existing = stmts.getWorldEventClaim.get(cleanCycle, cleanUid);
+    if (existing) {
+      throw new Error('WORLD_EVENT_ALREADY_CLAIMED');
+    }
+    const ts = nowMs();
+    stmts.insertWorldEventClaim.run(cleanCycle, cleanUid, ts);
+    const prog = addExpAndGoldTx(cleanUid, {
+      expDelta: clampInt(expDelta, 0, 500, 50),
+      goldDelta: clampInt(goldDelta, 0, 500, 60),
+      reason,
+      refId: cleanCycle,
+    });
+    const safeRep = clampInt(civicRepDelta, 0, 200, 15);
+    if (safeRep > 0) {
+      stmts.addPlayerCivicRep.run(safeRep, ts, cleanUid);
+    }
+    return {
+      eventCycleId: cleanCycle,
+      player: serializePlayer(stmts.getPlayer.get(cleanUid)),
+      expDelta: clampInt(expDelta, 0, 500, 50),
+      goldDelta: prog.goldDelta,
+      civicRepDelta: safeRep,
+    };
+  });
+
   return {
     getPlayer(uid) {
       return serializePlayer(stmts.getPlayer.get(uid));
@@ -1557,6 +1982,7 @@ export function createDatabase(dbPath) {
     updatePlayerPosition,
     adjustGoldTx,
     addExpAndGoldTx,
+    addCivicRepTx,
     transferGiftTx,
     addInventoryItemTx,
     getInventory(uid) {
@@ -1590,12 +2016,23 @@ export function createDatabase(dbPath) {
       return stmts.getLedgerForPlayer.all(uid, safeLimit);
     },
     logChatMessage,
-    // Guilds
+    // Guilds & Weekly Quests
     getPlayerGuild,
     createGuildTx,
     joinGuildTx,
     leaveGuildTx,
     listGuilds,
+    getOrCreateWeeklyGuildQuest: getOrCreateWeeklyGuildQuestTx,
+    advanceGuildQuestTx,
+    // Friends
+    addFriendTx,
+    removeFriendTx,
+    listFriends,
+    getFriendFollowerUids,
+    // P2P Atomic Trade Escrow
+    executeTradeEscrowTx,
+    // World Event Claims
+    claimWorldEventRewardTx,
     // Mail
     sendMailTx,
     getPlayerMail,
@@ -1626,6 +2063,7 @@ export function createDatabase(dbPath) {
       const mailRow = stmts.countMail.get();
       const redeemRow = stmts.countActiveRedeemCodes.get();
       const bannedRow = stmts.countBannedUsers.get();
+      const friendsRow = stmts.countFriends.get();
       return {
         totalRegisteredPlayers: Number(playersRow?.count || 0),
         openMarketListings: Number(listingsRow?.count || 0),
@@ -1634,6 +2072,7 @@ export function createDatabase(dbPath) {
         totalMail: Number(mailRow?.count || 0),
         activeRedeemCodes: Number(redeemRow?.count || 0),
         bannedPlayers: Number(bannedRow?.count || 0),
+        totalFriends: Number(friendsRow?.count || 0),
       };
     },
     close() {

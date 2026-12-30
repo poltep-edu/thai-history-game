@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  THAI HISTORY – LIFE THROUGH TIME (Version v32.0.0)
+  THAI HISTORY – LIFE THROUGH TIME (Version v33.0.0)
   Copyright (c) 2026 Poltep Tepupatump (โครงการสื่อการเรียนรู้ประวัติศาสตร์ไทยเพื่อทุกคน)
 
   Software License: MIT License (Open Source, Free for Educational & Community Use)
@@ -53,7 +53,7 @@
   <link rel="apple-touch-icon" href="icon.svg">
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com https://*.firebaseapp.com https://*.firebasedatabase.app; style-src 'self' 'unsafe-inline'; connect-src 'self' https://119-59-110-39.sslip.io wss://119-59-110-39.sslip.io https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app https://*.firebasedatabase.app wss://*.firebasedatabase.app wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://*.googleapis.com https://www.gstatic.com https://accounts.google.com https://apis.google.com https://*.firebaseapp.com https://api.crossref.org https://api.openalex.org https://openlibrary.org https://api.open-meteo.com https://api.frankfurter.dev https://api.worldbank.org https://restcountries.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; img-src 'self' data: blob: https://lh3.googleusercontent.com; media-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>THAI HISTORY – LIFE THROUGH TIME (v32.0.0) | เกมออนไลน์เสียงประวัติศาสตร์ไทย</title>
+  <title>THAI HISTORY – LIFE THROUGH TIME (v33.0.0) | เกมออนไลน์เสียงประวัติศาสตร์ไทย</title>
   <meta name="description" content="เกมประวัติศาสตร์ไทยออนไลน์สำหรับคนตาบอดและคนตาดี รองรับ VoiceOver และ NVDA ครบ 12 ยุค (สุโขทัยถึง พ.ศ. 2569) บูรณาการสังคมศึกษา 5 สาระ ภาษาไทยคู่ประวัติศาสตร์ ห้องเล่นกลุ่ม และโหมดครู 50 นาที ฟรีไม่มีโฆษณา" />
   <meta name="keywords" content="เกมประวัติศาสตร์ไทย, เกมคนตาบอด, เกมสังคมศึกษา 5 สาระ, เกมภาษาไทยคู่ประวัติศาสตร์, วรรณคดีไทย, คำราชาศัพท์, สื่อการสอน UDL 3.0, VoiceOver, NVDA, THAI HISTORY LIFE THROUGH TIME" />
   <meta name="robots" content="index, follow" />
@@ -1091,12 +1091,37 @@
                 <button id="btn-start-email-register" type="button" class="btn" aria-label="ยืนยันสมัครตัวละครใหม่ด้วยอีเมลและรหัสผ่าน">ยืนยันสมัครตัวละครใหม่</button>
                 <button id="btn-open-forgot-password" type="button" class="btn" aria-label="เปิดช่องตั้งรหัสผ่านใหม่ทางอีเมล">ลืมรหัสผ่าน?</button>
               </div>
-              <div id="forgot-password-panel" class="hidden" hidden role="region" aria-label="ตั้งรหัสผ่านใหม่ทางอีเมล" style="padding:10px; border:1px solid var(--accent); border-radius:8px; margin-top:4px;">
-                <label for="reset-email-input">อีเมลสำหรับรับลิงก์ตั้งรหัสผ่านใหม่:</label>
-                <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                  <input id="reset-email-input" type="email" autocomplete="email" placeholder="example@gmail.com" style="flex:1; min-width:180px;" />
-                  <button id="btn-send-reset-email" type="button" class="btn btn-primary" aria-label="ส่งลิงก์ตั้งรหัสผ่านใหม่ทางอีเมล">ส่งลิงก์ตั้งรหัสใหม่</button>
+              <div id="forgot-password-panel" class="hidden" hidden role="region" aria-label="ตั้งรหัสผ่านใหม่ด้วยรหัส OTP 6 หลักทางอีเมล" style="padding:12px; border:1px solid var(--accent); border-radius:8px; margin-top:4px; display:flex; flex-direction:column; gap:10px;">
+                <p style="margin:0; font-weight:700;">ตั้งรหัสผ่านใหม่ด้วยรหัส OTP 6 หลักทางอีเมล</p>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  <label for="reset-email-input">อีเมลที่ใช้สมัครสมาชิก:</label>
+                  <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                    <input id="reset-email-input" type="email" autocomplete="email" placeholder="example@gmail.com" style="flex:1; min-width:180px;" />
+                    <button id="btn-reset-request-otp" type="button" class="btn btn-primary" aria-label="ขอรับรหัส OTP 6 หลักทางอีเมลเพื่อตั้งรหัสผ่านใหม่">ขอรับรหัส OTP 6 หลักทางอีเมล</button>
+                  </div>
                 </div>
+                <p id="reset-otp-countdown" role="status" aria-live="polite" class="muted" style="margin:0;"></p>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  <label for="reset-otp-code">รหัส OTP 6 หลักที่ได้รับทางอีเมล:</label>
+                  <input id="reset-otp-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="กรอกตัวเลข 6 หลัก" />
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  <label for="reset-new-password">รหัสผ่านใหม่ (6 ตัวขึ้นไป):</label>
+                  <input id="reset-new-password" type="password" minlength="6" autocomplete="new-password" placeholder="ตั้งรหัสผ่านใหม่ของคุณ" />
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px;">
+                  <label for="reset-confirm-password">ยืนยันรหัสผ่านใหม่:</label>
+                  <input id="reset-confirm-password" type="password" minlength="6" autocomplete="new-password" placeholder="พิมพ์รหัสผ่านใหม่อีกครั้ง" />
+                </div>
+                <label style="display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer;">
+                  <input id="chk-show-reset-password" type="checkbox" style="width:20px; height:20px;" />
+                  <span>แสดงรหัสผ่านใหม่ที่พิมพ์</span>
+                </label>
+                <div class="btn-group">
+                  <button id="btn-reset-confirm-otp" type="button" class="btn btn-primary" aria-label="ยืนยันตั้งรหัสผ่านใหม่ด้วยรหัส OTP 6 หลัก">ยืนยันตั้งรหัสผ่านใหม่</button>
+                  <button id="btn-send-reset-email" type="button" class="btn" aria-label="ส่งลิงก์ตั้งรหัสผ่านใหม่ผ่านอีเมลสำรอง">ส่งลิงก์รีเซ็ตทางอีเมลแทน</button>
+                </div>
+                <p id="reset-otp-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:0; font-weight:700;"></p>
               </div>
             </div>
           </fieldset>
@@ -3573,7 +3598,7 @@
     </main>
 
     <footer role="contentinfo" class="muted" style="text-align:center; font-size:0.88rem; margin-top:12px; padding:8px;">
-      THAI HISTORY - LIFE THROUGH TIME (v32.0.0) · เกมออนไลน์เสียงประวัติศาสตร์ไทย เล่นฟรี รองรับ NVDA, VoiceOver และ TalkBack
+      THAI HISTORY - LIFE THROUGH TIME (v33.0.0) · เกมออนไลน์เสียงประวัติศาสตร์ไทย เล่นฟรี รองรับ NVDA, VoiceOver และ TalkBack
     </footer>
 
   </div>
@@ -3605,50 +3630,50 @@
   <div id="th-live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
   <div id="th-sr-status-overview" class="sr-only" role="region" aria-label="สรุปสถานะ" tabindex="0">สรุปสถานะปัจจุบัน: พร้อมออกเดินทางในประวัติศาสตร์ไทยครับ</div>
 
-  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v32.0.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v32.0.0)" };</script>
+  <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v33.0.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v33.0.0)" };</script>
   <script>window.THAI_HISTORY_VPS_CONFIG = { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true };</script>
-  <script defer src="game_errlog.js?v=32.0.0"></script>
-  <script defer src="game_auto_healer.js?v=32.0.0"></script>
-  <script src="game_platform_compat.js?v=32.0.0"></script>
-  <script defer src="game_vps_client.js?v=32.0.0"></script>
-  <script defer src="game_homestead_farm.js?v=32.0.0"></script>
-  <script defer src="game_thai_fishing.js?v=32.0.0"></script>
-  <script defer src="game_online_rpg_world.js?v=32.0.0"></script>
-  <script defer src="game_staff_ranks.js?v=32.0.0"></script>
-  <script defer src="game_admin_dashboard.js?v=32.0.0"></script>
-  <script defer src="game_start_auth.js?v=32.0.0"></script>
-  <script defer src="game_audio.js?v=32.0.0"></script>
-  <script defer src="game_data.js?v=32.0.0"></script>
-  <script defer src="game_content_lore.js?v=32.0.0"></script>
-  <script defer src="game_content_world.js?v=32.0.0"></script>
-  <script defer src="game_engine.js?v=32.0.0"></script>
-  <script defer src="game_online.js?v=32.0.0"></script>
-  <script defer src="game_thai_lang.js?v=32.0.0"></script>
-  <script defer src="game_daily_year.js?v=32.0.0"></script>
-<script defer src="game_voice_chat.js?v=32.0.0"></script>
-<script defer src="game_timeline_sort.js?v=32.0.0"></script>
-<script defer src="game_detective.js?v=32.0.0"></script>
-  <script defer src="game_story_npc.js?v=32.0.0"></script>
-  <script defer src="game_ui_shell.js?v=32.0.0"></script>
-  <script defer src="game_nav_menu.js?v=32.0.0"></script>
-  <script defer src="game_soundscapes.js?v=32.0.0"></script>
-  <script defer src="game_war_combat_sfx.js?v=32.0.0"></script>
-  <script defer src="game_smart_ai.js?v=32.0.0"></script>
-  <script defer src="game_war_strategy.js?v=32.0.0"></script>
-  <script defer src="game_online_account.js?v=32.0.0"></script>
-  <script defer src="game_a11y_suite.js?v=32.0.0"></script>
-  <script defer src="game_real_audio.js?v=32.0.0"></script>
-  <script defer src="game_thailand_world_time.js?v=32.0.0"></script>
-  <script defer src="game_thai_culture_heritage.js?v=32.0.0"></script>
-  <script defer src="game_living_world.js?v=32.0.0"></script>
-  <script defer src="game_living_survival.js?v=32.0.0"></script>
-  <script defer src="game_historical_depth.js?v=32.0.0"></script>
-  <script defer src="game_character_and_ops.js?v=32.0.0"></script>
-  <script defer src="game_dark_horizon_systems.js?v=32.0.0"></script>
-  <script defer src="game_rpg_core.js?v=32.0.0"></script>
-  <script defer src="game_geo_explorer.js?v=32.0.0"></script>
-  <script defer src="game_npc_wisdom.js?v=32.0.0"></script>
-  <script src="game_royal_economy.js?v=32.0.0"></script>
-  <script defer src="game_audio_mmo_engine.js?v=32.0.0"></script>
+  <script defer src="game_errlog.js?v=33.0.0"></script>
+  <script defer src="game_auto_healer.js?v=33.0.0"></script>
+  <script src="game_platform_compat.js?v=33.0.0"></script>
+  <script defer src="game_vps_client.js?v=33.0.0"></script>
+  <script defer src="game_homestead_farm.js?v=33.0.0"></script>
+  <script defer src="game_thai_fishing.js?v=33.0.0"></script>
+  <script defer src="game_online_rpg_world.js?v=33.0.0"></script>
+  <script defer src="game_staff_ranks.js?v=33.0.0"></script>
+  <script defer src="game_admin_dashboard.js?v=33.0.0"></script>
+  <script defer src="game_start_auth.js?v=33.0.0"></script>
+  <script defer src="game_audio.js?v=33.0.0"></script>
+  <script defer src="game_data.js?v=33.0.0"></script>
+  <script defer src="game_content_lore.js?v=33.0.0"></script>
+  <script defer src="game_content_world.js?v=33.0.0"></script>
+  <script defer src="game_engine.js?v=33.0.0"></script>
+  <script defer src="game_online.js?v=33.0.0"></script>
+  <script defer src="game_thai_lang.js?v=33.0.0"></script>
+  <script defer src="game_daily_year.js?v=33.0.0"></script>
+<script defer src="game_voice_chat.js?v=33.0.0"></script>
+<script defer src="game_timeline_sort.js?v=33.0.0"></script>
+<script defer src="game_detective.js?v=33.0.0"></script>
+  <script defer src="game_story_npc.js?v=33.0.0"></script>
+  <script defer src="game_ui_shell.js?v=33.0.0"></script>
+  <script defer src="game_nav_menu.js?v=33.0.0"></script>
+  <script defer src="game_soundscapes.js?v=33.0.0"></script>
+  <script defer src="game_war_combat_sfx.js?v=33.0.0"></script>
+  <script defer src="game_smart_ai.js?v=33.0.0"></script>
+  <script defer src="game_war_strategy.js?v=33.0.0"></script>
+  <script defer src="game_online_account.js?v=33.0.0"></script>
+  <script defer src="game_a11y_suite.js?v=33.0.0"></script>
+  <script defer src="game_real_audio.js?v=33.0.0"></script>
+  <script defer src="game_thailand_world_time.js?v=33.0.0"></script>
+  <script defer src="game_thai_culture_heritage.js?v=33.0.0"></script>
+  <script defer src="game_living_world.js?v=33.0.0"></script>
+  <script defer src="game_living_survival.js?v=33.0.0"></script>
+  <script defer src="game_historical_depth.js?v=33.0.0"></script>
+  <script defer src="game_character_and_ops.js?v=33.0.0"></script>
+  <script defer src="game_dark_horizon_systems.js?v=33.0.0"></script>
+  <script defer src="game_rpg_core.js?v=33.0.0"></script>
+  <script defer src="game_geo_explorer.js?v=33.0.0"></script>
+  <script defer src="game_npc_wisdom.js?v=33.0.0"></script>
+  <script src="game_royal_economy.js?v=33.0.0"></script>
+  <script defer src="game_audio_mmo_engine.js?v=33.0.0"></script>
 </body>
 </html>

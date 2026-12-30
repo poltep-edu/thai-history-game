@@ -68,6 +68,11 @@ function formatThaiApiError(code, fallbackThai, extra = {}) {
     SMTP_NOT_CONFIGURED: 'ยังไม่ได้ตั้งค่าระบบส่งอีเมล Gmail SMTP บนเซิร์ฟเวอร์ กรุณารันเมนู easy_menu.sh ข้อ 2 ก่อนครับ',
     SMTP_TEST_FAILED: 'ทดสอบส่งอีเมลไม่สำเร็จ กรุณาตรวจสอบอีเมล Gmail และรหัสผ่านแอป 16 หลักครับ',
     BACKUP_FAILED: 'ไม่สามารถสำรองฐานข้อมูลได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ',
+    WEAK_PASSWORD: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษรครับ',
+    ACCOUNT_NOT_FOUND: 'ไม่พบบัญชีอีเมลนี้ในระบบ กรุณาตรวจสอบอีเมลอีกครั้งครับ',
+    FRIEND_NOT_FOUND: 'ไม่พบชื่อตัวละครผู้เล่นที่ต้องการเพิ่มเพื่อนครับ',
+    CANNOT_FRIEND_SELF: 'ไม่สามารถเพิ่มตัวเองเป็นเพื่อนได้ครับ',
+    FRIEND_LIST_FULL: 'รายชื่อเพื่อนเต็มจำนวนสูงสุด 100 คนแล้วครับ',
     FORBIDDEN_ORIGIN: 'ไม่อนุญาตให้เชื่อมต่อจากโดเมนนี้ครับ',
     INTERNAL_ERROR: 'เซิร์ฟเวอร์ขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งครับ',
   };
@@ -100,7 +105,7 @@ export function createGameServer(overrides = {}) {
     return entry;
   }
 
-  recordEvent('info', 'startup', 'เริ่มทำงานเซิร์ฟเวอร์ THAI HISTORY รุ่น 31.3.0 เรียบร้อยแล้ว');
+  recordEvent('info', 'startup', 'เริ่มทำงานเซิร์ฟเวอร์ THAI HISTORY รุ่น 33.0.0 เรียบร้อยแล้ว');
 
   const db = createDatabase(config.dbPath);
   const auth = createAuthVerifier(config);
@@ -239,15 +244,20 @@ export function createGameServer(overrides = {}) {
   app.get('/health', (_req, res) => {
     const loopMetrics = gameLoop.getHealthMetrics();
     const dbStats = db.getStats();
+    const curEvent = gameLoop.getActiveWorldEvent();
     res.status(200).json({
       status: 'ok',
       service: 'thai-history-game-server',
-      version: '31.3.0',
+      version: '33.0.0',
       uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
       onlinePlayers: loopMetrics.onlinePlayers,
       totalConnections: loopMetrics.totalConnections,
       activeRooms: loopMetrics.activeRooms,
       activeParties: loopMetrics.activeParties,
+      activeRaids: loopMetrics.activeRaids || 0,
+      activeTrades: loopMetrics.activeTrades || 0,
+      livingEntities: loopMetrics.livingEntities || 0,
+      activeWorldEventTitle: curEvent ? curEvent.title : '',
       totalRegisteredPlayers: dbStats.totalRegisteredPlayers,
       openMarketListings: dbStats.openMarketListings,
       totalSaves: dbStats.totalSaves,
@@ -492,6 +502,222 @@ export function createGameServer(overrides = {}) {
     }
   });
 
+  // ===== v33.0.0 FORGOT PASSWORD VIA 6-DIGIT EMAIL OTP =====
+  app.post('/api/auth/reset-password-otp/request', async (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 160) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_EMAIL',
+        error: 'Valid email address is required',
+        message: formatThaiApiError('INVALID_EMAIL'),
+      });
+      return;
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    const salt = crypto.randomBytes(16).toString('hex');
+    const otpHash = hashOtpCode(code, salt);
+
+    let otpMeta;
+    try {
+      otpMeta = db.createEmailOtpTx(email, otpHash, salt);
+    } catch (err) {
+      const msg = String(err?.message || 'OTP_CREATE_FAILED');
+      if (msg.startsWith('OTP_COOLDOWN:') || msg.startsWith('OTP_RATE_LIMITED:')) {
+        const [codeErr, retrySecStr] = msg.split(':');
+        const retryAfterSec = Number(retrySecStr || 60);
+        res.status(429).json({
+          ok: false,
+          code: codeErr,
+          retryAfterSec,
+          error: 'Too many OTP requests',
+          message: formatThaiApiError(codeErr, undefined, { retryAfterSec }),
+        });
+        return;
+      }
+      res.status(400).json({
+        ok: false,
+        code: msg,
+        error: 'Could not generate password reset OTP',
+        message: formatThaiApiError(msg, 'ไม่สามารถสร้างรหัส OTP สำหรับตั้งรหัสผ่านใหม่ได้ในขณะนี้ครับ'),
+      });
+      return;
+    }
+
+    if (onOtpSentHook) {
+      try {
+        await onOtpSentHook({ email, code, purpose: 'password_reset', expiresAt: otpMeta.expiresAt });
+      } catch {
+        // Test hook errors must not crash server
+      }
+    }
+
+    if (smtpTransport) {
+      try {
+        await smtpTransport.sendMail({
+          from: config.smtp.from,
+          to: email,
+          subject: 'รหัส OTP 6 หลักสำหรับตั้งรหัสผ่านใหม่ - THAI HISTORY LIFE THROUGH TIME',
+          text:
+            `รหัสยืนยัน (OTP) สำหรับตั้งรหัสผ่านใหม่ของคุณคือ: ${code}\n` +
+            'รหัสนี้มีอายุ 10 นาที หากคุณไม่ได้เป็นผู้ขอตั้งรหัสผ่านใหม่ กรุณาเพิกเฉยอีเมลนี้และอย่าบอกรหัสแก่ผู้อื่น',
+        });
+        recordEvent('info', 'auth', 'ส่งรหัส OTP ตั้งรหัสผ่านใหม่ผ่าน Gmail SMTP สำเร็จ');
+        res.status(200).json({
+          ok: true,
+          deliveryStatus: 'sent',
+          expiresInSec: otpMeta.expiresInSec,
+          message: 'ส่งรหัส OTP 6 หลักสำหรับตั้งรหัสผ่านใหม่ไปยังอีเมลของคุณแล้ว (มีอายุ 10 นาที)',
+        });
+        return;
+      } catch {
+        res.status(200).json({
+          ok: true,
+          deliveryStatus: 'smtp_delivery_failed',
+          expiresInSec: otpMeta.expiresInSec,
+          message: 'สร้างรหัส OTP แล้ว แต่ไม่สามารถส่งอีเมลผ่าน SMTP ได้ในขณะนี้',
+        });
+        return;
+      }
+    }
+
+    res.status(200).json({
+      ok: true,
+      deliveryStatus: 'smtp_not_configured',
+      expiresInSec: otpMeta.expiresInSec,
+      message: 'ยังไม่ได้ตั้งค่าระบบส่งอีเมล Gmail SMTP บนเซิร์ฟเวอร์ สามารถใช้ลิงก์รีเซ็ตผ่าน Firebase แทนได้ครับ',
+    });
+  });
+
+  app.post('/api/auth/reset-password-otp/confirm', async (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    if (!EMAIL_RE.test(email) || !OTP_CODE_RE.test(code)) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_OTP_FORMAT',
+        error: 'Email and 6-digit OTP code are required',
+        message: formatThaiApiError('INVALID_OTP_FORMAT'),
+      });
+      return;
+    }
+    if (newPassword.length < 6 || newPassword.length > 128) {
+      res.status(400).json({
+        ok: false,
+        code: 'WEAK_PASSWORD',
+        error: 'New password must be 6 to 128 characters',
+        message: formatThaiApiError('WEAK_PASSWORD'),
+      });
+      return;
+    }
+    try {
+      db.verifyEmailOtpTx(email, code, hashOtpCode);
+    } catch (err) {
+      const errCode = err?.message || 'OTP_INVALID';
+      res.status(400).json({
+        ok: false,
+        code: errCode,
+        error: 'OTP verification failed',
+        message: formatThaiApiError(errCode),
+      });
+      return;
+    }
+
+    try {
+      await auth.resetUserPasswordByEmail(email, newPassword);
+      recordEvent('info', 'auth', 'ตั้งรหัสผ่านใหม่ด้วยรหัส OTP 6 หลักสำเร็จเรียบร้อย');
+      res.status(200).json({
+        ok: true,
+        email,
+        message: 'ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว! คุณสามารถเข้าสู่ระบบด้วยรหัสผ่านใหม่ได้ทันทีครับ',
+      });
+    } catch (err) {
+      const errCode = err?.message || 'INTERNAL_ERROR';
+      const status = errCode === 'ACCOUNT_NOT_FOUND' ? 404 : 400;
+      res.status(status).json({
+        ok: false,
+        code: errCode,
+        error: 'Password reset failed',
+        message: formatThaiApiError(errCode, 'ไม่สามารถตั้งรหัสผ่านใหม่ได้ กรุณาตรวจสอบอีเมลหรือลองใหม่อีกครั้งครับ'),
+      });
+    }
+  });
+
+  // ===== v33.0.0 ONLINE FRIENDS & LIVE WORLD STATE REST APIs =====
+  app.get('/api/world/state', (_req, res) => {
+    const metrics = gameLoop.getHealthMetrics();
+    res.status(200).json({
+      ok: true,
+      version: '33.0.0',
+      onlinePlayers: metrics.onlinePlayers,
+      activeRooms: metrics.activeRooms,
+      activeRaids: metrics.activeRaids || 0,
+      livingEntities: metrics.livingEntities || 0,
+      boss: {
+        hp: metrics.bossHp,
+        maxHp: metrics.bossMaxHp,
+      },
+      activeWorldEvent: gameLoop.getActiveWorldEvent(),
+    });
+  });
+
+  app.get('/api/friends', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    res.status(200).json({
+      ok: true,
+      friends: gameLoop.getEnrichedFriends(ctx.player.uid),
+    });
+  });
+
+  app.post('/api/friends/add', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    try {
+      const target = req.body?.targetUid || req.body?.targetName || req.body?.identifier || '';
+      const added = db.addFriendTx(ctx.player.uid, target);
+      const friends = gameLoop.getEnrichedFriends(ctx.player.uid);
+      res.status(200).json({
+        ok: true,
+        friend: added.friend,
+        friends,
+        message: `เพิ่ม ${added.friend.displayName} เป็นเพื่อนออนไลน์เรียบร้อยแล้วครับ`,
+      });
+    } catch (err) {
+      const errCode = err?.message || 'FRIEND_NOT_FOUND';
+      res.status(400).json({
+        ok: false,
+        code: errCode,
+        error: 'Could not add friend',
+        message: formatThaiApiError(errCode),
+      });
+    }
+  });
+
+  app.post('/api/friends/remove', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    try {
+      const friendUid = req.body?.friendUid || req.body?.targetUid || '';
+      db.removeFriendTx(ctx.player.uid, friendUid);
+      res.status(200).json({
+        ok: true,
+        friends: gameLoop.getEnrichedFriends(ctx.player.uid),
+        message: 'ลบออกจากรายชื่อเพื่อนเรียบร้อยแล้วครับ',
+      });
+    } catch (err) {
+      const errCode = err?.message || 'FRIEND_NOT_FOUND';
+      res.status(400).json({
+        ok: false,
+        code: errCode,
+        error: 'Could not remove friend',
+        message: formatThaiApiError(errCode),
+      });
+    }
+  });
+
   // ===== SERVER-AUTHORITATIVE REDEEM CODES (ZERO PAY-TO-WIN) =====
   app.post('/api/redeem', async (req, res) => {
     const ctx = await requireAuth(req, res);
@@ -698,7 +924,7 @@ export function createGameServer(overrides = {}) {
 
     res.status(200).json({
       ok: true,
-      version: '31.3.0',
+      version: '33.0.0',
       overallStatus,
       checkedAt: Date.now(),
       summaryThai,
@@ -912,9 +1138,9 @@ export function createGameServer(overrides = {}) {
       await smtpTransport.sendMail({
         from: config.smtp.from,
         to: toEmail,
-        subject: 'ทดสอบระบบส่งอีเมล Gmail OTP - THAI HISTORY LIFE THROUGH TIME (v31.3.0)',
+        subject: 'ทดสอบระบบส่งอีเมล Gmail OTP - THAI HISTORY LIFE THROUGH TIME (v33.0.0)',
         text:
-          'สวัสดีครับ\n\nนี่คืออีเมลทดสอบจากศูนย์บัญชาการ Super Admin ของเกม THAI HISTORY - LIFE THROUGH TIME (v31.3.0)\n' +
+          'สวัสดีครับ\n\nนี่คืออีเมลทดสอบจากศูนย์บัญชาการ Super Admin ของเกม THAI HISTORY - LIFE THROUGH TIME (v33.0.0)\n' +
           'หากคุณได้รับอีเมลนี้ แสดงว่าระบบส่งรหัสยืนยันตัวตน Gmail OTP 6 หลักทำงานสมบูรณ์ 100% ครับ\n',
       });
       const msg = `ส่งอีเมลทดสอบระบบ Gmail OTP ไปยัง ${toEmail} สำเร็จแล้วครับ กรุณาตรวจสอบกล่องจดหมายของคุณ`;
@@ -934,6 +1160,18 @@ export function createGameServer(overrides = {}) {
         message: formatThaiApiError('SMTP_TEST_FAILED'),
       });
     }
+  });
+
+  app.post('/api/admin/world-event/trigger', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+    const ev = gameLoop.triggerWorldEvent(String(req.body?.eventKey || '').trim());
+    recordEvent('info', 'admin', `ผู้ดูแลสูงสุดเปิดกิจกรรมโลกประวัติศาสตร์: ${ev.title}`);
+    res.status(200).json({
+      ok: true,
+      event: ev,
+      message: `เปิดกิจกรรมโลกประวัติศาสตร์ "${ev.title}" ทั่วเซิร์ฟเวอร์เรียบร้อยแล้วครับ`,
+    });
   });
 
   app.use((err, _req, res, _next) => {

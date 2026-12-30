@@ -101,6 +101,23 @@ const WS_ERROR_THAI = {
   UNKNOWN_COMMAND: 'ไม่พบคำสั่งนี้บนเซิร์ฟเวอร์ครับ',
   ACCOUNT_BANNED: 'บัญชีของคุณถูกระงับการใช้งานชั่วคราวครับ',
   KICKED_BY_ADMIN: 'คุณถูกผู้ดูแลระบบเชิญออกจากห้องออนไลน์ครับ',
+  ENTITY_NOT_FOUND: 'ไม่พบศัตรูหรือเป้าหมายที่ยังมีชีวิตในพื้นที่นี้ครับ',
+  ATTACK_COOLDOWN: 'กำลังพักจังหวะการโจมตี กรุณารอสักครู่ครับ',
+  NO_ACTIVE_TELEGRAPH: 'บอสโลกยังไม่ได้ชาร์จท่าโจมตีในขณะนี้ครับ',
+  RAID_NOT_FOUND: 'ไม่พบห้องศึกประวัติศาสตร์นี้แล้วครับ',
+  RAID_FULL: 'ห้องศึกประวัติศาสตร์นี้มีสมาชิกครบแล้วครับ',
+  NOT_IN_RAID: 'คุณยังไม่ได้เข้าร่วมห้องศึกประวัติศาสตร์ครับ',
+  ALREADY_IN_RAID: 'คุณกำลังอยู่ในห้องศึกประวัติศาสตร์แล้วครับ',
+  TRADE_NOT_FOUND: 'ไม่พบหน้าต่างแลกเปลี่ยนนี้แล้วครับ',
+  TRADE_BUSY: 'คุณหรือคู่แลกเปลี่ยนกำลังเปิดหน้าต่างแลกเปลี่ยนอื่นอยู่ครับ',
+  TRADE_NOT_LOCKED: 'ต้องรอให้ทั้งสองฝ่ายกดล็อกรายการก่อนจึงจะยืนยันการแลกเปลี่ยนได้ครับ',
+  INSUFFICIENT_ITEM: 'ไอเทมในกระเป๋าของคุณไม่เพียงพอสำหรับการแลกเปลี่ยนนี้ครับ',
+  EMPTY_TRADE_OFFER: 'กรุณาใส่เหรียญทองหรือไอเทมอย่างน้อย 1 รายการก่อนยืนยันครับ',
+  FRIEND_NOT_FOUND: 'ไม่พบชื่อตัวละครผู้เล่นที่ต้องการเพิ่มเพื่อนครับ',
+  CANNOT_FRIEND_SELF: 'ไม่สามารถเพิ่มตัวเองเป็นเพื่อนได้ครับ',
+  FRIEND_LIST_FULL: 'รายชื่อเพื่อนเต็มจำนวนสูงสุด 100 คนแล้วครับ',
+  WORLD_EVENT_INACTIVE: 'ขณะนี้ยังไม่มีกิจกรรมโลกเปิดอยู่ครับ',
+  WORLD_EVENT_ALREADY_CLAIMED: 'คุณเข้าร่วมและรับรางวัลกิจกรรมโลกรอบนี้ไปแล้วครับ',
 };
 
 function safeSend(ws, payload) {
@@ -164,13 +181,127 @@ export function createGameLoop({ db, config, auth }) {
   const duelIdByUid = new Map(); // uid -> duelId
 
   let bossGeneration = 1;
+  const BOSS_ROSTER = [
+    { name: 'พญามารสุโขทัยแห่งกาลเวลา', attackName: 'อัสนีบาตศิลาจารึก' },
+    { name: 'อสุราแห่งลำน้ำเจ้าพระยา', attackName: 'คลื่นยักษ์กวาดกรุง' },
+    { name: 'จอมทัพเงาอาคมรัตติกาล', attackName: 'พายุหอกเงามืด' },
+  ];
   let worldBoss = {
     id: `boss_${bossGeneration}`,
-    name: 'พญามารแห่งกาลเวลา',
+    name: BOSS_ROSTER[0].name,
+    attackName: BOSS_ROSTER[0].attackName,
     hp: BOSS_MAX_HP,
     maxHp: BOSS_MAX_HP,
     contributors: new Map(), // uid -> totalDamage
+    lastCombatAt: 0,
+    lastTelegraphAt: 0,
+    activeTelegraph: null, // { id, attackName, startedAt, expiresAt, dodgedUids: Set<uid> }
+    counterBuffUids: new Set(),
   };
+
+  // v33.0.0 Living Room Entities, Synchronized Co-op Raids, P2P Trade Escrow & Scheduled World Events
+  const ERA_ENTITY_TEMPLATES = {
+    sukhothai: [
+      { tplId: 'bandit_dong', name: 'โจรป่าดงพญาเย็น', maxHp: 180, expReward: 22, goldReward: 18, soundCue: 'footstep_forest' },
+      { tplId: 'sukhothai_tiger', name: 'เสือโคร่งป่าสุโขทัย', maxHp: 220, expReward: 28, goldReward: 22, soundCue: 'wild_growl' },
+    ],
+    ayutthaya: [
+      { tplId: 'siam_pirate', name: 'โจรสลัดอ่าวสยาม', maxHp: 240, expReward: 30, goldReward: 26, soundCue: 'water_splash' },
+      { tplId: 'river_croc', name: 'จระเข้ใหญ่เจ้าพระยา', maxHp: 260, expReward: 32, goldReward: 25, soundCue: 'wild_growl' },
+    ],
+    thonburi: [
+      { tplId: 'raider_phosamton', name: 'กองโจรค่ายโพธิ์สามต้น', maxHp: 250, expReward: 32, goldReward: 28, soundCue: 'steel_clash' },
+      { tplId: 'enemy_scout', name: 'ทหารลาดตระเวนข้าศึก', maxHp: 210, expReward: 26, goldReward: 22, soundCue: 'footstep_stone' },
+    ],
+    rattanakosin: [
+      { tplId: 'relic_thief', name: 'หัวขโมยโบราณวัตถุ', maxHp: 260, expReward: 34, goldReward: 30, soundCue: 'footstep_stone' },
+      { tplId: 'shadow_smuggler', name: 'พ่อค้าเถื่อนท่าเรือ', maxHp: 240, expReward: 30, goldReward: 28, soundCue: 'water_splash' },
+    ],
+    modern: [
+      { tplId: 'cyber_phantom', name: 'เงาอสูรขโมยข้อมูล', maxHp: 280, expReward: 36, goldReward: 32, soundCue: 'alert_ping' },
+      { tplId: 'relic_forger', name: 'แก๊งปลอมแปลงโบราณวัตถุ', maxHp: 250, expReward: 32, goldReward: 30, soundCue: 'footstep_stone' },
+    ],
+  };
+
+  const RAID_SCENARIOS = {
+    ayutthaya_wall: {
+      id: 'ayutthaya_wall',
+      name: 'ศึกป้องกันกำแพงกรุงศรีอยุธยา',
+      eraId: 'ayutthaya',
+      waves: [
+        { name: 'กองหน้าลาดตระเวนข้าศึก', maxHp: 320, atk: 12 },
+        { name: 'หน่วยปืนใหญ่สนาม', maxHp: 440, atk: 16 },
+        { name: 'แม่ทัพใหญ่ฝ่ายรุกราน', maxHp: 620, atk: 20 },
+      ],
+      rewardGold: 120,
+      rewardExp: 140,
+      relicId: 'relic_ayutthaya_shield',
+      relicName: 'ตราเกียรติยศผู้พิทักษ์กรุงศรีอยุธยา',
+    },
+    yutthahatthi_vanguard: {
+      id: 'yutthahatthi_vanguard',
+      name: 'ศึกร่วมทัพยุทธหัตถี',
+      eraId: 'ayutthaya',
+      waves: [
+        { name: 'กองช้างหน้าฝ่าแนวรบ', maxHp: 360, atk: 14 },
+        { name: 'ทหารองครักษ์หอกยาว', maxHp: 480, atk: 17 },
+        { name: 'แม่ทัพช้างศึกคู่ปรับ', maxHp: 680, atk: 22 },
+      ],
+      rewardGold: 140,
+      rewardExp: 160,
+      relicId: 'relic_yutthahatthi_crest',
+      relicName: 'เหรียญกล้าหาญทัพยุทธหัตถี',
+    },
+    gulf_pirates: {
+      id: 'gulf_pirates',
+      name: 'ปราบโจรสลัดอ่าวสยาม',
+      eraId: 'rattanakosin',
+      waves: [
+        { name: 'เรือเร็วโจรสลัดอ่าวไทย', maxHp: 300, atk: 11 },
+        { name: 'มือปืนดาดฟ้าเรือสำเภา', maxHp: 420, atk: 15 },
+        { name: 'กัปตันสลัดทะเลใต้', maxHp: 580, atk: 19 },
+      ],
+      rewardGold: 110,
+      rewardExp: 130,
+      relicId: 'relic_siam_navigator',
+      relicName: 'เข็มทิศราชนาวีอ่าวสยาม',
+    },
+  };
+
+  const WORLD_EVENTS_ROTATION = [
+    {
+      key: 'siam_junk_ship',
+      title: 'เรือสำเภาทองคำเทียบท่ากรุงศรีอยุธยา',
+      description: 'ขบวนเรือสำเภาการค้าจากนานาชาติเทียบท่าแล้ว เข้าร่วมรับโบนัสการค้าและประวัติศาสตร์เศรษฐกิจไทย',
+      expDelta: 55,
+      goldDelta: 75,
+      civicRepDelta: 15,
+    },
+    {
+      key: 'loy_krathong_live',
+      title: 'เทศกาลลอยกระทงและโคมยี่เป็งออนไลน์ทั่วแผ่นดิน',
+      description: 'ร่วมลอยกระทงขอขมาพระแม่คงคาพร้อมผู้เล่นทั้งเซิร์ฟเวอร์ รับบารมีพลเมืองและค่าประสบการณ์พิเศษ',
+      expDelta: 65,
+      goldDelta: 50,
+      civicRepDelta: 25,
+    },
+    {
+      key: 'city_wall_defense',
+      title: 'สัญญาณกลองศึก! รวมพลังป้องกันกำแพงเมืองประวัติศาสตร์',
+      description: 'เสียงกลองศึกดังกึกก้องทั่ว 4 ยุค ผู้เล่นทุกคนร่วมรายงานตัวปกป้องแผ่นดินรับรางวัลเกียรติยศ',
+      expDelta: 75,
+      goldDelta: 65,
+      civicRepDelta: 20,
+    },
+  ];
+
+  const roomEntitiesByKey = new Map(); // roomKey -> Array<entity>
+  const lastEntityHitAtByUid = new Map(); // uid -> ms
+  const raidsById = new Map(); // raidId -> raidObj
+  const raidIdByUid = new Map(); // uid -> raidId
+  const tradesById = new Map(); // tradeId -> tradeObj
+  const tradeIdByUid = new Map(); // uid -> tradeId
+  let activeWorldEvent = null;
 
   let rejectedMutations = 0;
   let rateLimitedMessages = 0;
@@ -419,44 +550,78 @@ export function createGameLoop({ db, config, auth }) {
       joinRoom(session, roomKey);
 
       const mailSummary = db.getPlayerMail(player.uid, 1);
+      const myGuild = db.getPlayerGuild(player.uid);
+      const guildQuest = myGuild && typeof db.getOrCreateWeeklyGuildQuest === 'function'
+        ? db.getOrCreateWeeklyGuildQuest(myGuild.id)
+        : null;
+      const roomEntities = ensureRoomEntities(roomKey);
+      const currentEvent = ensureActiveWorldEvent();
+
       safeSend(session.ws, {
         type: 'auth_ok',
         connectionId: session.connectionId,
         player,
         inventory: db.getInventory(player.uid),
-        guild: db.getPlayerGuild(player.uid),
+        guild: myGuild,
+        guildQuest,
+        friends: getEnrichedFriends(player.uid),
         unreadMailCount: mailSummary.unreadCount,
         roomPlayers: getRoomSnapshot(roomKey),
+        roomEntities: roomEntities.map(publicEntityView),
+        activeWorldEvent: currentEvent,
         boss: {
           id: worldBoss.id,
           name: worldBoss.name,
           hp: worldBoss.hp,
           maxHp: worldBoss.maxHp,
+          activeTelegraph: worldBoss.activeTelegraph
+            ? {
+                id: worldBoss.activeTelegraph.id,
+                attackName: worldBoss.activeTelegraph.attackName,
+                expiresAt: worldBoss.activeTelegraph.expiresAt,
+              }
+            : null,
         },
         activeConnectionsForAccount: userConns.size,
       });
 
-      if (wasOffline && !player.locationHidden) {
-        const pub = publicPlayerView(player);
-        broadcastToRoom(
-          roomKey,
-          {
-            type: 'player_joined',
-            player: pub,
-          },
-          { excludeUid: player.uid }
-        );
-        broadcastToRoom(
-          roomKey,
-          {
-            type: 'player_joined_zone',
-            player: pub,
-            eraId: player.eraId,
-            cityId: player.cityId,
-            roomId: player.roomId,
-          },
-          { excludeUid: player.uid }
-        );
+      if (wasOffline) {
+        if (!player.locationHidden) {
+          const pub = publicPlayerView(player);
+          broadcastToRoom(
+            roomKey,
+            {
+              type: 'player_joined',
+              player: pub,
+            },
+            { excludeUid: player.uid }
+          );
+          broadcastToRoom(
+            roomKey,
+            {
+              type: 'player_joined_zone',
+              player: pub,
+              eraId: player.eraId,
+              cityId: player.cityId,
+              roomId: player.roomId,
+            },
+            { excludeUid: player.uid }
+          );
+        }
+        // Notify online friends in real time
+        if (typeof db.getFriendFollowerUids === 'function') {
+          const followers = db.getFriendFollowerUids(player.uid);
+          const pubFriend = publicPlayerView(player);
+          for (const followerUid of followers) {
+            if (followerUid === player.uid) continue;
+            sendToUid(followerUid, {
+              type: 'friend_online',
+              friend: pubFriend,
+              message: `เพื่อนของคุณ ${player.displayName} เข้าสู่โลกประวัติศาสตร์ออนไลน์แล้ว`,
+              ts: Date.now(),
+            });
+          }
+        }
       }
     } catch (err) {
       safeSend(session.ws, {
@@ -572,6 +737,7 @@ export function createGameLoop({ db, config, auth }) {
       type: 'zone_changed',
       player: updated,
       roomPlayers: getRoomSnapshot(nextRoomKey),
+      roomEntities: ensureRoomEntities(nextRoomKey).map(publicEntityView),
     });
 
     if (!updated.locationHidden) {
@@ -918,20 +1084,25 @@ export function createGameLoop({ db, config, auth }) {
     }
     lastBossHitAtByUid.set(session.uid, now);
 
-    // Server computes damage deterministically from player level (ignoring any client damage field).
+    // Server computes damage deterministically from player level + dodge counter bonus (ignoring any client damage field).
     const baseDamage = 25 + Math.min(200, session.player.level * 5);
     const variance = crypto.randomInt(0, 26);
-    const damage = Math.min(BOSS_MAX_DAMAGE, baseDamage + variance);
+    const hasCounterBuff = worldBoss.counterBuffUids.has(session.uid);
+    if (hasCounterBuff) worldBoss.counterBuffUids.delete(session.uid);
+    const damage = Math.min(BOSS_MAX_DAMAGE, baseDamage + variance + (hasCounterBuff ? 20 : 0));
 
     worldBoss.hp = Math.max(0, worldBoss.hp - damage);
+    worldBoss.lastCombatAt = now;
     worldBoss.contributors.set(session.uid, (worldBoss.contributors.get(session.uid) || 0) + damage);
 
     broadcastWorld({
       type: 'boss_damaged',
       bossId: worldBoss.id,
+      bossName: worldBoss.name,
       attackerUid: session.uid,
       attackerName: session.player.displayName,
       damage,
+      counterStrike: hasCounterBuff,
       hp: worldBoss.hp,
       maxHp: worldBoss.maxHp,
     });
@@ -959,18 +1130,25 @@ export function createGameLoop({ db, config, auth }) {
             level: progress.level,
             exp: progress.exp,
           });
+          maybeAdvancePlayerGuildQuest(uid, 2);
         } catch {
           // Continue awarding remaining contributors.
         }
       }
 
       bossGeneration += 1;
+      const nextBossTpl = BOSS_ROSTER[(bossGeneration - 1) % BOSS_ROSTER.length];
       worldBoss = {
         id: `boss_${bossGeneration}`,
-        name: 'พญามารแห่งกาลเวลา',
+        name: nextBossTpl.name,
+        attackName: nextBossTpl.attackName,
         hp: BOSS_MAX_HP,
         maxHp: BOSS_MAX_HP,
         contributors: new Map(),
+        lastCombatAt: 0,
+        lastTelegraphAt: 0,
+        activeTelegraph: null,
+        counterBuffUids: new Set(),
       };
 
       broadcastWorld({
@@ -1243,11 +1421,938 @@ export function createGameLoop({ db, config, auth }) {
   }
 
   function handleGuildList(session, msg) {
+    const myGuild = db.getPlayerGuild(session.uid);
+    const guildQuest = myGuild && typeof db.getOrCreateWeeklyGuildQuest === 'function'
+      ? db.getOrCreateWeeklyGuildQuest(myGuild.id)
+      : null;
     safeSend(session.ws, {
       type: 'guild_list_result',
       guilds: db.listGuilds(msg.limit),
-      myGuild: db.getPlayerGuild(session.uid),
+      myGuild,
+      guildQuest,
     });
+  }
+
+  // ===== v33.0.0 REAL-TIME LIVING WORLD, CO-OP RAIDS, P2P TRADE ESCROW, FRIENDS & WORLD EVENTS =====
+  function publicEntityView(ent) {
+    return {
+      id: ent.id,
+      tplId: ent.tplId,
+      name: ent.name,
+      x: ent.x,
+      y: ent.y,
+      hp: ent.hp,
+      maxHp: ent.maxHp,
+      alive: ent.alive,
+      soundCue: ent.soundCue,
+      respawnAt: ent.respawnAt || 0,
+    };
+  }
+
+  function ensureRoomEntities(roomKey) {
+    let list = roomEntitiesByKey.get(roomKey);
+    if (list && list.length > 0) return list;
+    const zone = parseRoomKey(roomKey);
+    const templates = ERA_ENTITY_TEMPLATES[zone.eraId] || ERA_ENTITY_TEMPLATES.sukhothai;
+    list = templates.map((tpl, idx) => ({
+      id: `${zone.eraId}_${tpl.tplId}_${idx + 1}`,
+      tplId: tpl.tplId,
+      name: tpl.name,
+      x: idx === 0 ? 38 : 64,
+      y: idx === 0 ? 46 : 56,
+      hp: tpl.maxHp,
+      maxHp: tpl.maxHp,
+      expReward: tpl.expReward,
+      goldReward: tpl.goldReward,
+      soundCue: tpl.soundCue,
+      alive: true,
+      respawnAt: 0,
+      contributors: new Map(),
+    }));
+    roomEntitiesByKey.set(roomKey, list);
+    return list;
+  }
+
+  function ensureActiveWorldEvent(forceKey = '') {
+    const now = Date.now();
+    const hourSlot = Math.floor(now / (60 * 60 * 1000));
+    if (!forceKey && activeWorldEvent && activeWorldEvent.hourSlot === hourSlot) {
+      return activeWorldEvent;
+    }
+    const chosen = forceKey
+      ? (WORLD_EVENTS_ROTATION.find((e) => e.key === forceKey) || WORLD_EVENTS_ROTATION[0])
+      : WORLD_EVENTS_ROTATION[hourSlot % WORLD_EVENTS_ROTATION.length];
+    const cycleId = forceKey ? `${chosen.key}:manual:${now}` : `${chosen.key}:h${hourSlot}`;
+    activeWorldEvent = {
+      cycleId,
+      hourSlot,
+      key: chosen.key,
+      title: chosen.title,
+      description: chosen.description,
+      expDelta: chosen.expDelta,
+      goldDelta: chosen.goldDelta,
+      civicRepDelta: chosen.civicRepDelta,
+      startedAt: now,
+    };
+    return activeWorldEvent;
+  }
+
+  function triggerWorldEvent(eventKey = '') {
+    const ev = ensureActiveWorldEvent(eventKey || WORLD_EVENTS_ROTATION[0].key);
+    broadcastWorld({
+      type: 'world_event_started',
+      event: ev,
+      message: `กิจกรรมโลกประวัติศาสตร์เริ่มแล้ว: ${ev.title}`,
+    });
+    return ev;
+  }
+
+  function maybeAdvancePlayerGuildQuest(uid, delta = 1) {
+    if (typeof db.advanceGuildQuestTx !== 'function') return;
+    try {
+      const guild = db.getPlayerGuild(uid);
+      if (!guild) return;
+      const res = db.advanceGuildQuestTx(guild.id, delta);
+      if (res && res.quest) {
+        broadcastToGuild(guild, {
+          type: res.justCompleted ? 'guild_quest_completed' : 'guild_quest_update',
+          guildId: guild.id,
+          quest: res.quest,
+          message: res.justCompleted
+            ? `ภารกิจกิลด์ประจำสัปดาห์ "${res.quest.title}" สำเร็จแล้ว! สมาชิกทุกคนได้รับ +${res.quest.rewardGold} เหรียญ และ +${res.quest.rewardCivicRep} บารมีพลเมือง`
+            : `ความคืบหน้าภารกิจกิลด์ "${res.quest.title}": ${res.quest.progressCount}/${res.quest.targetCount}`,
+        });
+        if (res.justCompleted && Array.isArray(res.rewardedUids)) {
+          for (const memberUid of res.rewardedUids) {
+            const updated = db.getPlayer(memberUid);
+            if (updated) {
+              syncPlayerAcrossTabs(updated);
+              sendToUid(memberUid, {
+                type: 'economy_update',
+                reason: 'guild_weekly_quest',
+                gold: updated.gold,
+                delta: res.quest.rewardGold,
+                civicRep: updated.civicRep,
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  function handleNpcStrike(session, msg) {
+    const now = Date.now();
+    const lastHit = lastEntityHitAtByUid.get(session.uid) || 0;
+    if (now - lastHit < 450) {
+      safeSend(session.ws, { type: 'error', code: 'ATTACK_COOLDOWN', message: 'Attack on cooldown' });
+      return;
+    }
+    lastEntityHitAtByUid.set(session.uid, now);
+
+    const roomKey = session.roomKey;
+    const entities = ensureRoomEntities(roomKey);
+    const reqId = String(msg.entityId || '').trim();
+    let target = reqId ? entities.find((e) => e.id === reqId && e.alive) : null;
+    if (!target) {
+      // Auto-select nearest alive living entity in the same room
+      let bestDist = Infinity;
+      for (const ent of entities) {
+        if (!ent.alive) continue;
+        const d = Math.hypot(ent.x - session.player.x, ent.y - session.player.y);
+        if (d < bestDist) {
+          bestDist = d;
+          target = ent;
+        }
+      }
+    }
+    if (!target) {
+      safeSend(session.ws, { type: 'error', code: 'ENTITY_NOT_FOUND', message: 'No alive entity in room' });
+      return;
+    }
+
+    const damage = Math.min(180, 28 + Math.min(120, session.player.level * 6) + crypto.randomInt(0, 18));
+    target.hp = Math.max(0, target.hp - damage);
+    target.contributors.set(session.uid, (target.contributors.get(session.uid) || 0) + damage);
+
+    broadcastToRoom(roomKey, {
+      type: 'entity_damaged',
+      entity: publicEntityView(target),
+      attackerUid: session.uid,
+      attackerName: session.player.displayName,
+      damage,
+    });
+
+    if (target.hp === 0) {
+      target.alive = false;
+      target.respawnAt = now + 15000;
+      const totalDmg = Array.from(target.contributors.values()).reduce((a, b) => a + b, 0) || 1;
+      const rewarded = [];
+      for (const [uid, contribDmg] of target.contributors.entries()) {
+        const ratio = Math.max(0.35, Math.min(1, contribDmg / totalDmg));
+        const expDelta = Math.max(10, Math.round(target.expReward * ratio));
+        const goldDelta = Math.max(8, Math.round(target.goldReward * ratio));
+        try {
+          const prog = db.addExpAndGoldTx(uid, {
+            expDelta,
+            goldDelta,
+            reason: 'room_entity_defeat',
+            refId: target.id,
+          });
+          const updated = db.getPlayer(uid);
+          if (updated) syncPlayerAcrossTabs(updated);
+          sendToUid(uid, {
+            type: 'economy_update',
+            reason: 'room_entity_defeat',
+            gold: prog.gold,
+            delta: prog.goldDelta,
+            level: prog.level,
+            exp: prog.exp,
+          });
+          rewarded.push({ uid, expDelta, goldDelta: prog.goldDelta });
+          maybeAdvancePlayerGuildQuest(uid, 1);
+        } catch {
+          // Continue awarding others
+        }
+      }
+      target.contributors.clear();
+
+      broadcastToRoom(roomKey, {
+        type: 'entity_defeated',
+        entity: publicEntityView(target),
+        killerUid: session.uid,
+        killerName: session.player.displayName,
+        rewarded,
+      });
+    }
+  }
+
+  function handleBossDodge(session) {
+    const tg = worldBoss.activeTelegraph;
+    if (!tg || Date.now() > tg.expiresAt) {
+      safeSend(session.ws, { type: 'error', code: 'NO_ACTIVE_TELEGRAPH', message: 'No active boss telegraph' });
+      return;
+    }
+    tg.dodgedUids.add(session.uid);
+    worldBoss.counterBuffUids.add(session.uid);
+    sendToUid(session.uid, {
+      type: 'boss_dodge_ok',
+      bossId: worldBoss.id,
+      telegraphId: tg.id,
+      counterBonus: 20,
+      message: `หลบการโจมตี "${tg.attackName}" ของ ${worldBoss.name} พ้น! การโจมตีครั้งถัดไปแรงขึ้น +20`,
+    });
+  }
+
+  // ----- Synchronized Thai Historical Co-op Raids -----
+  function serializeRaid(raid) {
+    const wave = raid.waves[raid.waveIndex] || raid.waves[raid.waves.length - 1];
+    return {
+      id: raid.id,
+      scenarioId: raid.scenarioId,
+      name: raid.name,
+      eraId: raid.eraId,
+      hostUid: raid.hostUid,
+      status: raid.status,
+      waveIndex: raid.waveIndex,
+      totalWaves: raid.waves.length,
+      enemyName: wave.name,
+      enemyHp: raid.enemyHp,
+      enemyMaxHp: wave.maxHp,
+      partyGuardUntil: raid.partyGuardUntil,
+      members: Array.from(raid.members.values()).map((m) => ({
+        uid: m.uid,
+        displayName: m.displayName,
+        role: m.role,
+        hp: m.hp,
+        maxHp: m.maxHp,
+      })),
+    };
+  }
+
+  function broadcastToRaid(raid, payload) {
+    for (const m of raid.members.values()) {
+      sendToUid(m.uid, payload);
+    }
+  }
+
+  function removePlayerFromRaid(uid, reason = 'left') {
+    const raidId = raidIdByUid.get(uid);
+    if (!raidId) return;
+    raidIdByUid.delete(uid);
+    const raid = raidsById.get(raidId);
+    if (!raid) return;
+    raid.members.delete(uid);
+    if (raid.members.size === 0) {
+      raidsById.delete(raidId);
+      return;
+    }
+    if (raid.hostUid === uid) {
+      raid.hostUid = raid.members.keys().next().value;
+    }
+    broadcastToRaid(raid, {
+      type: 'raid_update',
+      reason,
+      raid: serializeRaid(raid),
+    });
+  }
+
+  function sanitizeRaidRole(rawRole) {
+    const r = String(rawRole || '').trim().toLowerCase();
+    return ['warrior', 'guardian', 'healer'].includes(r) ? r : 'warrior';
+  }
+
+  function handleRaidCreate(session, msg) {
+    if (raidIdByUid.has(session.uid)) {
+      removePlayerFromRaid(session.uid, 'switched');
+    }
+    const scenarioKey = String(msg.scenarioId || 'ayutthaya_wall').trim();
+    const tpl = RAID_SCENARIOS[scenarioKey] || RAID_SCENARIOS.ayutthaya_wall;
+    const role = sanitizeRaidRole(msg.role);
+    const raidId = `raid_${crypto.randomBytes(4).toString('hex')}`;
+    const members = new Map();
+    members.set(session.uid, {
+      uid: session.uid,
+      displayName: session.player.displayName,
+      role,
+      hp: 120,
+      maxHp: 120,
+    });
+    const raid = {
+      id: raidId,
+      scenarioId: tpl.id,
+      name: tpl.name,
+      eraId: tpl.eraId,
+      hostUid: session.uid,
+      status: 'active',
+      waves: tpl.waves,
+      waveIndex: 0,
+      enemyHp: tpl.waves[0].maxHp,
+      rewardGold: tpl.rewardGold,
+      rewardExp: tpl.rewardExp,
+      relicId: tpl.relicId,
+      relicName: tpl.relicName,
+      partyGuardUntil: 0,
+      lastEnemyAttackAt: Date.now(),
+      members,
+      createdAt: Date.now(),
+    };
+    raidsById.set(raidId, raid);
+    raidIdByUid.set(session.uid, raidId);
+    broadcastToRaid(raid, {
+      type: 'raid_update',
+      reason: 'created',
+      raid: serializeRaid(raid),
+      message: `เปิดห้องศึกประวัติศาสตร์ "${raid.name}" แล้ว (คลื่น 1/${raid.waves.length}: ${raid.waves[0].name})`,
+    });
+  }
+
+  function handleRaidJoin(session, msg) {
+    const raidId = String(msg.raidId || '').trim();
+    const raid = raidsById.get(raidId);
+    if (!raid || raid.status !== 'active') {
+      safeSend(session.ws, { type: 'error', code: 'RAID_NOT_FOUND', message: 'Raid not found' });
+      return;
+    }
+    if (raid.members.size >= MAX_PARTY_SIZE && !raid.members.has(session.uid)) {
+      safeSend(session.ws, { type: 'error', code: 'RAID_FULL', message: 'Raid is full' });
+      return;
+    }
+    if (raidIdByUid.get(session.uid) && raidIdByUid.get(session.uid) !== raidId) {
+      removePlayerFromRaid(session.uid, 'switched');
+    }
+    const role = sanitizeRaidRole(msg.role);
+    raid.members.set(session.uid, {
+      uid: session.uid,
+      displayName: session.player.displayName,
+      role,
+      hp: 120,
+      maxHp: 120,
+    });
+    raidIdByUid.set(session.uid, raidId);
+    broadcastToRaid(raid, {
+      type: 'raid_update',
+      reason: 'joined',
+      actorName: session.player.displayName,
+      raid: serializeRaid(raid),
+      message: `${session.player.displayName} เข้าร่วมศึก "${raid.name}" ในบทบาท ${role}`,
+    });
+  }
+
+  function handleRaidAction(session, msg) {
+    const raidId = raidIdByUid.get(session.uid);
+    const raid = raidId ? raidsById.get(raidId) : null;
+    if (!raid || raid.status !== 'active') {
+      safeSend(session.ws, { type: 'error', code: 'NOT_IN_RAID', message: 'Not in active raid' });
+      return;
+    }
+    const actor = raid.members.get(session.uid);
+    if (!actor) return;
+
+    const action = String(msg.action || 'strike').trim().toLowerCase();
+    const now = Date.now();
+
+    if (action === 'guard') {
+      raid.partyGuardUntil = now + 5000;
+      broadcastToRaid(raid, {
+        type: 'raid_action_result',
+        action: 'guard',
+        actorUid: session.uid,
+        actorName: actor.displayName,
+        raid: serializeRaid(raid),
+        message: `${actor.displayName} ตั้งโล่ป้องกันทั้งปาร์ตี้ ลดความเสียหายข้าศึก 50% เป็นเวลา 5 วินาที`,
+      });
+      return;
+    }
+
+    if (action === 'heal') {
+      const healAmt = actor.role === 'healer' ? 40 : 22;
+      for (const m of raid.members.values()) {
+        m.hp = Math.min(m.maxHp, m.hp + healAmt);
+      }
+      broadcastToRaid(raid, {
+        type: 'raid_action_result',
+        action: 'heal',
+        actorUid: session.uid,
+        actorName: actor.displayName,
+        healAmt,
+        raid: serializeRaid(raid),
+        message: `${actor.displayName} ใช้สมุนไพรหมอหลวงฟื้นฟูเลือดทั้งปาร์ตี้ +${healAmt}`,
+      });
+      return;
+    }
+
+    // Default: strike
+    const roleBonus = actor.role === 'warrior' ? 28 : 10;
+    const damage = Math.min(220, 45 + roleBonus + Math.min(80, session.player.level * 4) + crypto.randomInt(0, 16));
+    raid.enemyHp = Math.max(0, raid.enemyHp - damage);
+
+    if (raid.enemyHp === 0) {
+      if (raid.waveIndex + 1 < raid.waves.length) {
+        raid.waveIndex += 1;
+        raid.enemyHp = raid.waves[raid.waveIndex].maxHp;
+        broadcastToRaid(raid, {
+          type: 'raid_wave_cleared',
+          actorUid: session.uid,
+          actorName: actor.displayName,
+          damage,
+          raid: serializeRaid(raid),
+          message: `ตีแตกคลื่นที่ ${raid.waveIndex}! ศัตรูชุดใหม่ปรากฏตัว: ${raid.waves[raid.waveIndex].name}`,
+        });
+        return;
+      }
+
+      // Raid Victory!
+      raid.status = 'completed';
+      const winners = [];
+      for (const m of raid.members.values()) {
+        raidIdByUid.delete(m.uid);
+        try {
+          const prog = db.addExpAndGoldTx(m.uid, {
+            expDelta: raid.rewardExp,
+            goldDelta: raid.rewardGold,
+            reason: 'coop_raid_victory',
+            refId: raid.id,
+          });
+          db.addInventoryItemTx(m.uid, raid.relicId, raid.relicName, 1, { raidId: raid.id, scenarioId: raid.scenarioId });
+          const updated = db.getPlayer(m.uid);
+          if (updated) syncPlayerAcrossTabs(updated);
+          sendToUid(m.uid, {
+            type: 'economy_update',
+            reason: 'coop_raid_victory',
+            gold: prog.gold,
+            delta: prog.goldDelta,
+            level: prog.level,
+            exp: prog.exp,
+            inventory: db.getInventory(m.uid),
+          });
+          winners.push(m.displayName);
+          maybeAdvancePlayerGuildQuest(m.uid, 2);
+        } catch {
+          // Continue awarding team
+        }
+      }
+      broadcastToRaid(raid, {
+        type: 'raid_victory',
+        raidId: raid.id,
+        scenarioId: raid.scenarioId,
+        name: raid.name,
+        rewardGold: raid.rewardGold,
+        rewardExp: raid.rewardExp,
+        relicName: raid.relicName,
+        winners,
+        message: `ชัยชนะศึกประวัติศาสตร์ "${raid.name}"! สมาชิกทุกคนได้รับ +${raid.rewardExp} EXP, +${raid.rewardGold} เหรียญ และ ${raid.relicName}`,
+      });
+      raidsById.delete(raid.id);
+      return;
+    }
+
+    broadcastToRaid(raid, {
+      type: 'raid_action_result',
+      action: 'strike',
+      actorUid: session.uid,
+      actorName: actor.displayName,
+      damage,
+      raid: serializeRaid(raid),
+      message: `${actor.displayName} โจมตี ${raid.waves[raid.waveIndex].name} สร้างความเสียหาย ${damage} (เลือดศัตรูเหลือ ${raid.enemyHp}/${raid.waves[raid.waveIndex].maxHp})`,
+    });
+  }
+
+  function handleRaidList(session) {
+    const activeRaids = [];
+    for (const r of raidsById.values()) {
+      if (r.status === 'active') activeRaids.push(serializeRaid(r));
+    }
+    safeSend(session.ws, {
+      type: 'raid_list_result',
+      raids: activeRaids,
+      scenarios: Object.values(RAID_SCENARIOS).map((s) => ({
+        id: s.id,
+        name: s.name,
+        eraId: s.eraId,
+        rewardGold: s.rewardGold,
+        rewardExp: s.rewardExp,
+        relicName: s.relicName,
+      })),
+    });
+  }
+
+  // ----- 2-Step Atomic P2P Trade Escrow -----
+  function serializeTrade(trade) {
+    return {
+      id: trade.id,
+      uidA: trade.uidA,
+      nameA: trade.nameA,
+      uidB: trade.uidB,
+      nameB: trade.nameB,
+      offerA: trade.offerA,
+      offerB: trade.offerB,
+      lockedA: trade.lockedA,
+      lockedB: trade.lockedB,
+      confirmedA: trade.confirmedA,
+      confirmedB: trade.confirmedB,
+      status: trade.status,
+    };
+  }
+
+  function broadcastTrade(trade, type, extra = {}) {
+    const payload = { type, trade: serializeTrade(trade), ...extra };
+    sendToUid(trade.uidA, payload);
+    sendToUid(trade.uidB, payload);
+  }
+
+  function cleanupTradeOnDisconnect(uid) {
+    const tradeId = tradeIdByUid.get(uid);
+    if (!tradeId) return;
+    const trade = tradesById.get(tradeId);
+    tradesById.delete(tradeId);
+    if (!trade) {
+      tradeIdByUid.delete(uid);
+      return;
+    }
+    tradeIdByUid.delete(trade.uidA);
+    tradeIdByUid.delete(trade.uidB);
+    trade.status = 'cancelled';
+    broadcastTrade(trade, 'trade_cancelled', { reason: 'disconnected', message: 'ยกเลิกการแลกเปลี่ยนเนื่องจากคู่แลกเปลี่ยนออกจากระบบ' });
+  }
+
+  function handleTradePropose(session, msg) {
+    const targetUidRaw = String(msg.targetUid || '').trim();
+    const targetNameRaw = String(msg.targetName || '').trim().toLowerCase();
+    let targetPlayer = null;
+    if (targetUidRaw && isPlayerOnline(targetUidRaw)) {
+      targetPlayer = db.getPlayer(targetUidRaw);
+    } else if (targetNameRaw) {
+      for (const s of connectionsById.values()) {
+        if (s.authenticated && s.player && s.player.displayName.toLowerCase() === targetNameRaw) {
+          targetPlayer = s.player;
+          break;
+        }
+      }
+    }
+    if (!targetPlayer || targetPlayer.uid === session.uid || !isPlayerOnline(targetPlayer.uid)) {
+      safeSend(session.ws, { type: 'error', code: 'INVALID_TARGET', message: 'Target player is not online' });
+      return;
+    }
+    if (tradeIdByUid.has(session.uid) || tradeIdByUid.has(targetPlayer.uid)) {
+      safeSend(session.ws, { type: 'error', code: 'TRADE_BUSY', message: 'Trade already active' });
+      return;
+    }
+    const tradeId = `trade_${crypto.randomBytes(5).toString('hex')}`;
+    const trade = {
+      id: tradeId,
+      uidA: session.uid,
+      nameA: session.player.displayName,
+      uidB: targetPlayer.uid,
+      nameB: targetPlayer.displayName,
+      offerA: { gold: 0, items: [] },
+      offerB: { gold: 0, items: [] },
+      lockedA: false,
+      lockedB: false,
+      confirmedA: false,
+      confirmedB: false,
+      status: 'open',
+      createdAt: Date.now(),
+    };
+    tradesById.set(tradeId, trade);
+    tradeIdByUid.set(trade.uidA, tradeId);
+    tradeIdByUid.set(trade.uidB, tradeId);
+    broadcastTrade(trade, 'trade_updated', {
+      reason: 'proposed',
+      message: `${trade.nameA} เปิดหน้าต่างแลกเปลี่ยนปลอดภัยกับ ${trade.nameB} (ต้องล็อกและยืนยันพร้อมกันทั้ง 2 ฝ่าย)`,
+    });
+  }
+
+  function handleTradeOffer(session, msg) {
+    const tradeId = tradeIdByUid.get(session.uid);
+    const trade = tradeId ? tradesById.get(tradeId) : null;
+    if (!trade) {
+      safeSend(session.ws, { type: 'error', code: 'TRADE_NOT_FOUND', message: 'Trade not found' });
+      return;
+    }
+    const offerGold = Number.isFinite(Number(msg.offerGold)) ? Math.max(0, Math.floor(Number(msg.offerGold))) : 0;
+    const rawItems = Array.isArray(msg.items) ? msg.items : [];
+    const currentPlayer = db.getPlayer(session.uid);
+    if (!currentPlayer || currentPlayer.gold < offerGold) {
+      safeSend(session.ws, { type: 'error', code: 'INSUFFICIENT_GOLD', message: 'Insufficient gold for trade offer' });
+      return;
+    }
+    const inv = db.getInventory(session.uid);
+    const invById = new Map(inv.map((i) => [i.itemId, i]));
+    const cleanItems = [];
+    for (const reqIt of rawItems.slice(0, 8)) {
+      const itemId = String(reqIt?.itemId || '').trim();
+      const qty = Math.floor(Number(reqIt?.qty || 0));
+      const owned = invById.get(itemId);
+      if (!itemId || qty <= 0 || !owned || owned.qty < qty) {
+        safeSend(session.ws, { type: 'error', code: 'INSUFFICIENT_ITEM', message: 'Insufficient item for trade offer' });
+        return;
+      }
+      cleanItems.push({ itemId, itemName: owned.itemName, qty });
+    }
+    if (trade.uidA === session.uid) {
+      trade.offerA = { gold: offerGold, items: cleanItems };
+    } else {
+      trade.offerB = { gold: offerGold, items: cleanItems };
+    }
+    // Anti-scam rule: any offer modification resets BOTH sides' lock and confirm flags!
+    trade.lockedA = false;
+    trade.lockedB = false;
+    trade.confirmedA = false;
+    trade.confirmedB = false;
+    broadcastTrade(trade, 'trade_updated', {
+      reason: 'offer_changed',
+      actorUid: session.uid,
+      message: `${session.player.displayName} ปรับรายการแลกเปลี่ยนแล้ว ระบบปลดล็อกทั้งสองฝ่ายเพื่อความปลอดภัย`,
+    });
+  }
+
+  function handleTradeLock(session) {
+    const tradeId = tradeIdByUid.get(session.uid);
+    const trade = tradeId ? tradesById.get(tradeId) : null;
+    if (!trade) {
+      safeSend(session.ws, { type: 'error', code: 'TRADE_NOT_FOUND', message: 'Trade not found' });
+      return;
+    }
+    if (trade.uidA === session.uid) trade.lockedA = true;
+    else trade.lockedB = true;
+    broadcastTrade(trade, 'trade_updated', {
+      reason: 'locked',
+      actorUid: session.uid,
+      message: `${session.player.displayName} ล็อกรายการแลกเปลี่ยนแล้ว${trade.lockedA && trade.lockedB ? ' (ทั้งสองฝ่ายล็อกครบแล้ว กดยืนยันเพื่อแลกเปลี่ยน)' : ''}`,
+    });
+  }
+
+  function handleTradeConfirm(session) {
+    const tradeId = tradeIdByUid.get(session.uid);
+    const trade = tradeId ? tradesById.get(tradeId) : null;
+    if (!trade) {
+      safeSend(session.ws, { type: 'error', code: 'TRADE_NOT_FOUND', message: 'Trade not found' });
+      return;
+    }
+    if (!trade.lockedA || !trade.lockedB) {
+      safeSend(session.ws, { type: 'error', code: 'TRADE_NOT_LOCKED', message: 'Both parties must lock offers first' });
+      return;
+    }
+    if (trade.uidA === session.uid) trade.confirmedA = true;
+    else trade.confirmedB = true;
+
+    if (!trade.confirmedA || !trade.confirmedB) {
+      broadcastTrade(trade, 'trade_updated', {
+        reason: 'confirmed_one',
+        actorUid: session.uid,
+        message: `${session.player.displayName} กดยืนยันแล้ว รออีกฝ่ายยืนยันเพื่อเสร็จสิ้นการแลกเปลี่ยน`,
+      });
+      return;
+    }
+
+    // Both confirmed -> execute atomic SQLite escrow swap!
+    tradesById.delete(trade.id);
+    tradeIdByUid.delete(trade.uidA);
+    tradeIdByUid.delete(trade.uidB);
+    try {
+      const receipt = db.executeTradeEscrowTx(trade.uidA, trade.offerA, trade.uidB, trade.offerB, trade.id);
+      syncPlayerAcrossTabs(receipt.playerA);
+      syncPlayerAcrossTabs(receipt.playerB);
+      trade.status = 'completed';
+      sendToUid(trade.uidA, {
+        type: 'trade_completed',
+        trade: serializeTrade(trade),
+        receipt,
+        player: receipt.playerA,
+        inventory: db.getInventory(trade.uidA),
+        message: `แลกเปลี่ยนกับ ${trade.nameB} สำเร็จเรียบร้อยแล้ว!`,
+      });
+      sendToUid(trade.uidB, {
+        type: 'trade_completed',
+        trade: serializeTrade(trade),
+        receipt,
+        player: receipt.playerB,
+        inventory: db.getInventory(trade.uidB),
+        message: `แลกเปลี่ยนกับ ${trade.nameA} สำเร็จเรียบร้อยแล้ว!`,
+      });
+    } catch (err) {
+      trade.status = 'failed';
+      broadcastTrade(trade, 'trade_cancelled', {
+        reason: err.message || 'TRADE_FAILED',
+        message: 'การแลกเปลี่ยนไม่สำเร็จเนื่องจากเหรียญหรือไอเทมไม่ครบตามที่เสนอ',
+      });
+    }
+  }
+
+  function handleTradeCancel(session) {
+    const tradeId = tradeIdByUid.get(session.uid);
+    const trade = tradeId ? tradesById.get(tradeId) : null;
+    if (!trade) {
+      safeSend(session.ws, { type: 'error', code: 'TRADE_NOT_FOUND', message: 'Trade not found' });
+      return;
+    }
+    tradesById.delete(trade.id);
+    tradeIdByUid.delete(trade.uidA);
+    tradeIdByUid.delete(trade.uidB);
+    trade.status = 'cancelled';
+    broadcastTrade(trade, 'trade_cancelled', {
+      actorUid: session.uid,
+      reason: 'cancelled_by_user',
+      message: `${session.player.displayName} ยกเลิกหน้าต่างแลกเปลี่ยนแล้ว`,
+    });
+  }
+
+  // ----- Online Friends System -----
+  function getEnrichedFriends(uid) {
+    if (typeof db.listFriends !== 'function') return [];
+    return db.listFriends(uid).map((f) => ({
+      ...f,
+      online: isPlayerOnline(f.uid),
+    }));
+  }
+
+  function handleFriendAdd(session, msg) {
+    try {
+      const target = msg.targetUid || msg.targetName || msg.identifier || '';
+      const res = db.addFriendTx(session.uid, target);
+      const friends = getEnrichedFriends(session.uid);
+      sendToUid(session.uid, {
+        type: 'friends_list_result',
+        action: 'added',
+        addedFriend: { ...res.friend, online: isPlayerOnline(res.friend.uid) },
+        friends,
+        message: `เพิ่ม ${res.friend.displayName} เป็นเพื่อนออนไลน์เรียบร้อยแล้ว`,
+      });
+    } catch (err) {
+      safeSend(session.ws, { type: 'error', code: err.message || 'FRIEND_NOT_FOUND', message: 'Could not add friend' });
+    }
+  }
+
+  function handleFriendRemove(session, msg) {
+    try {
+      const targetUid = msg.friendUid || msg.targetUid || '';
+      db.removeFriendTx(session.uid, targetUid);
+      sendToUid(session.uid, {
+        type: 'friends_list_result',
+        action: 'removed',
+        removedUid: targetUid,
+        friends: getEnrichedFriends(session.uid),
+        message: 'ลบออกจากรายชื่อเพื่อนแล้ว',
+      });
+    } catch (err) {
+      safeSend(session.ws, { type: 'error', code: err.message || 'FRIEND_NOT_FOUND', message: 'Could not remove friend' });
+    }
+  }
+
+  function handleFriendList(session) {
+    sendToUid(session.uid, {
+      type: 'friends_list_result',
+      friends: getEnrichedFriends(session.uid),
+    });
+  }
+
+  function handleGuildQuestStatus(session) {
+    const guild = db.getPlayerGuild(session.uid);
+    if (!guild) {
+      safeSend(session.ws, { type: 'error', code: 'NOT_IN_GUILD', message: 'You are not in a guild' });
+      return;
+    }
+    const quest = db.getOrCreateWeeklyGuildQuest(guild.id);
+    sendToUid(session.uid, {
+      type: 'guild_quest_update',
+      guildId: guild.id,
+      quest,
+    });
+  }
+
+  function handleWorldEventJoin(session) {
+    const ev = ensureActiveWorldEvent();
+    if (!ev) {
+      safeSend(session.ws, { type: 'error', code: 'WORLD_EVENT_INACTIVE', message: 'No active world event' });
+      return;
+    }
+    try {
+      const res = db.claimWorldEventRewardTx(session.uid, ev.cycleId, {
+        expDelta: ev.expDelta,
+        goldDelta: ev.goldDelta,
+        civicRepDelta: ev.civicRepDelta,
+        reason: `world_event:${ev.key}`,
+      });
+      if (res.player) syncPlayerAcrossTabs(res.player);
+      sendToUid(session.uid, {
+        type: 'world_event_joined',
+        event: ev,
+        expDelta: res.expDelta,
+        goldDelta: res.goldDelta,
+        civicRepDelta: res.civicRepDelta,
+        player: res.player,
+        message: `เข้าร่วมกิจกรรม "${ev.title}" สำเร็จ! ได้รับ +${res.expDelta} EXP, +${res.goldDelta} เหรียญ และ +${res.civicRepDelta} บารมีพลเมือง`,
+      });
+      maybeAdvancePlayerGuildQuest(session.uid, 1);
+    } catch (err) {
+      safeSend(session.ws, { type: 'error', code: err.message || 'WORLD_EVENT_ALREADY_CLAIMED', message: 'Already joined this world event' });
+    }
+  }
+
+  // ----- Real-Time Server World Tick Engine -----
+  const bossTelegraphIntervalMs = Math.max(800, Number(config.bossTelegraphIntervalMs || 12000));
+  const bossTelegraphChargeMs = Math.max(250, Number(config.bossTelegraphChargeMs || 3000));
+  const raidEnemyAttackIntervalMs = Math.max(600, Number(config.raidEnemyAttackIntervalMs || 4000));
+
+  function runWorldTick() {
+    const now = Date.now();
+
+    // 1. Hourly Thai Historical World Event rotation check
+    const prevCycle = activeWorldEvent ? activeWorldEvent.cycleId : '';
+    const curEv = ensureActiveWorldEvent();
+    if (prevCycle && curEv.cycleId !== prevCycle) {
+      broadcastWorld({
+        type: 'world_event_started',
+        event: curEv,
+        message: `กิจกรรมโลกประวัติศาสตร์รอบใหม่เริ่มแล้ว: ${curEv.title}`,
+      });
+    }
+
+    // 2. Living Room Entities patrol & respawn for active rooms
+    for (const [roomKey, connSet] of rooms.entries()) {
+      if (!connSet || connSet.size === 0) continue;
+      const entities = ensureRoomEntities(roomKey);
+      for (const ent of entities) {
+        if (!ent.alive) {
+          if (ent.respawnAt && now >= ent.respawnAt) {
+            ent.alive = true;
+            ent.hp = ent.maxHp;
+            ent.respawnAt = 0;
+            broadcastToRoom(roomKey, {
+              type: 'entity_respawned',
+              entity: publicEntityView(ent),
+            });
+          }
+          continue;
+        }
+        // Patrol step inside safe room bounds [10..90]
+        const dx = crypto.randomInt(-3, 4);
+        const dy = crypto.randomInt(-3, 4);
+        if (dx !== 0 || dy !== 0) {
+          ent.x = Math.max(10, Math.min(90, ent.x + dx));
+          ent.y = Math.max(10, Math.min(90, ent.y + dy));
+          broadcastToRoom(roomKey, {
+            type: 'entity_moved',
+            entity: publicEntityView(ent),
+          });
+        }
+      }
+    }
+
+    // 3. Living World Boss AI: telegraphed audio attacks & retaliation resolution
+    if (worldBoss.activeTelegraph) {
+      if (now >= worldBoss.activeTelegraph.expiresAt) {
+        const tg = worldBoss.activeTelegraph;
+        worldBoss.activeTelegraph = null;
+        const dodgedUids = Array.from(tg.dodgedUids);
+        const hitUids = [];
+        for (const uid of worldBoss.contributors.keys()) {
+          if (!isPlayerOnline(uid)) continue;
+          if (!tg.dodgedUids.has(uid)) {
+            hitUids.push(uid);
+          }
+        }
+        broadcastWorld({
+          type: 'boss_attack_resolved',
+          bossId: worldBoss.id,
+          bossName: worldBoss.name,
+          telegraphId: tg.id,
+          attackName: tg.attackName,
+          dodgedUids,
+          hitUids,
+          retaliationDamage: 18,
+          message: `${worldBoss.name} ปล่อยท่า "${tg.attackName}" แล้ว! หลบพ้น ${dodgedUids.length} คน`,
+        });
+      }
+    } else if (
+      worldBoss.contributors.size > 0 &&
+      now - worldBoss.lastCombatAt < 25000 &&
+      now - worldBoss.lastTelegraphAt >= bossTelegraphIntervalMs
+    ) {
+      const telegraphId = `tg_${crypto.randomBytes(4).toString('hex')}`;
+      worldBoss.lastTelegraphAt = now;
+      worldBoss.activeTelegraph = {
+        id: telegraphId,
+        attackName: worldBoss.attackName || 'อัสนีบาตศิลาจารึก',
+        startedAt: now,
+        expiresAt: now + bossTelegraphChargeMs,
+        dodgedUids: new Set(),
+      };
+      broadcastWorld({
+        type: 'boss_telegraph',
+        bossId: worldBoss.id,
+        bossName: worldBoss.name,
+        telegraphId,
+        attackName: worldBoss.activeTelegraph.attackName,
+        chargeMs: bossTelegraphChargeMs,
+        message: `คำเตือน! ${worldBoss.name} กำลังรวบรวมพลัง "${worldBoss.activeTelegraph.attackName}" 3 วินาที กดปุ่ม G เพื่อหลบหรือป้องกันทันที!`,
+      });
+    }
+
+    // 4. Synchronized Co-op Raid enemy retaliation tick
+    for (const raid of raidsById.values()) {
+      if (raid.status !== 'active' || raid.members.size === 0) continue;
+      if (now - raid.lastEnemyAttackAt < raidEnemyAttackIntervalMs) continue;
+      raid.lastEnemyAttackAt = now;
+      const wave = raid.waves[raid.waveIndex];
+      const guarded = now < raid.partyGuardUntil;
+      const dmg = Math.max(4, Math.round(wave.atk * (guarded ? 0.5 : 1)));
+      for (const m of raid.members.values()) {
+        // Never KO into grief lock — keep minimum 10 HP so healers can recover in real time
+        m.hp = Math.max(10, m.hp - dmg);
+      }
+      broadcastToRaid(raid, {
+        type: 'raid_enemy_attack',
+        enemyName: wave.name,
+        damage: dmg,
+        guarded,
+        raid: serializeRaid(raid),
+        message: `${wave.name} โจมตีสวนกลับทั้งปาร์ตี้ ${dmg} หน่วย${guarded ? ' (ลดพลังด้วยโล่ป้องกันแล้ว!)' : ''}`,
+      });
+    }
   }
 
   function handleMessage(session, rawData) {
@@ -1371,6 +2476,58 @@ export function createGameLoop({ db, config, auth }) {
       case 'guild_list':
         handleGuildList(session, msg);
         break;
+      case 'npc_strike':
+        handleNpcStrike(session, msg);
+        break;
+      case 'boss_dodge':
+        handleBossDodge(session);
+        break;
+      case 'raid_create':
+        handleRaidCreate(session, msg);
+        break;
+      case 'raid_join':
+        handleRaidJoin(session, msg);
+        break;
+      case 'raid_action':
+        handleRaidAction(session, msg);
+        break;
+      case 'raid_leave':
+        removePlayerFromRaid(session.uid, 'left');
+        sendToUid(session.uid, { type: 'raid_left' });
+        break;
+      case 'raid_list':
+        handleRaidList(session);
+        break;
+      case 'trade_propose':
+        handleTradePropose(session, msg);
+        break;
+      case 'trade_offer':
+        handleTradeOffer(session, msg);
+        break;
+      case 'trade_lock':
+        handleTradeLock(session);
+        break;
+      case 'trade_confirm':
+        handleTradeConfirm(session);
+        break;
+      case 'trade_cancel':
+        handleTradeCancel(session);
+        break;
+      case 'friend_add':
+        handleFriendAdd(session, msg);
+        break;
+      case 'friend_remove':
+        handleFriendRemove(session, msg);
+        break;
+      case 'friend_list':
+        handleFriendList(session);
+        break;
+      case 'guild_quest_status':
+        handleGuildQuestStatus(session);
+        break;
+      case 'world_event_join':
+        handleWorldEventJoin(session);
+        break;
       default:
         safeSend(session.ws, { type: 'error', code: 'UNKNOWN_COMMAND', message: 'Unknown command type' });
         break;
@@ -1396,6 +2553,8 @@ export function createGameLoop({ db, config, auth }) {
         connectionsByUid.delete(session.uid);
         removePlayerFromParty(session.uid, 'disconnected');
         cleanupDuelOnDisconnect(session.uid);
+        removePlayerFromRaid(session.uid, 'disconnected');
+        cleanupTradeOnDisconnect(session.uid);
       }
     }
 
@@ -1486,8 +2645,21 @@ export function createGameLoop({ db, config, auth }) {
     heartbeatInterval.unref();
   }
 
+  const worldTickMs = Math.max(150, Number(config.worldTickMs || 1500));
+  const worldTickInterval = setInterval(() => {
+    try {
+      runWorldTick();
+    } catch {
+      // Isolate world tick errors
+    }
+  }, worldTickMs);
+  if (typeof worldTickInterval.unref === 'function') {
+    worldTickInterval.unref();
+  }
+
   function shutdown() {
     clearInterval(heartbeatInterval);
+    clearInterval(worldTickInterval);
     for (const session of connectionsById.values()) {
       if (session.authTimer) {
         clearTimeout(session.authTimer);
@@ -1506,6 +2678,11 @@ export function createGameLoop({ db, config, auth }) {
     partyIdByUid.clear();
     duelsById.clear();
     duelIdByUid.clear();
+    roomEntitiesByKey.clear();
+    raidsById.clear();
+    raidIdByUid.clear();
+    tradesById.clear();
+    tradeIdByUid.clear();
   }
 
   function broadcastAdminAnnouncement({ message, severity = 'info', adminUid = '' }) {
@@ -1624,15 +2801,30 @@ export function createGameLoop({ db, config, auth }) {
     getOnlinePlayersDetailed,
     isPlayerOnline,
     kickPlayer,
+    triggerWorldEvent,
+    getActiveWorldEvent() {
+      return ensureActiveWorldEvent();
+    },
+    getEnrichedFriends,
+    runWorldTick,
     getTotalConnections() {
       return connectionsById.size;
     },
     getHealthMetrics() {
+      let livingEntities = 0;
+      for (const list of roomEntitiesByKey.values()) {
+        for (const e of list) {
+          if (e.alive) livingEntities += 1;
+        }
+      }
       return {
         onlinePlayers: connectionsByUid.size,
         totalConnections: connectionsById.size,
         activeRooms: rooms.size,
         activeParties: partiesById.size,
+        activeRaids: raidsById.size,
+        activeTrades: tradesById.size,
+        livingEntities,
         bossHp: worldBoss.hp,
         bossMaxHp: worldBoss.maxHp,
         rejectedMutations,

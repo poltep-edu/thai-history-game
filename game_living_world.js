@@ -4101,6 +4101,13 @@
         announce("เปิดกระเป๋าไอเทมแล้ว เลือกไอเทมแล้วกด Shift+Enter เพื่อฟังคำอธิบายว่าใช้ทำอะไร หรือกด Enter เพื่อใช้ไอเทมทันที", "polite");
         return;
       }
+      if (k === "g") {
+        ev.preventDefault();
+        if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.dodgeWorldBoss === "function") {
+          window.ThaiHistoryAudioMMO.dodgeWorldBoss();
+        }
+        return;
+      }
     }
 
     // Arrow-keys-ONLY walking: ArrowUp=เดินหน้า, ArrowDown=ถอยหลัง, ArrowLeft=ซ้าย, ArrowRight=ขวา
@@ -4498,6 +4505,40 @@
     if (low === "/boss") {
       if (mmo) mmo.strikeWorldBoss();
       else announceWorldBossAndOnline();
+      return true;
+    }
+    if (low === "/dodge") {
+      if (mmo && typeof mmo.dodgeWorldBoss === "function") mmo.dodgeWorldBoss();
+      return true;
+    }
+    if (low === "/strike" || low === "/attack") {
+      if (mmo && typeof mmo.strikeNearestRoomEntity === "function") mmo.strikeNearestRoomEntity();
+      return true;
+    }
+    if (low === "/event") {
+      if (mmo && typeof mmo.joinActiveWorldEvent === "function") mmo.joinActiveWorldEvent();
+      return true;
+    }
+    if (low === "/gquest") {
+      if (mmo && typeof mmo.checkGuildQuestStatus === "function") mmo.checkGuildQuestStatus();
+      return true;
+    }
+    if (low === "/raid" || low.indexOf("/raid ") === 0) {
+      if (!mmo) return true;
+      var raidArg = val.slice(5).trim().toLowerCase();
+      if (raidArg === "leave") mmo.leaveCoopRaid();
+      else if (raidArg === "strike" || raidArg === "guard" || raidArg === "heal") mmo.performRaidAction(raidArg);
+      else if (raidArg === "yutthahatthi" || raidArg === "gulf") mmo.createCoopRaid(raidArg === "gulf" ? "gulf_pirates" : "yutthahatthi_vanguard", "warrior");
+      else if (typeof mmo.openCoopRaidMenu === "function") mmo.openCoopRaidMenu();
+      return true;
+    }
+    if (low === "/trade" || low.indexOf("/trade ") === 0) {
+      if (!mmo) return true;
+      var trArg = val.slice(6).trim().toLowerCase();
+      if (trArg === "lock") mmo.lockActiveTrade();
+      else if (trArg === "confirm") mmo.confirmActiveTrade();
+      else if (trArg === "cancel") mmo.cancelActiveTrade();
+      else if (typeof mmo.openEscrowTradeMenu === "function") mmo.openEscrowTradeMenu();
       return true;
     }
     if (low.indexOf("/party") === 0 && mmo) {

@@ -20,6 +20,9 @@
   var googleBusy = false;
   var emailBusy = false;
   var resetBusy = false;
+  var resetOtpBusy = false;
+  var resetOtpCooldownUntil = 0;
+  var resetOtpTimer = null;
   var otpBusy = false;
   var otpState = {
     email: "",
@@ -397,7 +400,7 @@
       var msg;
       if (res && res.ok && res.data) {
         var online = Number(res.data.onlinePlayers || 0);
-        var ver = String(res.data.version || "32.0.0");
+        var ver = String(res.data.version || "33.0.0");
         msg = "เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ 100% (รุ่น v" + ver + ") ขณะนี้มีผู้เล่นออนไลน์ " + online + " คน พร้อมเข้าสู่ระบบและเล่นได้ทันทีครับ";
         if (stEl) stEl.textContent = msg;
         if (typeof window.announce === "function") window.announce(msg, "assertive");
@@ -522,6 +525,38 @@
     });
   }
 
+  function setResetOtpStatus(msg, prio) {
+    var st = el("reset-otp-status");
+    if (st) st.textContent = msg;
+    setStatus(msg, prio || "assertive");
+  }
+
+  function startResetOtpCountdown(seconds) {
+    if (resetOtpTimer) {
+      clearInterval(resetOtpTimer);
+      resetOtpTimer = null;
+    }
+    var cdEl = el("reset-otp-countdown");
+    var btnReq = el("btn-reset-request-otp");
+    resetOtpCooldownUntil = Date.now() + (Math.max(1, Number(seconds || 60)) * 1000);
+    var tick = function () {
+      var left = Math.ceil((resetOtpCooldownUntil - Date.now()) / 1000);
+      if (left <= 0) {
+        if (resetOtpTimer) {
+          clearInterval(resetOtpTimer);
+          resetOtpTimer = null;
+        }
+        resetOtpCooldownUntil = 0;
+        if (cdEl) cdEl.textContent = "สามารถกดขอรหัส OTP 6 หลักใหม่ได้แล้ว";
+        if (btnReq) btnReq.removeAttribute("aria-disabled");
+        return;
+      }
+      if (cdEl) cdEl.textContent = "รออีก " + left + " วินาทีจึงจะขอรหัส OTP ใหม่ได้";
+    };
+    tick();
+    resetOtpTimer = setInterval(tick, 1000);
+  }
+
   function handleForgotPasswordToggle() {
     var panel = el("forgot-password-panel");
     var emailEl = el("start-player-email");
@@ -535,11 +570,140 @@
         resetEl.value = emailEl.value.trim();
       }
       if (resetEl) resetEl.focus();
-      setStatus("เปิดช่องตั้งรหัสผ่านใหม่แล้ว กรอกอีเมลที่ใช้สมัครแล้วกดส่งลิงก์ตั้งรหัสใหม่ได้เลยครับ", "polite");
+      setStatus("เปิดช่องตั้งรหัสผ่านใหม่ด้วยรหัส OTP 6 หลักแล้ว กรอกอีเมลแล้วกดขอรับรหัส OTP ได้เลยครับ", "polite");
     } else {
       panel.setAttribute("hidden", "");
       panel.classList.add("hidden");
     }
+  }
+
+  function handleRequestPasswordResetOtp() {
+    if (resetOtpBusy) {
+      setResetOtpStatus("กำลังส่งรหัส OTP 6 หลักสำหรับตั้งรหัสผ่านใหม่อยู่ กรุณารอสักครู่ครับ", "polite");
+      return Promise.resolve({ ok: false, reason: "busy" });
+    }
+    var nowMs = Date.now();
+    if (resetOtpCooldownUntil && nowMs < resetOtpCooldownUntil) {
+      var waitSec = Math.max(1, Math.ceil((resetOtpCooldownUntil - nowMs) / 1000));
+      setResetOtpStatus("กรุณารออีก " + waitSec + " วินาทีจึงจะขอรหัส OTP ใหม่ได้ครับ", "assertive");
+      return Promise.resolve({ ok: false, reason: "cooldown", waitSec: waitSec });
+    }
+    var resetEl = el("reset-email-input");
+    var otpCodeEl = el("reset-otp-code");
+    var btnReq = el("btn-reset-request-otp");
+    var email = resetEl ? String(resetEl.value || "").trim().toLowerCase() : "";
+    if (!email || email.indexOf("@") === -1) {
+      setResetOtpStatus("กรุณากรอกอีเมลที่ใช้สมัครสมาชิกให้ถูกต้องก่อนขอรหัส OTP ครับ", "assertive");
+      if (resetEl) resetEl.focus();
+      return Promise.resolve({ ok: false, reason: "invalid_email" });
+    }
+    var vps = window.ThaiHistoryVpsClient;
+    if (!vps || typeof vps.requestPasswordResetOtp !== "function") {
+      setResetOtpStatus("เซิร์ฟเวอร์ OTP ออฟไลน์ชั่วคราว กรุณากดปุ่มส่งลิงก์รีเซ็ตทางอีเมลแทนครับ", "assertive");
+      return Promise.resolve({ ok: false, reason: "vps_offline" });
+    }
+    resetOtpBusy = true;
+    setBusyBtn(btnReq, true);
+    setResetOtpStatus("กำลังส่งรหัส OTP 6 หลักสำหรับตั้งรหัสผ่านใหม่ไปยังอีเมล " + email + "...", "polite");
+    return vps.requestPasswordResetOtp(email).then(function (res) {
+      resetOtpBusy = false;
+      setBusyBtn(btnReq, false);
+      if (res && res.ok && res.data) {
+        startResetOtpCountdown(60);
+        if (res.data.deliveryStatus === "sent" || res.data.deliveryStatus === "dev_bypass") {
+          setResetOtpStatus(
+            "ส่งรหัส OTP 6 หลักไปที่อีเมล " + email + " เรียบร้อยแล้วครับ (อายุ 10 นาที) กรุณากรอกรหัส OTP พร้อมรหัสผ่านใหม่ด้านล่างได้เลย",
+            "assertive"
+          );
+          if (otpCodeEl && typeof otpCodeEl.focus === "function") otpCodeEl.focus();
+        } else {
+          setResetOtpStatus(
+            "เซิร์ฟเวอร์ยังไม่ได้ตั้งค่าส่งอีเมล OTP ขาออก กรุณากดปุ่มส่งลิงก์รีเซ็ตทางอีเมลแทนครับ",
+            "assertive"
+          );
+        }
+        return res;
+      }
+      var errMsg = (res && res.data && res.data.message) || (res && res.message) || "ไม่สามารถส่งรหัส OTP ได้ในขณะนี้ สามารถกดส่งลิงก์รีเซ็ตทางอีเมลแทนได้ครับ";
+      setResetOtpStatus(errMsg, "assertive");
+      return res || { ok: false };
+    }).catch(function () {
+      resetOtpBusy = false;
+      setBusyBtn(btnReq, false);
+      setResetOtpStatus("เชื่อมต่อระบบส่ง OTP ไม่สำเร็จ กรุณากดส่งลิงก์รีเซ็ตทางอีเมลแทนครับ", "assertive");
+      return { ok: false, reason: "network_error" };
+    });
+  }
+
+  function handleConfirmPasswordResetOtp() {
+    if (resetOtpBusy) {
+      setResetOtpStatus("กำลังยืนยันการเปลี่ยนรหัสผ่านอยู่ กรุณารอสักครู่ครับ", "polite");
+      return Promise.resolve({ ok: false, reason: "busy" });
+    }
+    var resetEl = el("reset-email-input");
+    var otpCodeEl = el("reset-otp-code");
+    var newPwdEl = el("reset-new-password");
+    var confirmPwdEl = el("reset-confirm-password");
+    var btnConfirm = el("btn-reset-confirm-otp");
+
+    var email = resetEl ? String(resetEl.value || "").trim().toLowerCase() : "";
+    var code = otpCodeEl ? String(otpCodeEl.value || "").replace(/\D+/g, "").slice(0, 6) : "";
+    var newPwd = newPwdEl ? String(newPwdEl.value || "") : "";
+    var confirmPwd = confirmPwdEl ? String(confirmPwdEl.value || "") : "";
+
+    if (!email || email.indexOf("@") === -1) {
+      setResetOtpStatus("กรุณากรอกอีเมลที่ใช้สมัครสมาชิกให้ถูกต้องครับ", "assertive");
+      if (resetEl) resetEl.focus();
+      return Promise.resolve({ ok: false, reason: "invalid_email" });
+    }
+    if (code.length !== 6) {
+      setResetOtpStatus("กรุณากรอกรหัส OTP ตัวเลขให้ครบ 6 หลักครับ", "assertive");
+      if (otpCodeEl) otpCodeEl.focus();
+      return Promise.resolve({ ok: false, reason: "invalid_otp" });
+    }
+    if (newPwd.length < 6) {
+      setResetOtpStatus("รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษรครับ", "assertive");
+      if (newPwdEl) newPwdEl.focus();
+      return Promise.resolve({ ok: false, reason: "weak_password" });
+    }
+    if (newPwd !== confirmPwd) {
+      setResetOtpStatus("รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกันครับ กรุณาตรวจสอบอีกครั้ง", "assertive");
+      if (confirmPwdEl) confirmPwdEl.focus();
+      return Promise.resolve({ ok: false, reason: "password_mismatch" });
+    }
+    var vps = window.ThaiHistoryVpsClient;
+    if (!vps || typeof vps.confirmPasswordResetOtp !== "function") {
+      setResetOtpStatus("ไม่พบตัวเชื่อมต่อเซิร์ฟเวอร์เปลี่ยนรหัสผ่าน กรุณาลองส่งลิงก์รีเซ็ตทางอีเมลแทนครับ", "assertive");
+      return Promise.resolve({ ok: false, reason: "vps_offline" });
+    }
+
+    resetOtpBusy = true;
+    setBusyBtn(btnConfirm, true);
+    setResetOtpStatus("กำลังตรวจสอบรหัส OTP และอัปเดตรหัสผ่านใหม่...", "polite");
+    return vps.confirmPasswordResetOtp(email, code, newPwd).then(function (res) {
+      resetOtpBusy = false;
+      setBusyBtn(btnConfirm, false);
+      if (res && res.ok) {
+        if (otpCodeEl) otpCodeEl.value = "";
+        if (newPwdEl) newPwdEl.value = "";
+        if (confirmPwdEl) confirmPwdEl.value = "";
+        var emailInp = el("start-player-email");
+        var pwdInp = el("start-player-password");
+        if (emailInp && !emailInp.value) emailInp.value = email;
+        setResetOtpStatus("ตั้งรหัสผ่านใหม่เรียบร้อยแล้วครับ! กรุณากรอกรหัสผ่านใหม่เพื่อเข้าสู่ระบบได้เลย", "assertive");
+        if (pwdInp && typeof pwdInp.focus === "function") pwdInp.focus();
+        return res;
+      }
+      var errMsg = (res && res.data && res.data.message) || (res && res.message) || "รหัส OTP ไม่ถูกต้องหรือหมดอายุแล้ว กรุณาตรวจสอบหรือขอรหัสใหม่ครับ";
+      setResetOtpStatus(errMsg, "assertive");
+      if (otpCodeEl) otpCodeEl.focus();
+      return res || { ok: false };
+    }).catch(function () {
+      resetOtpBusy = false;
+      setBusyBtn(btnConfirm, false);
+      setResetOtpStatus("เปลี่ยนรหัสผ่านไม่สำเร็จเนื่องจากปัญหาเครือข่าย กรุณาลองใหม่อีกครั้งครับ", "assertive");
+      return { ok: false, reason: "network_error" };
+    });
   }
 
   function handleSendResetEmail() {
@@ -604,6 +768,20 @@
     if (btnReg) btnReg.addEventListener("click", function () { handleEmailAuth("register"); });
     if (btnForgot) btnForgot.addEventListener("click", handleForgotPasswordToggle);
     if (btnSendReset) btnSendReset.addEventListener("click", handleSendResetEmail);
+    var btnResetReqOtp = el("btn-reset-request-otp");
+    var btnResetConfirmOtp = el("btn-reset-confirm-otp");
+    var chkShowResetPwd = el("chk-show-reset-password");
+    if (btnResetReqOtp) btnResetReqOtp.addEventListener("click", handleRequestPasswordResetOtp);
+    if (btnResetConfirmOtp) btnResetConfirmOtp.addEventListener("click", handleConfirmPasswordResetOtp);
+    if (chkShowResetPwd) {
+      chkShowResetPwd.addEventListener("change", function () {
+        var t = chkShowResetPwd.checked ? "text" : "password";
+        var n1 = el("reset-new-password");
+        var n2 = el("reset-confirm-password");
+        if (n1) n1.type = t;
+        if (n2) n2.type = t;
+      });
+    }
     var btnReqOtp = el("btn-auth-request-otp");
     var btnVerOtp = el("btn-auth-verify-otp");
     var btnCheckConn = el("btn-start-check-connection");
@@ -663,6 +841,8 @@
     handleGoogleLoginClick: handleGoogleLoginClick,
     handleEmailAuth: handleEmailAuth,
     handleSendResetEmail: handleSendResetEmail,
+    handleRequestPasswordResetOtp: handleRequestPasswordResetOtp,
+    handleConfirmPasswordResetOtp: handleConfirmPasswordResetOtp,
     handleRequestEmailOtp: handleRequestEmailOtp,
     handleVerifyEmailOtp: handleVerifyEmailOtp,
     handleCheckServerConnection: handleCheckServerConnection,

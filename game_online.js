@@ -5390,7 +5390,7 @@
       }
 
       if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.subscribe === "function") {
-        window.ThaiHistoryVpsClient.subscribe(function (evType) {
+        window.ThaiHistoryVpsClient.subscribe(function (evType, payload) {
           if (evType === "auth_ok" || evType === "mail_received" || evType === "mail_inbox_updated" || evType === "mail_read") {
             var unreadNow = window.ThaiHistoryVpsClient.getUnreadMailCount ? window.ThaiHistoryVpsClient.getUnreadMailCount() : 0;
             updateTownMailSummaryBadge(unreadNow);
@@ -5408,6 +5408,19 @@
           }
           if (evType === "auth_ok" || evType === "guild_updated" || evType === "guild_left" || evType === "guild_list_result" || evType === "guild_chat_message") {
             renderTownVpsGuildUI();
+          }
+          if (evType === "boss_telegraph" && payload) {
+            setStageEvent("เตือนบอสโลก! " + cleanText(payload.attackName || "โจมตีหนัก", 48) + " — กด G เพื่อหลบใน 3 วินาที!");
+          } else if (evType === "boss_dodge_ok") {
+            setStageEvent("หลบการโจมตีบอสโลกสำเร็จ! ได้โบนัสโต้กลับ +20");
+          } else if (evType === "world_event_started" && payload && payload.event) {
+            setStageEvent("กิจกรรมโลกเริ่มแล้ว: " + cleanText(payload.event.title || "กิจกรรมประวัติศาสตร์ไทย", 64) + " (เปิดเมนู F2 เพื่อเข้าร่วม)");
+          } else if (evType === "friend_online" && payload) {
+            setStageEvent("เพื่อนออนไลน์แล้ว: " + cleanText(payload.displayName || "สหายของคุณ", 40));
+          } else if (evType === "raid_update" && payload && payload.raid) {
+            setStageEvent("ศึก Co-op " + cleanText(payload.raid.title || "", 48) + " เวฟ " + Number(payload.raid.wave || 1) + "/" + Number(payload.raid.maxWaves || 3));
+          } else if (evType === "entity_defeated" && payload) {
+            setStageEvent("ปราบ " + cleanText(payload.entityName || "ศัตรู", 40) + " สำเร็จ! +" + Number(payload.rewardGold || 0) + " เหรียญ");
           }
           if (evType === "mail_received") {
             var mSt = getEl("town-mail-status");
@@ -5505,6 +5518,12 @@
             var nRep = window.ThaiHistoryCultureHeritage.announceTownCrierNews({ manual: true });
             if (typeof nRep === "string" && nRep) setStageEvent(nRep);
           }
+        } else if (kl === "g" && !ev.shiftKey) {
+          ev.preventDefault();
+          if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.dodgeWorldBoss === "function") {
+            window.ThaiHistoryAudioMMO.dodgeWorldBoss();
+          }
+          setStageEvent("ตั้งท่าหลบการโจมตีบอสโลก (G)");
         }
       });
     }

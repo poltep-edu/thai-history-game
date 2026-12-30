@@ -116,7 +116,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const body = await res.json();
 
     assert.equal(body.status, 'ok');
-    assert.equal(body.version, '31.3.0');
+    assert.equal(body.version, '33.0.0');
     assert.equal(typeof body.onlinePlayers, 'number');
     assert.equal(typeof body.totalConnections, 'number');
     assert.equal(typeof body.activeRooms, 'number');
@@ -612,10 +612,10 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
   });
 
   it('returns clear Thai error messages (HTTP & WS) and automatically purges expired email_otps', async () => {
-    // 1. Health reports v31.3.0
+    // 1. Health reports v33.0.0
     const healthRes = await fetch(`${baseUrl}/health`);
     const health = await healthRes.json();
-    assert.equal(health.version, '31.3.0');
+    assert.equal(health.version, '33.0.0');
 
     // 2. Unauthenticated request returns clear Thai message
     const unauthRes = await fetch(`${baseUrl}/api/save`);
@@ -701,7 +701,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     assert.equal(scRes.status, 200);
     const sc = await scRes.json();
     assert.equal(sc.ok, true);
-    assert.equal(sc.version, '31.3.0');
+    assert.equal(sc.version, '33.0.0');
     assert.equal(sc.checks.database.ok, true);
     assert.equal(sc.checks.smtp.ok, true);
     assert.ok(sc.checks.memory.rssMb > 0);
@@ -818,5 +818,233 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     assert.ok(logsBody.logs.some((e) => e.category === 'backup'));
     assert.ok(logsBody.logs.some((e) => e.category === 'moderation'));
     assert.ok(!JSON.stringify(logsBody.logs).includes(`dev:${SUPER_ADMIN_UID}`));
+  });
+
+  it('runs v33.0.0 Living World Tick (room entities, boss telegraph/dodge & server-wide Thai world event)', async () => {
+    const u1 = await connectAuthenticatedClient(baseWsUrl, makeDevToken('v33_hero_1', 'ขุนศึกสุโขทัย'));
+    const u2 = await connectAuthenticatedClient(baseWsUrl, makeDevToken('v33_hero_2', 'แม่ทัพหญิง'));
+
+    try {
+      assert.ok(Array.isArray(u1.authOk.roomEntities) && u1.authOk.roomEntities.length >= 2);
+      assert.ok(u1.authOk.activeWorldEvent && u1.authOk.activeWorldEvent.title);
+
+      // Server world tick moves entities & emits entity_moved
+      const movedP = waitForMessage(u1.ws, (m) => m.type === 'entity_moved');
+      server.gameLoop.runWorldTick();
+      const movedMsg = await movedP;
+      assert.ok(movedMsg.entity && movedMsg.entity.id);
+
+      // Cooperative npc_strike damages shared room entity
+      const dmgP = waitForMessage(u2.ws, (m) => m.type === 'entity_damaged');
+      u1.ws.send(JSON.stringify({ type: 'npc_strike', entityId: u1.authOk.roomEntities[0].id }));
+      const dmgMsg = await dmgP;
+      assert.equal(dmgMsg.attackerUid, 'v33_hero_1');
+      assert.ok(dmgMsg.damage > 0);
+
+      // World Boss telegraph + boss_dodge grants counter buff
+      const bossHitP = waitForMessage(u1.ws, (m) => m.type === 'boss_damaged');
+      u1.ws.send(JSON.stringify({ type: 'boss_strike' }));
+      await bossHitP;
+
+      const tgP = waitForMessage(u1.ws, (m) => m.type === 'boss_telegraph');
+      server.gameLoop.runWorldTick();
+      const tgMsg = await tgP;
+      assert.ok(tgMsg.telegraphId && tgMsg.message.includes('กดปุ่ม G'));
+
+      const dodgeP = waitForMessage(u1.ws, (m) => m.type === 'boss_dodge_ok');
+      u1.ws.send(JSON.stringify({ type: 'boss_dodge' }));
+      const dodgeMsg = await dodgeP;
+      assert.equal(dodgeMsg.counterBonus, 20);
+
+      // World Event join claims reward once and blocks duplicate claim
+      const evJoinP = waitForMessage(u1.ws, (m) => m.type === 'world_event_joined');
+      u1.ws.send(JSON.stringify({ type: 'world_event_join' }));
+      const evJoined = await evJoinP;
+      assert.ok(evJoined.goldDelta > 0 && evJoined.civicRepDelta > 0);
+
+      const evDupP = waitForMessage(u1.ws, (m) => m.type === 'error' && m.code === 'WORLD_EVENT_ALREADY_CLAIMED');
+      u1.ws.send(JSON.stringify({ type: 'world_event_join' }));
+      await evDupP;
+
+      // Public /api/world/state returns aggregate live state
+      const wsStateRes = await fetch(`${baseUrl}/api/world/state`);
+      assert.equal(wsStateRes.status, 200);
+      const wsState = await wsStateRes.json();
+      assert.equal(wsState.version, '33.0.0');
+      assert.ok(wsState.activeWorldEvent && wsState.activeWorldEvent.title);
+    } finally {
+      u1.ws.close();
+      u2.ws.close();
+    }
+  });
+
+  it('executes v33.0.0 Synchronized Co-op Historical Raid (create, join, guard, heal, strike to 3-wave victory) & Weekly Guild Quest', async () => {
+    const r1 = await connectAuthenticatedClient(baseWsUrl, makeDevToken('v33_raid_1', 'นายกองเอก'));
+    const r2 = await connectAuthenticatedClient(baseWsUrl, makeDevToken('v33_raid_2', 'หมอหลวงสมุนไพร'));
+
+    try {
+      // Create a guild so weekly guild quest tracks automatically
+      const gCreatedP = waitForMessage(r1.ws, (m) => m.type === 'guild_updated' && m.reason === 'created');
+      r1.ws.send(JSON.stringify({ type: 'guild_create', name: 'กิลด์พิทักษ์กรุงศรี', tag: 'AYU' }));
+      await gCreatedP;
+
+      const qStatusP = waitForMessage(r1.ws, (m) => m.type === 'guild_quest_update');
+      r1.ws.send(JSON.stringify({ type: 'guild_quest_status' }));
+      const qStatus = await qStatusP;
+      assert.ok(qStatus.quest && qStatus.quest.title);
+
+      // Create & join Co-op Raid
+      const createdP = waitForMessage(r1.ws, (m) => m.type === 'raid_update' && m.reason === 'created');
+      r1.ws.send(JSON.stringify({ type: 'raid_create', scenarioId: 'gulf_pirates', role: 'warrior' }));
+      const created = await createdP;
+      const raidId = created.raid.id;
+      assert.equal(created.raid.totalWaves, 3);
+
+      const joinedP = waitForMessage(r1.ws, (m) => m.type === 'raid_update' && m.reason === 'joined');
+      r2.ws.send(JSON.stringify({ type: 'raid_join', raidId, role: 'healer' }));
+      await joinedP;
+
+      // Guard + Heal actions
+      const guardP = waitForMessage(r1.ws, (m) => m.type === 'raid_action_result' && m.action === 'guard');
+      r1.ws.send(JSON.stringify({ type: 'raid_action', action: 'guard' }));
+      await guardP;
+
+      const healP = waitForMessage(r2.ws, (m) => m.type === 'raid_action_result' && m.action === 'heal');
+      r2.ws.send(JSON.stringify({ type: 'raid_action', action: 'heal' }));
+      const healRes = await healP;
+      assert.equal(healRes.healAmt, 40);
+
+      // Strike until raid_victory
+      const victoryP = waitForMessage(r1.ws, (m) => m.type === 'raid_victory', 5000);
+      for (let i = 0; i < 30; i += 1) {
+        r1.ws.send(JSON.stringify({ type: 'raid_action', action: 'strike' }));
+        r2.ws.send(JSON.stringify({ type: 'raid_action', action: 'strike' }));
+      }
+      const victory = await victoryP;
+      assert.equal(victory.scenarioId, 'gulf_pirates');
+      assert.ok(victory.rewardGold > 0 && victory.relicName);
+
+      // Confirm relic persisted in SQLite inventory
+      const inv1 = server.db.getInventory('v33_raid_1');
+      assert.ok(inv1.some((it) => it.itemId === 'relic_siam_navigator'));
+    } finally {
+      r1.ws.close();
+      r2.ws.close();
+    }
+  });
+
+  it('enforces v33.0.0 2-Step Atomic P2P Trade Escrow (anti-bait-and-switch unlock + atomic SQLite swap) & Online Friends Alerts', async () => {
+    server.db.getOrCreatePlayer('v33_tr_a', 'พ่อค้าผ้าไหม');
+    server.db.getOrCreatePlayer('v33_tr_b', 'ช่างเครื่องสังคโลก');
+    server.db.addInventoryItemTx('v33_tr_a', 'thai_silk', 'ผ้าไหมไทยแท้', 2);
+    server.db.addInventoryItemTx('v33_tr_b', 'celadon_bowl', 'ชามสังคโลก', 1);
+
+    const a = await connectAuthenticatedClient(baseWsUrl, makeDevToken('v33_tr_a', 'พ่อค้าผ้าไหม'));
+    // Add B as friend BEFORE B logs in -> when B logs in, A gets real-time friend_online!
+    const addFrP = waitForMessage(a.ws, (m) => m.type === 'friends_list_result' && m.action === 'added');
+    a.ws.send(JSON.stringify({ type: 'friend_add', targetName: 'ช่างเครื่องสังคโลก' }));
+    await addFrP;
+
+    const friendOnlineP = waitForMessage(a.ws, (m) => m.type === 'friend_online');
+    const b = await connectAuthenticatedClient(baseWsUrl, makeDevToken('v33_tr_b', 'ช่างเครื่องสังคโลก'));
+    const frOnline = await friendOnlineP;
+    assert.equal(frOnline.friend.uid, 'v33_tr_b');
+
+    try {
+      // Propose trade A -> B
+      const propP = waitForMessage(b.ws, (m) => m.type === 'trade_updated' && m.reason === 'proposed');
+      a.ws.send(JSON.stringify({ type: 'trade_propose', targetUid: 'v33_tr_b' }));
+      await propP;
+
+      // Both offer & lock
+      const offAP = waitForMessage(a.ws, (m) => m.type === 'trade_updated' && m.reason === 'offer_changed');
+      a.ws.send(JSON.stringify({ type: 'trade_offer', offerGold: 25, items: [{ itemId: 'thai_silk', qty: 1 }] }));
+      await offAP;
+
+      const offBP = waitForMessage(b.ws, (m) => m.type === 'trade_updated' && m.reason === 'offer_changed');
+      b.ws.send(JSON.stringify({ type: 'trade_offer', offerGold: 0, items: [{ itemId: 'celadon_bowl', qty: 1 }] }));
+      await offBP;
+
+      // Confirm without locking -> rejected!
+      const notLockedP = waitForMessage(a.ws, (m) => m.type === 'error' && m.code === 'TRADE_NOT_LOCKED');
+      a.ws.send(JSON.stringify({ type: 'trade_confirm' }));
+      await notLockedP;
+
+      // A locks, then B edits offer -> A MUST be auto-unlocked!
+      const lockAP = waitForMessage(a.ws, (m) => m.type === 'trade_updated' && m.reason === 'locked');
+      a.ws.send(JSON.stringify({ type: 'trade_lock' }));
+      await lockAP;
+
+      const editResetP = waitForMessage(a.ws, (m) => m.type === 'trade_updated' && m.reason === 'offer_changed');
+      b.ws.send(JSON.stringify({ type: 'trade_offer', offerGold: 5, items: [{ itemId: 'celadon_bowl', qty: 1 }] }));
+      const editReset = await editResetP;
+      assert.equal(editReset.trade.lockedA, false);
+      assert.equal(editReset.trade.lockedB, false);
+
+      // Now both lock & confirm -> atomic SQLite swap!
+      const l1 = waitForMessage(a.ws, (m) => m.type === 'trade_updated' && m.trade.lockedA === true);
+      a.ws.send(JSON.stringify({ type: 'trade_lock' }));
+      await l1;
+      const l2 = waitForMessage(b.ws, (m) => m.type === 'trade_updated' && m.trade.lockedB === true);
+      b.ws.send(JSON.stringify({ type: 'trade_lock' }));
+      await l2;
+
+      const doneA = waitForMessage(a.ws, (m) => m.type === 'trade_completed');
+      const doneB = waitForMessage(b.ws, (m) => m.type === 'trade_completed');
+      a.ws.send(JSON.stringify({ type: 'trade_confirm' }));
+      b.ws.send(JSON.stringify({ type: 'trade_confirm' }));
+      const [resA, resB] = await Promise.all([doneA, doneB]);
+
+      assert.equal(resA.player.gold, 80); // 100 - 25 + 5
+      assert.equal(resB.player.gold, 120); // 100 + 25 - 5
+      assert.ok(resA.inventory.some((i) => i.itemId === 'celadon_bowl' && i.qty === 1));
+      assert.ok(resB.inventory.some((i) => i.itemId === 'thai_silk' && i.qty === 1));
+    } finally {
+      a.ws.close();
+      b.ws.close();
+    }
+  });
+
+  it('handles v33.0.0 Forgot Password via 6-digit Email OTP securely (no OTP leak, validates password & consumes OTP once)', async () => {
+    const resetEmail = 'forgot_hero_v33@example.com';
+    const reqRes = await fetch(`${baseUrl}/api/auth/reset-password-otp/request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: resetEmail }),
+    });
+    assert.equal(reqRes.status, 200);
+    const reqBody = await reqRes.json();
+    assert.equal(reqBody.ok, true);
+    const capturedCode = capturedOtps.get(resetEmail);
+    assert.ok(capturedCode && /^\d{6}$/.test(capturedCode));
+    assert.ok(!JSON.stringify(reqBody).includes(capturedCode), 'OTP code must NEVER leak in HTTP response');
+
+    // Weak password rejected before consuming OTP
+    const weakRes = await fetch(`${baseUrl}/api/auth/reset-password-otp/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: resetEmail, code: capturedCode, newPassword: '123' }),
+    });
+    assert.equal(weakRes.status, 400);
+    const weakBody = await weakRes.json();
+    assert.equal(weakBody.code, 'WEAK_PASSWORD');
+
+    // Valid OTP + 6+ char password succeeds
+    const okRes = await fetch(`${baseUrl}/api/auth/reset-password-otp/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: resetEmail, code: capturedCode, newPassword: 'NewHeroPass2569!' }),
+    });
+    assert.equal(okRes.status, 200);
+    const okBody = await okRes.json();
+    assert.equal(okBody.ok, true);
+
+    // Replay of consumed OTP fails
+    const replayRes = await fetch(`${baseUrl}/api/auth/reset-password-otp/confirm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: resetEmail, code: capturedCode, newPassword: 'AnotherPassword99' }),
+    });
+    assert.equal(replayRes.status, 400);
   });
 });
