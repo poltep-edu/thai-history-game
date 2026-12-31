@@ -1,7 +1,7 @@
 /* THAI HISTORY – LIFE THROUGH TIME (v30.0.0 — 10/10 COMPLETE ONLINE MASTERPIECE)
  * Unified Thai Historical Fantasy Online MMORPG:
  * 1. Real Firebase RTDB Presence, Live World Chat Sync & Automatic Real-Spouse Online Detection (+30% ATK)
- * 2. 6 Full Thai Historical Eras (Suvarnabhumi-Lanna, Sukhothai, Ayutthaya, Thonburi, Rattanakosin, Modern 2569)
+ * 2. 6 Full Thai Historical Eras (Suvarnabhumi-Lanna, Sukhothai, Ayutthaya, Thonburi, Rattanakosin, Modern Present)
  * 3. 8 Connected City Rooms (N/S/E/W + 1-Tap) + 12 Diplomatic Countries + Royal Passport (0/12) + Maritime Trade
  * 4. 4 Playable Thai Fantasy-Historical Classes + 3-Wave Himmapan Dungeon + Thai Herbal Alchemy Crafting
  * 5. In-World Teacher NPCs (6 Eras) + Special NPC: Miss Genevieve Caulfield (Bangkok School for the Blind, B.E. 2482)
@@ -167,7 +167,7 @@
 
   // ===== 5. 12 HISTORICAL DIPLOMATIC COUNTRIES + MARITIME TRADE & TECH UNLOCKS =====
   var DIPLOMATIC_COUNTRIES = [
-    { id: "thailand", name: "ประเทศไทย (สยาม)", era: "สุวรรณภูมิ-2569", stamp: "ตราครุฑพ่าห์แห่งสยาม", cost: 0, rewardGold: 45, rewardXp: 40, techUnlock: "ภูมิปัญญาชลประทานและผ้าไหมไทย", audioScene: "เสียงระฆังวัดริมเจ้าพระยาและเรือข้ามฟากยามเช้า", thaiLink: "ศูนย์กลางการเดินทางข้ามกาลเวลาตั้งแต่สุวรรณภูมิ สุโขทัย อยุธยา ธนบุรี รัตนโกสินทร์ จนถึง พ.ศ. 2569" },
+    { id: "thailand", name: "ประเทศไทย (สยาม)", era: "สุวรรณภูมิ-ปัจจุบัน", stamp: "ตราครุฑพ่าห์แห่งสยาม", cost: 0, rewardGold: 45, rewardXp: 40, techUnlock: "ภูมิปัญญาชลประทานและผ้าไหมไทย", audioScene: "เสียงระฆังวัดริมเจ้าพระยาและเรือข้ามฟากยามเช้า", thaiLink: "ศูนย์กลางการเดินทางข้ามกาลเวลาตั้งแต่สุวรรณภูมิ สุโขทัย อยุธยา ธนบุรี รัตนโกสินทร์ จนถึงยุคปัจจุบัน" },
     { id: "china", name: "ประเทศจีน (China)", era: "สุโขทัย-รัตนโกสินทร์", stamp: "ตราสำเภาหลวงจิ้มก้อง", cost: 30, rewardGold: 90, rewardXp: 65, techUnlock: "เข็มทิศเดินเรือสำเภาและเครื่องลายคราม", audioScene: "เสียงลูกคิดไม้เคาะจังหวะที่ท่าเรือสำเภาโบราณและกลิ่นใบชาหอมกรุ่น", thaiLink: "สัมพันธ์จิ้มก้องตั้งแต่สุโขทัยและอยุธยา (บันทึกหมิงสือลู่) รวมถึงการค้าสำเภาหลวงสร้างเงินถุงแดงสมัย ร.3" },
     { id: "india", name: "ประเทศอินเดีย (India)", era: "สุวรรณภูมิ-อยุธยา", stamp: "ตราธรรมจักรชมพูทวีป", cost: 35, rewardGold: 95, rewardXp: 70, techUnlock: "คัมภีร์บาลี-สันสกฤตและตำราอายุรเวท", audioScene: "เสียงสวดมนต์กังวานริมแม่น้ำคงคาและกลิ่นกำยานยามรุ่งอรุณ", thaiLink: "ส่งอิทธิพลด้านพระพุทธศาสนา พิธีราชาภิเษก รามเกียรติ์ คำยืมบาลี-สันสกฤต และต้นแบบอักษรโบราณ" },
     { id: "portugal", name: "ประเทศโปรตุเกส (Portugal)", era: "อยุธยา พ.ศ. 2054", stamp: "ตราสำเภาตะวันตกชาติแรก", cost: 45, rewardGold: 110, rewardXp: 75, techUnlock: "ตำรับขนมไทยตระกูลทองและปืนไฟโบราณ", audioScene: "เสียงใบเรือสำเภาฝรั่งริมมหาสมุทรแอตแลนติกและกลิ่นน้ำเชื่อมเคี่ยวไข่แดง", thaiLink: "ชาติตะวันตกชาติแรกที่เข้ามาเจริญสัมพันธไมตรีกับกรุงศรีอยุธยา (พ.ศ. 2054) และถ่ายทอดตำรับขนมตระกูลทอง" },
@@ -253,7 +253,7 @@
     { id: "bounty_social", title: "ทักทายเพื่อนในแชตโลกออนไลน์ 1 ครั้ง", metric: "chatsSent", target: 1, rewardGold: 50, rewardXp: 40 }
   ];
 
-  // ===== 8. 6 FULL THAI HISTORICAL ERAS (SUVARNABHUMI -> MODERN 2569) =====
+  // ===== 8. 6 FULL THAI HISTORICAL ERAS (SUVARNABHUMI -> MODERN PRESENT) =====
   var ERAS = {
     suvarnabhumi: {
       id: "suvarnabhumi",
@@ -477,13 +477,13 @@
     },
     modern2569: {
       id: "modern2569",
-      name: "ยุคไทยสมัยใหม่-2569",
-      cityName: "กรุงเทพฯ ศาลาแดง & ศูนย์นวัตกรรม Games for All 2569",
+      name: "ยุคไทยสมัยใหม่–ปัจจุบัน",
+      cityName: "กรุงเทพฯ ศาลาแดง & ศูนย์นวัตกรรม Games for All",
       audioMood: "เสียงเหล็กจารอักษรเบรลล์ เสียงรถไฟฟ้า และดนตรีไทยร่วมสมัยสามมิติ",
       teacherNpc: {
         name: "ครูฟ้าใสและคณะศิษย์มิสคอล์ฟิลด์",
         title: "ครูผู้เชี่ยวชาญประวัติศาสตร์ร่วมสมัย สิทธิคนพิการ และ Universal Design",
-        greeting: "ยินดีต้อนรับสู่ยุคไทยร่วมสมัย พ.ศ. 2569 ที่ซึ่งคนตาบอดและคนตาดีเรียนรู้และเล่นเกมออนไลน์ร่วมกันได้อย่างเท่าเทียมครับ",
+        greeting: "ยินดีต้อนรับสู่ยุคไทยร่วมสมัยปัจจุบัน ที่ซึ่งคนตาบอดและคนตาดีเรียนรู้และเล่นเกมออนไลน์ร่วมกันได้อย่างเท่าเทียมครับ",
         lessons: [
           {
             id: "mod_1",
@@ -512,7 +512,7 @@
         { name: "บอตข่าวลือและข้อมูลบิดเบือน", hp: 170, atk: 24 },
         { name: "กำแพงการเข้าถึงไร้คำบรรยาย", hp: 210, atk: 27 }
       ],
-      boss: { id: "boss_barrier_2569", name: "จอมมารอคติและกำแพงการเข้าถึง (บอสยุคดิจิทัล 2569)", maxHp: 420, atk: 32, xpReward: 250, goldReward: 320, relicName: "ศิลาแสงแห่งความเท่าเทียม 2569" }
+      boss: { id: "boss_barrier_2569", name: "จอมมารอคติและกำแพงการเข้าถึง (บอสยุคดิจิทัล)", maxHp: 420, atk: 32, xpReward: 250, goldReward: 320, relicName: "ศิลาแสงแห่งความเท่าเทียม" }
     }
   };
 

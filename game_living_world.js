@@ -4473,7 +4473,7 @@
     if (low === "/redeem" || low.indexOf("/redeem ") === 0) {
       var rCode = val.slice(7).trim().toUpperCase();
       if (!rCode) {
-        announce("วิธีแลกโค้ดกิจกรรม: /redeem รหัสโค้ด (เช่น /redeem THAI2026)", "polite");
+        announce("วิธีแลกโค้ดกิจกรรม: /redeem รหัสโค้ด (เช่น /redeem THAIHERO)", "polite");
       } else if (mmo && typeof mmo.claimRedeemCode === "function") {
         mmo.claimRedeemCode(rCode);
       }

@@ -20,7 +20,7 @@
     ayutthaya: { id: "ayutthaya", label: "อยุธยา: คุ้งน้ำและเสียงพายเรือตลาดน้ำ", baseFreq: 196, notes: [196.0, 220.0, 261.63, 293.66, 329.63], intervalMs: 3200 },
     thonburi: { id: "thonburi", label: "ธนบุรี: คลื่นเจ้าพระยาและระฆังป้อมริมน้ำ", baseFreq: 174.61, notes: [174.61, 220.0, 261.63, 349.23], intervalMs: 4000 },
     rattanakosin: { id: "rattanakosin", label: "รัตนโกสินทร์: ระฆังเมืองและจังหวะรถรางเก่า", baseFreq: 246.94, notes: [246.94, 293.66, 329.63, 392.0], intervalMs: 2900 },
-    modern: { id: "modern", label: "ไทยยุคใหม่ 2569: เสียงบรรยากาศเมืองสงบสำหรับคิดวิเคราะห์", baseFreq: 261.63, notes: [261.63, 329.63, 392.0, 493.88], intervalMs: 3400 }
+    modern: { id: "modern", label: "ไทยยุคปัจจุบัน: เสียงบรรยากาศเมืองสงบสำหรับคิดวิเคราะห์", baseFreq: 261.63, notes: [261.63, 329.63, 392.0, 493.88], intervalMs: 3400 }
   };
 
   function loadPrefs() {

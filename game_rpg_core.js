@@ -2,7 +2,7 @@
  * THAI HISTORY - LIFE THROUGH TIME
  * Grand Thai Historical MMORPG Core, Mining, Gear +15, Guild, Slash Commands & GM/Dev Console (v19.1.0)
  * 100% Original Code — Blind-First Audio MMORPG Engine inspired by classic accessible audio games,
- * adapted 100% into Thai History across 12 Eras (Sukhothai to B.E. 2569).
+ * adapted 100% into Thai History across 12 Eras (Sukhothai to Present).
  */
 (function () {
   "use strict";

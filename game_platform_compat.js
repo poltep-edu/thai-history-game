@@ -460,8 +460,8 @@
     rattanakosin_reform: { eraName: "ยุครัตนโกสินทร์ปฏิรูป",   lwEraId: "rattanakosin_reform", rpgEraId: "rattanakosin",  defaultCityId: "rtr_charoenkrung", defaultCityName: "พระนคร (ถนนเจริญกรุง-หัวลำโพง)" },
     modern:              { eraName: "ยุคสมัยใหม่และปัจจุบัน",  lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" },
     modern_early:        { eraName: "ยุคไทยสมัยใหม่",          lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" },
-    modern_digital:      { eraName: "ยุคไทยร่วมสมัย 2569",     lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" },
-    modern2569:          { eraName: "ยุคไทยสมัยใหม่-2569",     lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" }
+    modern_digital:      { eraName: "ยุคไทยร่วมสมัยปัจจุบัน",  lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" },
+    modern2569:          { eraName: "ยุคไทยสมัยใหม่–ปัจจุบัน",  lwEraId: "modern",              rpgEraId: "modern2569",    defaultCityId: "mod_bkk",          defaultCityName: "กรุงเทพมหานคร" }
   };
 
   var ROOM_BRIDGE = {

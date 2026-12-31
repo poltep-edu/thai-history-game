@@ -482,7 +482,8 @@
 
   function makeCertCode(categoryId, scorePct, dateKey) {
     var base = String(categoryId || "GEN").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
-    var dayPart = String(dateKey || "").replace(/-/g, "").slice(2, 8) || "260101";
+    var fallbackDay = new Date(Date.now() + 7 * 3600000).toISOString().slice(2, 10).replace(/-/g, "");
+    var dayPart = String(dateKey || "").replace(/-/g, "").slice(2, 8) || fallbackDay;
     var sum = 0;
     var seed = base + ":" + scorePct + ":" + dayPart + ":" + getPlayerDisplayName();
     for (var i = 0; i < seed.length; i++) sum = ((sum * 31) + seed.charCodeAt(i)) >>> 0;
@@ -649,7 +650,7 @@
 
   function loadDailyChallenge() {
     var bank = getExamBank();
-    var localPack = bank ? bank.getDailyChallengeQuestions() : { dateKey: "2026-01-01", questions: [] };
+    var localPack = bank ? bank.getDailyChallengeQuestions() : { dateKey: new Date().toISOString().slice(0, 10), questions: [] };
     var localRec = getLocalDailyRecord();
 
     dailyState.dateKey = localPack.dateKey;
@@ -772,6 +773,8 @@
           dailyState.lastResult.streak = dailyState.streak;
           dailyState.lastResult.bestStreak = dailyState.bestStreak;
           dailyState.lastResult.totalScore = dailyState.totalScore;
+        } else if (res && res.data && res.data.code === "DAILY_DATE_MISMATCH") {
+          dailyState.notice = "ขึ้นวันใหม่ตามเวลาไทยแล้ว กรุณารีเฟรชภารกิจประจำวันเพื่อทำชุดข้อสอบของวันนี้ครับ";
         } else {
           dailyState.mode = "local";
           dailyState.notice = "บันทึกสถิติลงเครื่องเรียบร้อยแล้ว (โหมดซ้อมในเครื่อง)";

@@ -70,6 +70,16 @@ var MANDATORY_ASSETS = [
 ];
 
 var OPTIONAL_ASSETS = [
+  "./sounds/v34/cert_unlock.mp3",
+  "./sounds/v34/classroom_join.mp3",
+  "./sounds/v34/coop_beacon.mp3",
+  "./sounds/v34/exam_correct.mp3",
+  "./sounds/v34/exam_open.mp3",
+  "./sounds/v34/exam_wrong.mp3",
+  "./sounds/v34/museum_ayutthaya.mp3",
+  "./sounds/v34/museum_rattanakosin.mp3",
+  "./sounds/v34/museum_sukhothai.mp3",
+  "./sounds/v34/museum_thonburi.mp3"
 ];
 
 function shouldBypassCache(urlStr) {

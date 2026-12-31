@@ -36,7 +36,7 @@
 - `game_admin_dashboard.js`, `game_character_and_ops.js`, `game_staff_ranks.js` — ศูนย์ควบคุมผู้ดูแลสูงสุด, ระบบทีมงาน 5 แรงค์, กวาดขยะเซิร์ฟเวอร์ และปุ่มล้างข้อมูลชั่วคราว (`voice_messages` & `detective_rooms`) ในคลิกเดียว
 
 ### โลกประวัติศาสตร์ โหมดการเล่น และมินิเกม
-- `game_engine.js`, `game_data.js`, `game_content_lore.js`, `game_content_world.js`, `game_historical_depth.js` — เนื้อเรื่องและข้อมูลประวัติศาสตร์ไทยตั้งแต่สมัยสุวรรณภูมิ สุโขทัย อยุธยา ธนบุรี รัตนโกสินทร์ ถึง พ.ศ. 2569
+- `game_engine.js`, `game_data.js`, `game_content_lore.js`, `game_content_world.js`, `game_historical_depth.js` — เนื้อเรื่องและข้อมูลประวัติศาสตร์ไทยตั้งแต่สมัยสุวรรณภูมิ สุโขทัย อยุธยา ธนบุรี รัตนโกสินทร์ ถึงยุคปัจจุบัน
 - `game_living_world.js`, `game_living_survival.js`, `game_dark_horizon_systems.js`, `game_rpg_core.js`, `game_online_rpg_world.js` — แผนที่เดินสำรวจแบบเสียง 3 มิติ ระบบเอาชีวิตรอด RPG และโลกออนไลน์
 - `game_homestead_farm.js`, `game_thai_fishing.js`, `game_royal_economy.js`, `game_war_strategy.js`, `game_geo_explorer.js` — บ้านและไร่นา ตกปลาไทย เศรษฐกิจหลวง ยุทธศาสตร์สงคราม และการเดินทาง 12 ประเทศ
 - `game_thai_lang.js`, `game_story_npc.js`, `game_npc_wisdom.js`, `game_smart_ai.js` — ภาษาไทย บทสนทนา NPC และระบบช่วยเรียนรู้

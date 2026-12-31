@@ -1087,6 +1087,17 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const dupData = await dupRes.json();
     assert.equal(dupData.code, 'DAILY_ALREADY_COMPLETED');
     assert.ok(/[\u0E00-\u0E7F]/.test(dupData.message));
+
+    // Forged past/future dateKey must be rejected with 400 DAILY_DATE_MISMATCH
+    const forgedRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ dateKey: '2099-01-01', correctCount: 5, totalQuestions: 5 }),
+    });
+    assert.equal(forgedRes.status, 400);
+    const forgedData = await forgedRes.json();
+    assert.equal(forgedData.code, 'DAILY_DATE_MISMATCH');
+    assert.ok(/[\u0E00-\u0E7F]/.test(forgedData.message));
   });
 
   it('runs v34.0.0 Live Teacher Classroom (6-digit code, join, score, real-time WS push, UTF-8 BOM CSV export with formula neutralization & host RBAC)', async () => {
