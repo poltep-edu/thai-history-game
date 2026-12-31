@@ -400,7 +400,7 @@
       var msg;
       if (res && res.ok && res.data) {
         var online = Number(res.data.onlinePlayers || 0);
-        var ver = String(res.data.version || "33.0.0");
+        var ver = String(res.data.version || "34.0.0");
         msg = "เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ 100% (รุ่น v" + ver + ") ขณะนี้มีผู้เล่นออนไลน์ " + online + " คน พร้อมเข้าสู่ระบบและเล่นได้ทันทีครับ";
         if (stEl) stEl.textContent = msg;
         if (typeof window.announce === "function") window.announce(msg, "assertive");

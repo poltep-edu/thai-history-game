@@ -73,6 +73,14 @@ function formatThaiApiError(code, fallbackThai, extra = {}) {
     FRIEND_NOT_FOUND: 'ไม่พบชื่อตัวละครผู้เล่นที่ต้องการเพิ่มเพื่อนครับ',
     CANNOT_FRIEND_SELF: 'ไม่สามารถเพิ่มตัวเองเป็นเพื่อนได้ครับ',
     FRIEND_LIST_FULL: 'รายชื่อเพื่อนเต็มจำนวนสูงสุด 100 คนแล้วครับ',
+    DAILY_ALREADY_COMPLETED: 'คุณทำภารกิจท้าทายประวัติศาสตร์ประจำวันนี้เรียบร้อยแล้วครับ',
+    INVALID_CLASSROOM_CODE: 'กรุณากรอกรหัสห้องเรียนตัวเลข 6 หลักให้ถูกต้องครับ',
+    CLASSROOM_NOT_FOUND: 'ไม่พบห้องเรียนสดรหัสนี้ในระบบหรือห้องถูกปิดแล้วครับ',
+    INVALID_NICKNAME: 'กรุณากรอกชื่อเล่นก่อนเข้าร่วมห้องเรียนครับ',
+    FORBIDDEN_CLASSROOM_HOST: 'เฉพาะครูผู้สร้างห้องเรียนหรือผู้ดูแลสูงสุดเท่านั้นที่ส่งออกไฟล์คะแนนได้ครับ',
+    COOP_PARTY_NOT_FOUND: 'ไม่พบปาร์ตี้คู่หูรหัสนี้ในระบบครับ',
+    COOP_PARTY_FULL: 'ปาร์ตี้คู่หูนี้มีผู้เล่นครบ 2 คนแล้วครับ',
+    FORBIDDEN_COOP_MEMBER: 'คุณไม่ได้เป็นสมาชิกในปาร์ตี้คู่หูนี้ครับ',
     FORBIDDEN_ORIGIN: 'ไม่อนุญาตให้เชื่อมต่อจากโดเมนนี้ครับ',
     INTERNAL_ERROR: 'เซิร์ฟเวอร์ขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งครับ',
   };
@@ -105,7 +113,7 @@ export function createGameServer(overrides = {}) {
     return entry;
   }
 
-  recordEvent('info', 'startup', 'เริ่มทำงานเซิร์ฟเวอร์ THAI HISTORY รุ่น 33.0.0 เรียบร้อยแล้ว');
+  recordEvent('info', 'startup', 'เริ่มทำงานเซิร์ฟเวอร์ THAI HISTORY รุ่น 34.0.0 เรียบร้อยแล้ว');
 
   const db = createDatabase(config.dbPath);
   const auth = createAuthVerifier(config);
@@ -248,7 +256,7 @@ export function createGameServer(overrides = {}) {
     res.status(200).json({
       status: 'ok',
       service: 'thai-history-game-server',
-      version: '33.0.0',
+      version: '34.0.0',
       uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
       onlinePlayers: loopMetrics.onlinePlayers,
       totalConnections: loopMetrics.totalConnections,
@@ -262,6 +270,8 @@ export function createGameServer(overrides = {}) {
       openMarketListings: dbStats.openMarketListings,
       totalSaves: dbStats.totalSaves,
       totalGuilds: dbStats.totalGuilds,
+      totalClassrooms: dbStats.totalClassrooms || 0,
+      totalCoopParties: dbStats.totalCoopParties || 0,
       smtpConfigured: Boolean(smtpTransport),
     });
   });
@@ -650,7 +660,7 @@ export function createGameServer(overrides = {}) {
     const metrics = gameLoop.getHealthMetrics();
     res.status(200).json({
       ok: true,
-      version: '33.0.0',
+      version: '34.0.0',
       onlinePlayers: metrics.onlinePlayers,
       activeRooms: metrics.activeRooms,
       activeRaids: metrics.activeRaids || 0,
@@ -714,6 +724,369 @@ export function createGameServer(overrides = {}) {
         code: errCode,
         error: 'Could not remove friend',
         message: formatThaiApiError(errCode),
+      });
+    }
+  });
+
+  // ===== v34.0.0 DAILY HISTORY CHALLENGE, LIVE CLASSROOM ARENA & BLIND-SIGHTED CO-OP CHRONICLE =====
+  function escapeCsvCell(raw) {
+    let str = String(raw ?? '').replace(/[\r\n]+/g, ' ');
+    if (/^[=+\-@\t]/.test(str)) {
+      str = `'${str}`;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+
+  app.get('/api/daily-challenge', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const state = db.getDailyChallengeState(ctx.player.uid);
+    res.status(200).json({
+      ok: true,
+      ...state,
+    });
+  });
+
+  app.post('/api/daily-challenge/submit', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    try {
+      const result = db.submitDailyChallengeTx(ctx.player.uid, {
+        dateKey: req.body?.dateKey,
+        correctCount: req.body?.correctCount,
+        totalQuestions: req.body?.totalQuestions,
+      });
+      gameLoop.syncPlayerState(ctx.player.uid);
+      res.status(200).json({
+        ok: true,
+        ...result,
+        message: `บันทึกภารกิจท้าทายประวัติศาสตร์รายวันสำเร็จ! สถิติต่อเนื่อง ${result.streak} วัน`,
+      });
+    } catch (err) {
+      const codeErr = err?.message || 'INTERNAL_ERROR';
+      const status = codeErr === 'DAILY_ALREADY_COMPLETED' ? 409 : 400;
+      res.status(status).json({
+        ok: false,
+        code: codeErr,
+        error: 'Could not submit daily challenge',
+        message: formatThaiApiError(codeErr),
+      });
+    }
+  });
+
+  app.post('/api/classroom/create', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    try {
+      const room = db.createClassroomTx(ctx.player.uid, {
+        arenaId: req.body?.arenaId,
+        questionCount: req.body?.questionCount,
+        questionIds: req.body?.questionIds,
+      });
+      recordEvent('info', 'classroom', `เปิดห้องเรียนสดรหัส ${room.code} (${room.arenaId})`);
+      res.status(201).json({
+        ok: true,
+        room,
+        message: `สร้างห้องเรียนสดสำเร็จ รหัส 6 หลักคือ ${room.code}`,
+      });
+    } catch (err) {
+      const codeErr = err?.message || 'INTERNAL_ERROR';
+      res.status(400).json({
+        ok: false,
+        code: codeErr,
+        error: 'Could not create classroom',
+        message: formatThaiApiError(codeErr),
+      });
+    }
+  });
+
+  app.post('/api/classroom/join', async (req, res) => {
+    let optionalUid = null;
+    const token = auth.extractBearerToken(req);
+    if (token) {
+      try {
+        const verified = await auth.verifyIdToken(token);
+        optionalUid = verified.uid;
+      } catch {
+        optionalUid = null;
+      }
+    }
+    try {
+      const room = db.joinClassroomTx(req.body?.code, {
+        nickname: req.body?.nickname,
+        uid: optionalUid,
+      });
+      if (room?.hostUid) {
+        gameLoop.sendToUid(room.hostUid, {
+          type: 'classroom_update',
+          event: 'student_joined',
+          code: room.code,
+          nickname: String(req.body?.nickname || 'นักเรียน').trim().slice(0, 48),
+          room,
+          ts: Date.now(),
+        });
+      }
+      res.status(200).json({
+        ok: true,
+        room,
+        message: `เข้าร่วมห้องเรียนสดรหัส ${room.code} เรียบร้อยแล้ว`,
+      });
+    } catch (err) {
+      const codeErr = err?.message || 'CLASSROOM_NOT_FOUND';
+      const status = codeErr === 'CLASSROOM_NOT_FOUND' ? 404 : 400;
+      res.status(status).json({
+        ok: false,
+        code: codeErr,
+        error: 'Could not join classroom',
+        message: formatThaiApiError(codeErr),
+      });
+    }
+  });
+
+  app.get('/api/classroom/state', (req, res) => {
+    const code = String(req.query?.code || '').replace(/\D/g, '').slice(0, 6);
+    if (code.length !== 6) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_CLASSROOM_CODE',
+        error: 'Invalid 6-digit classroom code',
+        message: formatThaiApiError('INVALID_CLASSROOM_CODE'),
+      });
+      return;
+    }
+    const room = db.getClassroom(code);
+    if (!room) {
+      res.status(404).json({
+        ok: false,
+        code: 'CLASSROOM_NOT_FOUND',
+        error: 'Classroom not found',
+        message: formatThaiApiError('CLASSROOM_NOT_FOUND'),
+      });
+      return;
+    }
+    res.status(200).json({ ok: true, room });
+  });
+
+  app.post('/api/classroom/answer', async (req, res) => {
+    let optionalUid = null;
+    const token = auth.extractBearerToken(req);
+    if (token) {
+      try {
+        const verified = await auth.verifyIdToken(token);
+        optionalUid = verified.uid;
+      } catch {
+        optionalUid = null;
+      }
+    }
+    try {
+      const isCorrect = Boolean(req.body?.correct);
+      const room = db.submitClassroomAnswerTx(req.body?.code, {
+        nickname: req.body?.nickname,
+        uid: optionalUid,
+        correct: isCorrect,
+      });
+      if (room?.hostUid) {
+        gameLoop.sendToUid(room.hostUid, {
+          type: 'classroom_update',
+          event: 'answer_submitted',
+          code: room.code,
+          nickname: String(req.body?.nickname || 'นักเรียน').trim().slice(0, 48),
+          correct: isCorrect,
+          room,
+          ts: Date.now(),
+        });
+      }
+      res.status(200).json({
+        ok: true,
+        room,
+        message: 'บันทึกคำตอบห้องเรียนเรียบร้อยแล้ว',
+      });
+    } catch (err) {
+      const codeErr = err?.message || 'CLASSROOM_NOT_FOUND';
+      const status = codeErr === 'CLASSROOM_NOT_FOUND' ? 404 : 400;
+      res.status(status).json({
+        ok: false,
+        code: codeErr,
+        error: 'Could not submit classroom answer',
+        message: formatThaiApiError(codeErr),
+      });
+    }
+  });
+
+  app.get('/api/classroom/export', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const code = String(req.query?.code || '').replace(/\D/g, '').slice(0, 6);
+    if (code.length !== 6) {
+      res.status(400).json({
+        ok: false,
+        code: 'INVALID_CLASSROOM_CODE',
+        error: 'Invalid 6-digit classroom code',
+        message: formatThaiApiError('INVALID_CLASSROOM_CODE'),
+      });
+      return;
+    }
+    const room = db.getClassroom(code);
+    if (!room) {
+      res.status(404).json({
+        ok: false,
+        code: 'CLASSROOM_NOT_FOUND',
+        error: 'Classroom not found',
+        message: formatThaiApiError('CLASSROOM_NOT_FOUND'),
+      });
+      return;
+    }
+    if (room.hostUid !== ctx.player.uid && ctx.verified.uid !== config.superAdminUid) {
+      res.status(403).json({
+        ok: false,
+        code: 'FORBIDDEN_CLASSROOM_HOST',
+        error: 'Only classroom host can export scores',
+        message: formatThaiApiError('FORBIDDEN_CLASSROOM_HOST'),
+      });
+      return;
+    }
+    const rows = [
+      ['ลำดับ', 'ชื่อนักเรียน', 'ตอบถูก', 'จำนวนข้อที่ตอบ', 'คะแนนรวม', 'ร้อยละ'],
+      ...room.participants.map((p, idx) => {
+        const pct = Math.round((Number(p.correct || 0) / Math.max(1, room.questionCount)) * 100);
+        return [
+          String(idx + 1),
+          escapeCsvCell(p.name),
+          String(p.correct || 0),
+          String(p.answered || 0),
+          String(p.score || 0),
+          `${pct}%`,
+        ];
+      }),
+    ];
+    const csvWithBom = `\uFEFF${rows.map((r) => r.join(',')).join('\r\n')}`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="thai-history-classroom-${room.code}.csv"`);
+    res.status(200).send(csvWithBom);
+  });
+
+  app.post('/api/coop-chronicle/create', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    try {
+      const party = db.createCoopPartyTx(ctx.player.uid, {
+        missionId: req.body?.missionId,
+        role: req.body?.role,
+        displayName: req.body?.displayName || ctx.player.displayName,
+      });
+      res.status(201).json({
+        ok: true,
+        party,
+        message: `สร้างปาร์ตี้คู่หูต่างสายสำเร็จ รหัส ${party.code}`,
+      });
+    } catch (err) {
+      const codeErr = err?.message || 'INTERNAL_ERROR';
+      res.status(400).json({
+        ok: false,
+        code: codeErr,
+        error: 'Could not create co-op party',
+        message: formatThaiApiError(codeErr),
+      });
+    }
+  });
+
+  app.post('/api/coop-chronicle/join', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    try {
+      const party = db.joinCoopPartyTx(ctx.player.uid, {
+        code: req.body?.code,
+        displayName: req.body?.displayName || ctx.player.displayName,
+      });
+      const wsPayload = {
+        type: 'coop_chronicle_update',
+        event: 'partner_joined',
+        code: party.code,
+        party,
+        ts: Date.now(),
+      };
+      if (party.hostUid) gameLoop.sendToUid(party.hostUid, wsPayload);
+      if (party.partnerUid) gameLoop.sendToUid(party.partnerUid, wsPayload);
+      res.status(200).json({
+        ok: true,
+        party,
+        message: `เข้าร่วมปาร์ตี้คู่หู ${party.code} เรียบร้อยแล้ว`,
+      });
+    } catch (err) {
+      const codeErr = err?.message || 'COOP_PARTY_NOT_FOUND';
+      const status = codeErr === 'COOP_PARTY_NOT_FOUND' ? 404 : 400;
+      res.status(status).json({
+        ok: false,
+        code: codeErr,
+        error: 'Could not join co-op party',
+        message: formatThaiApiError(codeErr),
+      });
+    }
+  });
+
+  app.get('/api/coop-chronicle/state', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const party = db.getCoopParty(req.query?.code);
+    if (!party) {
+      res.status(404).json({
+        ok: false,
+        code: 'COOP_PARTY_NOT_FOUND',
+        error: 'Co-op party not found',
+        message: formatThaiApiError('COOP_PARTY_NOT_FOUND'),
+      });
+      return;
+    }
+    if (party.hostUid !== ctx.player.uid && party.partnerUid !== ctx.player.uid) {
+      res.status(403).json({
+        ok: false,
+        code: 'FORBIDDEN_COOP_MEMBER',
+        error: 'Not a member of this co-op party',
+        message: formatThaiApiError('FORBIDDEN_COOP_MEMBER'),
+      });
+      return;
+    }
+    res.status(200).json({ ok: true, party });
+  });
+
+  app.post('/api/coop-chronicle/action', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    try {
+      const party = db.submitCoopActionTx(ctx.player.uid, {
+        code: req.body?.code,
+        role: req.body?.role,
+        stageIndex: req.body?.stageIndex,
+        verified: req.body?.verified !== false,
+      });
+      if (party.completed) {
+        if (party.hostUid) gameLoop.syncPlayerState(party.hostUid);
+        if (party.partnerUid) gameLoop.syncPlayerState(party.partnerUid);
+      }
+      const wsPayload = {
+        type: 'coop_chronicle_update',
+        event: party.completed ? 'mission_completed' : 'action_recorded',
+        code: party.code,
+        party,
+        ts: Date.now(),
+      };
+      if (party.hostUid) gameLoop.sendToUid(party.hostUid, wsPayload);
+      if (party.partnerUid) gameLoop.sendToUid(party.partnerUid, wsPayload);
+      res.status(200).json({
+        ok: true,
+        party,
+        message: party.completed
+          ? 'ภารกิจคู่หูต่างสายสำเร็จ 100%! ได้รับค่าประสบการณ์แล้ว'
+          : 'บันทึกการประสานงานของคู่หูเรียบร้อยแล้ว',
+      });
+    } catch (err) {
+      const codeErr = err?.message || 'INTERNAL_ERROR';
+      const status = codeErr === 'COOP_PARTY_NOT_FOUND' ? 404 : (codeErr === 'FORBIDDEN_COOP_MEMBER' ? 403 : 400);
+      res.status(status).json({
+        ok: false,
+        code: codeErr,
+        error: 'Could not update co-op party',
+        message: formatThaiApiError(codeErr),
       });
     }
   });
@@ -924,7 +1297,7 @@ export function createGameServer(overrides = {}) {
 
     res.status(200).json({
       ok: true,
-      version: '33.0.0',
+      version: '34.0.0',
       overallStatus,
       checkedAt: Date.now(),
       summaryThai,
@@ -1138,9 +1511,9 @@ export function createGameServer(overrides = {}) {
       await smtpTransport.sendMail({
         from: config.smtp.from,
         to: toEmail,
-        subject: 'ทดสอบระบบส่งอีเมล Gmail OTP - THAI HISTORY LIFE THROUGH TIME (v33.0.0)',
+        subject: 'ทดสอบระบบส่งอีเมล Gmail OTP - THAI HISTORY LIFE THROUGH TIME (v34.0.0)',
         text:
-          'สวัสดีครับ\n\nนี่คืออีเมลทดสอบจากศูนย์บัญชาการ Super Admin ของเกม THAI HISTORY - LIFE THROUGH TIME (v33.0.0)\n' +
+          'สวัสดีครับ\n\nนี่คืออีเมลทดสอบจากศูนย์บัญชาการ Super Admin ของเกม THAI HISTORY - LIFE THROUGH TIME (v34.0.0)\n' +
           'หากคุณได้รับอีเมลนี้ แสดงว่าระบบส่งรหัสยืนยันตัวตน Gmail OTP 6 หลักทำงานสมบูรณ์ 100% ครับ\n',
       });
       const msg = `ส่งอีเมลทดสอบระบบ Gmail OTP ไปยัง ${toEmail} สำเร็จแล้วครับ กรุณาตรวจสอบกล่องจดหมายของคุณ`;

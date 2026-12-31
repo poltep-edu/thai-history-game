@@ -327,6 +327,11 @@
       }
     } catch (_) {}
     try {
+      if (window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.setMuted === "function") {
+        window.ThaiHistoryV34AudioStudio.setMuted(isMuted);
+      }
+    } catch (_) {}
+    try {
       if (isMuted && window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") {
         window.speechSynthesis.cancel();
       }
@@ -354,6 +359,11 @@
     try {
       if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.setMasterVolume === "function") {
         window.ThaiHistoryAudioMMO.setMasterVolume(vol01);
+      }
+    } catch (_) {}
+    try {
+      if (window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.setMasterVolume === "function") {
+        window.ThaiHistoryV34AudioStudio.setMasterVolume(vol01);
       }
     } catch (_) {}
     try {

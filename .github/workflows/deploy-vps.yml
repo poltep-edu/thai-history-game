@@ -1,0 +1,83 @@
+name: Auto-Deploy Game Server to VPS
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'game-server/**'
+      - '.github/workflows/deploy-vps.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-vps-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-vps:
+    name: Backup SQLite, Pull Main & Rebuild VPS Game Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Verify required GitHub Encrypted Secrets are configured
+        env:
+          CHECK_HOST: ${{ secrets.VPS_HOST }}
+          CHECK_USER: ${{ secrets.VPS_USER }}
+          CHECK_PASS: ${{ secrets.VPS_PASSWORD }}
+        run: |
+          missing=0
+          if [ -z "$CHECK_HOST" ]; then
+            echo "::error::ยังไม่ได้ตั้งค่า GitHub Secret: VPS_HOST"
+            missing=1
+          fi
+          if [ -z "$CHECK_USER" ]; then
+            echo "::error::ยังไม่ได้ตั้งค่า GitHub Secret: VPS_USER"
+            missing=1
+          fi
+          if [ -z "$CHECK_PASS" ]; then
+            echo "::error::ยังไม่ได้ตั้งค่า GitHub Secret: VPS_PASSWORD"
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then
+            echo "กรุณาเพิ่ม Secrets ที่ขาดใน GitHub -> Settings -> Secrets and variables -> Actions"
+            exit 1
+          fi
+          echo "ตรวจสอบ GitHub Encrypted Secrets ครบทั้ง 3 ค่าเรียบร้อยแล้ว"
+
+      - name: Deploy game-server to VPS via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          port: 22
+          script_stop: true
+          command_timeout: 15m
+          script: |
+            set -euo pipefail
+
+            REPO_DIR=""
+            for candidate in \
+              "/root/thai-history-game" \
+              "/opt/thai-history-game" \
+              "$HOME/thai-history-game"
+            do
+              if [ -d "$candidate" ] && [ -f "$candidate/game-server/scripts/update_vps.sh" ]; then
+                REPO_DIR="$candidate"
+                break
+              fi
+            done
+
+            if [ -z "$REPO_DIR" ]; then
+              echo "ข้อผิดพลาด: ไม่พบโฟลเดอร์โปรเจกต์ thai-history-game และสคริปต์ game-server/scripts/update_vps.sh"
+              echo "ตรวจสอบแล้วที่ /root/thai-history-game, /opt/thai-history-game และ $HOME/thai-history-game"
+              exit 1
+            fi
+
+            echo "พบโฟลเดอร์โปรเจกต์ที่: $REPO_DIR"
+            cd "$REPO_DIR"
+            bash "$REPO_DIR/game-server/scripts/update_vps.sh"

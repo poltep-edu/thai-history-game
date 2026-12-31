@@ -20,7 +20,7 @@
   const DEFAULT_API_BASE = "https://119-59-110-39.sslip.io";
   const DEFAULT_WS_URL = "wss://119-59-110-39.sslip.io/ws";
 
-  const CLIENT_VERSION = "33.0.0";
+  const CLIENT_VERSION = "34.0.0";
 
   const ALL_WS_COMMANDS = Object.freeze([
     "move",
@@ -891,6 +891,140 @@
     }, idToken);
   }
 
+  // v34.0.0 Educational Academy REST APIs (Daily Challenge, Live Teacher Classroom, Blind-Sighted Co-op Chronicle)
+  async function optionalAuthedRestRequest(method, path, body, idToken) {
+    const token = idToken ? String(idToken) : (await resolveIdToken(false));
+    if (token) {
+      return authedRestRequest(method, path, body, token);
+    }
+    return publicRestRequest(method, path, body);
+  }
+
+  async function getDailyChallenge(idToken) {
+    return authedRestRequest("GET", "/api/daily-challenge", null, idToken);
+  }
+
+  async function submitDailyChallenge(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    const correctCount = p.correctCount !== undefined ? p.correctCount : p.score;
+    const totalQuestions = p.totalQuestions !== undefined ? p.totalQuestions : p.total;
+    return authedRestRequest("POST", "/api/daily-challenge/submit", {
+      dateKey: p.dateKey ? String(p.dateKey).trim().slice(0, 16) : undefined,
+      correctCount: Math.max(0, Math.min(20, Math.floor(Number(correctCount || 0)))),
+      totalQuestions: Math.max(1, Math.min(20, Math.floor(Number(totalQuestions || 5))))
+    }, idToken);
+  }
+
+  async function createClassroom(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    return authedRestRequest("POST", "/api/classroom/create", {
+      arenaId: String(p.arenaId || "onet").trim().slice(0, 40),
+      questionCount: Math.max(1, Math.min(30, Math.floor(Number(p.questionCount || 5)))),
+      questionIds: Array.isArray(p.questionIds) ? p.questionIds.slice(0, 30) : [],
+      hostName: p.hostName ? String(p.hostName).trim().slice(0, 48) : undefined
+    }, idToken);
+  }
+
+  async function joinClassroom(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    const code = String(p.code || "").replace(/\D+/g, "").slice(0, 6);
+    if (code.length !== 6) {
+      return { ok: false, status: 400, error: "INVALID_ROOM_CODE", message: "กรุณากรอกรหัสห้องเรียนตัวเลข 6 หลัก", data: null };
+    }
+    return optionalAuthedRestRequest("POST", "/api/classroom/join", {
+      code,
+      nickname: String(p.nickname || "นักเรียน").trim().slice(0, 48)
+    }, idToken);
+  }
+
+  async function getClassroomState(code) {
+    const clean = String(code || "").replace(/\D+/g, "").slice(0, 6);
+    if (clean.length !== 6) {
+      return { ok: false, status: 400, error: "INVALID_ROOM_CODE", message: "กรุณากรอกรหัสห้องเรียนตัวเลข 6 หลัก", data: null };
+    }
+    return publicRestRequest("GET", `/api/classroom/state?code=${encodeURIComponent(clean)}`, null);
+  }
+
+  async function submitClassroomAnswer(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    const code = String(p.code || "").replace(/\D+/g, "").slice(0, 6);
+    if (code.length !== 6) {
+      return { ok: false, status: 400, error: "INVALID_ROOM_CODE", message: "รหัสห้องเรียนไม่ถูกต้อง", data: null };
+    }
+    const isCorrect = p.correct !== undefined ? Boolean(p.correct) : Boolean(p.isCorrect);
+    return optionalAuthedRestRequest("POST", "/api/classroom/answer", {
+      code,
+      nickname: p.nickname ? String(p.nickname).trim().slice(0, 48) : undefined,
+      correct: isCorrect
+    }, idToken);
+  }
+
+  async function exportClassroomCsv(code, idToken) {
+    const cfg = getConfig();
+    if (!cfg.enabled) return { ok: false, status: 0, error: "VPS_DISABLED", csv: "" };
+    const clean = String(code || "").replace(/\D+/g, "").slice(0, 6);
+    if (clean.length !== 6) return { ok: false, status: 400, error: "INVALID_ROOM_CODE", csv: "" };
+    const token = idToken ? String(idToken) : (await resolveIdToken(false));
+    if (!token) return { ok: false, status: 401, error: "NO_ID_TOKEN", csv: "" };
+    try {
+      const fetchFn = typeof global.fetch === "function" ? global.fetch.bind(global) : null;
+      if (!fetchFn) return { ok: false, status: 0, error: "FETCH_UNAVAILABLE", csv: "" };
+      const res = await fetchFn(`${cfg.apiBase}/api/classroom/export?code=${encodeURIComponent(clean)}`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${token}`, Accept: "text/csv" }
+      });
+      const csv = await res.text().catch(() => "");
+      return { ok: Boolean(res.ok), status: Number(res.status || 0), csv };
+    } catch (err) {
+      return { ok: false, status: 0, error: err && err.message ? String(err.message) : "NETWORK_ERROR", csv: "" };
+    }
+  }
+
+  async function createCoopParty(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    return authedRestRequest("POST", "/api/coop-chronicle/create", {
+      missionId: String(p.missionId || "coop_sukhothai").trim().slice(0, 48),
+      role: p.role === "archivist" ? "archivist" : "scout",
+      displayName: p.displayName ? String(p.displayName).trim().slice(0, 48) : undefined
+    }, idToken);
+  }
+
+  async function joinCoopParty(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    const code = String(p.code || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 16);
+    if (code.length < 4) {
+      return { ok: false, status: 400, error: "INVALID_PARTY_CODE", message: "กรุณากรอกรหัสห้องคู่หูให้ถูกต้อง", data: null };
+    }
+    return authedRestRequest("POST", "/api/coop-chronicle/join", {
+      code,
+      displayName: p.displayName ? String(p.displayName).trim().slice(0, 48) : undefined
+    }, idToken);
+  }
+
+  async function getCoopState(code, idToken) {
+    const clean = String(code || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 16);
+    if (clean.length < 4) {
+      return { ok: false, status: 400, error: "INVALID_PARTY_CODE", message: "รหัสห้องคู่หูไม่ถูกต้อง", data: null };
+    }
+    return authedRestRequest("GET", `/api/coop-chronicle/state?code=${encodeURIComponent(clean)}`, null, idToken);
+  }
+
+  async function sendCoopAction(payload, idToken) {
+    const p = payload && typeof payload === "object" ? payload : {};
+    const code = String(p.code || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 16);
+    if (code.length < 4) {
+      return { ok: false, status: 400, error: "INVALID_PARTY_CODE", message: "รหัสห้องคู่หูไม่ถูกต้อง", data: null };
+    }
+    return authedRestRequest("POST", "/api/coop-chronicle/action", {
+      code,
+      role: p.role === "archivist" ? "archivist" : "scout",
+      stageIndex: Math.max(0, Math.min(10, Math.floor(Number(p.stageIndex || 0)))),
+      verified: Boolean(p.verified)
+    }, idToken);
+  }
+
+  // End v34.0.0 Educational Academy REST APIs
+
   function handleServerMessage(msg) {
     if (!msg || typeof msg !== "object" || !msg.type) return;
     const type = String(msg.type);
@@ -1512,6 +1646,16 @@
       case "world_event_joined": {
         if (msg.event) state.activeWorldEvent = { ...msg.event };
         emit("world_event_joined", msg);
+        return;
+      }
+
+      case "classroom_update": {
+        emit("classroom_update", msg);
+        return;
+      }
+
+      case "coop_chronicle_update": {
+        emit("coop_chronicle_update", msg);
         return;
       }
 
@@ -2282,7 +2426,7 @@
     listFriends,
     getGuildQuestStatus,
     joinWorldEvent,
-    // v31.1.0 - v33.0.0 REST APIs
+    // v31.1.0 - v34.0.0 REST APIs
     getCloudSave,
     saveCloudSave,
     getLeaderboard,
@@ -2298,6 +2442,17 @@
     addFriendRest,
     removeFriendRest,
     triggerAdminWorldEvent,
+    getDailyChallenge,
+    submitDailyChallenge,
+    createClassroom,
+    joinClassroom,
+    getClassroomState,
+    submitClassroomAnswer,
+    exportClassroomCsv,
+    createCoopParty,
+    joinCoopParty,
+    getCoopState,
+    sendCoopAction,
     redeemCode,
     getAdminOverview,
     sendAdminBroadcast,

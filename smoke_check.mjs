@@ -70,8 +70,8 @@ for (const f of DYNAMIC_INDEX_JS_FILES) {
   const fullPath = path.join(ROOT, f);
   const exists = fs.existsSync(fullPath);
   check(`Active index.html JS file exists: ${f}`, exists);
-  check(`index.html loads ${f}?v=33.0.0`, html.includes(`${f}?v=33.0.0`));
-  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=33.0.0`, swMandatoryBlock.includes(`./${f}?v=33.0.0`));
+  check(`index.html loads ${f}?v=34.0.0`, html.includes(`${f}?v=34.0.0`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=34.0.0`, swMandatoryBlock.includes(`./${f}?v=34.0.0`));
   if (exists) {
     let syntaxOk = true;
     let syntaxErr = "";
@@ -86,8 +86,8 @@ for (const f of DELETED_OBSOLETE_FILES) {
 check("package.json version is 30.0.0", pkg.version === "30.0.0");
 check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
   html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
-check("sw.js cache version is v33.0.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v33.0.0"'));
+check("sw.js cache version is v34.0.0 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v34.0.0"'));
 
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -362,12 +362,12 @@ function makeMockEnv(extraWindow = {}) {
   check("v30.0.0 game_online.js loads firebase-database-compat.js for true WebSocket realtime",
     onlSrc21.includes("firebase-database-compat.js"));
   check("v30.0.0 game_audio_mmo_engine.js wires onDisconnect(), child_added, value, F2 audio menu & StereoPanner",
-    mmo.VERSION === "33.0.0" &&
+    mmo.VERSION === "34.0.0" &&
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=33.0.0") &&
-    sw.includes("./game_audio_mmo_engine.js?v=33.0.0"));
+    html.includes("game_audio_mmo_engine.js?v=34.0.0") &&
+    sw.includes("./game_audio_mmo_engine.js?v=34.0.0"));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
@@ -390,7 +390,7 @@ function makeMockEnv(extraWindow = {}) {
   const gldRes = mmo22.contributeEraGuild("ayutthaya");
   const ambToggle = mmo22.toggleSpatialAmbience();
   check("v30.0.0 Co-op Boss Party (+25% synergy EXP), Live Market listing, Live PvP, Era Guild & Spatial Ambience execute cleanly",
-    mmo22.VERSION === "33.0.0" &&
+    mmo22.VERSION === "34.0.0" &&
     pty.ok && pty.code.startsWith("GRP_") && pty.code.length === 39 &&
     bossPartyHit.ok && bossPartyHit.partyBonus === true &&
     mktList.ok && pvpRes.ok && gldRes.ok && gldRes.score === 25 &&
@@ -410,7 +410,7 @@ console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=33.0.0", idxSrc.includes("game_royal_economy.js?v=33.0.0"));
+  check("v25 index.html loads game_royal_economy.js?v=34.0.0", idxSrc.includes("game_royal_economy.js?v=34.0.0"));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -539,8 +539,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=33.0.0", idxSrc.includes("game_platform_compat.js?v=33.0.0"));
-  check("v25 sw.js precaches game_platform_compat.js?v=33.0.0", swSrc.includes("game_platform_compat.js?v=33.0.0"));
+  check("v25 index.html loads game_platform_compat.js?v=34.0.0", idxSrc.includes("game_platform_compat.js?v=34.0.0"));
+  check("v25 sw.js precaches game_platform_compat.js?v=34.0.0", swSrc.includes("game_platform_compat.js?v=34.0.0"));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -689,7 +689,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=33.0.0")
+    html26.includes("game_staff_ranks.js?v=34.0.0")
   );
 }
 
@@ -780,7 +780,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=33.0.0") &&
+    html27.includes("game_homestead_farm.js?v=34.0.0") &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -832,8 +832,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=33.0.0") &&
-    sw29.includes("./game_thai_fishing.js?v=33.0.0") &&
+    html29.includes("game_thai_fishing.js?v=34.0.0") &&
+    sw29.includes("./game_thai_fishing.js?v=34.0.0") &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -942,8 +942,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
-    html30.includes("game_online_rpg_world.js?v=33.0.0") &&
-    sw30.includes("./game_online_rpg_world.js?v=33.0.0") &&
+    html30.includes("game_online_rpg_world.js?v=34.0.0") &&
+    sw30.includes("./game_online_rpg_world.js?v=34.0.0") &&
     oaSrc30.includes("th_online_rpg_dynasty_v30") &&
     html30.includes("btn-open-online-rpg-world") &&
     html30.includes("btn-quick-online-world")
@@ -1937,12 +1937,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const lwSrc32 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
     const onSrc32 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
-    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=33.0.0 and cached in sw.js?v=33.0.0",
+    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=34.0.0 and cached in sw.js?v=34.0.0",
       fs.existsSync(chPath) &&
-      html.includes('src="game_thai_culture_heritage.js?v=33.0.0"') &&
-      sw.includes('./game_thai_culture_heritage.js?v=33.0.0') &&
-      html.includes("v33.0.0") &&
-      sw.includes('CACHE_PREFIX + "v33.0.0"')
+      html.includes('src="game_thai_culture_heritage.js?v=34.0.0"') &&
+      sw.includes('./game_thai_culture_heritage.js?v=34.0.0') &&
+      html.includes("v34.0.0") &&
+      sw.includes('CACHE_PREFIX + "v34.0.0"')
     );
 
     const chSrc = fs.readFileSync(chPath, "utf8");
@@ -2216,7 +2216,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     // 1. CSP, THAI_HISTORY_VPS_CONFIG, accessible status DOM & v30.3.0 asset sync
     const cspLine = (html.match(/<meta\s+http-equiv="Content-Security-Policy"[^>]+>/i) || [""])[0];
-    check("v30.3 [1] index.html CSP connect-src allows https://119-59-110-39.sslip.io & wss://119-59-110-39.sslip.io, sets THAI_HISTORY_VPS_CONFIG & v33.0.0",
+    check("v30.3 [1] index.html CSP connect-src allows https://119-59-110-39.sslip.io & wss://119-59-110-39.sslip.io, sets THAI_HISTORY_VPS_CONFIG & v34.0.0",
       cspLine.includes("https://119-59-110-39.sslip.io") &&
       cspLine.includes("wss://119-59-110-39.sslip.io") &&
       html.includes("window.THAI_HISTORY_VPS_CONFIG") &&
@@ -2224,8 +2224,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       html.includes('wsUrl: "wss://119-59-110-39.sslip.io/ws"') &&
       html.includes("enabled: true") &&
       html.includes('id="town-vps-status"') &&
-      html.includes("v33.0.0") &&
-      sw.includes('CACHE_PREFIX + "v33.0.0"')
+      html.includes("v34.0.0") &&
+      sw.includes('CACHE_PREFIX + "v34.0.0"')
     );
 
     // 2. VM runtime verification: VPS happy path (/health -> /api/session Bearer -> WSS auth -> change_zone -> chat -> incoming events)
@@ -2450,19 +2450,19 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const onSrc31 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
     // 1. Asset wiring, script load order & Admin VPS Health DOM
-    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=33.0.0"');
-    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=33.0.0"');
-    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=33.0.0"');
-    const idxOnlPos = html.indexOf('src="game_online.js?v=33.0.0"');
-    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=33.0.0"');
-    check("v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v33.0.0, and Admin VPS /health UI present",
+    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=34.0.0"');
+    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=34.0.0"');
+    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=34.0.0"');
+    const idxOnlPos = html.indexOf('src="game_online.js?v=34.0.0"');
+    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=34.0.0"');
+    check("v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v34.0.0, and Admin VPS /health UI present",
       fs.existsSync(vpsClientPath) &&
       idxVpsPos > 0 &&
       idxVpsPos < idxRpgPos &&
       idxVpsPos < idxAdmPos &&
       idxVpsPos < idxOnlPos &&
       idxVpsPos < idxMmoPos &&
-      sw.includes('./game_vps_client.js?v=33.0.0') &&
+      sw.includes('./game_vps_client.js?v=34.0.0') &&
       html.includes('id="admin-vps-health-box"') &&
       html.includes('id="admin-vps-health-status"') &&
       html.includes('id="btn-admin-load-vps-health"') &&
@@ -3096,8 +3096,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const mailRead = await MMO311.markPlayerMailRead("mail_1");
     const redeemRes = await MMO311.claimRedeemCode("GLOWLY2026");
 
-    check("v31.1 [2] VPS Client v33.0.0 exposes 42 WS commands (all 5 Guild commands dispatched) & all REST helpers (Cloud Save, Leaderboard, Mail, Redeem) execute cleanly",
-      VPS311.VERSION === "33.0.0" &&
+    check("v31.1 [2] VPS Client v34.0.0 exposes 42 WS commands (all 5 Guild commands dispatched) & all REST helpers (Cloud Save, Leaderboard, Mail, Redeem) execute cleanly",
+      VPS311.VERSION === "34.0.0" &&
       VPS311.COMMANDS.length === 42 &&
       missingGuild.length === 0 &&
       ACC311.version === "30.0.0" &&
@@ -3179,7 +3179,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const rootMenuLive = MMO311.buildRootMenu();
     const menuLabels = (rootMenuLive && Array.isArray(rootMenuLive.items)) ? rootMenuLive.items.map((x) => x.label) : [];
     check("v31.2 [1] F2 Audio Menu displays clean real-online Boss/PvP labels (no Practice Mode) and includes Guild, Mail, Leaderboard & Redeem Wardrobe submenus",
-      rootMenuLive && rootMenuLive.title.includes("v33.0.0") &&
+      rootMenuLive && rootMenuLive.title.includes("v34.0.0") &&
       menuLabels.some((l) => l.includes("บอสโลกออนไลน์")) &&
       menuLabels.some((l) => l.includes("PvP ออนไลน์")) &&
       menuLabels.every((l) => !l.includes("โหมดฝึกซ้อม")) &&
@@ -3276,7 +3276,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const gsLoopSrc = fs.readFileSync(path.join(ROOT, "game-server", "src", "game_loop.js"), "utf8");
     const footerMatch = html.match(/<footer[^>]*>[\s\S]*?<\/footer>/i);
     const footerText = footerMatch ? footerMatch[0] : "";
-    check("v31.2 [5] Town Hub unread mail badge (#town-mail-summary), Redeem Wardrobe UI, focus-safe <details> toggle auto-load & clean 1-line v33.0.0 footer",
+    check("v31.2 [5] Town Hub unread mail badge (#town-mail-summary), Redeem Wardrobe UI, focus-safe <details> toggle auto-load & clean 1-line v34.0.0 footer",
       html.includes('id="town-mail-summary"') &&
       html.includes('id="town-redeem-wardrobe"') &&
       html.includes('id="town-redeem-active-title"') &&
@@ -3285,17 +3285,17 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       onlSrc312.includes("updateTownMailSummaryBadge") &&
       onlSrc312.includes("renderTownRedeemWardrobe") &&
       onlSrc312.includes('addEventListener("toggle"') &&
-      footerText.includes("v33.0.0") &&
+      footerText.includes("v34.0.0") &&
       footerText.includes("NVDA") &&
       !footerText.includes("Firebase Spark")
     );
 
-    // 15.6 Backend Thai errors, automatic expired OTP cleanup & version 33.0.0
-    check("v31.2 [6] Backend game-server/ provides Thai API/WS errors, automatic expired OTP cleanup timer & /health version 33.0.0",
+    // 15.6 Backend Thai errors, automatic expired OTP cleanup & version 34.0.0
+    check("v31.2 [6] Backend game-server/ provides Thai API/WS errors, automatic expired OTP cleanup timer & /health version 34.0.0",
       gsServerSrc.includes("formatThaiApiError") &&
       gsServerSrc.includes("otpCleanupTimer") &&
       gsServerSrc.includes("purgeExpiredEmailOtps") &&
-      gsServerSrc.includes("version: '33.0.0'") &&
+      gsServerSrc.includes("version: '34.0.0'") &&
       gsDbSrc.includes("deleteExpiredEmailOtps") &&
       gsLoopSrc.includes("WS_ERROR_THAI")
     );
@@ -3325,12 +3325,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     // 16.2 Zero leftover Spark / 0 THB copy in index.html & version synced to v31.3.0
     const swSrc313 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-    check("v31.3 [2] Zero leftover 'Firebase Spark' or 'แผนฟรี 0 บาท' text in index.html, and version 33.0.0 synced across index.html, sw.js & game-server",
+    check("v31.3 [2] Zero leftover 'Firebase Spark' or 'แผนฟรี 0 บาท' text in index.html, and version 34.0.0 synced across index.html, sw.js & game-server",
       !/Firebase\s+Spark|Spark\s+Free\s+Plan|แผนฟรี\s*0\s*บาท/i.test(html) &&
-      html.includes("v33.0.0") &&
-      html.includes("game_vps_client.js?v=33.0.0") &&
-      swSrc313.includes('v33.0.0') &&
-      gsPkg.version === "33.0.0"
+      html.includes("v34.0.0") &&
+      html.includes("game_vps_client.js?v=34.0.0") &&
+      swSrc313.includes('v34.0.0') &&
+      gsPkg.version === "34.0.0"
     );
 
     // 16.3 Start screen quick connection check & shortcut guide buttons + OTP ARIA announcements
@@ -3601,10 +3601,10 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       !/\sonclick\s*=/i.test(html) &&
       !/\b(?:window\.)?(?:alert|prompt)\s*\(/.test(onlSrc32)
     );
-    // ===== 18. v33.0.0 TRUE LIVING REAL-TIME THAI HISTORY MMORPG AUDIT =====
-    console.log("\n=== 18. v33.0.0 TRUE LIVING REAL-TIME THAI HISTORY MMORPG AUDIT ===");
+    // ===== 18. v34.0.0 TRUE LIVING REAL-TIME THAI HISTORY MMORPG AUDIT =====
+    console.log("\n=== 18. v34.0.0 TRUE LIVING REAL-TIME THAI HISTORY MMORPG AUDIT ===");
 
-    // 18.1 All 42 WS commands & 17 new v33.0.0 WS packets dispatch with ZERO forbidden gold/exp mutation keys
+    // 18.1 All 42 WS commands & 17 new v34.0.0 WS packets dispatch with ZERO forbidden gold/exp mutation keys
     const v33SentPackets = [];
     class MockV33Ws {
       constructor() {
@@ -3696,8 +3696,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     await VPS33.getWorldState();
     await VPS33.getFriendsRest("tok_v33_test");
 
-    check("v33.0 [1] VPS Client v33.0.0 exposes 42 WS commands, dispatches all 17 new v33.0.0 commands with ZERO forbidden mutation keys (trade_offer uses offerGold) & runs new REST APIs",
-      VPS33.VERSION === "33.0.0" &&
+    check("v33.0 [1] VPS Client v34.0.0 exposes 42 WS commands, dispatches all 17 new v33.0.0 commands with ZERO forbidden mutation keys (trade_offer uses offerGold) & runs new REST APIs",
+      VPS33.VERSION === "34.0.0" &&
       VPS33.COMMANDS.length === 42 &&
       missing17.length === 0 &&
       hasForbidden33 === false &&
@@ -3711,16 +3711,16 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       missing17.length ? ("missing17=" + missing17.join(",")) : ""
     );
 
-    // 18.2 Live Stereo Spatial Audio Presence + Veteran Fast Combat Mode + F2 Master Audio Menu v33.0.0 submenus
+    // 18.2 Live Stereo Spatial Audio Presence + Veteran Fast Combat Mode + F2 Master Audio Menu v34.0.0 submenus
     const cueRes = MMO33.playSpatialPresenceCue(10, 0, "player_step", "test_cue_1");
     const fastBefore = MMO33.isFastCombatAudioMode();
     const fastToggle = MMO33.toggleFastCombatAudioMode();
     const rootMenu33 = MMO33.buildRootMenu();
     const labels33 = (rootMenu33 && Array.isArray(rootMenu33.items)) ? rootMenu33.items.map((x) => x.label) : [];
-    check("v33.0 [2] Stereo Spatial Audio Presence (pan + distance attenuation), Fast Combat Audio toggle & F2 Master Menu v33.0.0 submenus (Living Combat, Co-op Raid, Escrow Trade)",
+    check("v33.0 [2] Stereo Spatial Audio Presence (pan + distance attenuation), Fast Combat Audio toggle & F2 Master Menu v34.0.0 submenus (Living Combat, Co-op Raid, Escrow Trade)",
       cueRes && cueRes.ok === true && cueRes.pan > 0 && cueRes.volumeScale > 0 &&
       fastBefore === false && fastToggle && fastToggle.enabled === true && MMO33.isFastCombatAudioMode() === true &&
-      rootMenu33 && rootMenu33.title.includes("v33.0.0") &&
+      rootMenu33 && rootMenu33.title.includes("v34.0.0") &&
       labels33.some((l) => l.includes("ศัตรูในพื้นที่และกิจกรรมโลก")) &&
       labels33.some((l) => l.includes("ศึกประวัติศาสตร์ Co-op")) &&
       labels33.some((l) => l.includes("แลกเปลี่ยนปลอดภัย 2 ขั้นตอน"))
@@ -3759,10 +3759,10 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       liveStageButtons.length <= 20
     );
 
-    // 18.5 Backend game-server/ v33.0.0 living tick engine, co-op raids, atomic escrow trade, friends, guild quests, world events & OTP reset routes
+    // 18.5 Backend game-server/ v34.0.0 living tick engine, co-op raids, atomic escrow trade, friends, guild quests, world events & OTP reset routes
     const gsAuthSrc33 = fs.readFileSync(path.join(ROOT, "game-server", "src", "auth.js"), "utf8");
-    check("v33.0 [5] Backend game-server/ v33.0.0 verified: living worldTick, Boss telegraph/dodge, 3 Co-op Raids, atomic SQLite Escrow Trade, Friends, Guild Quests, World Events & OTP Password Reset",
-      gsPkg.version === "33.0.0" &&
+    check("v33.0 [5] Backend game-server/ v34.0.0 verified: living worldTick, Boss telegraph/dodge, 3 Co-op Raids, atomic SQLite Escrow Trade, Friends, Guild Quests, World Events & OTP Password Reset",
+      gsPkg.version === "34.0.0" &&
       gsLoopSrc.includes("runWorldTick") &&
       gsLoopSrc.includes("boss_telegraph") &&
       gsLoopSrc.includes("RAID_SCENARIOS") &&
@@ -3775,6 +3775,295 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       gsServerSrc.includes("/api/auth/reset-password-otp/confirm") &&
       gsServerSrc.includes("/api/world/state") &&
       gsServerSrc.includes("/api/friends")
+    );
+
+    // ===== 19. v34.0.0 EDUCATIONAL ACADEMY, 96-QUESTION EXAM BANK, CC0 AUDIO & ACCESSIBILITY AUDIT =====
+    console.log("\n=== 19. v34.0.0 EDUCATIONAL ACADEMY, 96-QUESTION EXAM BANK, CC0 AUDIO & ACCESSIBILITY AUDIT ===");
+
+    // 19.1 All 10 CC0 MP3 files in sounds/v34/ exist, are valid non-empty MP3 binaries (not HTML), LICENSE_CREDITS.md documents all 10, and legacy sounds/real & sounds/npc untouched
+    const v34AudioFiles = [
+      "museum_sukhothai.mp3",
+      "museum_ayutthaya.mp3",
+      "museum_thonburi.mp3",
+      "museum_rattanakosin.mp3",
+      "exam_open.mp3",
+      "exam_correct.mp3",
+      "exam_wrong.mp3",
+      "cert_unlock.mp3",
+      "classroom_join.mp3",
+      "coop_beacon.mp3"
+    ];
+    const v34AudioDir = path.join(ROOT, "sounds", "v34");
+    const v34CreditsPath = path.join(v34AudioDir, "LICENSE_CREDITS.md");
+    const v34CreditsText = fs.existsSync(v34CreditsPath) ? fs.readFileSync(v34CreditsPath, "utf8") : "";
+    const invalidMp3s = [];
+    for (const fName of v34AudioFiles) {
+      const p = path.join(v34AudioDir, fName);
+      if (!fs.existsSync(p)) {
+        invalidMp3s.push(fName + ":missing");
+        continue;
+      }
+      const buf = fs.readFileSync(p);
+      const isId3 = buf.length > 1000 && buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+      const isMpegSync = buf.length > 1000 && buf[0] === 0xFF && (buf[1] & 0xE0) === 0xE0;
+      const looksHtml = buf.slice(0, 64).toString("utf8").toLowerCase().includes("<html");
+      if ((!isId3 && !isMpegSync) || looksHtml) {
+        invalidMp3s.push(fName + ":invalid_header");
+      }
+    }
+    const realSounds34 = fs.readdirSync(path.join(ROOT, "sounds", "real")).length;
+    const npcSounds34 = fs.readdirSync(path.join(ROOT, "sounds", "npc")).length;
+    check("v34.0 [1] All 10 CC0 MP3 files in sounds/v34/ are valid MP3 binaries, documented in LICENSE_CREDITS.md, and legacy sounds/real (45+) & sounds/npc (16) remain untouched",
+      invalidMp3s.length === 0 &&
+      v34CreditsText.includes("CC0 1.0") &&
+      v34AudioFiles.every((f) => v34CreditsText.includes(f)) &&
+      realSounds34 >= 45 &&
+      npcSounds34 === 16,
+      invalidMp3s.length ? ("invalidMp3s=" + invalidMp3s.join(",")) : ""
+    );
+
+    // 19.2 Exam Bank (>= 90 verified questions across 6 arenas & 5 strands, deterministic Bangkok daily 5-question picker)
+    const examBankSrc34 = fs.readFileSync(path.join(ROOT, "game_exam_bank.js"), "utf8");
+    const audioStudioSrc34 = fs.readFileSync(path.join(ROOT, "game_v34_audio_studio.js"), "utf8");
+    const academySrc34 = fs.readFileSync(path.join(ROOT, "game_v34_academy.js"), "utf8");
+    const v34Store = {};
+    const v34Announced = [];
+    const v34Ctx = {
+      console, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, Map, Set,
+      parseInt, parseFloat, isNaN, isFinite, encodeURIComponent, decodeURIComponent,
+      setTimeout, clearTimeout, setInterval: () => 55, clearInterval: () => {},
+      localStorage: {
+        getItem: (k) => (k in v34Store ? v34Store[k] : null),
+        setItem: (k, v) => { v34Store[k] = String(v); },
+        removeItem: (k) => { delete v34Store[k]; }
+      },
+      fetch: async () => ({ ok: false, status: 404, json: async () => ({ ok: false }) }),
+      addEventListener: () => {},
+      document: {
+        readyState: "complete",
+        getElementById: () => null,
+        addEventListener: () => {},
+        createElement: (tag) => {
+          if (tag === "canvas") {
+            return {
+              width: 0,
+              height: 0,
+              getContext: () => ({
+                fillStyle: "", strokeStyle: "", lineWidth: 1, font: "", textAlign: "",
+                fillRect() {}, strokeRect() {}, fillText() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}
+              }),
+              toDataURL: () => "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="
+            };
+          }
+          return { style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, appendChild() {}, addEventListener() {} };
+        }
+      },
+      ThaiHistoryVpsClient: {
+        getState: () => ({ connected: false, status: "fallback" }),
+        getDailyChallenge: async () => ({ ok: false, status: 404, data: null }),
+        submitDailyChallenge: async () => ({ ok: false, status: 404, data: null }),
+        createClassroom: async () => ({ ok: false, status: 404, data: null }),
+        joinClassroom: async () => ({ ok: false, status: 404, data: null }),
+        submitClassroomAnswer: async () => ({ ok: false, status: 404, data: null }),
+        createCoopParty: async () => ({ ok: false, status: 404, data: null }),
+        joinCoopParty: async () => ({ ok: false, status: 404, data: null }),
+        sendCoopAction: async () => ({ ok: false, status: 404, data: null })
+      },
+      announce: (m) => v34Announced.push(String(m))
+    };
+    v34Ctx.window = v34Ctx;
+    v34Ctx.globalThis = v34Ctx;
+    vm.createContext(v34Ctx);
+    vm.runInContext(examBankSrc34, v34Ctx, { filename: "game_exam_bank.js" });
+    vm.runInContext(audioStudioSrc34, v34Ctx, { filename: "game_v34_audio_studio.js" });
+    vm.runInContext(academySrc34, v34Ctx, { filename: "game_v34_academy.js" });
+
+    const EB34 = v34Ctx.ThaiHistoryExamBank;
+    const AS34 = v34Ctx.ThaiHistoryV34AudioStudio;
+    const AC34 = v34Ctx.ThaiHistoryV34Academy;
+    const bankVal = EB34.validateBank();
+    const dailyA = EB34.getDailyChallengeQuestions("2026-04-13");
+    const dailyB = EB34.getDailyChallengeQuestions("2026-04-13");
+    const dailyC = EB34.getDailyChallengeQuestions("2026-04-14");
+    const strandIds = new Set(EB34.QUESTIONS.map((q) => q.strand));
+    const arenaIds = new Set(EB34.QUESTIONS.map((q) => q.arena));
+
+    check("v34.0 [2] Exam Bank has >= 90 verified questions (96) across all 6 real exam arenas & all 5 Social Studies strands, deterministic Bangkok daily 5-question picker passes validation",
+      EB34.VERSION === "34.0.0" &&
+      EB34.QUESTIONS.length >= 90 &&
+      bankVal.ok === true &&
+      bankVal.errors.length === 0 &&
+      arenaIds.size === 6 &&
+      strandIds.size === 5 &&
+      dailyA.questions.length === 5 &&
+      dailyA.questions.map((q) => q.id).join(",") === dailyB.questions.map((q) => q.id).join(",") &&
+      dailyA.questions.map((q) => q.id).join(",") !== dailyC.questions.map((q) => q.id).join(",")
+    );
+
+    // 19.3 Audio Studio (10 MP3 paths, 6 Thai NPC voice profiles, mute toggle) + Certificates PNG Canvas & Text + Daily Challenge 404 Graceful Fallback
+    const npcProfileKeys = Object.keys(AS34.NPC_VOICE_PROFILES || {});
+    AS34.setNpcVoiceEnabled(false);
+    const voiceMutedOff = AS34.isNpcVoiceEnabled() === false;
+    AS34.setNpcVoiceEnabled(true);
+    const certUnlock = AC34.unlockCertificate({
+      categoryId: "exam_onet",
+      title: "เกียรติบัตรผ่านเกณฑ์ O-NET",
+      detail: "คะแนน 90%",
+      scorePct: 90
+    });
+    const mockCertCanvas = v34Ctx.document.createElement("canvas");
+    mockCertCanvas.width = 960;
+    mockCertCanvas.height = 640;
+    const certCanvasOk = AC34.renderCertificateCanvas(mockCertCanvas, certUnlock.certificate);
+    const certDataUrl = mockCertCanvas.toDataURL("image/png");
+    const certText = AC34.buildCertificateText(certUnlock.certificate);
+    await AC34.loadDailyChallenge();
+    const dState = AC34.getDailyState();
+    dState.questions.forEach((q, idx) => { dState.answers[idx] = q.answerIndex; });
+    const dailySub = await AC34.submitDailyChallenge();
+
+    check("v34.0 [3] Audio Studio (6 Thai NPC voices + mute), Certificates (PNG Canvas + copy text + th_ sync key), and Daily Challenge graceful 404 fallback + streak work cleanly",
+      npcProfileKeys.length >= 6 &&
+      voiceMutedOff === true &&
+      AS34.isNpcVoiceEnabled() === true &&
+      certUnlock.ok === true &&
+      certCanvasOk === true &&
+      typeof certDataUrl === "string" && certDataUrl.startsWith("data:image/png;base64,") &&
+      certText.includes(certUnlock.certificate.id) &&
+      dState.mode === "local" &&
+      dailySub.ok === true && dailySub.result && dailySub.result.streak === 1 &&
+      Boolean(v34Store["th_v34_certificates_v1"]) &&
+      Boolean(v34Store["th_v34_daily_streak_v1"])
+    );
+
+    // 19.4 Exam Arena (>=80% auto-cert), Classroom (6-digit local fallback + UTF-8 BOM CSV + formula escape), 3D Audio Museum (4 eras x 3 = 12 exhibits), Co-op Chronicle (4 missions + NPC Partner)
+    AC34.startExamSession({ arenaId: "onet", mode: "practice", limit: 5 });
+    const exState = AC34.getExamState();
+    for (let qi = 0; qi < exState.questions.length; qi += 1) {
+      AC34.answerExamQuestion(exState.questions[qi].answerIndex);
+      if (qi < exState.questions.length - 1) AC34.nextExamQuestion();
+    }
+    const examDone = AC34.finishExamSession();
+
+    const clsCreated = await AC34.createClassroomRoom({ arenaId: "onet", questionCount: 5 });
+    await AC34.joinClassroomRoom(clsCreated.code, "=CMD() เด็กชายกิตติ");
+    const clsRoom = AC34.getClassroomState().room;
+    const clsQ0 = clsRoom && clsRoom.questions ? clsRoom.questions[0] : null;
+    await AC34.submitClassroomAnswer(clsQ0 ? clsQ0.answerIndex : 0);
+    const clsCsv = AC34.buildClassroomCsv();
+
+    AC34.enterMuseumEra(0);
+    let totalMuseumExhibits = 0;
+    AC34.MUSEUM_GALLERIES.forEach((g) => { totalMuseumExhibits += g.exhibits.length; });
+    const stepRight = AC34.moveMuseumStep(4);
+    const inspEx = AC34.inspectCurrentMuseumExhibit();
+
+    const coopStart = AC34.startCoopNpcMission(0, "scout");
+    const coopPing = AC34.pingCoopStereoBeacon();
+    const m0 = AC34.COOP_MISSIONS[0];
+    const scout1 = await AC34.submitCoopScoutDirection(m0.stages[0].beaconDir);
+    const scout2 = await AC34.submitCoopScoutDirection(m0.stages[1].beaconDir);
+
+    check("v34.0 [4] Exam Arena (>=80% cert), Classroom 6-digit + BOM/safe CSV, 3D Audio Museum (12 exhibits + stereo walk), & Co-op Chronicle (4 missions + NPC Partner) all pass end-to-end",
+      examDone.ok === true && examDone.pct === 100 && Boolean(examDone.cert) &&
+      clsCreated.ok === true && /^\d{6}$/.test(clsCreated.code) && clsCreated.mode === "local" &&
+      clsCsv.charCodeAt(0) === 0xFEFF && clsCsv.includes("'=CMD()") &&
+      AC34.MUSEUM_GALLERIES.length === 4 && totalMuseumExhibits === 12 &&
+      stepRight.ok === true && inspEx.ok === true &&
+      AC34.COOP_MISSIONS.length === 4 &&
+      coopStart.ok === true && coopPing.ok === true &&
+      scout1.ok === true && scout2.ok === true && AC34.getCoopState().completed === true
+    );
+
+    // 19.5 F2 Master Menu exposes all 8 v34 systems, Help Modal contains #btn-help-audio-guide-60s, Creator credit + WCAG 2.2 AA, VPS Client v34 helpers, & Backend v34 routes/tables
+    const f2Labels34 = (rootMenu33 && Array.isArray(rootMenu33.items)) ? rootMenu33.items.map((x) => x.label) : [];
+    const helpSectionMatch = html.match(/<section id="screen-help"[\s\S]*?<\/section>/i);
+    const helpSectionHtml = helpSectionMatch ? helpSectionMatch[0] : "";
+    check("v34.0 [5] All 8 v34 systems in F2 Menu, #btn-help-audio-guide-60s inside #screen-help (keeps 3-btn Start & <=20 Live Stage), Creator profile (พลเทพ เทพูปถัมภ์), VPS client & game-server v34 routes verified",
+      f2Labels34.some((l) => l.includes("สนามประลองข้อสอบ")) &&
+      f2Labels34.some((l) => l.includes("ท้าทายประวัติศาสตร์รายวัน")) &&
+      f2Labels34.some((l) => l.includes("พิพิธภัณฑ์เสียง")) &&
+      f2Labels34.some((l) => l.includes("คู่หูต่างสาย")) &&
+      f2Labels34.some((l) => l.includes("ห้องเรียนสดสำหรับครู")) &&
+      f2Labels34.some((l) => l.includes("เกียรติบัตรดิจิทัล")) &&
+      f2Labels34.some((l) => l.includes("60 วินาที")) &&
+      f2Labels34.some((l) => l.includes("เกี่ยวกับเกมและผู้พัฒนา")) &&
+      helpSectionHtml.includes('id="btn-help-audio-guide-60s"') &&
+      academySrc34.includes("พลเทพ เทพูปถัมภ์") &&
+      academySrc34.includes("WCAG 2.2") &&
+      academySrc34.includes("LICENSE_CREDITS.md") &&
+      !/\sonclick\s*=/i.test(academySrc34) &&
+      !/role\s*=\s*["']application["']/i.test(academySrc34) &&
+      !/\b(?:window\.)?(?:alert|prompt|confirm)\s*\(/.test(academySrc34) &&
+      typeof VPS33.getDailyChallenge === "function" &&
+      typeof VPS33.createClassroom === "function" &&
+      typeof VPS33.exportClassroomCsv === "function" &&
+      typeof VPS33.createCoopParty === "function" &&
+      gsDbSrc.includes("daily_challenges") &&
+      gsDbSrc.includes("classrooms") &&
+      gsDbSrc.includes("coop_chronicle_parties") &&
+      gsServerSrc.includes("/api/daily-challenge/submit") &&
+      gsServerSrc.includes("/api/classroom/export") &&
+      gsServerSrc.includes("/api/coop-chronicle/action")
+    );
+
+    // 19.6 v34.0 Polish & Dark Horizon Blind-First Upgrades (G dodge fix, drawer guard, master vol/mute sync, F2 tree keys, spatial cues, Ctrl/R/Thai 1-4, real-time WS, zero duplicate routes)
+    const lwSrc34 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+    const mmoSrc34 = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+    const uiShellSrc34 = fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8");
+    const vpsSrc34 = fs.readFileSync(path.join(ROOT, "game_vps_client.js"), "utf8");
+
+    AS34.setMasterVolume(0.45);
+    const asVolCheck = Math.abs(AS34.getMasterVolume() - 0.45) < 0.001;
+    AS34.setMuted(true);
+    const asMuteOn = AS34.isMuted() === true;
+    AS34.setMuted(false);
+    const asMuteOff = AS34.isMuted() === false;
+    AS34.setMasterVolume(0.75);
+
+    const dupServerClassroom = (gsServerSrc.match(/app\.post\('\/api\/classroom\/create'/g) || []).length;
+    const dupServerCoop = (gsServerSrc.match(/app\.post\('\/api\/coop-chronicle\/create'/g) || []).length;
+    const dupVpsClassroom = (vpsSrc34.match(/async function createClassroom\(/g) || []).length;
+    const dupVpsCoop = (vpsSrc34.match(/async function createCoopParty\(/g) || []).length;
+
+    check("v34.0 [6] Bug fixes (G boss dodge, drawer key-leak guard, Master Volume/Mute sync, NVDA focus + Thai 1-4, ? help) + Dark Horizon upgrades (F2 tree/1-9/Home/End, wall/low-HP/timer cues, Ctrl/R, real-time WS, zero duplicate routes)",
+      lwSrc34.includes('k === "g" && ev.shiftKey') &&
+      lwSrc34.includes("th-v34-academy-drawer") &&
+      lwSrc34.includes("playWallBumpCue") &&
+      lwSrc34.includes("playLowVitalityCue") &&
+      lwSrc34.includes("G หลบสกิลบอสโลก") &&
+      lwSrc34.includes("F2 เมนูหลัก v34") &&
+      typeof AS34.setMasterVolume === "function" &&
+      typeof AS34.getMasterVolume === "function" &&
+      typeof AS34.setMuted === "function" &&
+      typeof AS34.isMuted === "function" &&
+      typeof AS34.playWallBumpCue === "function" &&
+      typeof AS34.playLowVitalityCue === "function" &&
+      typeof AS34.playTimerWarningTick === "function" &&
+      asVolCheck && asMuteOn && asMuteOff &&
+      uiShellSrc34.includes("ThaiHistoryV34AudioStudio.setMuted") &&
+      uiShellSrc34.includes("ThaiHistoryV34AudioStudio.setMasterVolume") &&
+      mmoSrc34.includes("getMasterVolume:") &&
+      mmoSrc34.includes("openV34AcademySubmenu") &&
+      mmoSrc34.includes('ev.key === "ArrowRight"') &&
+      mmoSrc34.includes('ev.key === "Home"') &&
+      mmoSrc34.includes('ev.key === "PageDown"') &&
+      academySrc34.includes("resolveDigit1To4") &&
+      academySrc34.includes("repeatActiveDrawerContext") &&
+      academySrc34.includes("focusDrawerAnchor") &&
+      academySrc34.includes("playTimerWarningTick") &&
+      academySrc34.includes("syncCloudSaveSoon") &&
+      academySrc34.includes('on("classroom_update"') &&
+      academySrc34.includes('on("coop_chronicle_update"') &&
+      vpsSrc34.includes('case "classroom_update":') &&
+      vpsSrc34.includes('case "coop_chronicle_update":') &&
+      gsServerSrc.includes("type: 'classroom_update'") &&
+      gsServerSrc.includes("type: 'coop_chronicle_update'") &&
+      dupServerClassroom === 1 &&
+      dupServerCoop === 1 &&
+      dupVpsClassroom === 1 &&
+      dupVpsCoop === 1,
+      "dupServer=(" + dupServerClassroom + "," + dupServerCoop + ") dupVps=(" + dupVpsClassroom + "," + dupVpsCoop + ")"
     );
   }
 }

@@ -246,6 +246,70 @@ export function createDatabase(dbPath) {
       FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS daily_challenges (
+      uid TEXT PRIMARY KEY,
+      streak INTEGER NOT NULL DEFAULT 0 CHECK (streak >= 0),
+      best_streak INTEGER NOT NULL DEFAULT 0 CHECK (best_streak >= 0),
+      total_score INTEGER NOT NULL DEFAULT 0 CHECK (total_score >= 0),
+      last_date_key TEXT NOT NULL DEFAULT '',
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS daily_challenge_logs (
+      uid TEXT NOT NULL,
+      date_key TEXT NOT NULL,
+      correct_count INTEGER NOT NULL CHECK (correct_count >= 0),
+      total_questions INTEGER NOT NULL CHECK (total_questions >= 1),
+      score_earned INTEGER NOT NULL CHECK (score_earned >= 0),
+      submitted_at INTEGER NOT NULL,
+      PRIMARY KEY (uid, date_key),
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS classrooms (
+      code TEXT PRIMARY KEY,
+      host_uid TEXT NOT NULL,
+      arena_id TEXT NOT NULL,
+      question_count INTEGER NOT NULL CHECK (question_count >= 1 AND question_count <= 20),
+      question_ids_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (host_uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS classroom_participants (
+      room_code TEXT NOT NULL,
+      participant_key TEXT NOT NULL,
+      nickname TEXT NOT NULL,
+      uid TEXT,
+      correct_count INTEGER NOT NULL DEFAULT 0 CHECK (correct_count >= 0),
+      answered_count INTEGER NOT NULL DEFAULT 0 CHECK (answered_count >= 0),
+      score INTEGER NOT NULL DEFAULT 0 CHECK (score >= 0),
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (room_code, participant_key),
+      FOREIGN KEY (room_code) REFERENCES classrooms(code) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS coop_chronicle_parties (
+      code TEXT PRIMARY KEY,
+      mission_id TEXT NOT NULL,
+      host_uid TEXT NOT NULL,
+      host_name TEXT NOT NULL,
+      host_role TEXT NOT NULL CHECK (host_role IN ('scout', 'archivist')),
+      partner_uid TEXT,
+      partner_name TEXT,
+      partner_role TEXT CHECK (partner_role IS NULL OR partner_role IN ('scout', 'archivist')),
+      stage_index INTEGER NOT NULL DEFAULT 0 CHECK (stage_index >= 0),
+      scout_done INTEGER NOT NULL DEFAULT 0 CHECK (scout_done IN (0, 1)),
+      archivist_done INTEGER NOT NULL DEFAULT 0 CHECK (archivist_done IN (0, 1)),
+      completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (host_uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_market_status_created
       ON market_listings(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_ledger_uid_created
@@ -262,6 +326,8 @@ export function createDatabase(dbPath) {
       ON player_friends(friend_uid);
     CREATE INDEX IF NOT EXISTS idx_guild_quests_week
       ON guild_quests(week_key);
+    CREATE INDEX IF NOT EXISTS idx_classroom_participants_room
+      ON classroom_participants(room_code, score DESC, updated_at ASC);
   `);
 
   // Safe migration for pre-v31.1.0 SQLite databases missing civic_rep / encyclopedia_score columns
@@ -666,6 +732,82 @@ export function createDatabase(dbPath) {
       VALUES (?, ?, ?)
     `),
 
+    // v34.0.0 Daily Challenge, Classroom Arena & Co-op Chronicle
+    getDailyChallenge: db.prepare(`
+      SELECT uid, streak, best_streak, total_score, last_date_key, updated_at
+      FROM daily_challenges
+      WHERE uid = ?
+    `),
+    getDailyChallengeLog: db.prepare(`
+      SELECT uid, date_key, correct_count, total_questions, score_earned, submitted_at
+      FROM daily_challenge_logs
+      WHERE uid = ? AND date_key = ?
+    `),
+    upsertDailyChallenge: db.prepare(`
+      INSERT INTO daily_challenges (uid, streak, best_streak, total_score, last_date_key, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET
+        streak = excluded.streak,
+        best_streak = excluded.best_streak,
+        total_score = excluded.total_score,
+        last_date_key = excluded.last_date_key,
+        updated_at = excluded.updated_at
+    `),
+    insertDailyChallengeLog: db.prepare(`
+      INSERT INTO daily_challenge_logs (uid, date_key, correct_count, total_questions, score_earned, submitted_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `),
+    insertClassroom: db.prepare(`
+      INSERT INTO classrooms (code, host_uid, arena_id, question_count, question_ids_json, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 'open', ?, ?)
+    `),
+    getClassroom: db.prepare(`
+      SELECT code, host_uid, arena_id, question_count, question_ids_json, status, created_at, updated_at
+      FROM classrooms
+      WHERE code = ?
+    `),
+    listClassroomParticipants: db.prepare(`
+      SELECT room_code, participant_key, nickname, uid, correct_count, answered_count, score, updated_at
+      FROM classroom_participants
+      WHERE room_code = ?
+      ORDER BY score DESC, correct_count DESC, updated_at ASC
+      LIMIT 120
+    `),
+    getClassroomParticipant: db.prepare(`
+      SELECT room_code, participant_key, nickname, uid, correct_count, answered_count, score, updated_at
+      FROM classroom_participants
+      WHERE room_code = ? AND participant_key = ?
+    `),
+    upsertClassroomParticipant: db.prepare(`
+      INSERT INTO classroom_participants (room_code, participant_key, nickname, uid, correct_count, answered_count, score, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(room_code, participant_key) DO UPDATE SET
+        nickname = excluded.nickname,
+        correct_count = excluded.correct_count,
+        answered_count = excluded.answered_count,
+        score = excluded.score,
+        updated_at = excluded.updated_at
+    `),
+    insertCoopParty: db.prepare(`
+      INSERT INTO coop_chronicle_parties (code, mission_id, host_uid, host_name, host_role, partner_uid, partner_name, partner_role, stage_index, scout_done, archivist_done, completed, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 0, 0, 0, 0, ?, ?)
+    `),
+    getCoopParty: db.prepare(`
+      SELECT code, mission_id, host_uid, host_name, host_role, partner_uid, partner_name, partner_role, stage_index, scout_done, archivist_done, completed, created_at, updated_at
+      FROM coop_chronicle_parties
+      WHERE code = ?
+    `),
+    joinCoopParty: db.prepare(`
+      UPDATE coop_chronicle_parties
+      SET partner_uid = ?, partner_name = ?, partner_role = ?, updated_at = ?
+      WHERE code = ? AND partner_uid IS NULL
+    `),
+    updateCoopPartyProgress: db.prepare(`
+      UPDATE coop_chronicle_parties
+      SET stage_index = ?, scout_done = ?, archivist_done = ?, completed = ?, updated_at = ?
+      WHERE code = ?
+    `),
+
     // Aggregate Stats
     countPlayers: db.prepare(`SELECT COUNT(*) AS count FROM players`),
     countOpenListings: db.prepare(`SELECT COUNT(*) AS count FROM market_listings WHERE status = 'open'`),
@@ -675,6 +817,8 @@ export function createDatabase(dbPath) {
     countActiveRedeemCodes: db.prepare(`SELECT COUNT(*) AS count FROM redeem_codes WHERE active = 1`),
     countBannedUsers: db.prepare(`SELECT COUNT(*) AS count FROM banned_users`),
     countFriends: db.prepare(`SELECT COUNT(*) AS count FROM player_friends`),
+    countClassrooms: db.prepare(`SELECT COUNT(*) AS count FROM classrooms`),
+    countCoopParties: db.prepare(`SELECT COUNT(*) AS count FROM coop_chronicle_parties`),
   };
 
   function serializePlayer(row) {
@@ -1969,6 +2113,320 @@ export function createDatabase(dbPath) {
     };
   });
 
+  // ===== v34.0.0 DAILY HISTORY CHALLENGE, CLASSROOM ARENA & CO-OP CHRONICLE =====
+  function getBangkokDateKey(nowDate = new Date()) {
+    try {
+      const formatted = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Bangkok',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(nowDate);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) return formatted;
+    } catch {
+      // fallback below
+    }
+    const bkk = new Date(nowDate.getTime() + 7 * 3600 * 1000);
+    return bkk.toISOString().slice(0, 10);
+  }
+
+  function isNextBangkokDay(prevDateKey, currDateKey) {
+    if (!prevDateKey || !currDateKey) return false;
+    const prevMs = Date.parse(`${prevDateKey}T00:00:00Z`);
+    const currMs = Date.parse(`${currDateKey}T00:00:00Z`);
+    if (Number.isNaN(prevMs) || Number.isNaN(currMs)) return false;
+    return Math.round((currMs - prevMs) / 86_400_000) === 1;
+  }
+
+  function getDailyChallengeState(uid, dateKeyOverride = '') {
+    const cleanUid = sanitizeText(uid, 128);
+    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(String(dateKeyOverride || ''))
+      ? String(dateKeyOverride)
+      : getBangkokDateKey();
+    const row = stmts.getDailyChallenge.get(cleanUid);
+    const todayLog = stmts.getDailyChallengeLog.get(cleanUid, dateKey);
+    return {
+      dateKey,
+      timezone: 'Asia/Bangkok',
+      streak: Number(row?.streak || 0),
+      bestStreak: Number(row?.best_streak || 0),
+      totalScore: Number(row?.total_score || 0),
+      lastDateKey: row?.last_date_key || '',
+      completedToday: Boolean(todayLog),
+      todayResult: todayLog
+        ? {
+            correctCount: todayLog.correct_count,
+            totalQuestions: todayLog.total_questions,
+            scoreEarned: todayLog.score_earned,
+            submittedAt: todayLog.submitted_at,
+          }
+        : null,
+    };
+  }
+
+  const submitDailyChallengeTx = db.transaction((uid, { dateKey = '', correctCount = 0, totalQuestions = 5 } = {}) => {
+    const cleanUid = sanitizeText(uid, 128);
+    const player = stmts.getPlayer.get(cleanUid);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+
+    const effectiveDate = /^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || ''))
+      ? String(dateKey)
+      : getBangkokDateKey();
+    const existingLog = stmts.getDailyChallengeLog.get(cleanUid, effectiveDate);
+    if (existingLog) {
+      throw new Error('DAILY_ALREADY_COMPLETED');
+    }
+
+    const safeTotal = clampInt(totalQuestions, 1, 10, 5);
+    const safeCorrect = clampInt(correctCount, 0, safeTotal, 0);
+    const scoreEarned = safeCorrect * 20;
+    const expEarned = safeCorrect * 30 + 25;
+    const ts = nowMs();
+
+    const prev = stmts.getDailyChallenge.get(cleanUid);
+    const nextStreak = prev && isNextBangkokDay(prev.last_date_key, effectiveDate)
+      ? Number(prev.streak || 0) + 1
+      : 1;
+    const nextBest = Math.max(Number(prev?.best_streak || 0), nextStreak);
+    const nextTotalScore = Number(prev?.total_score || 0) + scoreEarned;
+
+    stmts.insertDailyChallengeLog.run(cleanUid, effectiveDate, safeCorrect, safeTotal, scoreEarned, ts);
+    stmts.upsertDailyChallenge.run(cleanUid, nextStreak, nextBest, nextTotalScore, effectiveDate, ts);
+    const prog = addExpAndGoldTx(cleanUid, {
+      expDelta: expEarned,
+      goldDelta: 0,
+      reason: 'daily_history_challenge',
+      refId: `daily:${effectiveDate}`,
+    });
+
+    return {
+      dateKey: effectiveDate,
+      correctCount: safeCorrect,
+      totalQuestions: safeTotal,
+      scoreEarned,
+      expEarned,
+      streak: nextStreak,
+      bestStreak: nextBest,
+      totalScore: nextTotalScore,
+      completedToday: true,
+      player: serializePlayer(stmts.getPlayer.get(cleanUid)),
+      level: prog.level,
+    };
+  });
+
+  function serializeClassroom(row) {
+    if (!row) return null;
+    let qIds = [];
+    try {
+      qIds = JSON.parse(row.question_ids_json || '[]');
+      if (!Array.isArray(qIds)) qIds = [];
+    } catch {
+      qIds = [];
+    }
+    const participants = stmts.listClassroomParticipants.all(row.code).map((p) => ({
+      id: p.participant_key,
+      name: p.nickname,
+      correct: p.correct_count,
+      answered: p.answered_count,
+      score: p.score,
+      updatedAt: p.updated_at,
+    }));
+    return {
+      code: row.code,
+      hostUid: row.host_uid,
+      arenaId: row.arena_id,
+      questionCount: row.question_count,
+      questionIds: qIds,
+      status: row.status,
+      participants,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  const createClassroomTx = db.transaction((hostUid, { arenaId = 'onet', questionCount = 5, questionIds = [] } = {}) => {
+    const cleanHost = sanitizeText(hostUid, 128);
+    const player = stmts.getPlayer.get(cleanHost);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+
+    const cleanArena = sanitizeText(arenaId, 32, 'onet');
+    const safeCount = clampInt(questionCount, 1, 20, 5);
+    const safeIds = Array.isArray(questionIds)
+      ? questionIds.slice(0, 20).map((x) => sanitizeText(x, 32)).filter(Boolean)
+      : [];
+    const ts = nowMs();
+
+    let code = '';
+    for (let i = 0; i < 12; i += 1) {
+      const candidate = String(crypto.randomInt(100000, 1000000));
+      if (!stmts.getClassroom.get(candidate)) {
+        code = candidate;
+        break;
+      }
+    }
+    if (!code) throw new Error('CLASSROOM_CODE_GENERATION_FAILED');
+
+    stmts.insertClassroom.run(code, cleanHost, cleanArena, safeCount, JSON.stringify(safeIds), ts, ts);
+    return serializeClassroom(stmts.getClassroom.get(code));
+  });
+
+  const joinClassroomTx = db.transaction((code, { nickname = '', uid = null } = {}) => {
+    const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) throw new Error('INVALID_CLASSROOM_CODE');
+    const room = stmts.getClassroom.get(cleanCode);
+    if (!room || room.status !== 'open') throw new Error('CLASSROOM_NOT_FOUND');
+
+    const cleanName = sanitizeText(nickname, 32);
+    if (!cleanName) throw new Error('INVALID_NICKNAME');
+    const partKey = uid ? `uid:${sanitizeText(uid, 128)}` : `nick:${cleanName.toLowerCase()}`;
+    const existing = stmts.getClassroomParticipant.get(cleanCode, partKey);
+    const ts = nowMs();
+    if (!existing) {
+      stmts.upsertClassroomParticipant.run(cleanCode, partKey, cleanName, uid || null, 0, 0, 0, ts);
+    }
+    return serializeClassroom(stmts.getClassroom.get(cleanCode));
+  });
+
+  const submitClassroomAnswerTx = db.transaction((code, { nickname = '', uid = null, correct = false } = {}) => {
+    const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) throw new Error('INVALID_CLASSROOM_CODE');
+    const room = stmts.getClassroom.get(cleanCode);
+    if (!room || room.status !== 'open') throw new Error('CLASSROOM_NOT_FOUND');
+
+    const cleanName = sanitizeText(nickname, 32, 'นักเรียน');
+    const partKey = uid ? `uid:${sanitizeText(uid, 128)}` : `nick:${cleanName.toLowerCase()}`;
+    const existing = stmts.getClassroomParticipant.get(cleanCode, partKey);
+    const prevAnswered = Number(existing?.answered_count || 0);
+    const prevCorrect = Number(existing?.correct_count || 0);
+    const nextAnswered = Math.min(room.question_count, prevAnswered + 1);
+    const nextCorrect = Math.min(room.question_count, prevCorrect + (correct ? 1 : 0));
+    const nextScore = nextCorrect * 20;
+    const ts = nowMs();
+
+    stmts.upsertClassroomParticipant.run(
+      cleanCode,
+      partKey,
+      existing?.nickname || cleanName,
+      uid || existing?.uid || null,
+      nextCorrect,
+      nextAnswered,
+      nextScore,
+      ts
+    );
+    return serializeClassroom(stmts.getClassroom.get(cleanCode));
+  });
+
+  function getClassroom(code) {
+    const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 6);
+    if (cleanCode.length !== 6) return null;
+    return serializeClassroom(stmts.getClassroom.get(cleanCode));
+  }
+
+  function serializeCoopParty(row) {
+    if (!row) return null;
+    return {
+      code: row.code,
+      missionId: row.mission_id,
+      hostUid: row.host_uid,
+      hostName: row.host_name,
+      hostRole: row.host_role,
+      partnerUid: row.partner_uid,
+      partnerName: row.partner_name,
+      partnerRole: row.partner_role,
+      stageIndex: row.stage_index,
+      scoutDone: Boolean(row.scout_done),
+      archivistDone: Boolean(row.archivist_done),
+      completed: Boolean(row.completed),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  const createCoopPartyTx = db.transaction((hostUid, { missionId = 'coop_sukhothai', role = 'scout', displayName = '' } = {}) => {
+    const cleanHost = sanitizeText(hostUid, 128);
+    const player = stmts.getPlayer.get(cleanHost);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+
+    const cleanMission = sanitizeText(missionId, 48, 'coop_sukhothai');
+    const cleanRole = role === 'archivist' ? 'archivist' : 'scout';
+    const cleanName = sanitizeText(displayName || player.display_name, 32, player.display_name);
+    const code = `COOP${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const ts = nowMs();
+
+    stmts.insertCoopParty.run(code, cleanMission, cleanHost, cleanName, cleanRole, ts, ts);
+    return serializeCoopParty(stmts.getCoopParty.get(code));
+  });
+
+  const joinCoopPartyTx = db.transaction((uid, { code = '', displayName = '' } = {}) => {
+    const cleanUid = sanitizeText(uid, 128);
+    const player = stmts.getPlayer.get(cleanUid);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+
+    const cleanCode = sanitizeText(code, 16).toUpperCase();
+    const party = stmts.getCoopParty.get(cleanCode);
+    if (!party) throw new Error('COOP_PARTY_NOT_FOUND');
+    if (party.host_uid === cleanUid) {
+      return { ...serializeCoopParty(party), assignedRole: party.host_role };
+    }
+    if (party.partner_uid && party.partner_uid !== cleanUid) {
+      throw new Error('COOP_PARTY_FULL');
+    }
+    const partnerRole = party.host_role === 'scout' ? 'archivist' : 'scout';
+    const cleanName = sanitizeText(displayName || player.display_name, 32, player.display_name);
+    if (!party.partner_uid) {
+      stmts.joinCoopParty.run(cleanUid, cleanName, partnerRole, nowMs(), cleanCode);
+    }
+    const updated = stmts.getCoopParty.get(cleanCode);
+    return { ...serializeCoopParty(updated), assignedRole: updated.partner_role || partnerRole };
+  });
+
+  const submitCoopActionTx = db.transaction((uid, { code = '', role = '', stageIndex = 0, verified = true } = {}) => {
+    const cleanUid = sanitizeText(uid, 128);
+    const cleanCode = sanitizeText(code, 16).toUpperCase();
+    const party = stmts.getCoopParty.get(cleanCode);
+    if (!party) throw new Error('COOP_PARTY_NOT_FOUND');
+    if (party.host_uid !== cleanUid && party.partner_uid !== cleanUid) {
+      throw new Error('FORBIDDEN_COOP_MEMBER');
+    }
+    if (party.completed) {
+      return serializeCoopParty(party);
+    }
+
+    const expectedRole = party.host_uid === cleanUid ? party.host_role : party.partner_role;
+    const effectiveRole = role === 'scout' || role === 'archivist' ? role : expectedRole;
+    let nextStage = party.stage_index;
+    let nextScout = Boolean(party.scout_done);
+    let nextArchivist = Boolean(party.archivist_done);
+    let nextCompleted = Boolean(party.completed);
+
+    if (verified && Number(stageIndex) === party.stage_index) {
+      if (effectiveRole === 'scout') nextScout = true;
+      if (effectiveRole === 'archivist') nextArchivist = true;
+      if (nextScout && nextArchivist) {
+        if (nextStage + 1 >= 2) {
+          nextCompleted = true;
+          addExpAndGoldTx(party.host_uid, { expDelta: 120, goldDelta: 0, reason: 'coop_chronicle_clear', refId: cleanCode });
+          if (party.partner_uid) {
+            addExpAndGoldTx(party.partner_uid, { expDelta: 120, goldDelta: 0, reason: 'coop_chronicle_clear', refId: cleanCode });
+          }
+        } else {
+          nextStage += 1;
+          nextScout = false;
+          nextArchivist = false;
+        }
+      }
+    }
+
+    stmts.updateCoopPartyProgress.run(nextStage, nextScout ? 1 : 0, nextArchivist ? 1 : 0, nextCompleted ? 1 : 0, nowMs(), cleanCode);
+    return serializeCoopParty(stmts.getCoopParty.get(cleanCode));
+  });
+
+  function getCoopParty(code) {
+    const cleanCode = sanitizeText(code, 16).toUpperCase();
+    if (!cleanCode) return null;
+    return serializeCoopParty(stmts.getCoopParty.get(cleanCode));
+  }
+
   return {
     getPlayer(uid) {
       return serializePlayer(stmts.getPlayer.get(uid));
@@ -2033,6 +2491,18 @@ export function createDatabase(dbPath) {
     executeTradeEscrowTx,
     // World Event Claims
     claimWorldEventRewardTx,
+    // v34.0.0 Daily Challenge, Classroom & Co-op Chronicle
+    getBangkokDateKey,
+    getDailyChallengeState,
+    submitDailyChallengeTx,
+    createClassroomTx,
+    joinClassroomTx,
+    submitClassroomAnswerTx,
+    getClassroom,
+    createCoopPartyTx,
+    joinCoopPartyTx,
+    submitCoopActionTx,
+    getCoopParty,
     // Mail
     sendMailTx,
     getPlayerMail,
@@ -2064,6 +2534,8 @@ export function createDatabase(dbPath) {
       const redeemRow = stmts.countActiveRedeemCodes.get();
       const bannedRow = stmts.countBannedUsers.get();
       const friendsRow = stmts.countFriends.get();
+      const classroomsRow = stmts.countClassrooms.get();
+      const coopRow = stmts.countCoopParties.get();
       return {
         totalRegisteredPlayers: Number(playersRow?.count || 0),
         openMarketListings: Number(listingsRow?.count || 0),
@@ -2073,6 +2545,8 @@ export function createDatabase(dbPath) {
         activeRedeemCodes: Number(redeemRow?.count || 0),
         bannedPlayers: Number(bannedRow?.count || 0),
         totalFriends: Number(friendsRow?.count || 0),
+        totalClassrooms: Number(classroomsRow?.count || 0),
+        totalCoopParties: Number(coopRow?.count || 0),
       };
     },
     close() {

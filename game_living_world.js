@@ -1676,13 +1676,21 @@
     }
 
     if (moved === 0 && hitWall) {
-      playWorldSfx("bump", dx < 0 ? -0.75 : (dx > 0 ? 0.75 : 0));
+      playWorldSfx("bump", dx < 0 ? -0.85 : (dx > 0 ? 0.85 : 0));
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.playWallBumpCue === "function") {
+          window.ThaiHistoryV34AudioStudio.playWallBumpCue(direction);
+        }
+      } catch (_) {}
       var wallMsg = "ชนกำแพงทาง" + dirName;
       updateWalkHudOnly(wallMsg);
       return { ok: false, blocked: true, x: state.posX, y: state.posY, message: wallMsg };
     }
 
     if (moved >= 5) consumeHunger(1);
+    if ((Number(state.hp) <= 25 || Number(state.hunger) <= 15) && typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.playLowVitalityCue === "function") {
+      try { window.ThaiHistoryV34AudioStudio.playLowVitalityCue(); } catch (_) {}
+    }
     if (typeof window !== "undefined" && window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.advanceEnvironmentTick === "function") { window.ThaiHistoryLivingSurvival.advanceEnvironmentTick(moved); }
     try {
       if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.onWalkStep === "function") {
@@ -3916,10 +3924,16 @@
     var a11yModal = typeof document !== "undefined" ? document.getElementById("th-a11y-suite-modal") : null;
     var accDlg = typeof document !== "undefined" ? document.getElementById("th-accessible-dialog") : null;
     var audioMenuEl = typeof document !== "undefined" ? document.getElementById("th-audio-mmo-menu") : null;
+    var v34DrawerEl = typeof document !== "undefined" ? document.getElementById("th-v34-academy-drawer") : null;
     var subPanelOpen = (inlinePanel && inlinePanel.style.display !== "none" && inlinePanel.innerHTML.trim().length > 0) ||
-                       isVisibleEl(audioMenuEl) || isVisibleEl(geoPanel) || isVisibleEl(rpgModal) || isVisibleEl(wisModal) ||
+                       isVisibleEl(audioMenuEl) || isVisibleEl(v34DrawerEl) || isVisibleEl(geoPanel) || isVisibleEl(rpgModal) || isVisibleEl(wisModal) ||
                        isVisibleEl(survModal) || isVisibleEl(dhModal) || isVisibleEl(sysOpsModal) ||
                        isVisibleEl(charModal) || isVisibleEl(a11yModal) || isVisibleEl(accDlg);
+    if (ev.key === "Control" && !ev.altKey && !ev.shiftKey && !ev.metaKey) {
+      try { if (typeof window !== "undefined" && window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") window.speechSynthesis.cancel(); } catch (_) {}
+      try { if (typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.stopNpcSpeech === "function") window.ThaiHistoryV34AudioStudio.stopNpcSpeech(); } catch (_) {}
+      return;
+    }
     if (ev.key === "Enter" && ev.target && ev.target.getAttribute) {
       var bagItemId = ev.target.getAttribute("data-lw-bag-item") || ev.target.getAttribute("data-lw-use") || ev.target.getAttribute("data-lw-inspect");
       if (bagItemId) {
@@ -3938,6 +3952,7 @@
       }
       if (subPanelOpen) {
         if (typeof window !== "undefined") window.__thEscConsumedAt = Date.now();
+        try { if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.closeDrawer === "function") window.ThaiHistoryV34Academy.closeDrawer(); } catch (_) {}
         try { if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.closeRpgModal === "function") window.ThaiHistoryRPG.closeRpgModal(); } catch (_) {}
         try { if (window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.closeGeoPanel === "function") window.ThaiHistoryGeoExplorer.closeGeoPanel(); } catch (_) {}
         try { if (window.ThaiHistoryNpcWisdom && typeof window.ThaiHistoryNpcWisdom.closePanel === "function") window.ThaiHistoryNpcWisdom.closePanel(); } catch (_) {}
@@ -4034,11 +4049,11 @@
     if (k === "h") { ev.preventDefault(); readQuickStatus(); return; }
     if (k === "c" || k === "r") { ev.preventDefault(); readPosition(); return; }
     if (k === "f") { ev.preventDefault(); scanRadar(); return; }
-    if (ev.key === "?") { ev.preventDefault(); announce("ปุ่มลูกศรเดิน (ขึ้น ลง ซ้าย ขวา), Shift ค้างวิ่ง, W คนออนไลน์, A โต้ตอบ, S เรดาร์, D กระเป๋า, Space โต้ตอบ, C พิกัด, H สถานะ, F เรดาร์, J วนเป้าสเตอริโอ, Z บีคอนนำทาง, Shift+W คนออนไลน์, Shift+C เปลี่ยนช่องแชต, จุลภาคและจุด ย้อนข้อความ, 1ถึง5 ปุ่มลัดด่วน, K ต่อสู้, P สกิล, Q ปราชญ์, L แผนที่จริง, ทับ แชต, Esc กลับแผนที่, Shift+E บ้านเมืองเศรษฐกิจ, Shift+R อ่านซ้ำ, ลบและบวก ปรับเสียง, Shift+V โหมดเสียงพูด, Shift+T โหมดเซียนพูดสั้น, Shift+Esc ออก", "assertive"); return; }
+    if (ev.key === "?") { ev.preventDefault(); announce("ปุ่มลูกศรเดิน 4 ทิศ (Shift ค้างวิ่ง), W คนออนไลน์, A โต้ตอบ, S เรดาร์, D กระเป๋า (Shift+Enter ฟังคำอธิบายไอเทม), G หลบสกิลบอสโลก, T เวลาและสภาพอากาศ, K คลังความรู้ 5 สาระ, N ข่าวบ้านเมือง, F2 เมนูหลัก v34 (ข้อสอบ พิพิธภัณฑ์ คู่หู ห้องเรียน), C พิกัด, H สถานะ, J วนเป้าสเตอริโอ, Z บีคอนนำทาง, ทับ (/) แชต, Ctrl หยุดเสียงพูดทันที, Shift+R อ่านซ้ำ, ลบและบวก ปรับเสียง, Shift+G ระบบเสริม, Esc กลับแผนที่, Shift+Esc ออก", "assertive"); return; }
     if (k === "i") { ev.preventDefault(); state.activeTab = "bag"; renderModal(); var hBag = modalEl.querySelector("section h3"); if (hBag) { hBag.setAttribute("tabindex", "-1"); try { hBag.focus(); } catch (_) {} } announce("กระเป๋า", "polite"); return; }
     if (k === "m") { ev.preventDefault(); state.activeTab = "era"; renderModal(); var hEra = modalEl.querySelector("section h3"); if (hEra) { hEra.setAttribute("tabindex", "-1"); try { hEra.focus(); } catch (_) {} } announce("เปลี่ยนยุค", "polite"); return; }
     if (k === "e") { ev.preventDefault(); if (window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.openModal === "function") window.ThaiHistoryLivingSurvival.openModal(); return; }
-    if (k === "g") { ev.preventDefault(); if (window.ThaiHistoryDHSystems && typeof window.ThaiHistoryDHSystems.openDHModal === "function") window.ThaiHistoryDHSystems.openDHModal(); return; }
+    if (k === "g" && ev.shiftKey) { ev.preventDefault(); if (window.ThaiHistoryDHSystems && typeof window.ThaiHistoryDHSystems.openDHModal === "function") window.ThaiHistoryDHSystems.openDHModal(); return; }
     if (k === "o") { ev.preventDefault(); if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.openSystemOpsModal === "function") window.ThaiHistoryCharAndOps.openSystemOpsModal(); return; }
     if (k === "p") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("status"); return; }
     if (k === "k") {

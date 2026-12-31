@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "33.0.0";
+  var VERSION = "34.0.0";
   var DB_URL = "https://thai-history-game-b7bda-default-rtdb.asia-southeast1.firebasedatabase.app";
   var BACKUP_KEY = "th_rolling_backup_v22";
   var AMBIENCE_PREF_KEY = "th_spatial_ambience_v22";
@@ -738,6 +738,9 @@
       }
       if (typeof window !== "undefined" && window.ThaiHistoryRealAudio && typeof window.ThaiHistoryRealAudio.setVolume === "function") {
         window.ThaiHistoryRealAudio.setVolume(masterVolume);
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.setMasterVolume === "function") {
+        window.ThaiHistoryV34AudioStudio.setMasterVolume(masterVolume);
       }
     } catch (_) {}
     var pct = Math.round(masterVolume * 100);
@@ -4074,8 +4077,9 @@
       : "ศึกประวัติศาสตร์ Co-op ปาร์ตี้ (3 สมรภูมิ)";
     var tradeLabel = activeTrade ? "แลกเปลี่ยนปลอดภัย 2 ขั้นตอน (กำลังดำเนินการ)" : "แลกเปลี่ยนปลอดภัย 2 ขั้นตอน (Escrow Trade)";
     return {
-      title: "เมนูหลักเกม (v" + VERSION + ")",
+      title: "เมนูหลักเกม (v" + VERSION + " · ใช้ลูกศรขึ้นลง ขวาเข้า ซ้ายกลับ Home/End/1-9)",
       items: [
+        { label: "ศูนย์การเรียนรู้และคลังข้อสอบ v34 (รวมครบ 8 ระบบในหมวดเดียว)", run: function () { openV34AcademySubmenu(); } },
         { label: "ผู้เล่นออนไลน์และส่องโปรไฟล์ (" + Math.max(1, rt.players.length) + " คน)", run: function () { openOnlinePlayersSubmenu(); } },
         { label: livingLabel, run: function () { openLivingWorldCombatSubmenu(); } },
         { label: bossLabel, run: function () { openWorldBossSubmenu(); } },
@@ -4098,6 +4102,14 @@
         { label: "สำนักประวัติศาสตร์ 4 ยุค", run: function () { openEraGuildSubmenu(); } },
         { label: "บ้านเมือง เศรษฐกิจ คลังหลวง และชีวิตประจำวัน", run: function () { openRoyalEconomySubmenu(); } },
         { label: "โหมดเนื้อเรื่อง ด่านต่อสู้ มินิเกม และคลังความรู้ 5 สาระ", run: function () { openQuickModesSubmenu(); } },
+        { label: "สนามประลองข้อสอบสังคมศึกษาและประวัติศาสตร์ (6 สนามสอบ 96 ข้อ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openExamArenaDrawer(lastMenuTriggerEl); } },
+        { label: "ภารกิจท้าทายประวัติศาสตร์รายวัน (Daily Challenge 5 ข้อ/วัน)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openDailyChallengeDrawer(lastMenuTriggerEl); } },
+        { label: "พิพิธภัณฑ์เสียงประวัติศาสตร์ไทย 3 มิติ (4 ยุค 12 โบราณวัตถุ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAudioMuseumDrawer(lastMenuTriggerEl); } },
+        { label: "ภารกิจคู่หูต่างสาย ตาบอดและตาดีเล่นด้วยกัน (Co-op Chronicle)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCoopChronicleDrawer(lastMenuTriggerEl); } },
+        { label: "ห้องเรียนสดสำหรับครู รหัส 6 หลักและส่งออกคะแนน CSV", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openClassroomDrawer(lastMenuTriggerEl); } },
+        { label: "คลังเกียรติบัตรดิจิทัล (ดาวน์โหลดภาพ PNG และคัดลอกข้อความ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCertificatesDrawer(lastMenuTriggerEl); } },
+        { label: "ฟังคู่มือเล่นเกม 60 วินาที (เสียงบรรยาย + ข้อความเต็ม)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openOnboardingGuideDrawer(lastMenuTriggerEl); } },
+        { label: "เกี่ยวกับเกมและผู้พัฒนา (โปรไฟล์ผู้สร้าง มาตรฐาน WCAG 2.2 AA และลิขสิทธิ์เสียง)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } },
         { label: "สลับช่องแชต 4 ช่อง (ตอนนี้: " + getChannelLabel() + ")", run: function () {
             var order = ["world", "city", "party", "whisper"];
             var nextIdx = (order.indexOf(rt.activeChannel) + 1) % order.length;
@@ -4110,6 +4122,19 @@
         { label: "ตั้งค่าเสียง คู่มือปุ่มลัด ทำเนียบทีมงาน และผู้ดูแลระบบ", run: function () { openSystemSubmenu(); } }
       ]
     };
+  }
+
+  function openV34AcademySubmenu() {
+    pushSubmenu("ศูนย์การเรียนรู้และคลังข้อสอบ v34 (8 ระบบ)", [
+      { label: "1. สนามประลองข้อสอบสังคมศึกษาและประวัติศาสตร์ (6 สนามสอบ 96 ข้อ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openExamArenaDrawer(lastMenuTriggerEl); } },
+      { label: "2. ภารกิจท้าทายประวัติศาสตร์รายวัน (Daily Challenge 5 ข้อ/วัน)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openDailyChallengeDrawer(lastMenuTriggerEl); } },
+      { label: "3. พิพิธภัณฑ์เสียงประวัติศาสตร์ไทย 3 มิติ (4 ยุค 12 โบราณวัตถุ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAudioMuseumDrawer(lastMenuTriggerEl); } },
+      { label: "4. ภารกิจคู่หูต่างสาย ตาบอดและตาดีเล่นด้วยกัน (Co-op Chronicle)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCoopChronicleDrawer(lastMenuTriggerEl); } },
+      { label: "5. ห้องเรียนสดสำหรับครู รหัส 6 หลักและส่งออกคะแนน CSV", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openClassroomDrawer(lastMenuTriggerEl); } },
+      { label: "6. คลังเกียรติบัตรดิจิทัล (ดาวน์โหลดภาพ PNG และคัดลอกข้อความ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCertificatesDrawer(lastMenuTriggerEl); } },
+      { label: "7. ฟังคู่มือเล่นเกม 60 วินาที (เสียงบรรยาย + ข้อความเต็ม)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openOnboardingGuideDrawer(lastMenuTriggerEl); } },
+      { label: "8. เกี่ยวกับเกมและผู้พัฒนา (พลเทพ เทพูปถัมภ์ · WCAG 2.2 AA · ลิขสิทธิ์เสียง CC0)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } }
+    ]);
   }
 
   function openOnlinePlayersSubmenu() {
@@ -4715,6 +4740,8 @@
     var volPct = Math.round(masterVolume * 100);
     pushSubmenu("ตั้งค่า ระบบ และผู้ดูแล", [
       { label: "เปิดหน้าตั้งค่าระบบ เสียง ภาษา และตรวจเซิร์ฟเวอร์", run: function () { openHubSubPanel("hub-sub-settings"); } },
+      { label: "ฟังคู่มือเล่นเกม 60 วินาที (เสียงบรรยาย + ข้อความเต็ม)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openOnboardingGuideDrawer(lastMenuTriggerEl); } },
+      { label: "เกี่ยวกับเกมและผู้พัฒนา (พลเทพ เทพูปถัมภ์ · WCAG 2.2 AA · เครดิตเสียง CC0)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } },
       { label: "คู่มือการเล่นและปุ่มลัดคีย์บอร์ดทั้งหมด", run: function () { closeAudioMenu(true); var hb = document.getElementById("btn-help"); if (hb) hb.click(); } },
       { label: "ทำเนียบทีมงาน 5 แรงค์ (/stafflist)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryStaffRanks) window.ThaiHistoryStaffRanks.openPublicDirectoryModal(); } },
       { label: "ศูนย์ควบคุมผู้ดูแลระบบ (Super Admin Dashboard)", run: function () { openHubSubPanel("hub-sub-staff"); } },
@@ -4858,7 +4885,12 @@
   function handleMenuKeydown(ev) {
     if (!menuOpen || !menuStack.length) return;
     var cur = menuStack[menuStack.length - 1];
-    if (ev.key === "Escape" || ev.key === "ArrowLeft") {
+    if (ev.key === "Control" && !ev.altKey && !ev.shiftKey && !ev.metaKey) {
+      try { if (typeof window !== "undefined" && window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") window.speechSynthesis.cancel(); } catch (_) {}
+      try { if (typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.stopNpcSpeech === "function") window.ThaiHistoryV34AudioStudio.stopNpcSpeech(); } catch (_) {}
+      return;
+    }
+    if (ev.key === "Escape" || ev.key === "ArrowLeft" || ev.key === "Backspace") {
       ev.preventDefault();
       if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
       ev.stopPropagation();
@@ -4886,8 +4918,56 @@
       announceCurrentMenuItem(false);
       return;
     }
+    if (ev.key === "Home") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      menuIndex = 0;
+      sfx.menuEdge();
+      renderAudioMenu(false);
+      announceCurrentMenuItem(false);
+      return;
+    }
+    if (ev.key === "End") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      menuIndex = Math.max(0, cur.items.length - 1);
+      sfx.menuEdge();
+      renderAudioMenu(false);
+      announceCurrentMenuItem(false);
+      return;
+    }
+    if (ev.key === "PageDown") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      menuIndex = Math.min(Math.max(0, cur.items.length - 1), menuIndex + 5);
+      sfx.menuTick(0.25);
+      renderAudioMenu(false);
+      announceCurrentMenuItem(false);
+      return;
+    }
+    if (ev.key === "PageUp") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      menuIndex = Math.max(0, menuIndex - 5);
+      sfx.menuTick(-0.25);
+      renderAudioMenu(false);
+      announceCurrentMenuItem(false);
+      return;
+    }
+    // Quick numeric jump 1-9 (works even if Thai keyboard layout is active via ev.code)
+    var digitMatch = /^Digit([1-9])$/.exec(String(ev.code || ""));
+    var digitNum = digitMatch ? Number(digitMatch[1]) : (/^[1-9]$/.test(String(ev.key || "")) ? Number(ev.key) : 0);
+    if (digitNum >= 1 && digitNum <= cur.items.length && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      menuIndex = digitNum - 1;
+      sfx.menuTick(0.1);
+      renderAudioMenu(false);
+      announceCurrentMenuItem(false);
+      return;
+    }
     var nk = (typeof window !== "undefined" && window.ThaiHistoryPlatform) ? window.ThaiHistoryPlatform.normalizeKey(ev) : String(ev.key || "").toLowerCase();
-    if (nk === "r" || ev.key === "r" || ev.key === "R") {
+    if (nk === "r" || ev.code === "KeyR" || ev.key === "r" || ev.key === "R") {
       ev.preventDefault();
       ev.stopPropagation();
       announceCurrentMenuItem(false);
@@ -4905,7 +4985,7 @@
       adjustMasterVolume(0.1);
       return;
     }
-    if (ev.key === "Enter" || ev.key === " ") {
+    if (ev.key === "Enter" || ev.key === " " || ev.key === "ArrowRight") {
       ev.preventDefault();
       ev.stopPropagation();
       var chosen = cur.items[menuIndex];
@@ -4923,13 +5003,24 @@
     setMuted: function (muted) {
       audioMuted = !!muted;
       if (audioMuted) stopSpatialAmbience();
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.setMuted === "function") {
+          window.ThaiHistoryV34AudioStudio.setMuted(audioMuted);
+        }
+      } catch (_) {}
       return audioMuted;
     },
     isMuted: function () { return audioMuted; },
+    getMasterVolume: function () { return masterVolume; },
     setMasterVolume: function (vol) {
       var v = Math.max(0, Math.min(1, Number(vol)));
       if (!isFinite(v)) return masterVolume;
       masterVolume = v;
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.setMasterVolume === "function") {
+          window.ThaiHistoryV34AudioStudio.setMasterVolume(masterVolume);
+        }
+      } catch (_) {}
       return masterVolume;
     },
     startRealtime: startRealtime,

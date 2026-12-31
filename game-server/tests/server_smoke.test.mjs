@@ -116,7 +116,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const body = await res.json();
 
     assert.equal(body.status, 'ok');
-    assert.equal(body.version, '33.0.0');
+    assert.equal(body.version, '34.0.0');
     assert.equal(typeof body.onlinePlayers, 'number');
     assert.equal(typeof body.totalConnections, 'number');
     assert.equal(typeof body.activeRooms, 'number');
@@ -612,10 +612,10 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
   });
 
   it('returns clear Thai error messages (HTTP & WS) and automatically purges expired email_otps', async () => {
-    // 1. Health reports v33.0.0
+    // 1. Health reports v34.0.0
     const healthRes = await fetch(`${baseUrl}/health`);
     const health = await healthRes.json();
-    assert.equal(health.version, '33.0.0');
+    assert.equal(health.version, '34.0.0');
 
     // 2. Unauthenticated request returns clear Thai message
     const unauthRes = await fetch(`${baseUrl}/api/save`);
@@ -701,7 +701,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     assert.equal(scRes.status, 200);
     const sc = await scRes.json();
     assert.equal(sc.ok, true);
-    assert.equal(sc.version, '33.0.0');
+    assert.equal(sc.version, '34.0.0');
     assert.equal(sc.checks.database.ok, true);
     assert.equal(sc.checks.smtp.ok, true);
     assert.ok(sc.checks.memory.rssMb > 0);
@@ -870,7 +870,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       const wsStateRes = await fetch(`${baseUrl}/api/world/state`);
       assert.equal(wsStateRes.status, 200);
       const wsState = await wsStateRes.json();
-      assert.equal(wsState.version, '33.0.0');
+      assert.equal(wsState.version, '34.0.0');
       assert.ok(wsState.activeWorldEvent && wsState.activeWorldEvent.title);
     } finally {
       u1.ws.close();
@@ -1046,5 +1046,231 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       body: JSON.stringify({ email: resetEmail, code: capturedCode, newPassword: 'AnotherPassword99' }),
     });
     assert.equal(replayRes.status, 400);
+  });
+
+  it('persists v34.0.0 Daily History Challenge streak and blocks duplicate same-day submission with Thai error', async () => {
+    const token = makeDevToken('v34_daily_student', 'นักเรียนประวัติศาสตร์');
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+
+    const initRes = await fetch(`${baseUrl}/api/daily-challenge`, { headers: authHeaders });
+    assert.equal(initRes.status, 200);
+    const initData = await initRes.json();
+    assert.equal(initData.ok, true);
+    assert.match(initData.dateKey, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(initData.completedToday, false);
+    assert.equal(initData.streak, 0);
+
+    const submitRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ dateKey: initData.dateKey, correctCount: 5, totalQuestions: 5 }),
+    });
+    assert.equal(submitRes.status, 200);
+    const submitData = await submitRes.json();
+    assert.equal(submitData.ok, true);
+    assert.equal(submitData.completedToday, true);
+    assert.equal(submitData.streak, 1);
+    assert.equal(submitData.bestStreak, 1);
+    assert.ok(submitData.expEarned > 0);
+    assert.equal(submitData.scoreEarned, 100);
+
+    // Duplicate same-day submission must be rejected with 409 and Thai message
+    const dupRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ dateKey: initData.dateKey, correctCount: 5, totalQuestions: 5 }),
+    });
+    assert.equal(dupRes.status, 409);
+    const dupData = await dupRes.json();
+    assert.equal(dupData.code, 'DAILY_ALREADY_COMPLETED');
+    assert.ok(/[\u0E00-\u0E7F]/.test(dupData.message));
+  });
+
+  it('runs v34.0.0 Live Teacher Classroom (6-digit code, join, score, real-time WS push, UTF-8 BOM CSV export with formula neutralization & host RBAC)', async () => {
+    const teacherToken = makeDevToken('v34_teacher_1', 'ครูพลเทพ');
+    const teacherHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${teacherToken}`,
+    };
+    const outsiderHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeDevToken('v34_outsider', 'บุคคลภายนอก')}`,
+    };
+
+    const { ws: teacherWs } = await connectAuthenticatedClient(baseWsUrl, teacherToken);
+    try {
+      const createRes = await fetch(`${baseUrl}/api/classroom/create`, {
+        method: 'POST',
+        headers: teacherHeaders,
+        body: JSON.stringify({
+          arenaId: 'onet_m3',
+          questionCount: 5,
+          questionIds: ['om3_01', 'om3_02', 'om3_03', 'om3_04', 'om3_05'],
+        }),
+      });
+      assert.equal(createRes.status, 201);
+      const created = await createRes.json();
+      assert.equal(created.ok, true);
+      const roomCode = created.room.code;
+      assert.match(roomCode, /^\d{6}$/);
+
+      // Guest student joins with a CSV formula-injection attempt in nickname -> host gets instant WS push
+      const rawStudentName = '=SUM(A1:A5) น้องภูมิ';
+      const waitJoinPush = waitForMessage(
+        teacherWs,
+        (m) => m.type === 'classroom_update' && m.event === 'student_joined' && m.room?.code === roomCode
+      );
+      const joinRes = await fetch(`${baseUrl}/api/classroom/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: roomCode, nickname: rawStudentName }),
+      });
+      assert.equal(joinRes.status, 200);
+      const joined = await joinRes.json();
+      assert.equal(joined.ok, true);
+      assert.equal(joined.room.participants.length, 1);
+      const joinPush = await waitJoinPush;
+      assert.equal(joinPush.room.participants.length, 1);
+
+      // Student submits answer -> host gets instant WS push
+      const waitAnsPush = waitForMessage(
+        teacherWs,
+        (m) => m.type === 'classroom_update' && m.event === 'answer_submitted' && m.room?.code === roomCode
+      );
+      const ansRes = await fetch(`${baseUrl}/api/classroom/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: roomCode,
+          nickname: rawStudentName,
+          correct: true,
+        }),
+      });
+      assert.equal(ansRes.status, 200);
+      const ansData = await ansRes.json();
+      assert.equal(ansData.ok, true);
+      assert.equal(ansData.room.participants[0].correct, 1);
+      assert.equal(ansData.room.participants[0].score, 20);
+      const ansPush = await waitAnsPush;
+      assert.equal(ansPush.room.participants[0].score, 20);
+
+      // Public state check
+      const stateRes = await fetch(`${baseUrl}/api/classroom/state?code=${roomCode}`);
+      assert.equal(stateRes.status, 200);
+      const stateData = await stateRes.json();
+      assert.equal(stateData.ok, true);
+      assert.equal(stateData.room.participants.length, 1);
+
+      // Non-host export must be rejected with 403
+      const forbiddenExport = await fetch(`${baseUrl}/api/classroom/export?code=${roomCode}`, {
+        headers: outsiderHeaders,
+      });
+      assert.equal(forbiddenExport.status, 403);
+
+      // Host export returns UTF-8 BOM CSV with formula-injection neutralized
+      const exportRes = await fetch(`${baseUrl}/api/classroom/export?code=${roomCode}`, {
+        headers: teacherHeaders,
+      });
+      assert.equal(exportRes.status, 200);
+      const csvBytes = Buffer.from(await exportRes.arrayBuffer());
+      assert.equal(csvBytes[0], 0xEF, 'CSV export must begin with UTF-8 BOM byte 0xEF');
+      assert.equal(csvBytes[1], 0xBB, 'CSV export must begin with UTF-8 BOM byte 0xBB');
+      assert.equal(csvBytes[2], 0xBF, 'CSV export must begin with UTF-8 BOM byte 0xBF');
+      const csvText = csvBytes.slice(3).toString('utf8');
+      assert.ok(csvText.includes("'=SUM(A1:A5)"), 'Formula injection must be neutralized with leading single quote');
+      assert.ok(csvText.includes('น้องภูมิ'));
+    } finally {
+      teacherWs.close();
+    }
+  });
+
+  it('completes v34.0.0 Blind-Sighted Co-op Chronicle 2-player mission (create, join, real-time WS push, scout + archivist actions & cooperative EXP)', async () => {
+    const scoutToken = makeDevToken('v34_coop_scout', 'ผู้ฟังเสียงทิศทาง');
+    const scoutHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${scoutToken}`,
+    };
+    const archivistHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeDevToken('v34_coop_archivist', 'ผู้ถอดรหัสเอกสาร')}`,
+    };
+
+    const { ws: scoutWs } = await connectAuthenticatedClient(baseWsUrl, scoutToken);
+    try {
+      const createRes = await fetch(`${baseUrl}/api/coop-chronicle/create`, {
+        method: 'POST',
+        headers: scoutHeaders,
+        body: JSON.stringify({ missionId: 'coop_sukhothai', role: 'scout' }),
+      });
+      assert.equal(createRes.status, 201);
+      const created = await createRes.json();
+      const partyCode = created.party.code;
+      assert.match(partyCode, /^COOP[0-9A-F]{4}$/);
+      assert.equal(created.party.hostUid, 'v34_coop_scout');
+      assert.equal(created.party.hostRole, 'scout');
+
+      const waitPartnerPush = waitForMessage(
+        scoutWs,
+        (m) => m.type === 'coop_chronicle_update' && m.event === 'partner_joined' && m.party?.code === partyCode
+      );
+      const joinRes = await fetch(`${baseUrl}/api/coop-chronicle/join`, {
+        method: 'POST',
+        headers: archivistHeaders,
+        body: JSON.stringify({ code: partyCode }),
+      });
+      assert.equal(joinRes.status, 200);
+      const joined = await joinRes.json();
+      assert.equal(joined.party.partnerUid, 'v34_coop_archivist');
+      assert.equal(joined.party.partnerRole, 'archivist');
+      const partnerPush = await waitPartnerPush;
+      assert.equal(partnerPush.party.partnerUid, 'v34_coop_archivist');
+
+      const scoutExpBefore = server.db.getPlayer('v34_coop_scout').exp;
+      const archExpBefore = server.db.getPlayer('v34_coop_archivist').exp;
+
+      // Stage 0: Scout + Archivist
+      const a1 = await (await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: scoutHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 0, verified: true }),
+      })).json();
+      assert.equal(a1.ok, true);
+      assert.equal(a1.party.scoutDone, true);
+
+      const a2 = await (await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: archivistHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 0, verified: true }),
+      })).json();
+      assert.equal(a2.ok, true);
+      assert.equal(a2.party.stageIndex, 1);
+
+      // Stage 1 (Final): Scout + Archivist completes mission & awards +120 EXP + real-time WS push
+      await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: scoutHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 1, verified: true }),
+      });
+      const waitCompletePush = waitForMessage(
+        scoutWs,
+        (m) => m.type === 'coop_chronicle_update' && m.event === 'mission_completed' && m.party?.code === partyCode
+      );
+      const finalRes = await (await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: archivistHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 1, verified: true }),
+      })).json();
+      assert.equal(finalRes.ok, true);
+      assert.equal(finalRes.party.completed, true);
+      const completePush = await waitCompletePush;
+      assert.equal(completePush.party.completed, true);
+      assert.ok(server.db.getPlayer('v34_coop_scout').exp >= scoutExpBefore + 120);
+      assert.ok(server.db.getPlayer('v34_coop_archivist').exp >= archExpBefore + 120);
+    } finally {
+      scoutWs.close();
+    }
   });
 });
