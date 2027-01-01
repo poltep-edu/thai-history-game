@@ -120,6 +120,8 @@ const WS_ERROR_THAI = {
   WORLD_EVENT_ALREADY_CLAIMED: 'คุณเข้าร่วมและรับรางวัลกิจกรรมโลกรอบนี้ไปแล้วครับ',
 };
 
+const WS_COMPRESS_THRESHOLD_BYTES = 512;
+
 function safeSend(ws, payload) {
   if (!ws || ws.readyState !== 1) return;
   try {
@@ -130,7 +132,9 @@ function safeSend(ws, payload) {
         : WS_ERROR_THAI[payload.code];
       out = { ...payload, message: customMsg };
     }
-    ws.send(JSON.stringify(out));
+    const serialized = JSON.stringify(out);
+    const shouldCompress = Boolean(ws._useCompression && serialized.length >= WS_COMPRESS_THRESHOLD_BYTES);
+    ws.send(serialized, { compress: shouldCompress });
   } catch {
     // Ignore transient send errors on closing sockets.
   }
@@ -303,10 +307,115 @@ export function createGameLoop({ db, config, auth }) {
   const tradeIdByUid = new Map(); // uid -> tradeId
   let activeWorldEvent = null;
 
+  // v34.6.0 Ephemeral RAM Tier (live movement, live chat buffer, Delta Sync snapshots)
+  const MAX_RAM_CHAT_HISTORY = 200;
+  const ephemeralPositionsByUid = new Map(); // uid -> { eraId, cityId, roomId, x, y, locationHidden, dirty, updatedAt }
+  const ramChatBuffer = []; // rolling live chat history kept strictly in RAM (zero per-message SQLite write)
+  const roomDeltaStateByKey = new Map(); // roomKey -> { seq, players: Map<uid, string>, entities: Map<id, string> }
+  let deltaPacketsSent = 0;
+  let deltaTicksSkipped = 0;
+  let ramMoveUpdates = 0;
+
   let rejectedMutations = 0;
   let rateLimitedMessages = 0;
   let heartbeatTimeouts = 0;
   const maxConnectionsPerUid = Math.max(1, Math.min(20, Number(config.maxConnectionsPerUid || 5)));
+
+  function pushRamChat(entry) {
+    ramChatBuffer.push(entry);
+    if (ramChatBuffer.length > MAX_RAM_CHAT_HISTORY) {
+      ramChatBuffer.splice(0, ramChatBuffer.length - MAX_RAM_CHAT_HISTORY);
+    }
+  }
+
+  function flushEphemeralPositionToDb(uid) {
+    const pos = ephemeralPositionsByUid.get(uid);
+    if (!pos || !pos.dirty) return;
+    pos.dirty = false;
+    try {
+      db.updatePlayerPosition(uid, {
+        eraId: pos.eraId,
+        cityId: pos.cityId,
+        roomId: pos.roomId,
+        x: pos.x,
+        y: pos.y,
+        locationHidden: pos.locationHidden,
+      });
+    } catch {
+      // Non-fatal on shutdown/disconnect
+    }
+  }
+
+  function computeRoomDelta(roomKey) {
+    const prev = roomDeltaStateByKey.get(roomKey) || {
+      seq: 0,
+      players: new Map(),
+      entities: new Map(),
+    };
+
+    const currentPlayers = getRoomSnapshot(roomKey);
+    const nextPlayersMap = new Map();
+    const playersChanged = [];
+    const playersRemoved = [];
+
+    for (const p of currentPlayers) {
+      const sig = `${p.x}|${p.y}|${p.level}|${p.displayName}`;
+      nextPlayersMap.set(p.uid, sig);
+      if (prev.players.get(p.uid) !== sig) {
+        playersChanged.push({ uid: p.uid, x: p.x, y: p.y, level: p.level, displayName: p.displayName });
+      }
+    }
+    for (const oldUid of prev.players.keys()) {
+      if (!nextPlayersMap.has(oldUid)) {
+        playersRemoved.push(oldUid);
+      }
+    }
+
+    const currentEntities = ensureRoomEntities(roomKey);
+    const nextEntitiesMap = new Map();
+    const entitiesChanged = [];
+    for (const ent of currentEntities) {
+      const pub = publicEntityView(ent);
+      const sig = `${pub.x}|${pub.y}|${pub.hp}|${pub.alive ? 1 : 0}`;
+      nextEntitiesMap.set(pub.id, sig);
+      if (prev.entities.get(pub.id) !== sig) {
+        entitiesChanged.push({
+          id: pub.id,
+          x: pub.x,
+          y: pub.y,
+          hp: pub.hp,
+          maxHp: pub.maxHp,
+          alive: pub.alive,
+        });
+      }
+    }
+
+    const hasChanges =
+      playersChanged.length > 0 || playersRemoved.length > 0 || entitiesChanged.length > 0;
+    const nextSeq = hasChanges ? prev.seq + 1 : prev.seq;
+    roomDeltaStateByKey.set(roomKey, {
+      seq: nextSeq,
+      players: nextPlayersMap,
+      entities: nextEntitiesMap,
+    });
+
+    if (!hasChanges) {
+      deltaTicksSkipped += 1;
+      return null;
+    }
+
+    deltaPacketsSent += 1;
+    const delta = {
+      type: 'room_delta',
+      roomKey,
+      seq: nextSeq,
+      ts: Date.now(),
+    };
+    if (playersChanged.length > 0) delta.playersChanged = playersChanged;
+    if (playersRemoved.length > 0) delta.playersRemoved = playersRemoved;
+    if (entitiesChanged.length > 0) delta.entitiesChanged = entitiesChanged;
+    return delta;
+  }
 
   function pruneStaleConnectionsForUid(uid) {
     const connSet = connectionsByUid.get(uid);
@@ -742,14 +851,24 @@ export function createGameLoop({ db, config, auth }) {
       return;
     }
 
-    const updated = db.updatePlayerPosition(session.uid, {
-      eraId: current.eraId,
-      cityId: current.cityId,
-      roomId: current.roomId,
+    // Ephemeral RAM Tier: update live coordinates in RAM without hitting SQLite per walk step
+    const updated = {
+      ...current,
       x: nextX,
       y: nextY,
-      locationHidden: current.locationHidden,
+      updatedAt: now,
+    };
+    ephemeralPositionsByUid.set(session.uid, {
+      eraId: updated.eraId,
+      cityId: updated.cityId,
+      roomId: updated.roomId,
+      x: nextX,
+      y: nextY,
+      locationHidden: Boolean(updated.locationHidden),
+      dirty: true,
+      updatedAt: now,
     });
+    ramMoveUpdates += 1;
     syncPlayerAcrossTabs(updated);
 
     sendToUid(session.uid, {
@@ -920,24 +1039,26 @@ export function createGameLoop({ db, config, auth }) {
     };
 
     if (channel === 'world') {
-      db.logChatMessage({
+      pushRamChat({
         channel: 'world',
         roomKey: null,
         uid: session.uid,
         displayName: session.player.displayName,
         message: text,
+        ts: now,
       });
       broadcastWorld(chatEvent, { filterSenderUid: session.uid });
       return;
     }
 
     if (channel === 'city') {
-      db.logChatMessage({
+      pushRamChat({
         channel: 'city',
         roomKey: session.roomKey,
         uid: session.uid,
         displayName: session.player.displayName,
         message: text,
+        ts: now,
       });
       broadcastToRoom(session.roomKey, chatEvent, { filterSenderUid: session.uid });
       return;
@@ -949,12 +1070,13 @@ export function createGameLoop({ db, config, auth }) {
         safeSend(session.ws, { type: 'error', code: 'NOT_IN_PARTY', message: 'You are not in a party' });
         return;
       }
-      db.logChatMessage({
+      pushRamChat({
         channel: 'party',
         roomKey: partyId,
         uid: session.uid,
         displayName: session.player.displayName,
         message: text,
+        ts: now,
       });
       broadcastToParty(partyId, chatEvent, { filterSenderUid: session.uid });
       return;
@@ -2344,6 +2466,11 @@ export function createGameLoop({ db, config, auth }) {
           });
         }
       }
+      // Delta Sync: emit compact room_delta only when players or entities actually changed
+      const deltaPacket = computeRoomDelta(roomKey);
+      if (deltaPacket) {
+        broadcastToRoom(roomKey, deltaPacket);
+      }
     }
 
     // 3. Living World Boss AI: telegraphed audio attacks & retaliation resolution
@@ -2599,6 +2726,16 @@ export function createGameLoop({ db, config, auth }) {
       case 'world_event_join':
         handleWorldEventJoin(session);
         break;
+      case 'request_room_delta': {
+        if (session.roomKey) {
+          const delta = computeRoomDelta(session.roomKey);
+          safeSend(
+            session.ws,
+            delta || { type: 'room_delta', roomKey: session.roomKey, unchanged: true, ts: Date.now() }
+          );
+        }
+        break;
+      }
       default:
         safeSend(session.ws, { type: 'error', code: 'UNKNOWN_COMMAND', message: 'Unknown command type' });
         break;
@@ -2642,6 +2779,8 @@ export function createGameLoop({ db, config, auth }) {
       remainingLive = userConns.size;
       if (remainingLive === 0) {
         connectionsByUid.delete(uid);
+        flushEphemeralPositionToDb(uid);
+        ephemeralPositionsByUid.delete(uid);
         removePlayerFromParty(uid, 'disconnected');
         cleanupDuelOnDisconnect(uid);
         removePlayerFromRaid(uid, 'disconnected');
@@ -2803,6 +2942,12 @@ export function createGameLoop({ db, config, auth }) {
         // ignore
       }
     }
+    for (const uid of Array.from(ephemeralPositionsByUid.keys())) {
+      flushEphemeralPositionToDb(uid);
+    }
+    ephemeralPositionsByUid.clear();
+    ramChatBuffer.length = 0;
+    roomDeltaStateByKey.clear();
     connectionsById.clear();
     connectionsByUid.clear();
     rooms.clear();
@@ -2949,6 +3094,20 @@ export function createGameLoop({ db, config, auth }) {
     getTotalConnections() {
       return connectionsById.size;
     },
+    computeRoomDelta,
+    getEphemeralStats() {
+      return {
+        tier: 'RAM',
+        onlinePlayers: connectionsByUid.size,
+        totalConnections: connectionsById.size,
+        activeRooms: rooms.size,
+        ramPositionsTracked: ephemeralPositionsByUid.size,
+        ramMoveUpdates,
+        ramChatMessagesBuffered: ramChatBuffer.length,
+        deltaPacketsSent,
+        deltaTicksSkipped,
+      };
+    },
     getHealthMetrics() {
       let livingEntities = 0;
       for (const list of roomEntitiesByKey.values()) {
@@ -2969,6 +3128,10 @@ export function createGameLoop({ db, config, auth }) {
         rejectedMutations,
         rateLimitedMessages,
         heartbeatTimeouts,
+        deltaPacketsSent,
+        deltaTicksSkipped,
+        ramMoveUpdates,
+        ramChatMessagesBuffered: ramChatBuffer.length,
       };
     },
     shutdown,

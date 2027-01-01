@@ -64,11 +64,24 @@
     amb_raining: "amb_raining.mp3"
   };
 
+  function detectLowResourceDevice() {
+    try {
+      if (typeof navigator !== "undefined") {
+        if (typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4) return true;
+        if (navigator.connection && navigator.connection.saveData === true) return true;
+        var ua = String(navigator.userAgent || "");
+        if (/iPhone|iPad|iPod|Android|Mobile/i.test(ua)) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   var settings = {
     enabled: true,
     masterVolume: 0.78,
     ambienceVolume: 0.35,
-    motionEnabled: false
+    motionEnabled: false,
+    lowResourceMode: detectLowResourceDevice()
   };
 
   function loadSettings() {
@@ -82,6 +95,7 @@
             if (typeof parsed.masterVolume === "number") settings.masterVolume = Math.max(0, Math.min(1, parsed.masterVolume));
             if (typeof parsed.ambienceVolume === "number") settings.ambienceVolume = Math.max(0, Math.min(1, parsed.ambienceVolume));
             if (typeof parsed.motionEnabled === "boolean") settings.motionEnabled = parsed.motionEnabled;
+            if (typeof parsed.lowResourceMode === "boolean") settings.lowResourceMode = parsed.lowResourceMode;
           }
         }
       }
@@ -102,9 +116,63 @@
   var exteriorLowpassFilter = null;
   var exteriorBusGain = null;
   var bufferCache = {};
+  var bufferLruOrder = [];
   var inflightLoads = {};
   var activeAmbience = {}; // key -> { source, gain, panner }
   var preloaded = false;
+  var MAX_DECODED_NORMAL = 28;
+  var MAX_DECODED_LOW_RESOURCE = 12;
+
+  function getMaxDecodedBuffers() {
+    return settings.lowResourceMode ? MAX_DECODED_LOW_RESOURCE : MAX_DECODED_NORMAL;
+  }
+
+  function touchDecodedBuffer(id) {
+    var idx = bufferLruOrder.indexOf(id);
+    if (idx >= 0) bufferLruOrder.splice(idx, 1);
+    bufferLruOrder.push(id);
+  }
+
+  function evictDecodedBuffersIfNeeded() {
+    var limit = getMaxDecodedBuffers();
+    var guard = 0;
+    while (bufferLruOrder.length > limit && guard < 128) {
+      guard += 1;
+      var oldest = bufferLruOrder.shift();
+      if (!oldest) break;
+      if (activeAmbience[oldest]) {
+        bufferLruOrder.push(oldest);
+        continue;
+      }
+      delete bufferCache[oldest];
+    }
+  }
+
+  function storeDecodedBuffer(id, decoded) {
+    bufferCache[id] = decoded;
+    touchDecodedBuffer(id);
+    evictDecodedBuffersIfNeeded();
+  }
+
+  function clearDecodedBufferCache() {
+    var kept = [];
+    for (var i = 0; i < bufferLruOrder.length; i++) {
+      var id = bufferLruOrder[i];
+      if (activeAmbience[id]) {
+        kept.push(id);
+      } else {
+        delete bufferCache[id];
+      }
+    }
+    bufferLruOrder = kept;
+  }
+
+  function setLowResourceMode(enabled) {
+    settings.lowResourceMode = Boolean(enabled);
+    saveSettings();
+    evictDecodedBuffersIfNeeded();
+    return settings.lowResourceMode;
+  }
 
   // 4-Level Real-World Environmental Acoustics
   var ACOUSTIC_PRESETS = {
@@ -340,7 +408,10 @@
 
   function loadBuffer(id) {
     if (!SOUND_MANIFEST[id]) return Promise.reject(new Error("Unknown sound: " + id));
-    if (bufferCache[id]) return Promise.resolve(bufferCache[id]);
+    if (bufferCache[id]) {
+      touchDecodedBuffer(id);
+      return Promise.resolve(bufferCache[id]);
+    }
     if (inflightLoads[id]) return inflightLoads[id];
 
     var ctx = ensureContext();
@@ -352,7 +423,7 @@
         try {
           var copy = arrBuf.slice(0);
           var dec = ctx.decodeAudioData(copy, function (decoded) {
-            bufferCache[id] = decoded;
+            storeDecodedBuffer(id, decoded);
             delete inflightLoads[id];
             resolve(decoded);
           }, function (err) {
@@ -361,7 +432,7 @@
           });
           if (dec && typeof dec.then === "function") {
             dec.then(function (decoded) {
-              bufferCache[id] = decoded;
+              storeDecodedBuffer(id, decoded);
               delete inflightLoads[id];
               resolve(decoded);
             }).catch(function (err) {
@@ -383,22 +454,55 @@
     return p;
   }
 
+  function warmCacheStorageOnly(ids) {
+    if (typeof caches === "undefined" || !caches || typeof caches.open !== "function" || typeof fetch === "undefined") {
+      return;
+    }
+    if (settings.lowResourceMode) {
+      return; // Low-resource mode fetches & caches each sound strictly on first play
+    }
+    var list = Array.isArray(ids) ? ids.slice(0, 6) : [];
+    caches.open(CACHE_NAME).then(function (cache) {
+      var idx = 0;
+      function step() {
+        if (idx >= list.length) return;
+        if (typeof document !== "undefined" && document.hidden) return;
+        var sid = list[idx++];
+        if (!SOUND_MANIFEST[sid]) {
+          step();
+          return;
+        }
+        var url = BASE_PATH + SOUND_MANIFEST[sid];
+        cache.match(url).then(function (hit) {
+          if (hit) {
+            setTimeout(step, 80);
+            return;
+          }
+          fetch(url).then(function (resp) {
+            if (resp && resp.ok) {
+              try { cache.put(url, resp.clone()); } catch (_) {}
+            }
+          }).catch(function () {}).finally(function () {
+            setTimeout(step, 180);
+          });
+        }).catch(function () {
+          setTimeout(step, 180);
+        });
+      }
+      setTimeout(step, 400);
+    }).catch(function () {});
+  }
+
   function preloadCoreBank() {
     if (preloaded || typeof fetch === "undefined") return;
     preloaded = true;
-    var coreIds = [
-      "footstep_dirt", "footstep_wood", "footstep_stone", "footstep_water", "footstep_grass",
-      "door_open", "door_close", "cloth", "coins", "bell_temple", "drum_hit", "forge_hit",
-      "online", "offline", "pm", "notify", "buy", "newchar", "newadmin", "newmotd", "newnote",
-      "restart", "garbage", "fishing_cast", "fish_catch", "levelup", "magic_cast",
-      "item_use", "item_inspect", "water_splash", "thunder",
-      "amb_wind", "amb_river", "amb_rain", "amb_raining", "amb_night"
-    ];
-    for (var i = 0; i < coreIds.length; i++) {
-      (function (sid) {
-        try { loadBuffer(sid).catch(function () {}); } catch (e) {}
-      })(coreIds[i]);
-    }
+    // v34.6.0 Lazy Decode Architecture:
+    // Never decode all 35+ MP3 files into RAM simultaneously at startup.
+    // Only warm compressed MP3 bytes in browser Cache Storage for core steps;
+    // decodeAudioData runs strictly on demand one sound at a time when played.
+    warmCacheStorageOnly([
+      "footstep_dirt", "footstep_stone", "footstep_wood", "door_open", "cloth", "coins"
+    ]);
   }
 
   function playSynthFallback(id, pan) {
@@ -615,7 +719,11 @@
   function getBufferPoolStats() {
     return {
       decodedCount: Object.keys(bufferCache).length,
+      maxDecodedBuffers: getMaxDecodedBuffers(),
       synthPoolCount: Object.keys(synthBufferPool).length,
+      lazyDecode: true,
+      lowResourceMode: Boolean(settings.lowResourceMode),
+      cacheStorageSupported: Boolean(typeof caches !== "undefined" && caches && typeof caches.open === "function"),
       contextState: audioCtx ? audioCtx.state : "uninitialized",
       supports3DPanner: !!(audioCtx && typeof audioCtx.createPanner === "function")
     };
@@ -984,6 +1092,9 @@
     setMasterVolume: function (v) { settings.masterVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
     setVolume: function (v) { settings.masterVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); return settings.masterVolume; },
     setAmbienceVolume: function (v) { settings.ambienceVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
+    setLowResourceMode: setLowResourceMode,
+    isLowResourceMode: function () { return Boolean(settings.lowResourceMode); },
+    clearDecodedBufferCache: clearDecodedBufferCache,
     preloadCoreBank: preloadCoreBank,
     unlockAudioNow: unlockAudioNow,
     getBufferPoolStats: getBufferPoolStats,

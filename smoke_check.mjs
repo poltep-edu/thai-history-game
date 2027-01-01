@@ -5459,8 +5459,138 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       wt3451.includes("if (typeof document !== \"undefined\" && document.hidden) return;")
     );
   }
+
+  // =========================================================================
+  // 28. v34.6.0 SINGLE-SOURCE VPS BRIDGE, ANTI-SPLIT-BRAIN, LAZY AUDIO DECODE, MULTI-TIER BACKUP & DELTA SYNC
+  // =========================================================================
+  console.log("\n=== 28. v34.6.0 SINGLE-SOURCE VPS ARCHITECTURE, MULTI-TIER BACKUP & LAZY AUDIO DECODE ===");
+  {
+    const bridge346 = fs.readFileSync(path.join(ROOT, "game_vps_bridge.js"), "utf8");
+    const online346 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+    const realAudio346 = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
+    const audioEngine346 = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
+    const backupMgr346 = fs.readFileSync(path.join(ROOT, "game-server/src/backup_manager.js"), "utf8");
+    const exportSh346 = fs.readFileSync(path.join(ROOT, "game-server/scripts/export_backup.sh"), "utf8");
+    const server346 = fs.readFileSync(path.join(ROOT, "game-server/src/server.js"), "utf8");
+    const loop346 = fs.readFileSync(path.join(ROOT, "game-server/src/game_loop.js"), "utf8");
+    const db346 = fs.readFileSync(path.join(ROOT, "game-server/src/db.js"), "utf8");
+
+    // 28.1 VM Runtime Check: game_vps_bridge.js anti-split-brain guard, 3-6s retry delay & zero dynamic aria-live
+    const bridgeCtx = {
+      console, Date, Math, JSON, Object, Array, Number, String, Boolean, Error, Promise, Set,
+      encodeURIComponent,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      fetch: () => Promise.reject(new Error("offline_test")),
+      document: { hidden: false, addEventListener: () => {} },
+      window: {
+        THAI_HISTORY_VPS_CONFIG: { apiBase: "https://119-59-110-39.sslip.io", enabled: true },
+        addEventListener: () => {},
+        ThaiHistoryAnnouncer: { announce: () => {} }
+      }
+    };
+    bridgeCtx.window.window = bridgeCtx.window;
+    vm.runInNewContext(bridge346, bridgeCtx);
+    const vb = bridgeCtx.window.ThaiHistoryVpsBridge;
+    const retrySample = vb.computeRetryDelayMs();
+    const blocksRtdbWrite = vb.shouldBlockFirebaseWrite("players/u1") === true && vb.canWriteToFirebaseGameState() === false;
+    const bridgeState = vb.getState();
+
+    check("v34.6.0 [1] game_vps_bridge.js enforces single-source VPS writes (blocks Firebase RTDB split-brain writes), 3-6s retry & zero aria-live",
+      Boolean(vb) &&
+      blocksRtdbWrite &&
+      retrySample >= 3000 && retrySample <= 6000 &&
+      bridgeState.localStoryPlayableOffline === true &&
+      bridgeState.blockedFirebaseWrites >= 1 &&
+      !/aria-live/i.test(bridge346) &&
+      online346.includes("rejectIfVpsBlocksFirebaseWrite") &&
+      online346.includes("VPS_SINGLE_SOURCE_WRITE_BLOCKED") &&
+      html.includes(`game_vps_bridge.js?v=${APP_VERSION}`) &&
+      swMandatoryBlock.includes(`./game_vps_bridge.js?v=${APP_VERSION}`)
+    );
+
+    // 28.2 Cache Storage + Lazy Decode (zero eager decode of all 35+ MP3s on startup) + Low-Resource LRU cap
+    let eagerDecodeCalls = 0;
+    const lazyAudioStore = {};
+    const lazyCtx = {
+      console, Date, Math, JSON, Object, Array, Number, String, Boolean, Error, Promise,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+      navigator: { deviceMemory: 4, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" },
+      localStorage: {
+        getItem: (k) => (k in lazyAudioStore ? lazyAudioStore[k] : null),
+        setItem: (k, v) => { lazyAudioStore[k] = String(v); }
+      },
+      fetch: () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)), clone: () => ({}) }),
+      caches: {
+        open: () => Promise.resolve({ match: () => Promise.resolve(null), put: () => Promise.resolve() })
+      },
+      document: { hidden: false, addEventListener: () => {} },
+      window: {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        AudioContext: function MockLazyAC() {
+          this.state = "running";
+          this.sampleRate = 44100;
+          this.currentTime = 0;
+          this.destination = {};
+          this.resume = () => Promise.resolve();
+          this.createBuffer = (ch, len) => ({ getChannelData: () => new Float32Array(len) });
+          this.createBufferSource = () => ({ playbackRate: { value: 1 }, connect: () => {}, start: () => {}, stop: () => {} });
+          this.createGain = () => ({ gain: { setValueAtTime: () => {}, linearRampToValueAtTime: () => {} }, connect: () => {} });
+          this.createStereoPanner = () => ({ pan: { setValueAtTime: () => {} }, connect: () => {} });
+          this.decodeAudioData = (_buf, ok) => { eagerDecodeCalls++; if (ok) ok({ duration: 0.2 }); };
+        }
+      }
+    };
+    lazyCtx.window.window = lazyCtx.window;
+    vm.runInNewContext(realAudio346, lazyCtx);
+    const ra346 = lazyCtx.window.THRealAudio;
+    ra346.unlockAudioNow();
+    const statsAfterUnlock = ra346.getBufferPoolStats();
+    ra346.setLowResourceMode(false);
+    const statsNormal = ra346.getBufferPoolStats();
+    ra346.setLowResourceMode(true);
+    const statsLow = ra346.getBufferPoolStats();
+
+    check("v34.6.0 [2] Web Audio Cache Storage + Lazy Decode (zero upfront decode of all 35+ files) + Low-Resource LRU cap in game_real_audio.js & game_audio.js",
+      eagerDecodeCalls === 0 &&
+      statsAfterUnlock.lazyDecode === true &&
+      statsAfterUnlock.lowResourceMode === true &&
+      statsAfterUnlock.decodedCount === 0 &&
+      statsLow.maxDecodedBuffers < statsNormal.maxDecodedBuffers &&
+      realAudio346.includes("warmCacheStorageOnly") &&
+      audioEngine346.includes("fetchTrackBytesWithCacheStorage") &&
+      audioEngine346.includes("evictOldMp3BuffersIfNeeded") &&
+      audioEngine346.includes("lazyDecode: true")
+    );
+
+    // 28.3 Server-Side Multi-Tier Backup Manager, export_backup.sh, Save Regression Guard, 2-Tier RAM/SQLite & Delta Sync + Capped WS Compression
+    check("v34.6.0 [3] VPS Server Multi-Tier Backup Manager (hourly/daily/conflicts), export_backup.sh, Save Regression Guard, RAM/SQLite Split, Delta Sync & Capped WS Compression",
+      backupMgr346.includes("createBackupManager") &&
+      backupMgr346.includes("archiveConflictSave") &&
+      backupMgr346.includes("runHourlyBackup") &&
+      backupMgr346.includes("runDailyBackup") &&
+      exportSh346.includes("rsync") &&
+      exportSh346.includes("scp") &&
+      exportSh346.includes("sha256sum") &&
+      db346.includes("SAVE_PROGRESS_REGRESSION") &&
+      db346.includes("community_polls") &&
+      db346.includes("bug_reports") &&
+      server346.includes("perMessageDeflate") &&
+      server346.includes("maxCompressedClients") &&
+      server346.includes("lastBackupAt") &&
+      server346.includes("memoryUsageMb") &&
+      server346.includes("/api/community/overview") &&
+      server346.includes("/api/community/bug-report") &&
+      loop346.includes("computeRoomDelta") &&
+      loop346.includes("room_delta") &&
+      loop346.includes("ephemeralPositionsByUid")
+    );
+  }
 }
 
 console.log('=== FINAL TOTALS: PASSED=' + passed + ' FAILED=' + failed + ' ===');
 process.exit(failed === 0 ? 0 : 1);
+
 

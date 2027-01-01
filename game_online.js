@@ -131,7 +131,7 @@
   function syncOnlinePrivacyUI() {
     var srv = getEl("online-server-status");
     if (srv) {
-      srv.textContent = "ระบบออนไลน์ 100%: เชื่อมต่อเซิร์ฟเวอร์กลาง Firebase อัตโนมัติ";
+      srv.textContent = "ระบบออนไลน์ 100%: เชื่อมต่อเซิร์ฟเวอร์กลาง VPS อัตโนมัติ (ฐานข้อมูลหลักจุดเดียว)";
     }
   }
 
@@ -684,7 +684,26 @@
     if (st) st.textContent = "สถานะบัญชี Google ผู้ดูแล: ออกจากระบบแล้ว (ล้างโทเคนจากหน่วยความจำเรียบร้อย)";
   };
 
+  function rejectIfVpsBlocksFirebaseWrite(path) {
+    try {
+      if (
+        typeof window !== "undefined" &&
+        window.ThaiHistoryVpsBridge &&
+        typeof window.ThaiHistoryVpsBridge.shouldBlockFirebaseWrite === "function" &&
+        window.ThaiHistoryVpsBridge.shouldBlockFirebaseWrite(path)
+      ) {
+        var err = new Error("VPS_SINGLE_SOURCE_WRITE_BLOCKED");
+        err.code = "VPS_SINGLE_SOURCE_WRITE_BLOCKED";
+        err.blockedPath = String(path || "");
+        return Promise.reject(err);
+      }
+    } catch (_) {}
+    return null;
+  }
+
   function fbPut(path, data, authToken) {
+    var blocked = rejectIfVpsBlocksFirebaseWrite(path);
+    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       return fetchWithTimeout(url, {
@@ -699,6 +718,8 @@
   }
 
   function fbPatch(path, data, authToken) {
+    var blocked = rejectIfVpsBlocksFirebaseWrite(path);
+    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       return fetchWithTimeout(url, {
@@ -713,6 +734,8 @@
   }
 
   function fbPost(path, data, authToken) {
+    var blocked = rejectIfVpsBlocksFirebaseWrite(path);
+    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       return fetchWithTimeout(url, {
@@ -727,6 +750,8 @@
   }
 
   function fbDelete(path, authToken) {
+    var blocked = rejectIfVpsBlocksFirebaseWrite(path);
+    if (blocked) return blocked;
     return resolveAuthToken(authToken).then(function (tok) {
       var url = FB_BASE + "/" + path + ".json" + (tok ? ("?auth=" + encodeURIComponent(tok)) : "");
       return fetchWithTimeout(url, { method: "DELETE" })
@@ -5923,6 +5948,7 @@
       try { if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.stopAutoBeacon === "function") window.ThaiHistoryLivingWorld.stopAutoBeacon(true); } catch (_) {}
       try { if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.stopRealtime === "function") window.ThaiHistoryAudioMMO.stopRealtime(); } catch (_) {}
       try { if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.disconnect === "function") window.ThaiHistoryVpsClient.disconnect(); } catch (_) {}
+      try { if (window.ThaiHistoryVpsBridge && typeof window.ThaiHistoryVpsBridge.stopWatchdog === "function") window.ThaiHistoryVpsBridge.stopWatchdog(); } catch (_) {}
       try { if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.disconnectVpsServer === "function") window.ThaiHistoryOnlineRPG.disconnectVpsServer(); } catch (_) {}
       setHiddenState(postHub, true);
       syncPreLoginLockedWidgets(true);
@@ -5984,6 +6010,9 @@
       if (typeof updateOnlinePolicyUI === "function") updateOnlinePolicyUI();
       var startVpsConnectionNow = function () {
         try {
+          if (window.ThaiHistoryVpsBridge && typeof window.ThaiHistoryVpsBridge.startWatchdog === "function") {
+            window.ThaiHistoryVpsBridge.startWatchdog();
+          }
           if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.connect === "function") {
             window.ThaiHistoryVpsClient.connect().then(function () {
               try {

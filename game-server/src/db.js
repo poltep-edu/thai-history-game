@@ -342,6 +342,44 @@ export function createDatabase(dbPath) {
       FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS community_stats (
+      stat_key TEXT PRIMARY KEY,
+      value_int INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS community_polls (
+      id TEXT PRIMARY KEY,
+      question TEXT NOT NULL,
+      options_json TEXT NOT NULL,
+      active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+      created_by TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS community_poll_votes (
+      poll_id TEXT NOT NULL,
+      uid TEXT NOT NULL,
+      option_index INTEGER NOT NULL CHECK (option_index >= 0 AND option_index <= 10),
+      voted_at INTEGER NOT NULL,
+      PRIMARY KEY (poll_id, uid),
+      FOREIGN KEY (poll_id) REFERENCES community_polls(id) ON DELETE CASCADE,
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS bug_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      uid TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'general',
+      summary TEXT NOT NULL,
+      details TEXT NOT NULL DEFAULT '',
+      app_version TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'reviewed', 'resolved')),
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_market_status_created
       ON market_listings(status, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_ledger_uid_created
@@ -362,6 +400,10 @@ export function createDatabase(dbPath) {
       ON classroom_participants(room_code, score DESC, updated_at ASC);
     CREATE INDEX IF NOT EXISTS idx_coop_stage_actions_party_stage
       ON coop_chronicle_stage_actions(party_code, stage_index);
+    CREATE INDEX IF NOT EXISTS idx_poll_votes_poll
+      ON community_poll_votes(poll_id, option_index);
+    CREATE INDEX IF NOT EXISTS idx_bug_reports_created
+      ON bug_reports(created_at DESC);
   `);
 
   // Safe migration for pre-v31.1.0 SQLite databases missing civic_rep / encyclopedia_score columns
@@ -877,6 +919,65 @@ export function createDatabase(dbPath) {
       VALUES (?, ?, ?, ?, ?, ?)
     `),
 
+    // Community Stats, Polls & Bug Reports (v34.6.0 Persistent SQLite Tier)
+    listCommunityStats: db.prepare(`
+      SELECT stat_key, value_int, updated_at
+      FROM community_stats
+      ORDER BY stat_key ASC
+    `),
+    upsertCommunityStatDelta: db.prepare(`
+      INSERT INTO community_stats (stat_key, value_int, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(stat_key) DO UPDATE SET
+        value_int = MAX(0, community_stats.value_int + excluded.value_int),
+        updated_at = excluded.updated_at
+    `),
+    listActiveCommunityPolls: db.prepare(`
+      SELECT id, question, options_json, active, created_by, created_at
+      FROM community_polls
+      WHERE active = 1
+      ORDER BY created_at DESC
+      LIMIT 20
+    `),
+    getCommunityPollById: db.prepare(`
+      SELECT id, question, options_json, active, created_by, created_at
+      FROM community_polls
+      WHERE id = ?
+    `),
+    insertCommunityPoll: db.prepare(`
+      INSERT INTO community_polls (id, question, options_json, active, created_by, created_at)
+      VALUES (?, ?, ?, 1, ?, ?)
+    `),
+    countCommunityPolls: db.prepare(`SELECT COUNT(*) AS count FROM community_polls`),
+    getPollVoteCounts: db.prepare(`
+      SELECT option_index, COUNT(*) AS votes
+      FROM community_poll_votes
+      WHERE poll_id = ?
+      GROUP BY option_index
+    `),
+    getUserPollVote: db.prepare(`
+      SELECT option_index, voted_at
+      FROM community_poll_votes
+      WHERE poll_id = ? AND uid = ?
+    `),
+    upsertCommunityPollVote: db.prepare(`
+      INSERT INTO community_poll_votes (poll_id, uid, option_index, voted_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(poll_id, uid) DO UPDATE SET
+        option_index = excluded.option_index,
+        voted_at = excluded.voted_at
+    `),
+    insertBugReport: db.prepare(`
+      INSERT INTO bug_reports (uid, display_name, category, summary, details, app_version, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'open', ?)
+    `),
+    listBugReports: db.prepare(`
+      SELECT id, uid, display_name, category, summary, details, app_version, status, created_at
+      FROM bug_reports
+      ORDER BY id DESC
+      LIMIT ?
+    `),
+
     // Aggregate Stats
     countPlayers: db.prepare(`SELECT COUNT(*) AS count FROM players`),
     countOpenListings: db.prepare(`SELECT COUNT(*) AS count FROM market_listings WHERE status = 'open'`),
@@ -888,7 +989,28 @@ export function createDatabase(dbPath) {
     countFriends: db.prepare(`SELECT COUNT(*) AS count FROM player_friends`),
     countClassrooms: db.prepare(`SELECT COUNT(*) AS count FROM classrooms`),
     countCoopParties: db.prepare(`SELECT COUNT(*) AS count FROM coop_chronicle_parties`),
+    countBugReports: db.prepare(`SELECT COUNT(*) AS count FROM bug_reports`),
   };
+
+  // Seed one default active community poll on fresh databases so community overview is immediately useful
+  if (Number(stmts.countCommunityPolls.get()?.count || 0) === 0) {
+    try {
+      stmts.insertCommunityPoll.run(
+        'poll_favorite_era_v34',
+        'ยุคประวัติศาสตร์ไทยที่คุณอยากให้เพิ่มภารกิจเสียง 3 มิติและเนื้อเรื่องต่อไปมากที่สุด?',
+        JSON.stringify([
+          'ยุคสุโขทัย (พ่อขุนรามคำแหงและศิลาจารึก)',
+          'ยุคกรุงศรีอยุธยา (การค้าสำเภาและศึกยุทธหัตถี)',
+          'ยุคกรุงธนบุรี (กอบกู้เอกราชและสร้างบ้านแปลงเมือง)',
+          'ยุคกรุงรัตนโกสินทร์ (วิถีชีวิตสยามและประวัติศาสตร์ร่วมสมัย)',
+        ]),
+        'system',
+        nowMs()
+      );
+    } catch {
+      // Ignore if already seeded concurrently
+    }
+  }
 
   function serializePlayer(row) {
     if (!row) return null;
@@ -951,8 +1073,54 @@ export function createDatabase(dbPath) {
         conflictErr.serverRevision = currentRevision;
         conflictErr.serverSave = existingSave ? getPlayerSave(uid) : null;
         conflictErr.player = serializePlayer(player);
+        conflictErr.expectedRevision = payload.expectedRevision;
         throw conflictErr;
       }
+    }
+
+    // Progress regression guard: prevent an older device with lower level/EXP from overwriting newer server progress
+    const rawProgressSrc =
+      payload && payload.clientProgress && typeof payload.clientProgress === 'object'
+        ? payload.clientProgress
+        : payload && payload.summary && typeof payload.summary === 'object'
+          ? payload.summary
+          : payload && payload.saveData && typeof payload.saveData === 'object'
+            ? payload.saveData
+            : {};
+    const rawSubLevel =
+      payload?.clientLevel !== undefined
+        ? payload.clientLevel
+        : rawProgressSrc.level;
+    const rawSubExp =
+      payload?.clientExp !== undefined
+        ? payload.clientExp
+        : rawProgressSrc.exp;
+    const submittedLevel =
+      rawSubLevel !== undefined && rawSubLevel !== null && rawSubLevel !== '' && Number.isFinite(Number(rawSubLevel))
+        ? Math.floor(Number(rawSubLevel))
+        : null;
+    const submittedExp =
+      rawSubExp !== undefined && rawSubExp !== null && rawSubExp !== '' && Number.isFinite(Number(rawSubExp))
+        ? Math.floor(Number(rawSubExp))
+        : null;
+
+    const serverLevel = Number(player.level);
+    const serverExp = Number(player.exp);
+    const isLevelRegression = submittedLevel !== null && submittedLevel < serverLevel;
+    const isExpRegression =
+      submittedExp !== null &&
+      (submittedLevel === null || submittedLevel === serverLevel) &&
+      submittedExp < serverExp;
+
+    if (isLevelRegression || isExpRegression) {
+      const regErr = new Error('SAVE_PROGRESS_REGRESSION');
+      regErr.code = 'SAVE_PROGRESS_REGRESSION';
+      regErr.serverRevision = currentRevision;
+      regErr.serverSave = existingSave ? getPlayerSave(uid) : null;
+      regErr.player = serializePlayer(player);
+      regErr.submittedProgress = { level: submittedLevel, exp: submittedExp };
+      regErr.serverProgress = { level: serverLevel, exp: serverExp };
+      throw regErr;
     }
 
     // Store only non-economic state in saveData (strip client-submitted gold/exp/level)
@@ -1852,6 +2020,16 @@ export function createDatabase(dbPath) {
     };
   }
 
+  async function backupToFile(destPath) {
+    const resolvedDest = path.resolve(String(destPath || ''));
+    if (!resolvedDest || !resolvedDest.endsWith('.sqlite')) {
+      throw new Error('INVALID_BACKUP_PATH');
+    }
+    fs.mkdirSync(path.dirname(resolvedDest), { recursive: true });
+    await db.backup(resolvedDest);
+    return resolvedDest;
+  }
+
   async function createBackup(backupDir) {
     const resolvedDir = path.resolve(String(backupDir || './backups'));
     fs.mkdirSync(resolvedDir, { recursive: true });
@@ -1875,6 +2053,178 @@ export function createDatabase(dbPath) {
       sizeKb: Math.max(1, Math.round((stat.size / 1024) * 10) / 10),
       createdAt: nowMs(),
     };
+  }
+
+  // ===== v34.6.0 PERSISTENT COMMUNITY DATA (STATS, POLLS, BUG REPORTS) =====
+  const STAT_KEY_RE = /^[a-z0-9_:-]{2,48}$/;
+
+  function incrementCommunityStat(statKey, delta = 1) {
+    const cleanKey = String(statKey || '').trim().toLowerCase();
+    if (!STAT_KEY_RE.test(cleanKey)) {
+      throw new Error('INVALID_STAT_KEY');
+    }
+    const safeDelta = clampInt(delta, -1000, 1000, 1);
+    const ts = nowMs();
+    stmts.upsertCommunityStatDelta.run(cleanKey, safeDelta, ts);
+    return { statKey: cleanKey, delta: safeDelta, updatedAt: ts };
+  }
+
+  function serializeCommunityPoll(row, viewerUid = '') {
+    let options = [];
+    try {
+      const parsed = JSON.parse(row.options_json);
+      if (Array.isArray(parsed)) options = parsed.map((o) => String(o));
+    } catch {
+      options = [];
+    }
+    const voteRows = stmts.getPollVoteCounts.all(row.id);
+    const counts = options.map(() => 0);
+    let totalVotes = 0;
+    for (const vr of voteRows) {
+      const idx = Number(vr.option_index);
+      const count = Number(vr.votes || 0);
+      if (idx >= 0 && idx < counts.length) {
+        counts[idx] = count;
+        totalVotes += count;
+      }
+    }
+    let userVote = null;
+    if (viewerUid) {
+      const uv = stmts.getUserPollVote.get(row.id, viewerUid);
+      if (uv && Number.isInteger(Number(uv.option_index))) {
+        userVote = Number(uv.option_index);
+      }
+    }
+    return {
+      id: row.id,
+      question: row.question,
+      options: options.map((label, index) => ({
+        index,
+        label,
+        votes: counts[index] || 0,
+      })),
+      totalVotes,
+      userVote,
+      active: Boolean(row.active),
+      createdAt: row.created_at,
+    };
+  }
+
+  function getCommunityOverview(viewerUid = '') {
+    const statRows = stmts.listCommunityStats.all();
+    const stats = {};
+    for (const r of statRows) {
+      stats[r.stat_key] = Number(r.value_int || 0);
+    }
+    const polls = stmts.listActiveCommunityPolls.all().map((row) => serializeCommunityPoll(row, viewerUid));
+    return {
+      stats,
+      polls,
+      totals: {
+        registeredPlayers: Number(stmts.countPlayers.get()?.count || 0),
+        guilds: Number(stmts.countGuilds.get()?.count || 0),
+        saves: Number(stmts.countSaves.get()?.count || 0),
+        bugReports: Number(stmts.countBugReports.get()?.count || 0),
+      },
+    };
+  }
+
+  const createCommunityPollTx = db.transaction(({ question, options, createdBy }) => {
+    const cleanQuestion = sanitizeText(question, 180);
+    if (cleanQuestion.length < 4) {
+      throw new Error('INVALID_POLL_QUESTION');
+    }
+    if (!Array.isArray(options) || options.length < 2 || options.length > 6) {
+      throw new Error('INVALID_POLL_OPTIONS');
+    }
+    const cleanOptions = options
+      .map((opt) => sanitizeText(opt, 100))
+      .filter((opt) => opt.length > 0);
+    if (cleanOptions.length < 2) {
+      throw new Error('INVALID_POLL_OPTIONS');
+    }
+    const id = `poll_${crypto.randomBytes(6).toString('hex')}`;
+    const ts = nowMs();
+    stmts.insertCommunityPoll.run(
+      id,
+      cleanQuestion,
+      JSON.stringify(cleanOptions),
+      sanitizeText(createdBy || 'admin', 64, 'admin'),
+      ts
+    );
+    return serializeCommunityPoll(stmts.getCommunityPollById.get(id), '');
+  });
+
+  const castCommunityPollVoteTx = db.transaction((pollId, uid, optionIndex) => {
+    const cleanPollId = sanitizeText(pollId, 64);
+    const poll = stmts.getCommunityPollById.get(cleanPollId);
+    if (!poll || !poll.active) {
+      throw new Error('POLL_NOT_FOUND');
+    }
+    let options = [];
+    try {
+      options = JSON.parse(poll.options_json);
+    } catch {
+      options = [];
+    }
+    const idx = Number(optionIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= options.length) {
+      throw new Error('INVALID_POLL_OPTION');
+    }
+    const ts = nowMs();
+    stmts.upsertCommunityPollVote.run(cleanPollId, uid, idx, ts);
+    stmts.upsertCommunityStatDelta.run('community_poll_votes', 1, ts);
+    return serializeCommunityPoll(poll, uid);
+  });
+
+  const submitBugReportTx = db.transaction((uid, { category = 'general', summary = '', details = '', appVersion = '' } = {}) => {
+    const player = stmts.getPlayer.get(uid);
+    if (!player) throw new Error('PLAYER_NOT_FOUND');
+    const cleanCategory = ['general', 'audio', 'accessibility', 'network', 'gameplay', 'save'].includes(
+      String(category || '').trim().toLowerCase()
+    )
+      ? String(category).trim().toLowerCase()
+      : 'general';
+    const cleanSummary = sanitizeText(summary, 160);
+    if (cleanSummary.length < 4) {
+      throw new Error('INVALID_BUG_SUMMARY');
+    }
+    const cleanDetails = sanitizeText(details, 1000, '');
+    const cleanVersion = sanitizeText(appVersion, 32, '');
+    const ts = nowMs();
+    const res = stmts.insertBugReport.run(
+      uid,
+      player.display_name,
+      cleanCategory,
+      cleanSummary,
+      cleanDetails,
+      cleanVersion,
+      ts
+    );
+    stmts.upsertCommunityStatDelta.run('bug_reports_submitted', 1, ts);
+    return {
+      id: Number(res.lastInsertRowid),
+      category: cleanCategory,
+      summary: cleanSummary,
+      appVersion: cleanVersion,
+      status: 'open',
+      createdAt: ts,
+    };
+  });
+
+  function listBugReports(limit = 50) {
+    const safeLimit = Math.max(1, Math.min(100, Number.parseInt(String(limit), 10) || 50));
+    return stmts.listBugReports.all(safeLimit).map((r) => ({
+      id: r.id,
+      uid: r.uid,
+      displayName: r.display_name,
+      category: r.category,
+      summary: r.summary,
+      details: r.details,
+      appVersion: r.app_version,
+      status: r.status,
+      createdAt: r.created_at,
+    }));
   }
 
   // ===== v33.0.0 FRIENDS, ATOMIC P2P TRADE ESCROW, WEEKLY GUILD QUESTS & WORLD EVENTS =====
@@ -2847,12 +3197,20 @@ export function createDatabase(dbPath) {
     createRedeemCodeTx,
     redeemCodeTx,
     listRedeemCodes,
+    // Community persistent APIs (v34.6.0)
+    incrementCommunityStat,
+    getCommunityOverview,
+    createCommunityPollTx,
+    castCommunityPollVoteTx,
+    submitBugReportTx,
+    listBugReports,
     // Admin ops & backups
     getBan,
     banPlayer,
     unbanPlayer,
     listPlayers,
     ping,
+    backupToFile,
     createBackup,
     getStats() {
       const playersRow = stmts.countPlayers.get();
@@ -2865,6 +3223,7 @@ export function createDatabase(dbPath) {
       const friendsRow = stmts.countFriends.get();
       const classroomsRow = stmts.countClassrooms.get();
       const coopRow = stmts.countCoopParties.get();
+      const bugReportsRow = stmts.countBugReports.get();
       return {
         totalRegisteredPlayers: Number(playersRow?.count || 0),
         openMarketListings: Number(listingsRow?.count || 0),
@@ -2876,6 +3235,7 @@ export function createDatabase(dbPath) {
         totalFriends: Number(friendsRow?.count || 0),
         totalClassrooms: Number(classroomsRow?.count || 0),
         totalCoopParties: Number(coopRow?.count || 0),
+        totalBugReports: Number(bugReportsRow?.count || 0),
       };
     },
     close() {

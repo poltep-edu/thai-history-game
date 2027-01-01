@@ -1,8 +1,8 @@
 {
   "name": "thai-history-game-tests",
-  "version": "34.5.1",
+  "version": "34.6.0",
   "private": true,
-  "description": "Static Web App frontend, automated smoke checks, and test suites for THAI HISTORY – LIFE THROUGH TIME v34.5.1 (paired with server-authoritative Node.js/SQLite/WebSocket backend in game-server/)",
+  "description": "Static Web App frontend, automated smoke checks, and test suites for THAI HISTORY – LIFE THROUGH TIME v34.6.0 (paired with server-authoritative Node.js/SQLite/WebSocket backend in game-server/)",
   "scripts": {
     "dev": "superstatic serve . --port 3000 --host 0.0.0.0",
     "start": "superstatic serve . --port 3000 --host 0.0.0.0",

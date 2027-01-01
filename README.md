@@ -1,10 +1,10 @@
-# THAI HISTORY – LIFE THROUGH TIME (v34.5.1)
+# THAI HISTORY – LIFE THROUGH TIME (v34.6.0)
 
 เกมผจญภัยออนไลน์และสื่อการเรียนรู้ประวัติศาสตร์ไทยที่ออกแบบเพื่อการเข้าถึงทุกคน (Blind-First & Accessible for All) **ออกแบบตามแนวทางมาตรฐาน WCAG 2.2 ระดับ AA และอยู่ระหว่างทดสอบบนอุปกรณ์จริง** บน **VoiceOver (iOS/macOS)**, **NVDA (Windows)** และ **TalkBack (Android)** พร้อมชั้นภาพ 2 มิติสไตล์ไทยร่วมสมัย (Blind-Safe Visual Game Stage) สำหรับผู้เล่นสายตาปกติ เพื่อให้คนตาบอดและคนตาดีเล่นร่วมกันได้จริง
 
-- **Single Source of Truth Version:** `34.5.1` (กำหนดไว้ที่ `version.json` และซิงก์ตรงกันทั้ง `index.html`, `sw.js`, `package.json`, `game-server/package.json`, `/health` และ `README.md`)
-- **Public Version:** `1.0` (`v34.5.1`)
-- **Service Worker Cache:** `thai-history-life-through-time-v34.5.1` (Network-First สำหรับโค้ด/HTML และ Cache-First สำหรับไฟล์สื่อ)
+- **Single Source of Truth Version:** `34.6.0` (กำหนดไว้ที่ `version.json` และซิงก์ตรงกันทั้ง `index.html`, `sw.js`, `package.json`, `game-server/package.json`, `/health` และ `README.md`)
+- **Public Version:** `1.0` (`v34.6.0`)
+- **Service Worker Cache:** `thai-history-life-through-time-v34.6.0` (Network-First สำหรับโค้ด/HTML และ Cache-First สำหรับไฟล์สื่อ)
 - **นโยบายเกม:** เล่นฟรี 100% ไม่มีระบบเติมเงินและไม่มี Pay-to-Win
 
 ---
@@ -15,7 +15,7 @@
 
 1. **ฝั่งหน้าเว็บแบบ Static Web App ที่โฟลเดอร์ราก (GitHub Pages):**
    - โฟลเดอร์รากเป็น **Static Web App 100%** ไม่มี `server.js` ที่ราก สามารถเผยแพร่บน **GitHub Pages** ได้โดยตรง
-   - ประกอบด้วย `index.html`, `version.json`, `sw.js` (`v34.5.1`), `manifest.webmanifest`, โมดูล Vanilla JavaScript (`game_*.js`), ชั้นภาพ 2 มิติแบบ Blind-Safe (`game_visual_stage.js` + ภาพยุคประวัติศาสตร์ 4 ยุคใน `src/assets/images/` ที่ตั้ง `aria-hidden="true"` และ `tabindex="-1"` เสมอ) และไฟล์เสียงจริงใน `sounds/real/`, `sounds/npc/` และ `sounds/v34/`
+   - ประกอบด้วย `index.html`, `version.json`, `sw.js` (`v34.6.0`), `manifest.webmanifest`, โมดูล Vanilla JavaScript (`game_*.js`), ชั้นภาพ 2 มิติแบบ Blind-Safe (`game_visual_stage.js` + ภาพยุคประวัติศาสตร์ 4 ยุคใน `src/assets/images/` ที่ตั้ง `aria-hidden="true"` และ `tabindex="-1"` เสมอ) และไฟล์เสียงจริงใน `sounds/real/`, `sounds/npc/` และ `sounds/v34/`
 2. **ฝั่งเซิร์ฟเวอร์หลักแบบ Server-authoritative ใน `game-server/` (Cloud VPS):**
    - เซิร์ฟเวอร์ **Node.js + Express + SQLite (`better-sqlite3`) + WebSocket (`ws`)** อยู่ภายในโฟลเดอร์ `game-server/` แยกจากโฟลเดอร์รากอย่างชัดเจน และปรับใช้บน Cloud VPS (`https://119-59-110-39.sslip.io` และ `wss://119-59-110-39.sslip.io/ws`) รองรับสูงสุด **500 การเชื่อมต่อพร้อมกัน**
    - ดูแลระบบผู้เล่นออนไลน์แบบเรียลไทม์, การซิงก์หลายอุปกรณ์ (Multi-Device Presence Deduplication) พร้อม WebSocket Ping/Pong Heartbeat Timeout, Cloud Save ที่ยึดค่า `gold`/`exp`/`level` จากฐานข้อมูล SQLite พร้อมระบบกันชนเวอร์ชันเซฟ (`expectedRevision` / HTTP `409 SAVE_REVISION_CONFLICT`), ตลาดกลางและระบบแลกเปลี่ยน Escrow แบบ Atomic Transaction, การตรวจข้อสอบ Daily Challenge และห้องเรียนครูสด (Live Teacher Classroom) ฝั่งเซิร์ฟเวอร์ (`game-server/src/question_bank.js`), การตรวจบทบาทและด่าน Co-op Chronicle ฝั่งเซิร์ฟเวอร์, และการควบคุมสิทธิ์ Super Admin RBAC
@@ -29,9 +29,9 @@
 ## โครงสร้างไฟล์หลักในโปรเจกต์
 
 ### ไฟล์ราก (Static Web App & PWA)
-- `version.json` — แหล่งความจริงเดียวของเลขเวอร์ชัน (`34.5.1`)
-- `index.html` — หน้าหลักของเกม โครงสร้าง Landmark / ARIA / Live Regions เพียง 2 ช่องกลาง (`#sr-live`, `#sr-live-assertive`) และสคริปต์ทั้งหมดรุ่น `v34.5.1`
-- `sw.js` — Service Worker รุ่น `v34.5.1` แบบ Network-First แยกขอบเขตแคชด้วยคำนำหน้า `thai-history-life-through-time-`
+- `version.json` — แหล่งความจริงเดียวของเลขเวอร์ชัน (`34.6.0`)
+- `index.html` — หน้าหลักของเกม โครงสร้าง Landmark / ARIA / Live Regions เพียง 2 ช่องกลาง (`#sr-live`, `#sr-live-assertive`) และสคริปต์ทั้งหมดรุ่น `v34.6.0`
+- `sw.js` — Service Worker รุ่น `v34.6.0` แบบ Network-First แยกขอบเขตแคชด้วยคำนำหน้า `thai-history-life-through-time-`
 - `manifest.webmanifest`, `icon.svg`, `robots.txt`, `sitemap.xml` — ไฟล์ PWA และ SEO
 
 ### เซิร์ฟเวอร์หลังบ้าน (`game-server/`)

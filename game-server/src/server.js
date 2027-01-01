@@ -12,6 +12,7 @@ import { loadConfig } from './config.js';
 import { createAuthVerifier } from './auth.js';
 import { createDatabase } from './db.js';
 import { createGameLoop } from './game_loop.js';
+import { createBackupManager } from './backup_manager.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -154,6 +155,26 @@ export function createGameServer(overrides = {}) {
   const db = createDatabase(config.dbPath);
   const auth = createAuthVerifier(config);
   const gameLoop = createGameLoop({ db, config, auth });
+  const backupManager = createBackupManager({
+    db,
+    dbPath: config.dbPath,
+    backupDir: config.backupDir,
+    hourlyIntervalMs: config.backupHourlyIntervalMs,
+    dailyIntervalMs: config.backupDailyIntervalMs,
+    maxHourly: config.backupMaxHourly,
+    maxDaily: config.backupMaxDaily,
+    onEvent: recordEvent,
+  });
+  if (config.dbPath !== ':memory:' && config.nodeEnv !== 'test' && !config.disableBackupTimers) {
+    backupManager.start({ runInitialIfEmpty: true });
+  }
+
+  const maxCompressedClients = Math.max(
+    0,
+    Math.min(2000, Number(config.maxCompressedClients ?? 60))
+  );
+  let activeCompressedClients = 0;
+  const lastBugReportByUid = new Map();
 
   let smtpTransport = null;
   if (config.smtp && config.smtp.configured) {
@@ -289,6 +310,9 @@ export function createGameServer(overrides = {}) {
     const loopMetrics = gameLoop.getHealthMetrics();
     const dbStats = db.getStats();
     const curEvent = gameLoop.getActiveWorldEvent();
+    const backupSummary = backupManager.getHealthSummary();
+    const mem = process.memoryUsage();
+    const toMb = (bytes) => Math.round((Number(bytes || 0) / (1024 * 1024)) * 10) / 10;
     res.status(200).json({
       status: 'ok',
       service: 'thai-history-game-server',
@@ -309,7 +333,28 @@ export function createGameServer(overrides = {}) {
       totalGuilds: dbStats.totalGuilds,
       totalClassrooms: dbStats.totalClassrooms || 0,
       totalCoopParties: dbStats.totalCoopParties || 0,
+      totalBugReports: dbStats.totalBugReports || 0,
       smtpConfigured: Boolean(smtpTransport),
+      lastBackupAt: backupSummary.lastBackupAt,
+      backupStatus: backupSummary,
+      memoryUsageMb: {
+        rss: toMb(mem.rss),
+        heapUsed: toMb(mem.heapUsed),
+        heapTotal: toMb(mem.heapTotal),
+      },
+      storageSplit: {
+        ephemeral: 'RAM',
+        persistent: 'SQLite',
+      },
+      deltaSync: {
+        packetsSent: loopMetrics.deltaPacketsSent || 0,
+        ticksSkipped: loopMetrics.deltaTicksSkipped || 0,
+      },
+      wsCompression: {
+        enabled: true,
+        maxCompressedClients,
+        activeCompressedClients,
+      },
     });
   });
 
@@ -360,7 +405,7 @@ export function createGameServer(overrides = {}) {
       });
     } catch (err) {
       const code = err?.code || err?.message || 'SAVE_FAILED';
-      if (code === 'SAVE_REVISION_CONFLICT') {
+      if (code === 'SAVE_REVISION_CONFLICT' || code === 'SAVE_PROGRESS_REGRESSION') {
         const serverSave = err.serverSave !== undefined ? err.serverSave : db.getPlayerSave(ctx.player.uid);
         const serverPlayer = err.player || db.getPlayer(ctx.player.uid);
         const serverRevision =
@@ -369,17 +414,32 @@ export function createGameServer(overrides = {}) {
             : serverSave
               ? Number(serverSave.revision)
               : 0;
+        const archivedConflict = backupManager.archiveConflictSave({
+          uid: ctx.player.uid,
+          reason: code,
+          expectedRevision: req.body?.expectedRevision ?? null,
+          serverRevision,
+          submittedProgress: err.submittedProgress || null,
+          serverProgress: err.serverProgress || {
+            level: Number(serverPlayer?.level || 1),
+            exp: Number(serverPlayer?.exp || 0),
+          },
+          deviceLabel: req.body?.deviceLabel || '',
+          savePayload: req.body || null,
+        });
+        const thaiMessage =
+          code === 'SAVE_PROGRESS_REGRESSION'
+            ? 'ป้องกันการบันทึกทับจากอุปกรณ์ที่ความคืบหน้าเก่ากว่า ระบบเก็บสำเนาสำรองไว้ให้แล้วและส่งข้อมูลล่าสุดจากเซิร์ฟเวอร์ให้ครับ'
+            : 'พบข้อมูลเซฟรุ่นใหม่กว่าจากอุปกรณ์อื่น ระบบเก็บสำเนาสำรองไว้ให้แล้วและกำลังโหลดข้อมูลล่าสุดจากเซิร์ฟเวอร์ครับ';
         res.status(409).json({
           ok: false,
-          error: 'SAVE_REVISION_CONFLICT',
-          code: 'SAVE_REVISION_CONFLICT',
-          message: formatThaiApiError(
-            'SAVE_REVISION_CONFLICT',
-            'พบข้อมูลเซฟรุ่นใหม่กว่าจากอุปกรณ์อื่น ระบบกำลังโหลดข้อมูลล่าสุดจากเซิร์ฟเวอร์ครับ'
-          ),
+          error: code,
+          code,
+          message: formatThaiApiError(code, thaiMessage),
           serverRevision,
           serverSave,
           player: serverPlayer,
+          archivedConflict,
         });
         return;
       }
@@ -389,6 +449,123 @@ export function createGameServer(overrides = {}) {
         code,
         error: 'Could not persist player save',
         message: formatThaiApiError(code, 'ไม่สามารถบันทึกเซฟขึ้นเซิร์ฟเวอร์ได้ในขณะนี้ครับ'),
+      });
+    }
+  });
+
+  // ===== PERSISTENT COMMUNITY DATA API (VPS SQLite Single Source of Truth) =====
+  app.get('/api/community/overview', async (req, res) => {
+    let viewerUid = '';
+    const maybeToken = auth.extractBearerToken(req);
+    if (maybeToken) {
+      try {
+        const verified = await auth.verifyIdToken(maybeToken);
+        viewerUid = verified?.uid || '';
+      } catch {
+        viewerUid = '';
+      }
+    }
+    const overview = db.getCommunityOverview(viewerUid);
+    const loopMetrics = gameLoop.getHealthMetrics();
+    res.status(200).json({
+      ok: true,
+      source: 'vps_sqlite',
+      onlinePlayers: loopMetrics.onlinePlayers,
+      ...overview,
+    });
+  });
+
+  app.post('/api/community/polls', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+    try {
+      const poll = db.createCommunityPollTx({
+        question: req.body?.question,
+        options: req.body?.options,
+        createdBy: ctx.verified.uid,
+      });
+      recordEvent('info', 'community', `สร้างโพลชุมชนใหม่: ${poll.question.slice(0, 60)}`);
+      res.status(201).json({
+        ok: true,
+        poll,
+        message: 'สร้างโพลชุมชนเรียบร้อยแล้วครับ',
+      });
+    } catch (err) {
+      const code = err?.message || 'INVALID_POLL';
+      res.status(400).json({
+        ok: false,
+        code,
+        error: 'Invalid poll payload',
+        message: 'ข้อมูลโพลไม่ครบถ้วน กรุณาระบุคำถามและตัวเลือกอย่างน้อย 2 ข้อครับ',
+      });
+    }
+  });
+
+  app.post('/api/community/polls/:pollId/vote', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    try {
+      const poll = db.castCommunityPollVoteTx(
+        req.params.pollId,
+        ctx.player.uid,
+        req.body?.optionIndex
+      );
+      res.status(200).json({
+        ok: true,
+        poll,
+        message: 'บันทึกคะแนนโหวตของคุณลงฐานข้อมูลกลางเรียบร้อยแล้วครับ',
+      });
+    } catch (err) {
+      const code = err?.message || 'POLL_VOTE_FAILED';
+      const status = code === 'POLL_NOT_FOUND' ? 404 : 400;
+      res.status(status).json({
+        ok: false,
+        code,
+        error: 'Could not cast poll vote',
+        message:
+          code === 'POLL_NOT_FOUND'
+            ? 'ไม่พบโพลชุมชนที่คุณเลือกครับ'
+            : 'ตัวเลือกคะแนนโหวตไม่ถูกต้องครับ',
+      });
+    }
+  });
+
+  app.post('/api/community/bug-report', async (req, res) => {
+    const ctx = await requireAuth(req, res);
+    if (!ctx) return;
+    const now = Date.now();
+    const lastReport = lastBugReportByUid.get(ctx.player.uid) || 0;
+    const bugCooldownMs = Math.max(200, Number(config.bugReportCooldownMs ?? 15000));
+    if (now - lastReport < bugCooldownMs) {
+      res.status(429).json({
+        ok: false,
+        code: 'RATE_LIMITED',
+        error: 'Please wait before submitting another bug report',
+        message: 'กรุณารอสักครู่ก่อนส่งรายงานปัญหาอีกครั้งครับ',
+      });
+      return;
+    }
+    try {
+      const report = db.submitBugReportTx(ctx.player.uid, {
+        category: req.body?.category,
+        summary: req.body?.summary,
+        details: req.body?.details,
+        appVersion: req.body?.appVersion || SERVER_VERSION,
+      });
+      lastBugReportByUid.set(ctx.player.uid, now);
+      recordEvent('info', 'community', `ได้รับรายงานปัญหา #${report.id} หมวด ${report.category}`);
+      res.status(201).json({
+        ok: true,
+        report,
+        message: 'บันทึกรายงานปัญหาไปยังเซิร์ฟเวอร์กลางเรียบร้อยแล้ว ขอบคุณที่ช่วยปรับปรุงเกมครับ',
+      });
+    } catch (err) {
+      const code = err?.message || 'INVALID_BUG_REPORT';
+      res.status(400).json({
+        ok: false,
+        code,
+        error: 'Invalid bug report payload',
+        message: 'กรุณาระบุหัวข้อปัญหาอย่างน้อย 4 ตัวอักษรครับ',
       });
     }
   });
@@ -1397,11 +1574,13 @@ export function createGameServer(overrides = {}) {
     if (!ctx) return;
     try {
       const backup = await db.createBackup(config.backupDir);
+      backupManager.recordManualBackup(backup);
       const msg = `สำรองฐานข้อมูลเกมสำเร็จแล้ว! ชื่อไฟล์ ${backup.filename} ขนาด ${backup.sizeKb} KB`;
       recordEvent('info', 'backup', msg);
       res.status(200).json({
         ok: true,
         backup,
+        backupStatus: backupManager.getHealthSummary(),
         message: msg,
       });
     } catch {
@@ -1413,6 +1592,55 @@ export function createGameServer(overrides = {}) {
         message: formatThaiApiError('BACKUP_FAILED'),
       });
     }
+  });
+
+  app.get('/api/admin/backups', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+    const status = backupManager.getHealthSummary();
+    const conflicts = backupManager.listConflictArchives(30);
+    res.status(200).json({
+      ok: true,
+      backupStatus: status,
+      conflicts,
+      message: `คลังสำรองรายชั่วโมง ${status.hourlyCount} ไฟล์ รายวัน ${status.dailyCount} ไฟล์ เซฟชนกัน ${status.conflictArchiveCount} ไฟล์`,
+    });
+  });
+
+  app.post('/api/admin/backups/run', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+    const tier = String(req.body?.tier || 'hourly').trim().toLowerCase() === 'daily' ? 'daily' : 'hourly';
+    try {
+      const backup = tier === 'daily'
+        ? await backupManager.runDailyBackup()
+        : await backupManager.runHourlyBackup();
+      res.status(200).json({
+        ok: true,
+        backup,
+        backupStatus: backupManager.getHealthSummary(),
+        message: `สำรองฐานข้อมูลรอบ${tier === 'daily' ? 'รายวัน' : 'รายชั่วโมง'}สำเร็จ (${backup.filename})`,
+      });
+    } catch {
+      res.status(500).json({
+        ok: false,
+        code: 'BACKUP_FAILED',
+        error: 'Tiered backup failed',
+        message: formatThaiApiError('BACKUP_FAILED'),
+      });
+    }
+  });
+
+  app.get('/api/admin/bug-reports', async (req, res) => {
+    const ctx = await requireSuperAdmin(req, res);
+    if (!ctx) return;
+    const limit = Number.parseInt(String(req.query?.limit || '50'), 10) || 50;
+    const reports = db.listBugReports(limit);
+    res.status(200).json({
+      ok: true,
+      count: reports.length,
+      reports,
+    });
   });
 
   app.get('/api/admin/logs', async (req, res) => {
@@ -1651,6 +1879,13 @@ export function createGameServer(overrides = {}) {
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: 16 * 1024,
+    perMessageDeflate: {
+      zlibDeflateOptions: { level: 3 },
+      serverNoContextTakeover: true,
+      clientNoContextTakeover: true,
+      concurrencyLimit: 10,
+      threshold: 512,
+    },
   });
 
   httpServer.on('upgrade', (req, socket, head) => {
@@ -1694,7 +1929,27 @@ export function createGameServer(overrides = {}) {
       return;
     }
 
+    // Cap per-message compression to the first maxCompressedClients connections so CPU stays cool
+    const allowCompression = activeCompressedClients < maxCompressedClients;
+    if (!allowCompression && req.headers['sec-websocket-extensions']) {
+      delete req.headers['sec-websocket-extensions'];
+    }
+
     wss.handleUpgrade(req, socket, head, (ws) => {
+      if (allowCompression && activeCompressedClients < maxCompressedClients) {
+        ws._useCompression = true;
+        activeCompressedClients += 1;
+        let released = false;
+        const releaseCompressionSlot = () => {
+          if (released) return;
+          released = true;
+          activeCompressedClients = Math.max(0, activeCompressedClients - 1);
+        };
+        ws.once('close', releaseCompressionSlot);
+        ws.once('error', releaseCompressionSlot);
+      } else {
+        ws._useCompression = false;
+      }
       gameLoop.handleConnection(ws, req);
     });
   });
@@ -1721,6 +1976,7 @@ export function createGameServer(overrides = {}) {
     closed = true;
 
     clearInterval(otpCleanupTimer);
+    backupManager.stop();
     gameLoop.shutdown();
 
     await new Promise((resolve) => {
@@ -1738,6 +1994,7 @@ export function createGameServer(overrides = {}) {
     config,
     db,
     gameLoop,
+    backupManager,
     httpServer,
     start,
     stop,

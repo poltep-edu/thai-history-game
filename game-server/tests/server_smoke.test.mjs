@@ -1858,5 +1858,197 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       fs.rmSync(hbTmpDir, { recursive: true, force: true });
     }
   });
+
+  it('v34.6.0 guards against save progress regression (HTTP 409) and archives losing conflict saves safely', async () => {
+    const uid = 'v346_regress_hero';
+    const token = makeDevToken(uid, 'นักรบกันเซฟย้อนหลัง');
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      Origin: 'https://poltep-edu.github.io',
+    };
+
+    // Bootstrap player and raise authoritative server progress to level 4, exp 350
+    await fetch(`${baseUrl}/api/session`, { method: 'POST', headers: authHeaders });
+    server.db.addExpAndGoldTx(uid, { expDelta: 450, goldDelta: 0, reason: 'test_level_up', refId: 'v346' });
+    const elevated = server.db.getPlayer(uid);
+    assert.ok(elevated.level >= 2, 'Expected server player to be above level 1');
+
+    // Device A saves valid non-regressive state
+    const okSaveRes = await fetch(`${baseUrl}/api/save`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        deviceLabel: 'iPhone Main',
+        summary: { eraId: 'ayutthaya', level: elevated.level, exp: elevated.exp },
+        saveData: { note: 'progress-new' },
+      }),
+    });
+    assert.equal(okSaveRes.status, 200);
+    const okSaveBody = await okSaveRes.json();
+    const currentRev = okSaveBody.save.revision;
+
+    // Device B (stale old phone) submits regressive level=1, exp=0 -> must fail HTTP 409 SAVE_PROGRESS_REGRESSION and archive conflict JSON
+    const regRes = await fetch(`${baseUrl}/api/save`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        deviceLabel: 'Old Tablet',
+        expectedRevision: currentRev,
+        summary: { eraId: 'sukhothai', level: 1, exp: 0 },
+        saveData: { note: 'stale-old-device' },
+      }),
+    });
+    assert.equal(regRes.status, 409);
+    const regBody = await regRes.json();
+    assert.equal(regBody.ok, false);
+    assert.equal(regBody.error, 'SAVE_PROGRESS_REGRESSION');
+    assert.equal(regBody.serverRevision, currentRev);
+    assert.ok(regBody.archivedConflict && regBody.archivedConflict.filename.endsWith('.json'));
+
+    const conflictFilePath = path.join(backupDir, 'conflicts', regBody.archivedConflict.filename);
+    assert.ok(fs.existsSync(conflictFilePath), 'Archived conflict save JSON must exist on disk');
+
+    // Server save must remain untouched
+    const latestAfter = server.db.getPlayerSave(uid);
+    assert.equal(latestAfter.saveData.note, 'progress-new');
+    assert.equal(latestAfter.level, elevated.level);
+  });
+
+  it('v34.6.0 executes multi-tier hourly/daily backups with retention rotation and exposes safe /health telemetry', async () => {
+    const adminHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeDevToken(SUPER_ADMIN_UID, 'ผู้ดูแลสูงสุด')}`,
+      Origin: 'https://poltep-edu.github.io',
+    };
+
+    const hourlyRes = await fetch(`${baseUrl}/api/admin/backups/run`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ tier: 'hourly' }),
+    });
+    assert.equal(hourlyRes.status, 200);
+    const hourlyBody = await hourlyRes.json();
+    assert.equal(hourlyBody.ok, true);
+    assert.equal(hourlyBody.backup.tier, 'hourly');
+    assert.ok(fs.existsSync(path.join(backupDir, 'hourly', hourlyBody.backup.filename)));
+
+    const dailyRes = await fetch(`${baseUrl}/api/admin/backups/run`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({ tier: 'daily' }),
+    });
+    assert.equal(dailyRes.status, 200);
+    const dailyBody = await dailyRes.json();
+    assert.equal(dailyBody.ok, true);
+    assert.equal(dailyBody.backup.tier, 'daily');
+    assert.ok(fs.existsSync(path.join(backupDir, 'daily', dailyBody.backup.filename)));
+
+    const listRes = await fetch(`${baseUrl}/api/admin/backups`, { headers: adminHeaders });
+    assert.equal(listRes.status, 200);
+    const listBody = await listRes.json();
+    assert.ok(listBody.backupStatus.hourlyCount >= 1);
+    assert.ok(listBody.backupStatus.dailyCount >= 1);
+    assert.ok(Array.isArray(listBody.conflicts));
+
+    // Verify /health exposes safe backup, memory, storageSplit & wsCompression telemetry with zero PII
+    const healthRes = await fetch(`${baseUrl}/health`);
+    assert.equal(healthRes.status, 200);
+    const health = await healthRes.json();
+    assert.equal(health.version, ROOT_VERSION);
+    assert.ok(typeof health.lastBackupAt === 'number' && health.lastBackupAt > 0);
+    assert.equal(health.backupStatus.status, 'healthy');
+    assert.ok(typeof health.memoryUsageMb.rss === 'number' && health.memoryUsageMb.rss > 0);
+    assert.equal(health.storageSplit.ephemeral, 'RAM');
+    assert.equal(health.storageSplit.persistent, 'SQLite');
+    assert.equal(health.wsCompression.enabled, true);
+    assert.ok(typeof health.wsCompression.maxCompressedClients === 'number');
+    for (const forbidden of ['players', 'uids', 'emails', 'tokens', 'names']) {
+      assert.equal(forbidden in health, false);
+    }
+  });
+
+  it('v34.6.0 persists community polls, votes & bug reports in SQLite and emits compact RAM Delta Sync packets', async () => {
+    const playerHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeDevToken('v346_community_u1', 'นักประวัติศาสตร์ชุมชน')}`,
+      Origin: 'https://poltep-edu.github.io',
+    };
+    const adminHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeDevToken(SUPER_ADMIN_UID, 'ผู้ดูแลสูงสุด')}`,
+      Origin: 'https://poltep-edu.github.io',
+    };
+
+    // 1. Public community overview includes seeded poll
+    const ovRes = await fetch(`${baseUrl}/api/community/overview`);
+    assert.equal(ovRes.status, 200);
+    const ov = await ovRes.json();
+    assert.equal(ov.ok, true);
+    assert.equal(ov.source, 'vps_sqlite');
+    assert.ok(Array.isArray(ov.polls) && ov.polls.length >= 1);
+
+    // 2. Super Admin creates a new poll, player votes on it, and player submits a bug report
+    const createPollRes = await fetch(`${baseUrl}/api/community/polls`, {
+      method: 'POST',
+      headers: adminHeaders,
+      body: JSON.stringify({
+        question: 'ต้องการเสียงประกอบแนวไหนเพิ่มในโหมดสำรวจ?',
+        options: ['เสียงตลาดน้ำอยุธยา', 'เสียงปี่พาทย์สุโขทัย'],
+      }),
+    });
+    assert.equal(createPollRes.status, 201);
+    const createdPoll = (await createPollRes.json()).poll;
+
+    const voteRes = await fetch(`${baseUrl}/api/community/polls/${createdPoll.id}/vote`, {
+      method: 'POST',
+      headers: playerHeaders,
+      body: JSON.stringify({ optionIndex: 1 }),
+    });
+    assert.equal(voteRes.status, 200);
+    const voted = (await voteRes.json()).poll;
+    assert.equal(voted.totalVotes, 1);
+    assert.equal(voted.userVote, 1);
+    assert.equal(voted.options[1].votes, 1);
+
+    const bugRes = await fetch(`${baseUrl}/api/community/bug-report`, {
+      method: 'POST',
+      headers: playerHeaders,
+      body: JSON.stringify({
+        category: 'audio',
+        summary: 'ทดสอบระบบแจ้งปัญหาเสียงเข้าฐานข้อมูลกลาง',
+        details: 'ตรวจสอบการทำงาน v34.6.0',
+      }),
+    });
+    assert.equal(bugRes.status, 201);
+    const bugBody = await bugRes.json();
+    assert.equal(bugBody.ok, true);
+    assert.equal(bugBody.report.category, 'audio');
+
+    const adminBugsRes = await fetch(`${baseUrl}/api/admin/bug-reports`, { headers: adminHeaders });
+    assert.equal(adminBugsRes.status, 200);
+    const adminBugs = await adminBugsRes.json();
+    assert.ok(adminBugs.reports.some((r) => r.id === bugBody.report.id));
+
+    // 3. Ephemeral RAM movement + Delta Sync room_delta packet
+    const mover = await connectAuthenticatedClient(baseWsUrl, makeDevToken('v346_delta_mover', 'นักเดินแรม'));
+    try {
+      const movedP = waitForMessage(mover.ws, (m) => m.type === 'self_moved');
+      mover.ws.send(JSON.stringify({ type: 'move', dx: 4, dy: 2 }));
+      await movedP;
+
+      const deltaP = waitForMessage(mover.ws, (m) => m.type === 'room_delta');
+      mover.ws.send(JSON.stringify({ type: 'request_room_delta' }));
+      const deltaMsg = await deltaP;
+      assert.equal(deltaMsg.type, 'room_delta');
+
+      const ephStats = server.gameLoop.getEphemeralStats();
+      assert.equal(ephStats.tier, 'RAM');
+      assert.ok(ephStats.ramMoveUpdates >= 1);
+    } finally {
+      mover.ws.close();
+    }
+  });
 });
+
 

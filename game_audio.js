@@ -180,25 +180,92 @@
           activeAudioEls = [];
         }
 
+        var AUDIO_CACHE_NAME = "thg-audio-engine-v34";
+        var LOW_RESOURCE_STORAGE_KEY = "th_audio_low_resource_v34";
         var mp3BufferCache = {};
+        var mp3BufferLru = [];
         var mp3Inflight = {};
+        var lowResourceMode = (function () {
+          try {
+            var saved = localStorage.getItem(LOW_RESOURCE_STORAGE_KEY);
+            if (saved === "1") return true;
+            if (saved === "0") return false;
+          } catch (_) {}
+          try {
+            if (typeof navigator !== "undefined") {
+              if (typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4) return true;
+              if (navigator.connection && navigator.connection.saveData === true) return true;
+              if (/iPhone|iPad|iPod|Android|Mobile/i.test(String(navigator.userAgent || ""))) return true;
+            }
+          } catch (_) {}
+          return false;
+        })();
+
+        function getMaxCachedTracks() {
+          return lowResourceMode ? 8 : 20;
+        }
+
+        function touchMp3Lru(trackPath) {
+          var idx = mp3BufferLru.indexOf(trackPath);
+          if (idx >= 0) mp3BufferLru.splice(idx, 1);
+          mp3BufferLru.push(trackPath);
+        }
+
+        function evictOldMp3BuffersIfNeeded() {
+          var limit = getMaxCachedTracks();
+          while (mp3BufferLru.length > limit) {
+            var oldest = mp3BufferLru.shift();
+            if (oldest) delete mp3BufferCache[oldest];
+          }
+        }
+
+        function storeMp3Buffer(trackPath, decoded) {
+          mp3BufferCache[trackPath] = decoded;
+          touchMp3Lru(trackPath);
+          evictOldMp3BuffersIfNeeded();
+        }
+
+        function fetchTrackBytesWithCacheStorage(trackPath) {
+          if (typeof caches !== "undefined" && caches && typeof caches.open === "function") {
+            return caches.open(AUDIO_CACHE_NAME).then(function (cache) {
+              return cache.match(trackPath).then(function (cached) {
+                if (cached) return cached.arrayBuffer();
+                return fetch(trackPath).then(function (resp) {
+                  if (!resp || !resp.ok) throw new Error("HTTP_" + (resp ? resp.status : 0));
+                  try { cache.put(trackPath, resp.clone()); } catch (_) {}
+                  return resp.arrayBuffer();
+                });
+              });
+            }).catch(function () {
+              return fetch(trackPath).then(function (resp) {
+                if (!resp || !resp.ok) throw new Error("HTTP_" + (resp ? resp.status : 0));
+                return resp.arrayBuffer();
+              });
+            });
+          }
+          return fetch(trackPath).then(function (resp) {
+            if (!resp || !resp.ok) throw new Error("HTTP_" + (resp ? resp.status : 0));
+            return resp.arrayBuffer();
+          });
+        }
 
         function loadMp3Buffer(trackPath) {
-          if (mp3BufferCache[trackPath]) return Promise.resolve(mp3BufferCache[trackPath]);
+          if (mp3BufferCache[trackPath]) {
+            touchMp3Lru(trackPath);
+            return Promise.resolve(mp3BufferCache[trackPath]);
+          }
           if (mp3Inflight[trackPath]) return mp3Inflight[trackPath];
           var c = ensureContext();
           if (!c || typeof fetch !== "function" || typeof c.decodeAudioData !== "function") {
             return Promise.reject(new Error("web-audio-fetch-unavailable"));
           }
-          var p = fetch(trackPath).then(function (resp) {
-            if (!resp || !resp.ok) throw new Error("HTTP_" + (resp ? resp.status : 0));
-            return resp.arrayBuffer();
-          }).then(function (buf) {
+          // Lazy Decode: fetch compressed MP3 from browser Cache Storage and decode strictly on demand
+          var p = fetchTrackBytesWithCacheStorage(trackPath).then(function (buf) {
             return new Promise(function (resolve, reject) {
               try {
                 var copy = buf.slice(0);
                 var dec = c.decodeAudioData(copy, function (decoded) {
-                  mp3BufferCache[trackPath] = decoded;
+                  storeMp3Buffer(trackPath, decoded);
                   delete mp3Inflight[trackPath];
                   resolve(decoded);
                 }, function (err) {
@@ -207,7 +274,7 @@
                 });
                 if (dec && typeof dec.then === "function") {
                   dec.then(function (decoded) {
-                    mp3BufferCache[trackPath] = decoded;
+                    storeMp3Buffer(trackPath, decoded);
                     delete mp3Inflight[trackPath];
                     resolve(decoded);
                   }).catch(function (err) {
@@ -990,9 +1057,36 @@
               return true;
             } catch (_) { return false; }
           },
+          setLowResourceMode: function (enabled) {
+            lowResourceMode = Boolean(enabled);
+            try { localStorage.setItem(LOW_RESOURCE_STORAGE_KEY, lowResourceMode ? "1" : "0"); } catch (_) {}
+            evictOldMp3BuffersIfNeeded();
+            try {
+              if (window.THRealAudio && typeof window.THRealAudio.setLowResourceMode === "function") {
+                window.THRealAudio.setLowResourceMode(lowResourceMode);
+              }
+            } catch (_) {}
+            return lowResourceMode;
+          },
+          isLowResourceMode: function () {
+            return Boolean(lowResourceMode);
+          },
+          clearDecodedBuffers: function () {
+            mp3BufferCache = {};
+            mp3BufferLru = [];
+            try {
+              if (window.THRealAudio && typeof window.THRealAudio.clearDecodedBufferCache === "function") {
+                window.THRealAudio.clearDecodedBufferCache();
+              }
+            } catch (_) {}
+          },
           getBufferPoolInfo: function () {
             return {
               cachedTracks: Object.keys(mp3BufferCache).length,
+              maxCachedTracks: getMaxCachedTracks(),
+              lazyDecode: true,
+              lowResourceMode: Boolean(lowResourceMode),
+              cacheStorageSupported: Boolean(typeof caches !== "undefined" && caches && typeof caches.open === "function"),
               contextState: ctx ? ctx.state : "uninitialized"
             };
           },
