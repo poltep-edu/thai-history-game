@@ -1689,6 +1689,9 @@
           window.ThaiHistoryUD.showSoundCaption("ชนกำแพง", "เสียงชนกำแพงทาง" + dirName, "warn");
           window.ThaiHistoryUD.vibrate("wall");
         }
+        if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerWallBump === "function") {
+          window.ThaiHistoryVisualStage.triggerWallBump(direction);
+        }
       } catch (_) {}
       updateWalkHudOnly(wallMsg);
       return { ok: false, blocked: true, x: state.posX, y: state.posY, message: wallMsg };
@@ -1759,6 +1762,9 @@
     try {
       if (typeof window !== "undefined" && window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected()) {
         window.ThaiHistoryVpsClient.move({ dx: dx * moved, dy: dy * moved, x: state.posX, y: state.posY });
+      }
+      if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerPlayerMove === "function") {
+        window.ThaiHistoryVisualStage.triggerPlayerMove(direction);
       }
     } catch (_) {}
     if (spokenMsg) {
@@ -2673,6 +2679,11 @@
     var msg = "เข้าสู่" + era.name + " เริ่มต้นที่" + c.name + " (ขนาด " + c.mapSize + "x" + c.mapSize + " ก้าว พิกัด " + state.posX + ", " + state.posY + ") มีเมืองประจำยุคให้เดินทาง " + era.cities.length + " เมือง";
     announce(msg, "polite");
     renderModal();
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.refreshNow === "function") {
+        window.ThaiHistoryVisualStage.refreshNow();
+      }
+    } catch (_) {}
     return { ok: true, era: era, city: c, message: msg };
   }
 
@@ -2941,7 +2952,11 @@
       if (typeof window !== "undefined" && window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected()) {
         var duel = window.ThaiHistoryVpsClient.getActiveDuel();
         if (duel && duel.duelId && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.strikePvpDuel === "function") {
-          return window.ThaiHistoryAudioMMO.strikePvpDuel();
+          var duelStrikeRes = window.ThaiHistoryAudioMMO.strikePvpDuel();
+          if (window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerDamageNumber === "function") {
+            window.ThaiHistoryVisualStage.triggerDamageNumber((duelStrikeRes && duelStrikeRes.damage) || 22, {});
+          }
+          return duelStrikeRes;
         }
       }
     } catch (_) {}

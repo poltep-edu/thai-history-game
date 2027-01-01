@@ -5612,6 +5612,9 @@
       setHiddenState(postHub, false);
       syncPreLoginLockedWidgets(false);
       if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.refreshTouchBarVisibility === "function") window.ThaiHistoryUD.refreshTouchBarVisibility();
+      if (window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.refreshNow === "function") {
+        try { window.ThaiHistoryVisualStage.refreshNow(); } catch (_) {}
+      }
       bindTownControlsOnce();
       if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.onPostLogin === "function") {
         try { window.ThaiHistoryCharAndOps.onPostLogin(cleanName); } catch (_) {}

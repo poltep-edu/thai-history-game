@@ -631,6 +631,7 @@
     reduceMotion: false,
     liveCaptions: true,
     haptics: true,
+    visualStage: true,
     touchBarMode: "auto"
   };
 
@@ -650,6 +651,7 @@
           base.reduceMotion = !!parsed.reduceMotion;
           if (typeof parsed.liveCaptions === "boolean") base.liveCaptions = parsed.liveCaptions;
           if (typeof parsed.haptics === "boolean") base.haptics = parsed.haptics;
+          if (typeof parsed.visualStage === "boolean") base.visualStage = parsed.visualStage;
           if (parsed.touchBarMode === "auto" || parsed.touchBarMode === "on" || parsed.touchBarMode === "off") {
             base.touchBarMode = parsed.touchBarMode;
           }
@@ -839,6 +841,15 @@
         : "การสั่นตอบสนองมือถือ: ปิดอยู่";
     }
 
+    var btnVis = document.getElementById("btn-ud-visual-stage");
+    if (btnVis) {
+      btnVis.setAttribute("aria-pressed", udPrefs.visualStage ? "true" : "false");
+      btnVis.classList.toggle("btn-primary", !!udPrefs.visualStage);
+      btnVis.textContent = udPrefs.visualStage
+        ? "โหมดภาพ 2 มิติ (Visual Game Stage): เปิดอยู่"
+        : "โหมดภาพ 2 มิติ (Visual Game Stage): ปิดอยู่ (โหมดข้อความเรียบ)";
+    }
+
     var selTouch = document.getElementById("ud-touch-bar-mode");
     if (selTouch && selTouch.value !== udPrefs.touchBarMode) {
       selTouch.value = udPrefs.touchBarMode;
@@ -846,7 +857,7 @@
 
     var statusEl = document.getElementById("a11y-tools-status");
     if (statusEl) {
-      statusEl.textContent = "ขนาดอักษร " + udPrefs.fontScale + "% · สี 7:1 " + (udPrefs.ultraContrast ? "เปิด" : "ปิด") + " · คำบรรยายเสียงสด " + (udPrefs.liveCaptions ? "เปิด" : "ปิด") + " · สั่น " + (udPrefs.haptics ? "เปิด" : "ปิด");
+      statusEl.textContent = "ขนาดอักษร " + udPrefs.fontScale + "% · ภาพ 2 มิติ " + (udPrefs.visualStage ? "เปิด" : "ปิด") + " · สี 7:1 " + (udPrefs.ultraContrast ? "เปิด" : "ปิด") + " · คำบรรยายเสียงสด " + (udPrefs.liveCaptions ? "เปิด" : "ปิด") + " · สั่น " + (udPrefs.haptics ? "เปิด" : "ปิด");
     }
   }
 
@@ -855,8 +866,12 @@
     var root = document.documentElement;
     if (root) {
       root.setAttribute("data-ud-font-scale", String(udPrefs.fontScale));
+      root.setAttribute("data-ud-visual-stage", udPrefs.visualStage ? "on" : "off");
       if (udPrefs.ultraContrast) root.setAttribute("data-ud-contrast", "ultra");
       else root.removeAttribute("data-ud-contrast");
+    }
+    if (window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.setEnabled === "function") {
+      try { window.ThaiHistoryVisualStage.setEnabled(!!udPrefs.visualStage); } catch (_) {}
     }
     if (window.TH_A11Y_PREFS && typeof window.TH_A11Y_PREFS.setReduceMotion === "function") {
       try { window.TH_A11Y_PREFS.setReduceMotion(!!udPrefs.reduceMotion); } catch (_) {}
@@ -989,6 +1004,17 @@
       });
     }
 
+    var btnVis = document.getElementById("btn-ud-visual-stage");
+    if (btnVis) {
+      btnVis.addEventListener("click", function () {
+        udPrefs.visualStage = !udPrefs.visualStage;
+        saveUdPrefs();
+        applyUdPrefs(udPrefs.visualStage
+          ? "เปิดโหมดภาพ 2 มิติ (Visual Game Stage) เรียบร้อยแล้วครับ"
+          : "ปิดโหมดภาพ 2 มิติ เข้าสู่โหมดข้อความเรียบและประหยัดแบตเตอรี่แล้วครับ");
+      });
+    }
+
     var btnHap = document.getElementById("btn-ud-haptics");
     if (btnHap) {
       btnHap.addEventListener("click", function () {
@@ -1060,6 +1086,7 @@
       } else if (key === "reduceMotion") udPrefs.reduceMotion = !!value;
       else if (key === "liveCaptions") udPrefs.liveCaptions = !!value;
       else if (key === "haptics") udPrefs.haptics = !!value;
+      else if (key === "visualStage") udPrefs.visualStage = !!value;
       else if (key === "touchBarMode") udPrefs.touchBarMode = (value === "on" || value === "off") ? value : "auto";
       saveUdPrefs();
       applyUdPrefs(announceMsg);

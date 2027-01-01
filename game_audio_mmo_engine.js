@@ -3967,6 +3967,9 @@
     var dmg = (typeof customDmg === "number" && isFinite(customDmg))
       ? Math.max(10, Math.min(250, Math.floor(customDmg)))
       : (90 + Math.floor(Math.random() * 140)); // Strictly <= 250 per firebase_rules_v15_8.json!
+    if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerDamageNumber === "function") {
+      try { window.ThaiHistoryVisualStage.triggerDamageNumber(dmg, { crit: dmg >= 180 }); } catch (_) {}
+    }
     var computeNextBossState = function (baseBoss) {
       var b = (baseBoss && typeof baseBoss === "object" && typeof baseBoss.hp === "number")
         ? baseBoss

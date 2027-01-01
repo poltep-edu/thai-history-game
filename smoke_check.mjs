@@ -4548,6 +4548,244 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       onlSrc342.includes("var authSync = getFirebaseAuthSync();")
     );
   }
+
+  // ===== 23. v34.2.0 VISUAL GAME STAGE (2D CONTEMPORARY THAI LAYER) & BLIND-SAFE WCAG AUDIT =====
+  console.log("\n=== 23. v34.2.0 VISUAL GAME STAGE (2D CONTEMPORARY THAI LAYER) & BLIND-SAFE WCAG AUDIT ===");
+  {
+    const visSrc = fs.readFileSync(path.join(ROOT, "game_visual_stage.js"), "utf8");
+    const uiShellSrc342 = fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8");
+    const swSrc342 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+    const lwSrc342 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+    const v34AcSrc342 = fs.readFileSync(path.join(ROOT, "game_v34_academy.js"), "utf8");
+
+    // 23.1 Strict Blind-Safe markup audit: every visual container & canvas has aria-hidden="true" and tabindex="-1",
+    // zero extra aria-live regions (strictly 2), zero buttons inside visual containers
+    const liveMatches342 = html.match(/aria-live\s*=\s*["'](?:polite|assertive)["']/gi) || [];
+    const visHostBlock = (html.match(/<div id="th-visual-stage-host"[\s\S]*?<section id="town-live-stage"/i) || [""])[0];
+    const visHostHasButtons = /<button\b/i.test(visHostBlock);
+    check("v34.2.0 [1] 100% Blind-Safe Visual Game Stage: all banners/canvas/HUD/FX containers enforce aria-hidden='true' & tabindex='-1', zero buttons inside visual host, strictly 2 aria-live regions",
+      /<div id="th-visual-start-backdrop"[^>]*aria-hidden="true"[^>]*tabindex="-1"/i.test(html) &&
+      /<div id="th-visual-stage-host"[^>]*aria-hidden="true"[^>]*tabindex="-1"/i.test(html) &&
+      /<div id="th-visual-era-backdrop"[^>]*aria-hidden="true"[^>]*tabindex="-1"/i.test(html) &&
+      /<div id="th-visual-hud-bars"[^>]*aria-hidden="true"[^>]*tabindex="-1"/i.test(html) &&
+      /<canvas id="th-visual-map-canvas"[^>]*aria-hidden="true"[^>]*tabindex="-1"/i.test(html) &&
+      /<div id="th-visual-fx-overlay"[^>]*aria-hidden="true"[^>]*tabindex="-1"/i.test(html) &&
+      !visHostHasButtons &&
+      liveMatches342.length === 2 &&
+      !visSrc.includes("aria-live") &&
+      !/role\s*=\s*["']application["']/i.test(visSrc) &&
+      !/\sonclick\s*=/i.test(visSrc),
+      "liveRegions=" + liveMatches342.length
+    );
+
+    // 23.2 Behavioral runtime simulation: 4-era SVG backdrops, High-DPI 2D canvas draw, HP color levels, combat/boss/celebration FX & reduced-motion compliance
+    const drawOps = [];
+    const makeMockNode342 = (id) => ({
+      id,
+      attrs: {},
+      style: {},
+      classList: {
+        _set: new Set(),
+        add(c) { this._set.add(c); },
+        remove(c) { this._set.delete(c); },
+        toggle(c, f) { if (f) this._set.add(c); else this._set.delete(c); },
+        contains(c) { return this._set.has(c); }
+      },
+      innerHTML: "",
+      textContent: "",
+      width: 0,
+      height: 0,
+      hidden: false,
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] || null; },
+      removeAttribute(k) { delete this.attrs[k]; },
+      getBoundingClientRect() { return { width: 520, height: 220 }; },
+      getContext() {
+        return {
+          save() { drawOps.push("save"); },
+          restore() { drawOps.push("restore"); },
+          setTransform() {},
+          fillRect() { drawOps.push("fillRect"); },
+          strokeRect() { drawOps.push("strokeRect"); },
+          beginPath() {},
+          closePath() {},
+          moveTo() {},
+          lineTo() {},
+          arc() { drawOps.push("arc"); },
+          fill() {},
+          stroke() {},
+          setLineDash() {},
+          fillText(t) { drawOps.push("text:" + t); }
+        };
+      }
+    });
+
+    const visDom = {};
+    [
+      "th-visual-start-backdrop", "th-visual-stage-host", "th-visual-era-backdrop",
+      "th-visual-hp-fill", "th-visual-hp-val", "th-visual-vital-fill", "th-visual-vital-val",
+      "th-visual-exp-fill", "th-visual-exp-val", "th-visual-map-canvas", "th-visual-fx-overlay",
+      "post-login-hub"
+    ].forEach((id) => { visDom[id] = makeMockNode342(id); });
+
+    const rootEl342 = makeMockNode342("html");
+    const bodyEl342 = makeMockNode342("body");
+    let simEra342 = "sukhothai";
+    let simHp342 = 90;
+    let simReduceMotion342 = false;
+    let simVisualOn342 = true;
+
+    const visCtx = {
+      console, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, Map, Set,
+      setTimeout, clearTimeout,
+      setInterval: () => 1,
+      clearInterval: () => {},
+      devicePixelRatio: 2,
+      addEventListener: () => {},
+      matchMedia: () => ({ matches: false }),
+      document: {
+        readyState: "complete",
+        hidden: false,
+        documentElement: rootEl342,
+        body: bodyEl342,
+        getElementById: (id) => visDom[id] || null,
+        addEventListener: () => {}
+      },
+      ThaiHistoryUD: {
+        getPrefs: () => ({ visualStage: simVisualOn342, reduceMotion: simReduceMotion342 })
+      },
+      ThaiHistoryLivingWorld: {
+        getState: () => ({ eraId: simEra342, cityId: "skt_capital", posX: 70, posY: 70, energy: 85, maxEnergy: 100, hunger: 80, maxHunger: 100, level: 3, xp: 140, groundItems: [{ x: 90, y: 90, name: "สมุนไพร" }] }),
+        getCurrentMapSize: () => 140,
+        getCityLandmarks: () => [
+          { id: "square", name: "ลานกลางเมือง", x: 70, y: 70 },
+          { id: "temple", name: "ศาลาวัด", x: 34, y: 109 },
+          { id: "market", name: "เรือนตลาด", x: 35, y: 70 },
+          { id: "river", name: "ท่าน้ำ", x: 70, y: 17 }
+        ]
+      },
+      ThaiHistoryRPG: {
+        getState: () => ({ hp: simHp342 }),
+        getDerivedStats: () => ({ maxHp: 100 })
+      },
+      ThaiHistoryVpsClient: {
+        getState: () => ({
+          player: { uid: "u1" },
+          roomPlayers: [{ uid: "u2", displayName: "แม่จันทร์", x: 80, y: 72 }],
+          roomEntities: [{ id: "e1", name: "โจรป่า", kind: "monster", hp: 50, x: 95, y: 65 }],
+          boss: { name: "พญามาร", hp: 8000, maxHp: 10000, x: 115, y: 38 },
+          bossTelegraph: null
+        }),
+        subscribe: () => () => {}
+      }
+    };
+    visCtx.window = visCtx;
+    visCtx.globalThis = visCtx;
+    vm.createContext(visCtx);
+    vm.runInContext(visSrc, visCtx, { filename: "game_visual_stage.js" });
+
+    const VS = visCtx.ThaiHistoryVisualStage;
+    const svgSkt = VS.buildEraSvgMarkup("sukhothai", false);
+    const svgAyt = VS.buildEraSvgMarkup("ayutthaya", false);
+    const svgThb = VS.buildEraSvgMarkup("thonburi", false);
+    const svgRtk = VS.buildEraSvgMarkup("rattanakosin", false);
+
+    // Trigger HP color transitions & combat/boss/celebration FX
+    const hpHigh = visDom["th-visual-hp-fill"].getAttribute("data-hp-level");
+    simHp342 = 45;
+    simEra342 = "ayutthaya_mid";
+    VS.refreshNow();
+    const hpMid = visDom["th-visual-hp-fill"].getAttribute("data-hp-level");
+    const eraAytRendered = visDom["th-visual-era-backdrop"].getAttribute("data-era");
+
+    simHp342 = 20;
+    simEra342 = "modern";
+    VS.triggerWallBump("north");
+    VS.triggerDamageNumber(48, { crit: true });
+    VS.triggerBossTelegraph({ direction: "west", windowMs: 3000 });
+    VS.triggerCelebration("bell", "ระฆังอวยพรปีใหม่!");
+    VS.refreshNow();
+    const hpLow = visDom["th-visual-hp-fill"].getAttribute("data-hp-level");
+    const eraModernMapped = visDom["th-visual-era-backdrop"].getAttribute("data-era");
+    const bossRingOn = visDom["th-visual-stage-host"].classList.contains("th-boss-telegraph-active");
+    const dbgActive = VS.getDebugState();
+
+    // Check Reduced Motion stops sparkle particle spawning
+    simReduceMotion342 = true;
+    const prevSparkles = VS.getDebugState().sparkleCount;
+    VS.triggerCelebration("exam", "ตอบถูก!");
+    const afterReducedSparkles = VS.getDebugState().sparkleCount;
+
+    check("v34.2.0 [2] All 4 Thai Era SVG backdrops, High-DPI 2D Living World canvas, HP high/mid/low bars, wall bump, damage popups, boss telegraph ring & Reduced Motion work cleanly",
+      svgSkt.includes('aria-hidden="true"') && svgSkt.includes('tabindex="-1"') && svgSkt.includes('focusable="false"') &&
+      svgSkt !== svgAyt && svgAyt !== svgThb && svgThb !== svgRtk &&
+      visDom["th-visual-map-canvas"].width === 1040 &&
+      visDom["th-visual-map-canvas"].height === 440 &&
+      drawOps.includes("text:วัด") &&
+      drawOps.includes("text:ตลาด") &&
+      drawOps.includes("text:บอส") &&
+      drawOps.includes("text:กดหลบ (G)!") &&
+      hpHigh === "high" && hpMid === "mid" && hpLow === "low" &&
+      eraAytRendered === "ayutthaya" && eraModernMapped === "rattanakosin" &&
+      bossRingOn === true &&
+      dbgActive.floatingCount >= 1 &&
+      dbgActive.sparkleCount >= 10 &&
+      afterReducedSparkles === prevSparkles &&
+      VS.isReducedMotion() === true
+    );
+
+    // 23.3 /ud Toggle (default ON -> toggle OFF), sw.js offline cache, hooks & Iron Rules
+    VS.setEnabled(false);
+    const disabledAttr = rootEl342.getAttribute("data-ud-visual-stage");
+    VS.setEnabled(true);
+    const enabledAttr = rootEl342.getAttribute("data-ud-visual-stage");
+
+    check("v34.2.0 [3] Universal Design (/ud) toggle '#btn-ud-visual-stage' (default ON), sw.js offline cache, event hooks (Living World & Academy) & Iron Rules verified",
+      html.includes('id="btn-ud-visual-stage"') &&
+      html.includes('src="game_visual_stage.js?v=34.0.0"') &&
+      html.includes('html[data-ud-visual-stage="off"]') &&
+      html.includes("@media (prefers-reduced-motion: reduce)") &&
+      uiShellSrc342.includes("visualStage: true") &&
+      uiShellSrc342.includes("btn-ud-visual-stage") &&
+      swSrc342.includes("./game_visual_stage.js?v=34.0.0") &&
+      lwSrc342.includes("ThaiHistoryVisualStage.triggerWallBump") &&
+      lwSrc342.includes("ThaiHistoryVisualStage.triggerPlayerMove") &&
+      v34AcSrc342.includes("ThaiHistoryVisualStage.triggerCelebration") &&
+      disabledAttr === "off" &&
+      enabledAttr === "on" &&
+      !fs.existsSync(path.join(ROOT, "server.js"))
+    );
+
+    // 23.4 v34.2.1 High-Art 4-Era Paintings, Blind-Safe <img> attributes, Sighted Tap-to-Walk & Live Co-Play Chat Bubbles
+    const eraArtKeys = ["sukhothai", "ayutthaya", "thonburi", "rattanakosin"];
+    const eraArtsValid = eraArtKeys.every((k) => {
+      const url = VS.ERA_THEMES[k] && VS.ERA_THEMES[k].artUrl;
+      if (!url || !url.startsWith("./src/assets/images/")) return false;
+      const absPath = path.join(ROOT, url.replace(/^\.\//, ""));
+      return fs.existsSync(absPath) && fs.statSync(absPath).size > 20000 && swSrc342.includes(url);
+    });
+    const startBannerHtml = visDom["th-visual-start-backdrop"].innerHTML || "";
+    const bannerImgBlindSafe =
+      startBannerHtml.includes('class="th-visual-era-art"') &&
+      startBannerHtml.includes('alt=""') &&
+      startBannerHtml.includes('aria-hidden="true"') &&
+      startBannerHtml.includes('tabindex="-1"') &&
+      startBannerHtml.includes('referrerpolicy="no-referrer"');
+    let walkedByTap = "";
+    visCtx.ThaiHistoryLivingWorld.moveStep = (dir) => { walkedByTap = dir; };
+    VS.handleCanvasPointerWalk({ clientX: 460, clientY: 110 });
+    VS.triggerChatBubble("พลเทพ", "ไปวัดมหาธาตุด้วยกันไหม", "u_friend");
+    VS.refreshNow();
+    const dbgCoplay = VS.getDebugState();
+
+    check("v34.2.1 [4] All 4 painted Thai era artworks exist & cached in sw.js, <img> enforces Blind-Safe aria-hidden/tabindex=-1, sighted tap-to-walk & live co-play chat bubbles work",
+      eraArtsValid &&
+      bannerImgBlindSafe &&
+      walkedByTap === "east" &&
+      dbgCoplay.chatBubbleCount >= 1 &&
+      drawOps.some((op) => op.includes("ไปวัดมหาธาตุด้วยกันไหม"))
+    );
+  }
 }
 
 console.log('=== FINAL TOTALS: PASSED=' + passed + ' FAILED=' + failed + ' ===');

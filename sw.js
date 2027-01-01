@@ -66,7 +66,8 @@ var MANDATORY_ASSETS = [
   "./game_exam_bank.js?v=34.0.0",
   "./game_v34_audio_studio.js?v=34.0.0",
   "./game_v34_academy.js?v=34.0.0",
-  "./game_audio_mmo_engine.js?v=34.0.0"
+  "./game_audio_mmo_engine.js?v=34.0.0",
+  "./game_visual_stage.js?v=34.0.0"
 ];
 
 var OPTIONAL_ASSETS = [
@@ -79,7 +80,11 @@ var OPTIONAL_ASSETS = [
   "./sounds/v34/museum_ayutthaya.mp3",
   "./sounds/v34/museum_rattanakosin.mp3",
   "./sounds/v34/museum_sukhothai.mp3",
-  "./sounds/v34/museum_thonburi.mp3"
+  "./sounds/v34/museum_thonburi.mp3",
+  "./src/assets/images/era_sukhothai_1798786505575.jpg",
+  "./src/assets/images/era_ayutthaya_1798786505906.jpg",
+  "./src/assets/images/era_thonburi_1798786505358.jpg",
+  "./src/assets/images/era_rattanakosin_1798786506742.jpg"
 ];
 
 function shouldBypassCache(urlStr) {

@@ -1325,6 +1325,356 @@
         outline-offset: 2px !important;
       }
     }
+
+    /* v34.2.1 Contemporary Royal Thai Visual Game Stage & Shell Polish (100% Blind-Safe & WCAG 2.2 AA) */
+    body {
+      background-color: #070e1d;
+      background-image: radial-gradient(ellipse at 50% 0%, rgba(28, 56, 102, 0.55) 0%, rgba(9, 19, 38, 0.85) 52%, #060b16 100%);
+      background-attachment: scroll;
+    }
+    .th-clean-header {
+      position: relative;
+      background: linear-gradient(180deg, rgba(16, 32, 60, 0.96), rgba(10, 21, 42, 0.96));
+      border: 1px solid rgba(245, 196, 81, 0.32);
+      box-shadow: 0 10px 28px rgba(2, 6, 18, 0.45);
+      overflow: hidden;
+    }
+    .th-clean-header::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 5%, #f5c451 50%, transparent 95%);
+      pointer-events: none;
+    }
+    .th-clean-header h1 {
+      color: #fde68a;
+      letter-spacing: 0.02em;
+      text-wrap: balance;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(15, 28, 52, 0.96), rgba(11, 21, 40, 0.98));
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      box-shadow: 0 14px 36px rgba(2, 6, 18, 0.48);
+    }
+    .th-entry-card {
+      max-width: 620px;
+      margin: 8px auto;
+      padding: 22px 22px 24px;
+      border: 1px solid rgba(245, 196, 81, 0.34);
+      background: linear-gradient(180deg, rgba(14, 29, 56, 0.96), rgba(9, 19, 38, 0.98));
+      border-radius: 14px;
+      box-shadow: 0 18px 42px rgba(2, 6, 18, 0.55);
+    }
+    .th-entry-card h2 {
+      color: #fef3c7;
+      font-size: clamp(1.22rem, 2.2vw, 1.48rem);
+      text-wrap: balance;
+    }
+    .btn {
+      background-color: #162847;
+      border: 1px solid rgba(148, 163, 184, 0.34);
+      color: #f8fafc;
+      transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+    }
+    .btn:hover:not(:disabled) {
+      background-color: #1f365e;
+      border-color: rgba(245, 196, 81, 0.65);
+      box-shadow: 0 4px 14px rgba(3, 8, 22, 0.4);
+      transform: translateY(-1px);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+    .btn-primary {
+      background: linear-gradient(180deg, #f8cf61 0%, #e4ab28 100%);
+      color: #081224;
+      border-color: #fde68a;
+      box-shadow: 0 6px 18px rgba(245, 196, 81, 0.24);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #fde07a 0%, #ebb534 100%);
+      border-color: #fef3c7;
+      box-shadow: 0 8px 22px rgba(245, 196, 81, 0.36);
+    }
+    .th-live-hud {
+      background: linear-gradient(180deg, rgba(16, 33, 62, 0.96), rgba(10, 22, 43, 0.96));
+      border: 1px solid rgba(245, 196, 81, 0.30);
+      border-radius: 12px;
+    }
+    .th-live-stage {
+      background: rgba(11, 22, 43, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+    }
+    .th-stage-feed {
+      background: rgba(7, 15, 31, 0.92);
+      border: 1px solid rgba(245, 196, 81, 0.28);
+      color: #fef9c3;
+      line-height: 1.55;
+    }
+    .th-live-chat {
+      background: rgba(10, 20, 39, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+    }
+    .th-chat-feed-compact {
+      background: rgba(6, 13, 27, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+    }
+    .th-visual-stage-banner {
+      position: relative;
+      width: 100%;
+      height: 148px;
+      border-radius: 12px;
+      overflow: hidden;
+      margin: 0 0 12px 0;
+      border: 1px solid rgba(245, 196, 81, 0.42);
+      background: #081326;
+      box-shadow: 0 8px 24px rgba(3, 8, 22, 0.5);
+      pointer-events: none;
+      user-select: none;
+    }
+    #th-visual-start-backdrop.th-visual-stage-banner {
+      height: 210px;
+      margin: 0 0 16px 0;
+    }
+    .th-visual-era-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .th-visual-era-art {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 45%;
+      opacity: 0;
+      transition: opacity 280ms ease;
+      pointer-events: none;
+      user-select: none;
+    }
+    .th-visual-era-art.is-loaded {
+      opacity: 1;
+    }
+    .th-visual-era-art.is-hidden {
+      display: none;
+    }
+    .th-visual-era-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(6, 14, 30, 0.90) 0%, rgba(6, 14, 30, 0.34) 48%, rgba(6, 14, 30, 0.08) 100%);
+      pointer-events: none;
+    }
+    .th-visual-era-caption {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 0.86rem;
+      line-height: 1.35;
+      color: #f8fafc;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+    .th-visual-era-name {
+      font-weight: 700;
+      color: #fde68a;
+    }
+    .th-visual-era-sep {
+      color: rgba(245, 196, 81, 0.78);
+    }
+    .th-visual-era-sub {
+      color: #e2e8f0;
+    }
+    .th-visual-stage-host {
+      position: relative;
+      margin: 0 0 12px 0;
+      padding: 12px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #0d1d38 0%, #081326 100%);
+      border: 1px solid rgba(245, 196, 81, 0.38);
+      box-shadow: 0 12px 30px rgba(2, 6, 18, 0.5);
+      user-select: none;
+      transition: border-color 180ms ease;
+    }
+    .th-visual-stage-host.th-boss-telegraph-active {
+      border-color: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.45);
+    }
+    .th-visual-hud-bars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 0 0 10px 0;
+      pointer-events: none;
+    }
+    .th-visual-bar-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(7, 15, 31, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .th-visual-bar-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+    .th-visual-bar-val {
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .th-visual-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      overflow: hidden;
+    }
+    .th-visual-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 3px;
+      transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1), background-color 200ms ease;
+    }
+    .th-visual-bar-fill[data-hp-level="high"] { background-color: #10b981; }
+    .th-visual-bar-fill[data-hp-level="mid"] { background-color: #f59e0b; }
+    .th-visual-bar-fill[data-hp-level="low"] { background-color: #ef4444; }
+    .th-visual-bar-fill-vital { background-color: #38bdf8; }
+    .th-visual-bar-fill-exp { background-color: #f5c451; }
+    .th-visual-map-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(245, 196, 81, 0.30);
+      background: #0c1a30;
+    }
+    #th-visual-map-canvas {
+      display: block;
+      width: 100%;
+      height: 264px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .th-visual-map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 12px;
+      padding: 7px 10px;
+      font-size: 0.77rem;
+      color: #cbd5e1;
+      background: rgba(7, 17, 36, 0.94);
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      pointer-events: none;
+    }
+    .th-visual-map-legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+    }
+    .th-visual-map-tip {
+      color: #fde68a;
+      font-weight: 600;
+    }
+    .th-visual-fx-overlay {
+      position: fixed;
+      top: calc(64px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translate(-50%, -8px);
+      z-index: 100550;
+      padding: 9px 18px;
+      border-radius: 10px;
+      background: rgba(11, 25, 48, 0.96);
+      border: 2px solid #f5c451;
+      box-shadow: 0 10px 26px rgba(2, 6, 18, 0.65);
+      color: #fef3c7;
+      font-weight: 700;
+      font-size: 0.95rem;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 200ms ease, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .th-visual-fx-overlay.th-visual-fx-show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    /* Toggle OFF via /ud Universal Design Settings */
+    html[data-ud-visual-stage="off"] .th-visual-stage-banner,
+    html[data-ud-visual-stage="off"] .th-visual-stage-host,
+    html[data-ud-visual-stage="off"] .th-visual-fx-overlay {
+      display: none !important;
+    }
+    /* Responsive sizing for iPad / Tablet Portrait & Landscape and Mobile (never collides with bottom Touch Bar) */
+    @media (max-width: 768px) {
+      #th-visual-start-backdrop.th-visual-stage-banner { height: 174px; }
+      .th-visual-stage-banner { height: 122px; }
+      .th-visual-hud-bars { grid-template-columns: 1fr; gap: 6px; }
+      #th-visual-map-canvas { height: 210px; }
+    }
+    @media (max-width: 480px) {
+      #th-visual-start-backdrop.th-visual-stage-banner { height: 152px; }
+      .th-visual-stage-banner { height: 104px; }
+      .th-visual-stage-host { padding: 8px; }
+      #th-visual-map-canvas { height: 176px; }
+    }
+    @media (orientation: landscape) and (max-height: 620px) {
+      #th-visual-start-backdrop.th-visual-stage-banner { height: 112px; }
+      .th-visual-stage-banner { height: 84px; }
+      #th-visual-map-canvas { height: 152px; }
+    }
+    /* High contrast 7:1 compatibility */
+    html[data-ud-contrast="ultra"] body {
+      background-image: none !important;
+    }
+    html[data-ud-contrast="ultra"] .th-visual-stage-host,
+    html[data-ud-contrast="ultra"] .th-visual-stage-banner {
+      background: #000000 !important;
+      border: 2px solid #ffff00 !important;
+      box-shadow: none !important;
+    }
+    /* 100% Reduced Motion compliance (OS prefers-reduced-motion & /ud reduce-motion) */
+    @media (prefers-reduced-motion: reduce) {
+      .th-visual-bar-fill,
+      .th-visual-era-art,
+      .th-visual-stage-host,
+      .th-visual-fx-overlay,
+      .btn {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+    body.reduce-motion .th-visual-bar-fill,
+    body.reduce-motion .th-visual-era-art,
+    body.reduce-motion .th-visual-stage-host,
+    body.reduce-motion .th-visual-fx-overlay,
+    body.reduce-motion .btn {
+      transition: none !important;
+      animation: none !important;
+    }
   </style>
 </head>
 <body>
@@ -1357,8 +1707,9 @@
       <section id="screen-start" class="card screen" aria-label="หน้าเข้าสู่ระบบและเมืองออนไลน์หลัก">
         <!-- ขั้นที่ 1: หน้าแรกก่อนเข้าเกม (Clean Audio-Game Entry แบบขอบฟ้ารัตติกาล) -->
         <div id="quick-player-name-box" class="scene-box th-entry-card" role="region" aria-labelledby="start-heading">
+          <div id="th-visual-start-backdrop" class="th-visual-stage-banner" aria-hidden="true" tabindex="-1"></div>
           <h2 id="start-heading" tabindex="-1" style="margin:0 0 6px 0;">เข้าสู่โลกประวัติศาสตร์ออนไลน์</h2>
-          <p id="greeting-time-line" class="muted" style="margin:0;">เลือกวิธีเข้าสู่ระบบด้านล่างเพื่อเริ่มผจญภัยด้วยเสียง</p>
+          <p id="greeting-time-line" class="muted" style="margin:0;">เล่นร่วมกันได้ทั้งภาพ 2 มิติและเสียงเต็มรูปแบบ ตั้งแต่อาณาจักรสุโขทัยถึงยุคปัจจุบัน</p>
           <div class="th-entry-actions">
             <button id="btn-toggle-email-login" type="button" class="btn" aria-expanded="false" aria-controls="email-auth-fieldset" aria-label="เข้าสู่ระบบสำหรับผู้ที่มีบัญชีแล้ว">เข้าสู่ระบบ (สำหรับผู้ที่มีบัญชีแล้ว)</button>
             <button id="btn-toggle-email-register" type="button" class="btn" aria-expanded="false" aria-controls="email-auth-fieldset" aria-label="สมัครตัวละครใหม่สำหรับผู้เล่นใหม่">สมัครตัวละครใหม่ (สำหรับผู้เล่นใหม่)</button>
@@ -1476,6 +1827,39 @@
                 </div>
               </div>
             </section>
+
+            <!-- ชั้นภาพ 2 มิติสไตล์ไทยร่วมสมัยสำหรับผู้เล่นสายตาปกติ (Blind-Safe 100%: aria-hidden="true" tabindex="-1" ห้ามรับโฟกัส) -->
+            <div id="th-visual-stage-host" class="th-visual-stage-host" aria-hidden="true" tabindex="-1">
+              <div id="th-visual-era-backdrop" class="th-visual-stage-banner" aria-hidden="true" tabindex="-1"></div>
+              <div id="th-visual-hud-bars" class="th-visual-hud-bars" aria-hidden="true" tabindex="-1">
+                <div class="th-visual-bar-item" aria-hidden="true">
+                  <div class="th-visual-bar-head"><span>พลังชีวิต (HP)</span><span id="th-visual-hp-val" class="th-visual-bar-val">100/100</span></div>
+                  <div class="th-visual-bar-track"><div id="th-visual-hp-fill" class="th-visual-bar-fill" data-hp-level="high" style="width:100%;"></div></div>
+                </div>
+                <div class="th-visual-bar-item" aria-hidden="true">
+                  <div class="th-visual-bar-head"><span>ความอิ่ม/พลังงาน</span><span id="th-visual-vital-val" class="th-visual-bar-val">อิ่ม 100% · แรง 100</span></div>
+                  <div class="th-visual-bar-track"><div id="th-visual-vital-fill" class="th-visual-bar-fill th-visual-bar-fill-vital" style="width:100%;"></div></div>
+                </div>
+                <div class="th-visual-bar-item" aria-hidden="true">
+                  <div class="th-visual-bar-head"><span>ค่าประสบการณ์ (EXP)</span><span id="th-visual-exp-val" class="th-visual-bar-val">Lv.1 · 0/100</span></div>
+                  <div class="th-visual-bar-track"><div id="th-visual-exp-fill" class="th-visual-bar-fill th-visual-bar-fill-exp" style="width:0%;"></div></div>
+                </div>
+              </div>
+              <div class="th-visual-map-wrap" aria-hidden="true" tabindex="-1">
+                <canvas id="th-visual-map-canvas" aria-hidden="true" tabindex="-1"></canvas>
+                <div class="th-visual-map-legend" aria-hidden="true">
+                  <div class="th-visual-map-legend-items" aria-hidden="true">
+                    <span>● คุณ</span>
+                    <span>▲ วัด</span>
+                    <span>◈ ตลาด</span>
+                    <span>≈ ท่าน้ำ</span>
+                    <span>● เพื่อนออนไลน์</span>
+                    <span>▲ ศัตรู/บอส</span>
+                  </div>
+                  <span class="th-visual-map-tip" aria-hidden="true">คลิกหรือแตะบนแผนที่เพื่อเดินได้</span>
+                </div>
+              </div>
+            </div>
 
             <!-- 2) พื้นที่เล่นเกมหลัก + แถบปุ่มเดินและปุ่มลัดจำเป็น + ปุ่มเปิดเมนูหลัก (F2) -->
             <section id="town-live-stage" class="scene-box th-live-stage" aria-label="พื้นที่ควบคุมเกมหลัก">
@@ -2023,6 +2407,7 @@
                 <button id="btn-cycle-theme" type="button" class="btn">สลับธีมสี</button>
               </div>
               <div class="btn-group" role="group" aria-label="สวิตช์ช่วยเหลือด้านเสียง การมองเห็น และการสัมผัส" style="margin-top:8px;">
+                <button id="btn-ud-visual-stage" type="button" class="btn btn-primary" aria-pressed="true" aria-label="เปิดหรือปิดโหมดภาพ 2 มิติ Visual Game Stage สำหรับผู้เล่นสายตาปกติ หรือปิดเพื่อประหยัดแบตเตอรี่และโหมดข้อความเรียบ">โหมดภาพ 2 มิติ (Visual Game Stage): เปิดอยู่</button>
                 <button id="btn-ud-live-captions" type="button" class="btn" aria-pressed="true" aria-label="เปิดหรือปิดคำบรรยายเสียงสดและสัญญาณภาพสำหรับผู้เล่นหูหนวกและหูตึง">คำบรรยายเสียงสด (หูหนวก/หูตึง): เปิดอยู่</button>
                 <button id="btn-ud-haptics" type="button" class="btn" aria-pressed="true" aria-label="เปิดหรือปิดระบบสั่นตอบสนองเมื่อชนกำแพง ตอบคำถาม หรือบอสโจมตี">การสั่นตอบสนองมือถือ: เปิดอยู่</button>
                 <button id="btn-toggle-reduce-motion" type="button" class="btn" aria-pressed="false">โหมดลดการเคลื่อนไหวหน้าจอ: ปิดอยู่ (กดเพื่อเปิด)</button>
@@ -3958,6 +4343,7 @@
 
   <!-- คำบรรยายเสียงสดและสัญญาณภาพสำหรับผู้เล่นหูหนวก/หูตึง (WCAG 1.2: aria-hidden="true" เพื่อไม่ให้อ่านซ้ำซ้อนกับ Screen Reader) -->
   <div id="th-live-captions" class="th-live-captions hidden" hidden aria-hidden="true" data-level="info"></div>
+  <div id="th-visual-fx-overlay" class="th-visual-fx-overlay" aria-hidden="true" tabindex="-1"></div>
 
   <!-- แถบปุ่มควบคุมสัมผัสด้านล่างสำหรับมือถือ, iPad และแท็บเล็ต (ซ่อนอัตโนมัติบนหน้าแรกและเปิดเมื่อเล่นบนจอสัมผัส รองรับ Hybrid Input) -->
   <nav id="th-touch-control-bar" class="th-touch-control-bar hidden" hidden aria-hidden="true" aria-label="แถบปุ่มควบคุมสัมผัสสำหรับมือถือ iPad และแท็บเล็ต">
@@ -4031,5 +4417,6 @@
   <script defer src="game_v34_audio_studio.js?v=34.0.0"></script>
   <script defer src="game_v34_academy.js?v=34.0.0"></script>
   <script defer src="game_audio_mmo_engine.js?v=34.0.0"></script>
+  <script defer src="game_visual_stage.js?v=34.0.0"></script>
 </body>
 </html>

@@ -545,6 +545,11 @@
     lsSet(STORAGE_CERTS_KEY, certs);
     var studio = getStudio();
     if (studio) studio.playSfx("cert_unlock");
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerCelebration === "function") {
+        window.ThaiHistoryVisualStage.triggerCelebration("cert", "ปลดล็อกเกียรติบัตร: " + certObj.title);
+      }
+    } catch (_) {}
     return { ok: true, unlocked: true, isNew: existingIdx < 0, certificate: certObj };
   }
 
@@ -930,6 +935,13 @@
 
     var studio = getStudio();
     if (studio) studio.playSfx(isCorrect ? "exam_correct" : "exam_wrong");
+    if (isCorrect) {
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerCelebration === "function") {
+          window.ThaiHistoryVisualStage.triggerCelebration("exam", "ตอบถูก! เยี่ยมมาก");
+        }
+      } catch (_) {}
+    }
     notifySoundVisual(isCorrect ? "ตอบถูก" : "ตอบผิด", isCorrect ? "เสียงตอบถูก! รับคะแนนสะสม" : "เสียงตอบผิด เฉลยคือข้อ " + (q.answerIndex + 1), isCorrect ? "success" : "warn", isCorrect ? "correct" : "wrong");
 
     examState.lastFeedback = (isCorrect ? "ถูกต้อง! " : "ยังไม่ถูก คำตอบที่ถูกคือข้อ " + (q.answerIndex + 1) + " (" + q.choices[q.answerIndex] + ") — ") +
@@ -1211,6 +1223,13 @@
 
     var studio = getStudio();
     if (studio) studio.playSfx(isCorrect ? "exam_correct" : "exam_wrong");
+    if (isCorrect) {
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerCelebration === "function") {
+          window.ThaiHistoryVisualStage.triggerCelebration("exam", "ห้องเรียนสด: ตอบถูก +20!");
+        }
+      } catch (_) {}
+    }
     notifySoundVisual(isCorrect ? "ห้องเรียนสด: ถูก" : "ห้องเรียนสด: ผิด", isCorrect ? "ตอบถูก +20 คะแนน" : "ตอบผิด เฉลยคือ " + q.choices[q.answerIndex], isCorrect ? "success" : "warn", isCorrect ? "correct" : "wrong");
 
     if (Array.isArray(r.participants)) {
@@ -1751,6 +1770,11 @@
       studio.playFestiveBellChime();
     }
     notifySoundVisual("ระฆังอวยพรปีใหม่", "เสียงระฆังกังวาน — รับพรจาก " + chosen.source + " (" + chosen.era + ")", "success", "bell");
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerCelebration === "function") {
+        window.ThaiHistoryVisualStage.triggerCelebration("bell", "ระฆังอวยพรปีใหม่: " + chosen.source);
+      }
+    } catch (_) {}
     var speakText = "ระฆังพรข้ามกาลเวลา (" + chosen.source + " · " + chosen.era + "): \"" + chosen.quote + "\" — " + chosen.blessing + (gainedExp > 0 ? " (รับพรประจำวัน +" + gainedExp + " EXP)" : "");
     blessingState.notice = gainedExp > 0 ? "ตีระฆังรับพรประจำวันสำเร็จ! ได้รับ +" + gainedExp + " EXP" : "ตีระฆังรับพรเรียบร้อยแล้ว ขอให้โชคดีมีความสุขตลอดวันครับ";
     if (studio && typeof studio.speakNpcRole === "function") {
@@ -1779,6 +1803,11 @@
       studio.playFestiveBellChime();
     }
     notifySoundVisual("ระฆังอวยพรปีใหม่", "เสียงระฆังฉลองปีใหม่ พ.ศ. " + info.beYear + " — รับฉายา " + titleText, "success", "bell");
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerCelebration === "function") {
+        window.ThaiHistoryVisualStage.triggerCelebration("bell", "สวัสดีปีใหม่ พ.ศ. " + info.beYear + "!");
+      }
+    } catch (_) {}
     blessingState.notice = "สวัสดีปีใหม่ พ.ศ. " + info.beYear + "! ได้รับฉายาที่ระลึก \"" + titleText + "\" และโบนัสความรู้ +100 EXP ฟรี (ซิงก์ข้ามเครื่องอัตโนมัติ)";
     announcePolite(blessingState.notice);
     return { ok: true, alreadyClaimed: false, title: titleText, beYear: info.beYear, expAwarded: 100 };
