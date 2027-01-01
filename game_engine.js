@@ -393,43 +393,31 @@
         recordSpeechHistory(msg, priority);
 
         var now = Date.now();
-        var prio = (priority === "result" || priority === "assertive") ? priority : "polite";
+        var prio = (priority === "result" || priority === "assertive" || priority === "emergency") ? priority : "polite";
         if (prio === "polite" && now < __srResultLockUntil) return;
         if (prio === "result") {
           __srResultLockUntil = now + 1500;
           if (window.AudioEngine && typeof window.AudioEngine.duckMusic === "function") window.AudioEngine.duckMusic(1400, 0.25);
-        } else if (prio === "assertive") {
+        } else if (prio === "assertive" || prio === "emergency") {
           if (window.AudioEngine && typeof window.AudioEngine.duckMusic === "function") window.AudioEngine.duckMusic(800, 0.35);
         }
 
-        var dlgEl = document.getElementById("th-accessible-dialog");
-        var modalOpen = !!(dlgEl && !dlgEl.classList.contains("hidden") && !dlgEl.hidden);
-        var modalLive = document.getElementById("th-dialog-live");
-        var srResult = document.getElementById("sr-live-result");
-
-        var slotKey = modalOpen && modalLive ? "modal" : prio;
+        // Consolidated 2-channel live regions (#sr-live polite + #sr-live-assertive strictly for emergencies/urgent)
+        var isEmergency = (prio === "emergency") || (prio === "assertive" && /(บอสโลกกำลัง|ระวัง!|อันตราย|เตือนภัย|หลบเดี๋ยวนี้|กด\s*G|เหลือ\s*(?:15|10|5|3|2|1)\s*วินาที|ผิดพลาด|ไม่สำเร็จ|หมดเวลา|ฉุกเฉิน|พลังงานต่ำ|หิวจัด|เลือดเหลือน้อย|ฟังซ้ำ|บันทึกและออกจากเกม)/.test(msg));
+        var slotKey = isEmergency ? "assertive" : "polite";
         var minGap = (slotKey === "polite") ? 220 : 80;
-        if (__srLastSent[slotKey] === msg && (now - __srLastTime[slotKey]) < 2500 && prio === "polite") return;
+        if (__srLastSent[slotKey] === msg && (now - __srLastTime[slotKey]) < 2500 && !isEmergency) return;
         if ((now - __srLastTime[slotKey]) < minGap && prio === "polite") return;
         __srLastSent[slotKey] = msg;
         __srLastTime[slotKey] = now;
 
-        var target = srLive;
-        if (modalOpen && modalLive) {
-          target = modalLive;
-        } else if (prio === "result" && srResult) {
-          target = srResult;
-        } else if (prio === "assertive") {
-          __srAssertiveToggle = !__srAssertiveToggle;
-          var activeSlot = __srAssertiveToggle ? (srLiveAssertive || srLive) : (srLiveAssertiveB || srLiveAssertive || srLive);
-          var otherSlot = __srAssertiveToggle ? srLiveAssertiveB : srLiveAssertive;
-          if (otherSlot && otherSlot !== activeSlot) otherSlot.textContent = "";
-          target = activeSlot;
-        }
+        var target = isEmergency ? (srLiveAssertive || srLive) : (srLive || srLiveAssertive);
+        var other = (target === srLiveAssertive) ? srLive : srLiveAssertive;
         if (!target) return;
+        if (other && other !== target) other.textContent = "";
 
         var sinceKey = now - __srLastKeyAt;
-        var waitMs = (prio !== "polite" && sinceKey < 220) ? Math.max(80, 220 - sinceKey) : 50;
+        var waitMs = (isEmergency && sinceKey < 220) ? Math.max(80, 220 - sinceKey) : (isEmergency ? 40 : 90);
         clearTimeout(announceTimer);
         announceTimer = setTimeout(function () {
           target.textContent = "";
@@ -8288,6 +8276,11 @@
         var dlgMode = "prompt";
 
         function setBackgroundInert(isInert) {
+          if (window.ThaiHistoryModalInert && dlg) {
+            if (isInert) window.ThaiHistoryModalInert.acquire(dlg);
+            else window.ThaiHistoryModalInert.release(dlg);
+            return;
+          }
           var shell = document.getElementById("app-shell");
           if (!shell) return;
           if (isInert) {

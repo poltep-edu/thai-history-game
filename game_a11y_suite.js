@@ -427,13 +427,13 @@
       '  <h3>ปรับแยกเสียงและโหมดโปรแกรมอ่านหน้าจอ / อักษรเบรลล์</h3>',
       '  <div style="display:flex;flex-direction:column;gap:10px;">',
       '    <label for="a11y-sfx-vol">ระดับเสียงสัญญาณเหตุการณ์ (SFX): <span id="a11y-sfx-val">70%</span></label>',
-      '    <input id="a11y-sfx-vol" type="range" min="0" max="100" step="5" value="70" style="min-height:40px;" />',
+      '    <input id="a11y-sfx-vol" type="range" min="0" max="100" step="5" value="70" style="min-height:44px;" aria-label="ปรับระดับเสียงสัญญาณเหตุการณ์" />',
       '    <label for="a11y-amb-vol">ระดับเสียงบรรยากาศฉาก (Ambience): <span id="a11y-amb-val">35%</span></label>',
-      '    <input id="a11y-amb-vol" type="range" min="0" max="100" step="5" value="35" style="min-height:40px;" />',
-      '    <label><input id="a11y-braille-quiet" type="checkbox" /> โหมดเงียบสำหรับจออักษรเบรลล์และโปรแกรมอ่านหน้าจอ (งดเสียงสัญญาณเสริม เพื่อไม่ให้รบกวนการอ่าน)</label>',
-      '    <label><input id="a11y-show-ts" type="checkbox" checked /> แสดงเวลาที่รับข้อความในประวัติประกาศ</label>',
-      '    <label><input id="a11y-announce-pos" type="checkbox" checked /> ประกาศลำดับตำแหน่งเมื่อเลื่อนดูประวัติข้อความ (เช่น รายการที่ 3 จาก 15)</label>',
-      '    <label><input id="a11y-haptics" type="checkbox" checked /> เปิดการสั่นเตือนบนมือถือ (Haptic Feedback)</label>',
+      '    <input id="a11y-amb-vol" type="range" min="0" max="100" step="5" value="35" style="min-height:44px;" aria-label="ปรับระดับเสียงบรรยากาศฉาก" />',
+      '    <label for="a11y-braille-quiet" class="th-check-target"><input id="a11y-braille-quiet" type="checkbox" aria-label="เปิดหรือปิดโหมดเงียบสำหรับจออักษรเบรลล์และโปรแกรมอ่านหน้าจอ" /> <span>โหมดเงียบสำหรับจออักษรเบรลล์และโปรแกรมอ่านหน้าจอ (งดเสียงสัญญาณเสริม เพื่อไม่ให้รบกวนการอ่าน)</span></label>',
+      '    <label for="a11y-show-ts" class="th-check-target"><input id="a11y-show-ts" type="checkbox" checked aria-label="แสดงเวลาที่รับข้อความในประวัติประกาศ" /> <span>แสดงเวลาที่รับข้อความในประวัติประกาศ</span></label>',
+      '    <label for="a11y-announce-pos" class="th-check-target"><input id="a11y-announce-pos" type="checkbox" checked aria-label="ประกาศลำดับตำแหน่งเมื่อเลื่อนดูประวัติข้อความ" /> <span>ประกาศลำดับตำแหน่งเมื่อเลื่อนดูประวัติข้อความ (เช่น รายการที่ 3 จาก 15)</span></label>',
+      '    <label for="a11y-haptics" class="th-check-target"><input id="a11y-haptics" type="checkbox" checked aria-label="เปิดหรือปิดการสั่นเตือนบนมือถือ" /> <span>เปิดการสั่นเตือนบนมือถือ (Haptic Feedback)</span></label>',
       '  </div>',
       '</section>',
 
@@ -453,7 +453,7 @@
       '    <button type="button" id="btn-a11y-log-copy" class="btn btn-primary" style="min-height:44px;">คัดลอกข้อความทั้งหมด</button>',
       '  </div>',
       '  <textarea id="a11y-log-viewer" readonly rows="12" aria-label="กล่องข้อความอ่านอย่างเดียว" style="width:100%;box-sizing:border-box;padding:10px;font-size:1rem;line-height:1.5;background:#0a1220;color:#ffffff;border:1px solid #5ba4ff;border-radius:8px;"></textarea>',
-      '  <p id="a11y-log-status" role="status" aria-live="polite" style="margin:6px 0 0 0;"></p>',
+      '  <p id="a11y-log-status" style="margin:6px 0 0 0;"></p>',
       '</section>',
 
       '<section id="panel-a11y-guide" role="tabpanel" aria-labelledby="tab-a11y-guide" class="hidden" hidden>',
@@ -610,7 +610,13 @@
     }
     if (hapChk) {
       hapChk.checked = prefs.hapticsEnabled;
-      hapChk.addEventListener("change", function () { prefs.hapticsEnabled = !!hapChk.checked; savePrefs(); });
+      hapChk.addEventListener("change", function () {
+        prefs.hapticsEnabled = !!hapChk.checked;
+        savePrefs();
+        if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.setPref === "function") {
+          window.ThaiHistoryUD.setPref("haptics", prefs.hapticsEnabled);
+        }
+      });
     }
 
     // Bind Log Viewer
@@ -687,6 +693,9 @@
     var modal = ensureHubModal();
     modal.classList.remove("hidden");
     modal.removeAttribute("hidden");
+    if (window.ThaiHistoryModalInert && typeof window.ThaiHistoryModalInert.acquire === "function") {
+      window.ThaiHistoryModalInert.acquire(modal);
+    }
     if (typeof modal.__switchTab === "function") {
       modal.__switchTab(initialTab || "sounds");
     }
@@ -701,6 +710,9 @@
     if (modal) {
       modal.classList.add("hidden");
       modal.setAttribute("hidden", "");
+      if (window.ThaiHistoryModalInert && typeof window.ThaiHistoryModalInert.release === "function") {
+        window.ThaiHistoryModalInert.release(modal);
+      }
     }
     if (lastTriggerEl && typeof lastTriggerEl.focus === "function") {
       try { lastTriggerEl.focus(); } catch (_) {}

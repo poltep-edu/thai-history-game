@@ -1013,6 +1013,317 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+
+    /* === v34.1.0 Universal Design & WCAG 2.2 AA Comprehensive Layer === */
+    html, body {
+      overflow-x: clip;
+      max-width: 100%;
+    }
+    .app-shell, .card, .scene-box, .mission-box, #v34-drawer-card, .th-town-drawer-card, #th-am-dialog {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+
+    /* WCAG 2.4.11 Focus Not Obscured: clear top header & bottom touch control bar */
+    a, button, input, select, textarea, summary, [tabindex], .btn {
+      scroll-margin-top: 88px;
+      scroll-margin-bottom: 156px;
+    }
+
+    /* WCAG 2.5.8 Target Size >= 44x44px for checkboxes, radios, sliders, buttons & touch-action: manipulation */
+    button, .btn, summary, select, input, textarea, a.btn {
+      touch-action: manipulation;
+    }
+    .th-check-target {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 10px;
+      margin-bottom: 4px;
+      cursor: pointer;
+      touch-action: manipulation;
+      border-radius: 8px;
+    }
+    .th-check-target:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+    }
+    input[type="checkbox"], input[type="radio"] {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      min-width: 24px;
+      min-height: 24px;
+      margin: 0;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    input[type="checkbox"]::after, input[type="radio"]::after {
+      content: "";
+      position: absolute;
+      inset: -10px;
+    }
+    input[type="range"] {
+      min-height: 44px;
+      width: 100%;
+      cursor: pointer;
+      accent-color: var(--accent);
+      touch-action: manipulation;
+    }
+
+    /* v34 Exam, Daily, Classroom & Co-op touch-friendly full-width choice buttons (>= 52px) */
+    .v34-choice-btn {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      min-height: 52px;
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 1rem;
+      line-height: 1.45;
+      border-radius: 10px;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    @media (pointer: coarse), (any-pointer: coarse) {
+      .v34-choice-btn {
+        min-height: 56px;
+        font-size: 1.05rem;
+        padding: 14px 16px;
+      }
+    }
+
+    /* Mobile, iPad & Tablet Fixed Bottom Touch Control Bar (WCAG 1.3.4 Portrait + Landscape, >= 48x48px) */
+    .th-touch-control-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 9400;
+      background: rgba(8, 12, 20, 0.96);
+      border-top: 2px solid var(--accent);
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)) 10px;
+      box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55);
+    }
+    .th-touch-control-grid {
+      max-width: 920px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(48px, 1fr));
+      gap: 8px;
+    }
+    .th-touch-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-width: 48px;
+      min-height: 48px;
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background-color: var(--surface-alt);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.95rem;
+      line-height: 1.2;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .th-touch-btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+    .th-touch-btn-danger {
+      background-color: #7c2d12;
+      color: #ffffff;
+      border-color: #fdba74;
+    }
+    body.th-touch-bar-visible {
+      padding-bottom: calc(146px + env(safe-area-inset-bottom, 0px));
+    }
+    @media (orientation: landscape) and (max-height: 620px) {
+      .th-touch-control-grid {
+        grid-template-columns: repeat(8, minmax(48px, 1fr));
+        gap: 6px;
+      }
+      .th-touch-btn {
+        font-size: 0.85rem;
+        padding: 6px 4px;
+      }
+      body.th-touch-bar-visible {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+      }
+      a, button, input, select, textarea, summary, [tabindex], .btn {
+        scroll-margin-bottom: 92px;
+      }
+    }
+
+    /* Deaf & Hard-of-Hearing Live Sound Captions Bar (WCAG 1.2, aria-hidden="true" so zero SR double-read) */
+    .th-live-captions {
+      position: fixed;
+      top: calc(10px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9850;
+      width: min(94vw, 640px);
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(8, 12, 20, 0.95);
+      color: #ffffff;
+      border: 2px solid #38bdf8;
+      border-left: 6px solid #38bdf8;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      font-weight: 700;
+      font-size: 0.98rem;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+    .th-live-captions[data-level="warn"] {
+      border-color: #facc15;
+      border-left-color: #facc15;
+    }
+    .th-live-captions[data-level="danger"] {
+      border-color: #ff6b6b;
+      border-left-color: #ff6b6b;
+      background: rgba(68, 12, 12, 0.96);
+    }
+    .th-live-captions[data-level="festive"] {
+      border-color: #fde047;
+      border-left-color: #fde047;
+      background: rgba(24, 34, 53, 0.97);
+    }
+    .th-caption-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      margin-right: 8px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 0.85em;
+    }
+
+    /* Low-Vision Font Scale 100%-200% with WCAG 1.4.10 Reflow (Zero Horizontal Overflow) */
+    html[data-ud-font-scale="100"] { font-size: 100%; }
+    html[data-ud-font-scale="125"] { font-size: 125%; }
+    html[data-ud-font-scale="150"] { font-size: 150%; }
+    html[data-ud-font-scale="175"] { font-size: 175%; }
+    html[data-ud-font-scale="200"] { font-size: 200%; }
+    html[data-ud-font-scale="150"] .th-dpad-row,
+    html[data-ud-font-scale="175"] .th-dpad-row,
+    html[data-ud-font-scale="200"] .th-dpad-row,
+    html[data-ud-font-scale="150"] .th-shortcut-row,
+    html[data-ud-font-scale="175"] .th-shortcut-row,
+    html[data-ud-font-scale="200"] .th-shortcut-row {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
+    html[data-ud-font-scale="175"] .th-chat-composer,
+    html[data-ud-font-scale="200"] .th-chat-composer {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    html[data-ud-font-scale="175"] .th-touch-control-grid,
+    html[data-ud-font-scale="200"] .th-touch-control-grid {
+      grid-template-columns: repeat(2, minmax(48px, 1fr));
+    }
+
+    /* Ultra High Contrast Mode (>= 7:1 WCAG AAA contrast ratio: #000000 vs #FFFFFF = 21:1, #FFFF00 = 19.56:1) */
+    html[data-ud-contrast="ultra"] {
+      --bg: #000000;
+      --surface: #000000;
+      --surface-alt: #0a0a0a;
+      --text: #ffffff;
+      --text-muted: #ffeb3b;
+      --accent: #ffff00;
+      --accent-text: #000000;
+      --ok: #00ff66;
+      --warn: #ffff00;
+      --err: #ff6666;
+      --border: #ffffff;
+      --focus: #00ffff;
+    }
+    html[data-ud-contrast="ultra"] body,
+    html[data-ud-contrast="ultra"] .card,
+    html[data-ud-contrast="ultra"] .scene-box,
+    html[data-ud-contrast="ultra"] .mission-box,
+    html[data-ud-contrast="ultra"] .th-town-drawer-card,
+    html[data-ud-contrast="ultra"] #v34-drawer-card,
+    html[data-ud-contrast="ultra"] .th-touch-control-bar {
+      background-color: #000000 !important;
+      color: #ffffff !important;
+      border: 2px solid #ffffff !important;
+    }
+    html[data-ud-contrast="ultra"] .btn,
+    html[data-ud-contrast="ultra"] .th-touch-btn,
+    html[data-ud-contrast="ultra"] .v34-choice-btn,
+    html[data-ud-contrast="ultra"] input,
+    html[data-ud-contrast="ultra"] select,
+    html[data-ud-contrast="ultra"] textarea {
+      background-color: #000000 !important;
+      color: #ffffff !important;
+      border: 2px solid #ffff00 !important;
+    }
+    html[data-ud-contrast="ultra"] .btn-primary,
+    html[data-ud-contrast="ultra"] .th-touch-btn-primary {
+      background-color: #ffff00 !important;
+      color: #000000 !important;
+      border: 2px solid #ffffff !important;
+    }
+    html[data-ud-contrast="ultra"] :focus-visible {
+      outline: 4px solid #00ffff !important;
+      outline-offset: 2px !important;
+    }
+
+    /* OS-Level Automatic Contrast Support (iOS Increase Contrast, Android High Contrast, Windows) */
+    @media (prefers-contrast: more) {
+      :root {
+        --bg: #000000;
+        --surface: #050505;
+        --surface-alt: #121212;
+        --text: #ffffff;
+        --text-muted: #fde047;
+        --accent: #ffff00;
+        --accent-text: #000000;
+        --border: #ffffff;
+        --focus: #00ffff;
+      }
+      .card, .scene-box, .mission-box, .btn, .th-touch-btn, .v34-choice-btn, input, select, textarea {
+        border-width: 2px;
+        border-color: var(--border);
+      }
+      :focus-visible {
+        outline: 4px solid var(--focus) !important;
+        outline-offset: 2px !important;
+      }
+    }
+
+    /* Windows High Contrast / Forced Colors Mode (WCAG 1.4.11) */
+    @media (forced-colors: active) {
+      * {
+        forced-color-adjust: auto;
+      }
+      .card, .scene-box, .mission-box, .btn, .th-touch-btn, .v34-choice-btn, .th-touch-control-bar, .th-live-captions, #v34-drawer-card, .th-town-drawer-card {
+        border: 2px solid ButtonText !important;
+        background-color: Canvas !important;
+        color: CanvasText !important;
+      }
+      .btn, .th-touch-btn, .v34-choice-btn {
+        background-color: ButtonFace !important;
+        color: ButtonText !important;
+      }
+      .btn-primary, .th-touch-btn-primary {
+        background-color: Highlight !important;
+        color: HighlightText !important;
+      }
+      :focus-visible {
+        outline: 3px solid Highlight !important;
+        outline-offset: 2px !important;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1064,8 +1375,8 @@
                 <label for="start-player-password">รหัสผ่าน (6 ตัวขึ้นไป):</label>
                 <input id="start-player-password" type="password" minlength="6" autocomplete="current-password" placeholder="กรอกรหัสผ่านของคุณ" />
               </div>
-              <label style="display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer;">
-                <input id="chk-show-start-password" type="checkbox" style="width:20px; height:20px;" />
+              <label for="chk-show-start-password" class="th-check-target">
+                <input id="chk-show-start-password" type="checkbox" aria-label="แสดงรหัสผ่านที่พิมพ์ในช่องเข้าสู่ระบบ" />
                 <span>แสดงรหัสผ่านที่พิมพ์</span>
               </label>
               <div id="start-alias-field-wrap" style="display:flex; flex-direction:column; gap:4px;">
@@ -1080,10 +1391,10 @@
                   <input id="input-auth-otp" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="กรอกตัวเลข 6 หลัก" style="flex:1; min-width:140px;" />
                   <button id="btn-auth-verify-otp" type="button" class="btn btn-primary" aria-label="ยืนยันรหัส OTP 6 หลักที่ได้รับทางอีเมล">ยืนยันรหัส OTP</button>
                 </div>
-                <p id="auth-otp-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:0; font-weight:700;"></p>
+                <p id="auth-otp-status" class="muted" style="margin:0; font-weight:700;"></p>
               </div>
-              <label style="display:flex; align-items:center; gap:8px; min-height:44px; font-weight:600; cursor:pointer;">
-                <input id="start-remember-me" type="checkbox" checked />
+              <label for="start-remember-me" class="th-check-target" style="font-weight:600;">
+                <input id="start-remember-me" type="checkbox" checked aria-label="จำการเข้าสู่ระบบไว้บนอุปกรณ์นี้" />
                 <span>จำการเข้าสู่ระบบไว้</span>
               </label>
               <div class="btn-group">
@@ -1100,7 +1411,7 @@
                     <button id="btn-reset-request-otp" type="button" class="btn btn-primary" aria-label="ขอรับรหัส OTP 6 หลักทางอีเมลเพื่อตั้งรหัสผ่านใหม่">ขอรับรหัส OTP 6 หลักทางอีเมล</button>
                   </div>
                 </div>
-                <p id="reset-otp-countdown" role="status" aria-live="polite" class="muted" style="margin:0;"></p>
+                <p id="reset-otp-countdown" class="muted" style="margin:0;"></p>
                 <div style="display:flex; flex-direction:column; gap:6px;">
                   <label for="reset-otp-code">รหัส OTP 6 หลักที่ได้รับทางอีเมล:</label>
                   <input id="reset-otp-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="กรอกตัวเลข 6 หลัก" />
@@ -1113,20 +1424,20 @@
                   <label for="reset-confirm-password">ยืนยันรหัสผ่านใหม่:</label>
                   <input id="reset-confirm-password" type="password" minlength="6" autocomplete="new-password" placeholder="พิมพ์รหัสผ่านใหม่อีกครั้ง" />
                 </div>
-                <label style="display:inline-flex; align-items:center; gap:8px; min-height:44px; cursor:pointer;">
-                  <input id="chk-show-reset-password" type="checkbox" style="width:20px; height:20px;" />
+                <label for="chk-show-reset-password" class="th-check-target">
+                  <input id="chk-show-reset-password" type="checkbox" aria-label="แสดงรหัสผ่านใหม่ที่พิมพ์ในช่องตั้งรหัสผ่านใหม่" />
                   <span>แสดงรหัสผ่านใหม่ที่พิมพ์</span>
                 </label>
                 <div class="btn-group">
                   <button id="btn-reset-confirm-otp" type="button" class="btn btn-primary" aria-label="ยืนยันตั้งรหัสผ่านใหม่ด้วยรหัส OTP 6 หลัก">ยืนยันตั้งรหัสผ่านใหม่</button>
                   <button id="btn-send-reset-email" type="button" class="btn" aria-label="ส่งลิงก์ตั้งรหัสผ่านใหม่ผ่านอีเมลสำรอง">ส่งลิงก์รีเซ็ตทางอีเมลแทน</button>
                 </div>
-                <p id="reset-otp-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:0; font-weight:700;"></p>
+                <p id="reset-otp-status" class="muted" style="margin:0; font-weight:700;"></p>
               </div>
             </div>
           </fieldset>
           <button id="btn-start-save-alias" type="button" class="hidden" hidden aria-hidden="true" tabindex="-1">internal-bridge</button>
-          <p id="start-alias-status" role="alert" aria-live="assertive" aria-atomic="true" class="muted" style="margin:10px 0 0 0; font-size:0.95rem; font-weight:700;"></p>
+          <p id="start-alias-status" class="muted" style="margin:10px 0 0 0; font-size:0.95rem; font-weight:700;"></p>
         </div>
 
         <!-- ขั้นที่ 2: หน้าตั้งชื่อตัวละครก่อนเข้าเมืองออนไลน์ (บังคับตั้งชื่อจริง ไม่ให้ซ้ำเป็น นักเดินทางนิรนาม) -->
@@ -1138,7 +1449,7 @@
             <input id="setup-character-name" type="text" maxlength="24" autocomplete="nickname" placeholder="เช่น ขุนแผน พิมพ์ หรือชื่อเล่นของคุณ" style="padding:10px;" />
             <button id="btn-confirm-character-name" type="button" class="btn btn-primary" aria-label="ยืนยันชื่อตัวละครและเข้าสู่โลกประวัติศาสตร์ออนไลน์" style="min-height:48px; font-weight:700;">ยืนยันชื่อตัวละครและเข้าสู่โลกประวัติศาสตร์</button>
           </div>
-          <p id="setup-char-status" role="alert" aria-live="assertive" aria-atomic="true" class="muted" style="margin:10px 0 0 0; font-weight:700;"></p>
+          <p id="setup-char-status" class="muted" style="margin:10px 0 0 0; font-weight:700;"></p>
         </div>
 
         <!-- ขั้นที่ 3: หน้าจอหลักตอนกำลังเล่น (Minimal Live Game Stage แบบขอบฟ้ารัตติกาล) -->
@@ -1148,7 +1459,7 @@
             <section id="town-sec-a" class="scene-box th-live-hud" aria-labelledby="post-login-heading">
               <h2 id="post-login-heading" tabindex="-1">กรุงสุโขทัย · พิกัด (70, 70) · ออนไลน์ 1 คน</h2>
               <p id="post-login-user-line" class="th-live-hud-stats">ตัวละคร: กำลังโหลด... · เลือด 100/100 · เงิน 100 เหรียญ</p>
-              <p id="town-vps-status" role="status" aria-live="polite" class="muted th-stage-conn">กำลังเชื่อมต่อเซิร์ฟเวอร์...</p>
+              <p id="town-vps-status" class="muted th-stage-conn">กำลังเชื่อมต่อเซิร์ฟเวอร์...</p>
               <!-- ข้อมูลซิงก์ภายในสำหรับคำสั่ง T และ N (ซ่อนออกจากหน้าเล่นหลักเพื่อไม่ให้รก) -->
               <div class="hidden" hidden aria-hidden="true">
                 <p id="town-pos-summary">พิกัด (70, 70)</p>
@@ -1167,7 +1478,7 @@
 
             <!-- 2) พื้นที่เล่นเกมหลัก + แถบปุ่มเดินและปุ่มลัดจำเป็น + ปุ่มเปิดเมนูหลัก (F2) -->
             <section id="town-live-stage" class="scene-box th-live-stage" aria-label="พื้นที่ควบคุมเกมหลัก">
-              <p id="town-stage-last-event" role="status" aria-live="polite" class="th-stage-feed">พร้อมสำรวจ · เดินด้วยลูกศร 4 ทิศ หรือกด F2 เปิดเมนูหลัก</p>
+              <p id="town-stage-last-event" class="th-stage-feed">พร้อมสำรวจ · เดินด้วยลูกศร 4 ทิศ หรือกด F2 เปิดเมนูหลัก</p>
 
               <div class="th-dpad-row" role="group" aria-label="ปุ่มเดิน 4 ทิศทาง">
                 <button id="btn-town-move-north" type="button" class="btn" data-town-move="north" aria-label="เดินทิศเหนือ">เหนือ</button>
@@ -1280,7 +1591,7 @@
                     <button id="btn-lb-sort-civic" type="button" class="btn" data-lb-sort="civic_rep" aria-label="ดูอันดับบารมีพลเมืองสูงสุด">อันดับบารมีพลเมือง</button>
                     <button id="btn-lb-sort-encyc" type="button" class="btn" data-lb-sort="encyclopedia_score" aria-label="ดูอันดับคะแนนคลังความรู้ 5 สาระสูงสุด">อันดับคลังความรู้ 5 สาระ</button>
                   </div>
-                  <p id="town-leaderboard-status" role="status" aria-live="polite" class="muted" style="margin:8px 0 6px 0; font-weight:700;">กดเลือกหมวดด้านบนเพื่อโหลดอันดับผู้เล่นสดจากเซิร์ฟเวอร์หลัก</p>
+                  <p id="town-leaderboard-status" class="muted" style="margin:8px 0 6px 0; font-weight:700;">กดเลือกหมวดด้านบนเพื่อโหลดอันดับผู้เล่นสดจากเซิร์ฟเวอร์หลัก</p>
                   <ol id="town-leaderboard-list" aria-label="รายการอันดับผู้เล่นสด" style="margin:0; padding-left:22px; line-height:1.7;">
                     <li class="muted">ยังไม่ได้โหลดตารางจัดอันดับ</li>
                   </ol>
@@ -1290,7 +1601,7 @@
               <details id="town-guild-details" style="margin-bottom:10px;">
                 <summary style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">กิลด์ออนไลน์และห้องแชตกิลด์</summary>
                 <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
-                  <p id="town-guild-status" role="status" aria-live="polite" style="margin:0; font-weight:700;">ยังไม่ได้สังกัดกิลด์ออนไลน์</p>
+                  <p id="town-guild-status" style="margin:0; font-weight:700;">ยังไม่ได้สังกัดกิลด์ออนไลน์</p>
                   <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
                     <label for="input-vps-guild-name">ชื่อกิลด์ใหม่:</label>
                     <input id="input-vps-guild-name" type="text" maxlength="48" placeholder="เช่น สำนักประวัติศาสตร์ไทย" style="flex:1; min-width:180px;" />
@@ -1319,7 +1630,7 @@
               <details id="town-mail-details" style="margin-bottom:10px;">
                 <summary id="town-mail-summary" style="cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center;">กล่องจดหมายข้ามเครื่อง</summary>
                 <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
-                  <p id="town-mail-status" role="status" aria-live="polite" style="margin:0; font-weight:700;">กดรีเฟรชเพื่อตรวจจดหมายจากเพื่อน</p>
+                  <p id="town-mail-status" style="margin:0; font-weight:700;">กดรีเฟรชเพื่อตรวจจดหมายจากเพื่อน</p>
                   <div class="btn-group">
                     <button id="btn-vps-mail-refresh" type="button" class="btn btn-primary" aria-label="โหลดและรีเฟรชกล่องจดหมายข้ามเครื่อง">รีเฟรชกล่องจดหมาย</button>
                   </div>
@@ -1349,9 +1660,9 @@
                     <input id="input-vps-redeem-code" type="text" maxlength="32" placeholder="เช่น THAIHERO" style="flex:1; min-width:160px; text-transform:uppercase;" />
                     <button id="btn-vps-redeem-submit" type="button" class="btn btn-primary" aria-label="ยืนยันแลกรับของรางวัลจากโค้ดกิจกรรม">แลกรับโค้ด</button>
                   </div>
-                  <p id="town-redeem-status" role="status" aria-live="polite" style="margin:0; font-weight:700;"></p>
+                  <p id="town-redeem-status" style="margin:0; font-weight:700;"></p>
                   <div id="town-redeem-wardrobe" style="margin-top:6px; border-top:1px solid var(--border); padding-top:8px;">
-                    <p id="town-redeem-active-title" role="status" aria-live="polite" style="margin:0 0 8px 0; font-weight:700;">ฉายาที่กำลังสวมใส่: ยังไม่ได้สวมใส่</p>
+                    <p id="town-redeem-active-title" style="margin:0 0 8px 0; font-weight:700;">ฉายาที่กำลังสวมใส่: ยังไม่ได้สวมใส่</p>
                     <div class="btn-group" style="margin-bottom:8px;">
                       <button id="btn-vps-redeem-unequip" type="button" class="btn" aria-label="ถอดฉายาและของแต่งกายที่สวมใส่อยู่">ถอดฉายาที่สวมใส่อยู่</button>
                     </div>
@@ -1416,7 +1727,7 @@
                         <div class="btn-group" style="margin-top:8px;">
                           <button id="btn-quick-feedback-send" type="submit" class="btn btn-primary" aria-label="ส่งความคิดเห็นถึงผู้พัฒนา">ส่งความคิดเห็น</button>
                         </div>
-                        <p id="th-quick-feedback-status" class="muted" role="status" aria-live="polite" aria-atomic="true" style="margin:6px 0 0 0;"></p>
+                        <p id="th-quick-feedback-status" class="muted" style="margin:6px 0 0 0;"></p>
                       </form>
                     </details>
                   </section>
@@ -1688,32 +1999,49 @@
               </div>
             </div>
 
-            <div class="scene-box" role="region" aria-label="การแสดงผลและการเข้าถึง" style="margin-bottom:12px;">
-              <h3 style="margin-top:0;">สีหน้าจอและขนาดตัวอักษร</h3>
-              <div class="btn-group" role="group" aria-label="ขนาดตัวอักษร">
+            <div id="ud-settings-center" class="scene-box" role="region" aria-label="ศูนย์ตั้งค่า Universal Design และการเข้าถึง WCAG 2.2 AA" style="margin-bottom:12px;">
+              <h3 style="margin-top:0;">ศูนย์ตั้งค่า Universal Design (WCAG 2.2 AA)</h3>
+              <p class="muted" style="margin:0 0 10px 0;">ปรับแต่งสีความเปรียบต่างสูงพิเศษ ขนาดตัวอักษร 100%–200% คำบรรยายเสียงสด การสั่น และแถบปุ่มสัมผัสมือถือ/iPad ในที่เดียว</p>
+              <div class="form-row" style="margin-bottom:10px;">
+                <label for="ud-font-scale-range">ขนาดตัวอักษรทั้งเกม (100% ถึง 200% โดยไม่ล้นจอแนวนอน): <span id="ud-font-scale-value">100%</span></label>
+                <input id="ud-font-scale-range" type="range" min="100" max="200" step="25" value="100" aria-label="ปรับขนาดตัวอักษรทั้งเกมตั้งแต่ 100 ถึง 200 เปอร์เซ็นต์" />
+              </div>
+              <div class="btn-group" role="group" aria-label="ขนาดตัวอักษรด่วน">
                 <button id="btn-a11y-font-sm" type="button" class="btn">อักษรเล็ก</button>
-                <button id="btn-a11y-font-md" type="button" class="btn btn-primary">อักษรปกติ</button>
-                <button id="btn-a11y-font-lg" type="button" class="btn">อักษรใหญ่</button>
+                <button id="btn-a11y-font-md" type="button" class="btn btn-primary">อักษรปกติ (100%)</button>
+                <button id="btn-a11y-font-lg" type="button" class="btn">อักษรใหญ่ (150%)</button>
+                <button id="btn-ud-font-200" type="button" class="btn" aria-label="ขยายตัวอักษรใหญ่พิเศษ 200 เปอร์เซ็นต์">ใหญ่พิเศษ (200%)</button>
                 <button id="btn-cycle-font" type="button" class="btn">สลับขนาดอักษร</button>
               </div>
-              <div class="btn-group" role="group" aria-label="ธีมสี" style="margin-top:8px;">
+              <div class="btn-group" role="group" aria-label="ธีมสีและความเปรียบต่าง" style="margin-top:8px;">
                 <button id="btn-a11y-theme-auto" type="button" class="btn">สีตามเครื่อง</button>
                 <button id="btn-a11y-theme-dark" type="button" class="btn btn-primary">โหมดมืด</button>
                 <button id="btn-a11y-theme-light" type="button" class="btn">โหมดสว่าง</button>
                 <button id="btn-a11y-theme-hc" type="button" class="btn">ความต่างสีสูง</button>
+                <button id="btn-ud-ultra-contrast" type="button" class="btn" aria-pressed="false" aria-label="เปิดหรือปิดโหมดความเปรียบต่างสูงพิเศษอัตราส่วน 7 ต่อ 1 ขึ้นไป">ความเปรียบต่างสูงพิเศษ 7:1: ปิดอยู่</button>
                 <button id="btn-cycle-theme" type="button" class="btn">สลับธีมสี</button>
               </div>
-              <div class="btn-group" style="margin-top:8px;">
+              <div class="btn-group" role="group" aria-label="สวิตช์ช่วยเหลือด้านเสียง การมองเห็น และการสัมผัส" style="margin-top:8px;">
+                <button id="btn-ud-live-captions" type="button" class="btn" aria-pressed="true" aria-label="เปิดหรือปิดคำบรรยายเสียงสดและสัญญาณภาพสำหรับผู้เล่นหูหนวกและหูตึง">คำบรรยายเสียงสด (หูหนวก/หูตึง): เปิดอยู่</button>
+                <button id="btn-ud-haptics" type="button" class="btn" aria-pressed="true" aria-label="เปิดหรือปิดระบบสั่นตอบสนองเมื่อชนกำแพง ตอบคำถาม หรือบอสโจมตี">การสั่นตอบสนองมือถือ: เปิดอยู่</button>
+                <button id="btn-toggle-reduce-motion" type="button" class="btn" aria-pressed="false">โหมดลดการเคลื่อนไหวหน้าจอ: ปิดอยู่ (กดเพื่อเปิด)</button>
                 <button id="btn-a11y-line-space" type="button" class="btn" aria-pressed="false">เพิ่มระยะห่างบรรทัด</button>
-                <button id="btn-a11y-reset" type="button" class="btn">คืนค่าการแสดงผล</button>
+              </div>
+              <div class="form-row" style="margin-top:10px; margin-bottom:8px;">
+                <label for="ud-touch-bar-mode">แถบปุ่มควบคุมสัมผัสด้านล่างจอ (มือถือ, iPad และแท็บเล็ต):</label>
+                <select id="ud-touch-bar-mode" aria-label="เลือกโหมดแสดงแถบปุ่มควบคุมสัมผัสด้านล่างจอ">
+                  <option value="auto">อัตโนมัติตามอุปกรณ์จอสัมผัส (รองรับ iPad และแท็บเล็ต)</option>
+                  <option value="on">เปิดแสดงแถบปุ่มสัมผัสตลอดเวลา</option>
+                  <option value="off">ซ่อนแถบปุ่มสัมผัส (ใช้ปุ่มบนหน้าจอและคีย์บอร์ด)</option>
+                </select>
+              </div>
+              <div class="btn-group" style="margin-top:8px;">
+                <button id="btn-a11y-reset" type="button" class="btn">คืนค่าการแสดงผล Universal Design ทั้งหมด</button>
               </div>
               <p id="a11y-tools-status" class="muted" style="margin:6px 0 0 0; font-weight:700;"></p>
-              <div style="margin-top:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-                <button id="btn-toggle-reduce-motion" type="button" class="btn" aria-pressed="false">โหมดลดการเคลื่อนไหวหน้าจอ: ปิดอยู่ (กดเพื่อเปิด)</button>
-              </div>
               <p id="ui-last-message" class="muted" style="margin:6px 0 0 0; font-size:0.9rem;">ข้อความล่าสุดจากระบบเสียง: ยังไม่มีข้อความใหม่</p>
               <div style="margin-top:8px;">
-                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <label for="chk-exit-confirm" class="th-check-target">
                   <input id="chk-exit-confirm" type="checkbox" checked aria-label="เตือนก่อนปิดหน้าเว็บเมื่อกำลังเล่นค้างหรืออยู่ในห้องกลุ่ม" />
                   <span>เตือนก่อนปิดหน้าเว็บเมื่อเล่นค้างไว้</span>
                 </label>
@@ -1752,7 +2080,7 @@
               <h3 style="margin-top:0;">คู่มือ ความเป็นส่วนตัว และระบบ</h3>
               <div class="btn-group" style="flex-direction:column; align-items:stretch;">
                 <button id="btn-start-check-connection" type="button" class="btn btn-block" aria-label="ตรวจสอบสถานะการเชื่อมต่อเซิร์ฟเวอร์เกมออนไลน์">ตรวจสถานะการเชื่อมต่อเซิร์ฟเวอร์</button>
-                <p id="start-connection-status" role="status" aria-live="polite" aria-atomic="true" class="muted" style="margin:2px 0 6px 0; font-weight:700;"></p>
+                <p id="start-connection-status" class="muted" style="margin:2px 0 6px 0; font-weight:700;"></p>
                 <button id="btn-start-open-shortcuts" type="button" class="btn btn-block" aria-label="เปิดคู่มือปุ่มลัดและวิธีเล่นเกม">เปิดคู่มือปุ่มลัดและวิธีเล่น</button>
                 <button id="btn-help" type="button" class="btn btn-block">คู่มือการเล่นและคีย์ลัด</button>
                 <button id="btn-quick-status-read" type="button" class="btn btn-block">อ่านสรุปสถานะเกม (Alt+I)</button>
@@ -3275,7 +3603,7 @@
             <button id="btn-admin-google-signin" type="button" class="btn btn-primary">เข้าสู่ระบบผู้ดูแลด้วยบัญชี Google (กดปุ่มเดียว)</button>
             <button id="btn-admin-auth-signout" type="button" class="btn">ออกจากระบบบัญชี Google</button>
           </div>
-          <p id="admin-auth-status" aria-live="polite" style="font-weight:700; margin-top:8px;">สถานะบัญชี Google ผู้ดูแล: ยังไม่ได้เข้าสู่ระบบ</p>
+          <p id="admin-auth-status" style="font-weight:700; margin-top:8px;">สถานะบัญชี Google ผู้ดูแล: ยังไม่ได้เข้าสู่ระบบ</p>
 
           <details id="details-admin-email-fallback" class="category-accordion" style="margin-top:10px;">
             <summary>เข้าสู่ระบบสำรองด้วยอีเมลและรหัสผ่าน (ปกติไม่ต้องใช้)</summary>
@@ -3288,7 +3616,10 @@
               <div class="form-row">
                 <label for="input-admin-auth-password">รหัสผ่านผู้ดูแลระบบ:</label>
                 <input id="input-admin-auth-password" type="password" autocomplete="off" placeholder="กรอกรหัสผ่าน" />
-            <label style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;min-height:44px;cursor:pointer;"><input id="chk-show-admin-password" type="checkbox" style="width:20px;height:20px;" /> แสดงรหัสผ่านแอดมินเป็นตัวอักษร</label>
+                <label for="chk-show-admin-password" class="th-check-target" style="margin-top:4px;">
+                  <input id="chk-show-admin-password" type="checkbox" aria-label="แสดงรหัสผ่านผู้ดูแลระบบเป็นตัวอักษร" />
+                  <span>แสดงรหัสผ่านแอดมินเป็นตัวอักษร</span>
+                </label>
               </div>
               <div class="btn-group" style="margin-top:6px;">
                 <button id="btn-admin-auth-signin" type="button" class="btn">เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน</button>
@@ -3300,7 +3631,7 @@
         <div id="admin-health-dashboard-box" class="scene-box" role="region" aria-labelledby="admin-health-heading" style="margin-top:12px;">
           <h3 id="admin-health-heading">สถานะสุขภาพระบบ (Super Admin Health Dashboard)</h3>
           <p id="admin-health-privacy-note" class="muted">แสดงเฉพาะตัวเลขรวมเชิงระบบสำหรับผู้ดูแลสูงสุดเท่านั้น ไม่แสดงชื่อจริง อีเมล รหัส UID เต็ม หรือโทเคนใดๆ</p>
-          <p id="admin-health-status" role="status" aria-live="polite" aria-atomic="true" style="font-weight:700; margin-top:6px;">กดปุ่มด้านล่างเพื่อโหลดสถานะสุขภาพระบบล่าสุด (เฉพาะผู้ดูแลสูงสุด)</p>
+          <p id="admin-health-status" style="font-weight:700; margin-top:6px;">กดปุ่มด้านล่างเพื่อโหลดสถานะสุขภาพระบบล่าสุด (เฉพาะผู้ดูแลสูงสุด)</p>
           <div class="btn-group" style="margin-top:8px;">
             <button id="btn-admin-refresh-health" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="รีเฟรชข้อมูลสถานะสุขภาพระบบสำหรับผู้ดูแลสูงสุด">รีเฟรชสถานะสุขภาพระบบ</button>
             <button id="btn-admin-copy-health" type="button" class="btn" style="min-width:44px; min-height:44px;" aria-label="คัดลอกสรุปสถานะสุขภาพระบบแบบไม่เปิดเผยข้อมูลส่วนตัว">คัดลอกสรุปสุขภาพระบบ</button>
@@ -3313,7 +3644,7 @@
         <div id="admin-vps-health-box" class="scene-box" role="region" aria-labelledby="admin-vps-health-heading" style="margin-top:12px;">
           <h3 id="admin-vps-health-heading">สถานะเซิร์ฟเวอร์เกมเรียลไทม์ VPS (Live /health Monitor v34.0.0)</h3>
           <p class="muted">ตรวจสอบความพร้อมของเซิร์ฟเวอร์เกมหลัก (WebSocket &amp; REST) แบบเรียลไทม์ แสดงเฉพาะตัวเลขรวมเชิงระบบเพื่อความปลอดภัยและเป็นมิตรกับโปรแกรมอ่านหน้าจอ</p>
-          <p id="admin-vps-health-status" role="status" aria-live="polite" aria-atomic="true" style="font-weight:700; margin-top:6px;">กดปุ่มด้านล่างเพื่อดึงสถานะเซิร์ฟเวอร์ VPS สดจาก /health</p>
+          <p id="admin-vps-health-status" style="font-weight:700; margin-top:6px;">กดปุ่มด้านล่างเพื่อดึงสถานะเซิร์ฟเวอร์ VPS สดจาก /health</p>
           <div class="btn-group" style="margin-top:8px;">
             <button id="btn-admin-load-vps-health" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="โหลดสถานะเซิร์ฟเวอร์เกม VPS สดจาก /health">ตรวจสุขภาพเซิร์ฟเวอร์ VPS (/health)</button>
             <button id="btn-admin-copy-vps-health" type="button" class="btn" style="min-width:44px; min-height:44px;" aria-label="คัดลอกสรุปสถานะเซิร์ฟเวอร์ VPS">คัดลอกสรุปสถานะ VPS</button>
@@ -3328,7 +3659,7 @@
           <p class="muted">ล็อกสิทธิ์ระดับเซิร์ฟเวอร์เฉพาะ UID ผู้ดูแลสูงสุดเท่านั้น ปุ่มใหญ่ ชัดเจน อ่านผลทันทีด้วยโปรแกรมอ่านหน้าจอ NVDA, VoiceOver และ TalkBack</p>
 
           <h4 style="margin-top:10px;">ก. รายชื่อผู้เล่นออนไลน์สดบน VPS (/api/admin/overview)</h4>
-          <p id="admin-vps-overview-status" role="status" aria-live="polite" style="font-weight:700;">กดปุ่มเพื่อโหลดรายชื่อผู้เล่นออนไลน์สดบนเซิร์ฟเวอร์ VPS</p>
+          <p id="admin-vps-overview-status" style="font-weight:700;">กดปุ่มเพื่อโหลดรายชื่อผู้เล่นออนไลน์สดบนเซิร์ฟเวอร์ VPS</p>
           <div class="btn-group">
             <button id="btn-admin-load-vps-overview" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="โหลดรายชื่อผู้เล่นออนไลน์สดและสรุปเซิร์ฟเวอร์ VPS">โหลดรายชื่อผู้เล่นออนไลน์สด VPS</button>
           </div>
@@ -3347,7 +3678,7 @@
               <option value="warning">แจ้งเตือนด่วน/ปิดปรับปรุง (Warning)</option>
             </select>
             <button id="btn-admin-vps-broadcast" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="ส่งประกาศสดผ่าน WebSocket ไปยังผู้เล่นออนไลน์ทุกคนบน VPS">ส่งประกาศสดทั้งเซิร์ฟเวอร์ VPS</button>
-            <p id="admin-vps-broadcast-status" role="status" aria-live="polite" style="margin:0; font-weight:700;"></p>
+            <p id="admin-vps-broadcast-status" style="margin:0; font-weight:700;"></p>
           </div>
 
           <h4 style="margin-top:14px;">ค. สร้างโค้ดแลกรับของรางวัลแฟชั่น/ฉายา (/api/admin/redeem/create — Zero Pay-to-Win)</h4>
@@ -3370,7 +3701,7 @@
             <label for="admin-redeem-max-uses" style="font-weight:700;">จำนวนสิทธิ์สูงสุดที่แลกได้:</label>
             <input id="admin-redeem-max-uses" type="number" min="1" max="100000" value="100" style="padding:8px;" />
             <button id="btn-admin-create-redeem" type="button" class="btn btn-primary" style="min-width:44px; min-height:44px;" aria-label="สร้างโค้ดแลกรับของรางวัลใหม่บนเซิร์ฟเวอร์ VPS">สร้างโค้ดกิจกรรมบนเซิร์ฟเวอร์</button>
-            <p id="admin-redeem-status" role="status" aria-live="polite" style="margin:0; font-weight:700;"></p>
+            <p id="admin-redeem-status" style="margin:0; font-weight:700;"></p>
           </div>
 
           <h4 style="margin-top:18px;">ง. ตรวจสุขภาพระบบทั้งหมดในคลิกเดียว (/api/admin/self-check)</h4>
@@ -3378,7 +3709,7 @@
           <div class="btn-group">
             <button id="btn-admin-self-check" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="ตรวจสุขภาพระบบทั้งหมดบนเซิร์ฟเวอร์ VPS ในคลิกเดียว">ตรวจสุขภาพระบบทั้งหมด (คลิกเดียว)</button>
           </div>
-          <p id="admin-self-check-status" role="status" aria-live="polite" aria-atomic="true" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อตรวจสุขภาพระบบทั้งหมดครับ</p>
+          <p id="admin-self-check-status" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อตรวจสุขภาพระบบทั้งหมดครับ</p>
           <ul id="admin-self-check-list" aria-label="ผลการตรวจสุขภาพระบบทั้งหมดแบบภาษาไทย" style="margin:6px 0 0 0; line-height:1.7;">
             <li>ยังไม่ได้สั่งตรวจสุขภาพระบบทั้งหมด</li>
           </ul>
@@ -3388,7 +3719,7 @@
           <div class="btn-group">
             <button id="btn-admin-backup-now" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="สั่งสำรองฐานข้อมูลเกมบนเซิร์ฟเวอร์ VPS ทันที">สำรองข้อมูลเกมทันที</button>
           </div>
-          <p id="admin-backup-status" role="status" aria-live="polite" aria-atomic="true" style="margin:8px 0 0 0; font-weight:700;">กดปุ่มด้านบนเพื่อสำรองฐานข้อมูลเกมทันทีครับ</p>
+          <p id="admin-backup-status" style="margin:8px 0 0 0; font-weight:700;">กดปุ่มด้านบนเพื่อสำรองฐานข้อมูลเกมทันทีครับ</p>
 
           <h4 style="margin-top:18px;">ฉ. ทดสอบส่งอีเมล Gmail OTP (/api/admin/smtp/test)</h4>
           <p class="muted" style="margin:0 0 8px 0;">ส่งอีเมลทดสอบไปยังอีเมลปลายทางเพื่อยืนยันว่าระบบ Gmail OTP พร้อมส่งรหัส 6 หลักให้ผู้สมัครใหม่</p>
@@ -3398,7 +3729,7 @@
             <div class="btn-group">
               <button id="btn-admin-smtp-test" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="ทดสอบส่งอีเมล Gmail OTP จากเซิร์ฟเวอร์ VPS">ทดสอบส่งอีเมล Gmail OTP</button>
             </div>
-            <p id="admin-smtp-test-status" role="status" aria-live="polite" aria-atomic="true" style="margin:0; font-weight:700;"></p>
+            <p id="admin-smtp-test-status" style="margin:0; font-weight:700;"></p>
           </div>
 
           <h4 style="margin-top:18px;">ช. จัดการผู้เล่น: ค้นหา เตะ แบน และปลดแบน (/api/admin/players)</h4>
@@ -3408,7 +3739,7 @@
             <input id="admin-players-search" type="text" maxlength="64" placeholder="พิมพ์ชื่อตัวละครหรือ UID (เว้นว่างเพื่อดูทั้งหมด)" style="flex:1; min-width:200px; padding:8px;" />
             <button id="btn-admin-load-players" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="โหลดและค้นหารายชื่อผู้เล่นในเซิร์ฟเวอร์ VPS">จัดการผู้เล่น (โหลดรายชื่อ)</button>
           </div>
-          <p id="admin-players-status" role="status" aria-live="polite" aria-atomic="true" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อโหลดรายชื่อผู้เล่นทั้งหมดในเซิร์ฟเวอร์ครับ</p>
+          <p id="admin-players-status" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อโหลดรายชื่อผู้เล่นทั้งหมดในเซิร์ฟเวอร์ครับ</p>
           <div id="admin-players-confirm-box" class="mission-box hidden" hidden role="region" aria-labelledby="admin-players-confirm-heading" style="margin:8px 0; border-color: var(--warn);">
             <h5 id="admin-players-confirm-heading" tabindex="-1" style="margin:0 0 6px 0;">ยืนยันการดำเนินการกับผู้เล่น</h5>
             <p id="admin-players-confirm-desc" style="margin:0 0 8px 0; font-weight:700;"></p>
@@ -3428,7 +3759,7 @@
           <div class="btn-group">
             <button id="btn-admin-load-logs" type="button" class="btn btn-primary" style="min-height:48px; font-weight:700;" aria-label="โหลดบันทึกข้อผิดพลาดและเหตุการณ์ล่าสุด 50 รายการแบบภาษาไทย">ดูบันทึกข้อผิดพลาดล่าสุดแบบภาษาไทย</button>
           </div>
-          <p id="admin-logs-status" role="status" aria-live="polite" aria-atomic="true" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อโหลดบันทึกล่าสุดจากเซิร์ฟเวอร์ครับ</p>
+          <p id="admin-logs-status" style="margin:8px 0 4px 0; font-weight:700;">กดปุ่มด้านบนเพื่อโหลดบันทึกล่าสุดจากเซิร์ฟเวอร์ครับ</p>
           <ol id="admin-logs-list" aria-label="รายการบันทึกเหตุการณ์และข้อผิดพลาดล่าสุดแบบภาษาไทย" style="margin:6px 0 0 0; padding-left:22px; line-height:1.7;">
             <li>ยังไม่ได้โหลดบันทึกจากเซิร์ฟเวอร์</li>
           </ol>
@@ -3437,7 +3768,7 @@
         <div class="scene-box" style="margin-top:12px;">
           <h3>1. สถิติผู้เล่นสดจากเซิร์ฟเวอร์ Firebase (ไม่ต้องตั้งรหัสเสริม)</h3>
           <p id="admin-firebase-status" style="font-weight:700;">สถานะเซิร์ฟเวอร์กลาง Firebase: กำลังเชื่อมต่อ...</p>
-          <p id="admin-live-stats-status" aria-live="polite" class="muted">กดปุ่มด้านล่างเพื่อดึงจำนวนผู้เล่นออนไลน์ อันดับคะแนน สำนัก ห้องเล่น และสถานะบอสโลกทันที</p>
+          <p id="admin-live-stats-status" class="muted">กดปุ่มด้านล่างเพื่อดึงจำนวนผู้เล่นออนไลน์ อันดับคะแนน สำนัก ห้องเล่น และสถานะบอสโลกทันที</p>
           <div class="btn-group" style="margin-top:8px;">
             <button id="btn-admin-load-live-stats" type="button" class="btn btn-primary">โหลดสถิติผู้เล่นสดจาก Firebase</button>
             <button id="btn-admin-copy-live-stats" type="button" class="btn">คัดลอกสรุปสถิติสด</button>
@@ -3469,7 +3800,10 @@
           </div>
           <div class="btn-group" style="margin-top:6px;">
             <button id="btn-admin-push-breaking" type="button" class="btn btn-primary">ยิงข่าวด่วนขึ้นทุกเครื่อง</button>
-            <label style="display:inline-flex; align-items:center; gap:6px; margin-left:8px;"><input id="chk-admin-maintenance" type="checkbox" /> เปิดโหมดปิดปรับปรุงชั่วคราว</label>
+            <label for="chk-admin-maintenance" class="th-check-target" style="margin-left:4px;">
+              <input id="chk-admin-maintenance" type="checkbox" aria-label="เปิดหรือปิดโหมดปิดปรับปรุงชั่วคราวของระบบเกม" />
+              <span>เปิดโหมดปิดปรับปรุงชั่วคราว</span>
+            </label>
             <button id="btn-admin-toggle-maint" type="button" class="btn">บันทึกสถานะปิดปรับปรุง</button>
           </div>
           <p id="admin-liveops-status" style="font-weight:700; margin-top:6px;"></p>
@@ -3510,7 +3844,7 @@
           <div id="admin-health-output" class="api-box" style="margin-top:10px;">กดปุ่ม "ตรวจสุขภาพเกม" เพื่อตรวจสอบสถานะไฟล์เสียงและการเชื่อมต่อครับ</div>
 
           <h4 style="margin-top:14px;">รายงานจากเครื่องผู้เล่นอื่น (ต้องเข้าสู่ระบบ Google ผู้ดูแลด้านบน)</h4>
-          <p id="admin-reports-status" aria-live="polite" class="muted">เลือกกดปุ่มเพื่อดึงรายงานบั๊กหรือรายงานพฤติกรรมผู้เล่น</p>
+          <p id="admin-reports-status" class="muted">เลือกกดปุ่มเพื่อดึงรายงานบั๊กหรือรายงานพฤติกรรมผู้เล่น</p>
           <div class="btn-group" style="margin-top:6px;">
             <button id="btn-admin-load-bugs-v2" type="button" class="btn btn-primary">ดึงรายงานบั๊กจากเครื่องผู้เล่น</button>
             <button id="btn-admin-load-mod-reports" type="button" class="btn">ดึงรายงานพฤติกรรมผู้เล่น / แจ้งแบน</button>
@@ -3568,7 +3902,7 @@
             <button id="btn-admin-staff-refresh" type="button" class="btn">โหลดรายชื่อทีมงานล่าสุด</button>
             <button id="btn-admin-staff-revoke-all" type="button" class="btn" style="background:#7f1d1d;color:#fff;">ปลดทีมงานทั้งหมดทันที (ฉุกเฉิน กด 2 ครั้ง)</button>
           </div>
-          <p id="admin-staff-status" aria-live="polite" style="font-weight:700; margin-top:8px;">พร้อมจัดการตำแหน่งทีมงาน (ค่าเริ่มต้น: มีผู้พัฒนาสูงสุดเพียงคนเดียว)</p>
+          <p id="admin-staff-status" style="font-weight:700; margin-top:8px;">พร้อมจัดการตำแหน่งทีมงาน (ค่าเริ่มต้น: มีผู้พัฒนาสูงสุดเพียงคนเดียว)</p>
           <h4 style="margin-top:10px;">รายชื่อทีมงานที่แต่งตั้งอยู่ในขณะนี้</h4>
           <ul id="admin-staff-list" style="margin-top:6px; line-height:1.7;">
             <li>ยังไม่มีการแต่งตั้งทีมงานใดๆ (ปลอดภัยสูงสุด: มีเพียงผู้พัฒนาสูงสุดคนเดียวที่ถือสิทธิ์)</li>
@@ -3617,18 +3951,35 @@
           <button id="th-dialog-cancel" type="button" class="btn" aria-label="ยกเลิกและปิดหน้าต่างกรอกข้อมูล">ยกเลิก</button>
         </div>
       </form>
-      <div id="th-dialog-live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+      <div id="th-dialog-live" class="sr-only"></div>
     </div>
   </div>
 
+  <!-- คำบรรยายเสียงสดและสัญญาณภาพสำหรับผู้เล่นหูหนวก/หูตึง (WCAG 1.2: aria-hidden="true" เพื่อไม่ให้อ่านซ้ำซ้อนกับ Screen Reader) -->
+  <div id="th-live-captions" class="th-live-captions hidden" hidden aria-hidden="true" data-level="info"></div>
 
-  <!-- Live Regions ส่วนกลางสำหรับ Screen Reader (วางท้ายเอกสารและล้างอัตโนมัติหลังอ่านจบ ตามแนวทาง Games4All) -->
-  <div id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <!-- แถบปุ่มควบคุมสัมผัสด้านล่างสำหรับมือถือ, iPad และแท็บเล็ต (ซ่อนอัตโนมัติบนหน้าแรกและเปิดเมื่อเล่นบนจอสัมผัส รองรับ Hybrid Input) -->
+  <nav id="th-touch-control-bar" class="th-touch-control-bar hidden" hidden aria-hidden="true" aria-label="แถบปุ่มควบคุมสัมผัสสำหรับมือถือ iPad และแท็บเล็ต">
+    <div class="th-touch-control-grid">
+      <button id="btn-touch-north" type="button" class="th-touch-btn" data-touch-cmd="north" aria-label="เดินขึ้นทิศเหนือ">เหนือ</button>
+      <button id="btn-touch-south" type="button" class="th-touch-btn" data-touch-cmd="south" aria-label="เดินลงทิศใต้">ใต้</button>
+      <button id="btn-touch-west" type="button" class="th-touch-btn" data-touch-cmd="west" aria-label="เดินไปทางทิศตะวันตก">ซ้าย</button>
+      <button id="btn-touch-east" type="button" class="th-touch-btn" data-touch-cmd="east" aria-label="เดินไปทางทิศตะวันออก">ขวา</button>
+      <button id="btn-touch-repeat" type="button" class="th-touch-btn" data-touch-cmd="repeat" aria-label="ฟังข้อความล่าสุดซ้ำ เทียบเท่าปุ่ม R">ฟังซ้ำ (R)</button>
+      <button id="btn-touch-stop" type="button" class="th-touch-btn" data-touch-cmd="stop" aria-label="หยุดเสียงพูดทันที เทียบเท่าปุ่ม Ctrl">หยุดเสียง</button>
+      <button id="btn-touch-dodge" type="button" class="th-touch-btn th-touch-btn-danger" data-touch-cmd="dodge" aria-label="หลบสกิลบอสโลก เทียบเท่าปุ่ม G">หลบบอส (G)</button>
+      <button id="btn-touch-f2" type="button" class="th-touch-btn th-touch-btn-primary" data-touch-cmd="f2" aria-label="เปิดเมนูหลักและศูนย์การเรียนรู้ เทียบเท่าปุ่ม F2">เมนู (F2)</button>
+    </div>
+  </nav>
+
+  <!-- ศูนย์กลาง Live Regions เพียง 2 ช่อง (polite สำหรับประกาศทั่วไป + assertive เฉพาะเหตุฉุกเฉินจริง ป้องกันเสียงตีกันบน VoiceOver/TalkBack) -->
+  <div id="sr-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   <div id="sr-live-assertive" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
-  <div id="sr-live-assertive-b" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
-  <div id="sr-live-result" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
-  <div id="th-live-result" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
-  <div id="th-live-alert" class="sr-only" role="alert" aria-live="assertive" aria-atomic="true"></div>
+  <!-- Compatibility placeholders (ไม่ใส่ aria-live เพื่อไม่ให้ซ้ำซ้อน) -->
+  <div id="sr-live-assertive-b" class="sr-only"></div>
+  <div id="sr-live-result" class="sr-only"></div>
+  <div id="th-live-result" class="sr-only"></div>
+  <div id="th-live-alert" class="sr-only"></div>
   <div id="th-sr-status-overview" class="sr-only" role="region" aria-label="สรุปสถานะ" tabindex="0">สรุปสถานะปัจจุบัน: พร้อมออกเดินทางในประวัติศาสตร์ไทยครับ</div>
 
   <script>window.THAI_HISTORY_VERSION = { publicVersion: "1.0", devVersion: "30.0.0", releaseVersion: "v34.0.0", label: "เวอร์ชัน 1.0 (รุ่นทดสอบ v34.0.0)" };</script>

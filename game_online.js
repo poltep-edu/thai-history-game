@@ -4258,6 +4258,9 @@
       }
       setHiddenState(townDrawersHost, false);
       activeTownDrawerId = drawerId;
+      if (window.ThaiHistoryModalInert && typeof window.ThaiHistoryModalInert.acquire === "function") {
+        window.ThaiHistoryModalInert.acquire(townDrawersHost);
+      }
       playTownSfx("menuSelect");
 
       if (drawerId === "town-sec-b") renderTownSectionB();
@@ -4294,6 +4297,9 @@
       }
       setHiddenState(townDrawersHost, true);
       activeTownDrawerId = "";
+      if (window.ThaiHistoryModalInert && typeof window.ThaiHistoryModalInert.release === "function") {
+        window.ThaiHistoryModalInert.release(townDrawersHost);
+      }
       if (wasOpen) {
         playTownSfx("menuBack");
         if (restoreFocus !== false) {
@@ -5553,6 +5559,7 @@
       syncPreLoginLockedWidgets(true);
       setHiddenState(setupBox, true);
       setHiddenState(welcomeBox, false);
+      if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.refreshTouchBarVisibility === "function") window.ThaiHistoryUD.refreshTouchBarVisibility();
       if (st) st.textContent = "";
       if (startHeading && typeof startHeading.focus === "function") {
         try { startHeading.focus(); } catch (_) {}
@@ -5566,6 +5573,7 @@
       setHiddenState(postHub, true);
       syncPreLoginLockedWidgets(true);
       setHiddenState(setupBox, false);
+      if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.refreshTouchBarVisibility === "function") window.ThaiHistoryUD.refreshTouchBarVisibility();
       if (setupStatus) setupStatus.textContent = "";
       if (setupInp) {
         setupInp.value = isNameValid(prefill) ? cleanText(prefill, 24) : "";
@@ -5591,6 +5599,7 @@
       setHiddenState(setupBox, true);
       setHiddenState(postHub, false);
       syncPreLoginLockedWidgets(false);
+      if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.refreshTouchBarVisibility === "function") window.ThaiHistoryUD.refreshTouchBarVisibility();
       bindTownControlsOnce();
       if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.onPostLogin === "function") {
         try { window.ThaiHistoryCharAndOps.onPostLogin(cleanName); } catch (_) {}

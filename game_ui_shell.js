@@ -8,51 +8,50 @@
 
   var lastMsgByChannel = { polite: "", assertive: "", result: "", modal: "" };
   var lastTimeByChannel = { polite: 0, assertive: 0, result: 0, modal: 0 };
-  var fallbackAssertiveToggle = false;
   var lastSpokenMessage = "";
+  var pendingDomTimer = null;
 
-  function resolveChannelElement(channel) {
-    var dlgEl = document.getElementById("th-accessible-dialog");
-    var modalOpen = !!(dlgEl && !dlgEl.classList.contains("hidden") && !dlgEl.hidden);
-    if (channel === "modal" || (modalOpen && document.getElementById("th-dialog-live"))) {
-      return document.getElementById("th-dialog-live") || document.getElementById("sr-live-assertive") || document.getElementById("sr-live");
+  function isEmergencyAnnouncement(msg, priority, opts) {
+    if (opts && opts.emergency === true) return true;
+    if (opts && opts.emergency === false) return false;
+    if (priority === "emergency") return true;
+    if (priority !== "assertive") return false;
+    // Allow assertive ONLY for genuine emergencies, boss telegraphs, critical errors, or explicit urgent repeats
+    if (opts && opts.force === true) return true;
+    return /(บอสโลกกำลัง|ระวัง!|อันตราย|เตือนภัย|หลบเดี๋ยวนี้|กด\s*G|เหลือ\s*(?:15|10|5|3|2|1)\s*วินาที|ผิดพลาด|ไม่สำเร็จ|หมดเวลา|ฉุกเฉิน|พลังงานต่ำ|หิวจัด|เลือดเหลือน้อย)/.test(String(msg || ""));
+  }
+
+  function resolveChannelElement(channel, isEmergency) {
+    if (channel === "assertive" && isEmergency) {
+      return document.getElementById("sr-live-assertive") || document.getElementById("sr-live");
     }
-    if (channel === "result") {
-      return document.getElementById("sr-live-result") || document.getElementById("sr-live-assertive") || document.getElementById("sr-live");
-    }
-    if (channel === "assertive") {
-      fallbackAssertiveToggle = !fallbackAssertiveToggle;
-      var a = document.getElementById("sr-live-assertive");
-      var b = document.getElementById("sr-live-assertive-b");
-      if (a && b) {
-        var active = fallbackAssertiveToggle ? a : b;
-        var other = fallbackAssertiveToggle ? b : a;
-        other.textContent = "";
-        return active;
-      }
-      return a || document.getElementById("sr-live");
-    }
-    return document.getElementById("sr-live");
+    return document.getElementById("sr-live") || document.getElementById("sr-live-assertive");
   }
 
   function dispatchAnnouncement(message, priority, minGapMs, opts) {
     var msg = String(message || "").trim();
     if (!msg) return false;
-    var channel = (priority === "assertive" || priority === "result" || priority === "modal") ? priority : "polite";
+    var rawChannel = (priority === "assertive" || priority === "emergency" || priority === "result" || priority === "modal") ? priority : "polite";
+    var emergency = isEmergencyAnnouncement(msg, rawChannel, opts);
+    var channel = emergency ? "assertive" : (rawChannel === "result" || rawChannel === "modal" ? rawChannel : "polite");
     var force = !!(opts && opts.force);
-    var isCriticalChannel = (channel === "assertive" || channel === "result" || channel === "modal");
     var now = Date.now();
-    // v30.0.0: anti-duplicate guard for polite (2.5s) and rapid duplicate result (600ms) announcements
-    // while never dropping critical assertive/modal or force:true messages.
+
+    // Debounced anti-duplicate guard across all channels to stop VoiceOver/TalkBack overlapping speech
     if (!force) {
-      if (!isCriticalChannel) {
+      if (channel === "polite") {
         var gap = typeof minGapMs === "number" ? minGapMs : 2500;
         if (msg === lastMsgByChannel.polite && (now - lastTimeByChannel.polite) < gap) {
           return false;
         }
-      } else if (channel === "result") {
+      } else if (channel === "result" || channel === "modal") {
         var resGap = typeof minGapMs === "number" ? minGapMs : 600;
-        if (msg === lastMsgByChannel.result && (now - lastTimeByChannel.result) < resGap) {
+        if (msg === lastMsgByChannel[channel] && (now - lastTimeByChannel[channel]) < resGap) {
+          return false;
+        }
+      } else if (channel === "assertive") {
+        var errGap = typeof minGapMs === "number" ? minGapMs : 350;
+        if (msg === lastMsgByChannel.assertive && (now - lastTimeByChannel.assertive) < errGap) {
           return false;
         }
       }
@@ -61,30 +60,38 @@
     lastSpokenMessage = msg;
     lastTimeByChannel[channel] = now;
 
-    // Delegate to game_engine's full multi-channel dispatcher (includes speech history & audio ducking)
+    // Delegate to game_engine's central dispatcher (includes speech history & audio ducking)
     if (typeof window.announce === "function" && !window.__thAnnouncerDispatching) {
       try {
         window.__thAnnouncerDispatching = true;
-        window.announce(msg, channel);
+        window.announce(msg, emergency ? "assertive" : channel);
         return true;
       } catch (_) {
-        // fall through to DOM live region fallback
+        // fall through to 2-channel DOM live region fallback
       } finally {
         window.__thAnnouncerDispatching = false;
       }
     }
 
-    var el = resolveChannelElement(channel);
+    var el = resolveChannelElement(channel, emergency);
     if (!el) return false;
+    var other = (el.id === "sr-live-assertive") ? document.getElementById("sr-live") : document.getElementById("sr-live-assertive");
+    if (other) other.textContent = "";
+    if (pendingDomTimer) clearTimeout(pendingDomTimer);
     el.textContent = "";
-    setTimeout(function () {
+    pendingDomTimer = setTimeout(function () {
+      pendingDomTimer = null;
       try { el.textContent = msg; } catch (_) {}
-    }, 35);
+    }, emergency ? 35 : 90);
     return true;
   }
 
   function announceOnce(message, minGapMs, priority) {
     return dispatchAnnouncement(message, priority || "polite", minGapMs);
+  }
+
+  function announceEmergency(message, minGapMs) {
+    return dispatchAnnouncement(message, "assertive", typeof minGapMs === "number" ? minGapMs : 0, { emergency: true, force: true });
   }
 
   function focusElement(target, delayMs) {
@@ -231,22 +238,25 @@
   }
 
   window.ThaiHistoryAnnouncer = {
-    version: "19.1.0",
+    version: "34.1.0",
     channels: ["polite", "assertive", "result", "modal"],
-    announce: function (message, priority, minGapMs) {
-      return dispatchAnnouncement(message, priority || "polite", minGapMs);
+    announce: function (message, priority, minGapMs, opts) {
+      return dispatchAnnouncement(message, priority || "polite", minGapMs, opts);
     },
     announcePolite: function (message, minGapMs) {
-      return dispatchAnnouncement(message, "polite", minGapMs);
+      return dispatchAnnouncement(message, "polite", minGapMs, { emergency: false });
     },
-    announceAssertive: function (message, minGapMs) {
-      return dispatchAnnouncement(message, "assertive", minGapMs);
+    announceAssertive: function (message, minGapMs, opts) {
+      return dispatchAnnouncement(message, "assertive", minGapMs, opts || { emergency: true });
+    },
+    announceEmergency: function (message, minGapMs) {
+      return announceEmergency(message, minGapMs);
     },
     announceResult: function (message, minGapMs) {
-      return dispatchAnnouncement(message, "result", minGapMs);
+      return dispatchAnnouncement(message, "result", minGapMs, { emergency: false });
     },
     announceModal: function (message, minGapMs) {
-      return dispatchAnnouncement(message, "modal", minGapMs);
+      return dispatchAnnouncement(message, "modal", minGapMs, { emergency: false });
     }
   };
 
@@ -462,4 +472,620 @@
       if (srAssert) obs.observe(srAssert, { childList: true, characterData: true, subtree: true });
     }
   });
+})();
+
+/* ==========================================================================
+   v34.1.0 UNIVERSAL DESIGN & WCAG 2.2 LEVEL AA CORE ENGINE
+   1. Stack-Based Modal inert + aria-hidden Isolation (ThaiHistoryModalInert)
+   2. Touch Device Detection (pointer: coarse / maxTouchPoints — iPadOS Safe)
+   3. Hybrid Input Bottom Touch Control Bar (48x48px, Portrait + Landscape)
+   4. Live Sound Captions for Deaf/Hard-of-Hearing (WCAG 1.2, aria-hidden="true")
+   5. Safe Haptics Wrapper (iOS Safari Safe try/catch)
+   6. Universal Design Settings Center (100%-200% Reflow, Ultra Contrast >=7:1)
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  var SKIP_INERT_IDS = {
+    "sr-live": true,
+    "sr-live-assertive": true,
+    "sr-live-assertive-b": true,
+    "sr-live-result": true,
+    "th-live-result": true,
+    "th-live-alert": true,
+    "th-live-captions": true,
+    "th-sr-status-overview": true
+  };
+
+  var modalStack = [];
+  var savedStates = []; // Array of { el, hadAriaHidden, prevAriaHidden, prevInert }
+
+  function findSavedRecord(el) {
+    for (var i = 0; i < savedStates.length; i++) {
+      if (savedStates[i].el === el) return savedStates[i];
+    }
+    return null;
+  }
+
+  function restoreAllInert() {
+    for (var i = savedStates.length - 1; i >= 0; i--) {
+      var rec = savedStates[i];
+      try {
+        if (rec.hadAriaHidden) rec.el.setAttribute("aria-hidden", rec.prevAriaHidden);
+        else rec.el.removeAttribute("aria-hidden");
+        rec.el.inert = !!rec.prevInert;
+      } catch (_) {}
+    }
+    savedStates = [];
+  }
+
+  function applyInertToElement(el) {
+    if (!el || el.nodeType !== 1) return;
+    if (el.id && SKIP_INERT_IDS[el.id]) return;
+    if (!findSavedRecord(el)) {
+      savedStates.push({
+        el: el,
+        hadAriaHidden: el.hasAttribute("aria-hidden"),
+        prevAriaHidden: el.getAttribute("aria-hidden"),
+        prevInert: Boolean(el.inert)
+      });
+    }
+    try {
+      el.setAttribute("aria-hidden", "true");
+      el.inert = true;
+    } catch (_) {}
+  }
+
+  function syncModalInertStack() {
+    // Prune detached or hidden modals from the stack safely
+    var cleanStack = [];
+    for (var i = 0; i < modalStack.length; i++) {
+      var m = modalStack[i];
+      if (m && typeof document !== "undefined" && document.body && document.body.contains(m)) {
+        cleanStack.push(m);
+      }
+    }
+    modalStack = cleanStack;
+
+    restoreAllInert();
+    if (!modalStack.length || typeof document === "undefined" || !document.body) {
+      if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.refreshTouchBarVisibility === "function") {
+        window.ThaiHistoryUD.refreshTouchBarVisibility();
+      }
+      return;
+    }
+
+    var topModal = modalStack[modalStack.length - 1];
+    var keepTouchBarActive = (topModal && topModal.id === "lw-modal");
+
+    // Ancestor-sibling walk: marks every sibling of topModal and its ancestors inert + aria-hidden="true"
+    // so both body-level modals and nested drawers (#town-drawers-host) never inert themselves.
+    var cursor = topModal;
+    while (cursor && cursor !== document.body) {
+      var parent = cursor.parentElement;
+      if (!parent) break;
+      var kids = parent.children;
+      for (var k = 0; k < kids.length; k++) {
+        var sib = kids[k];
+        if (sib === cursor) continue;
+        if (sib.tagName === "SCRIPT" || sib.tagName === "STYLE" || sib.tagName === "LINK") continue;
+        if (sib.id && SKIP_INERT_IDS[sib.id]) continue;
+        if (keepTouchBarActive && sib.id === "th-touch-control-bar") continue;
+        applyInertToElement(sib);
+      }
+      cursor = parent;
+    }
+
+    try {
+      topModal.inert = false;
+      topModal.removeAttribute("aria-hidden");
+    } catch (_) {}
+
+    if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.refreshTouchBarVisibility === "function") {
+      window.ThaiHistoryUD.refreshTouchBarVisibility();
+    }
+  }
+
+  window.ThaiHistoryModalInert = {
+    version: "34.1.0",
+    acquire: function (modalEl) {
+      var el = typeof modalEl === "string" ? document.getElementById(modalEl) : modalEl;
+      if (!el) return false;
+      var idx = modalStack.indexOf(el);
+      if (idx >= 0) modalStack.splice(idx, 1);
+      modalStack.push(el);
+      syncModalInertStack();
+      return true;
+    },
+    release: function (modalEl) {
+      if (!modalEl) {
+        modalStack.pop();
+      } else {
+        var el = typeof modalEl === "string" ? document.getElementById(modalEl) : modalEl;
+        var idx = modalStack.indexOf(el);
+        if (idx >= 0) modalStack.splice(idx, 1);
+      }
+      syncModalInertStack();
+      return true;
+    },
+    clearAll: function () {
+      modalStack = [];
+      syncModalInertStack();
+    },
+    isAnyOpen: function () {
+      return modalStack.length > 0;
+    },
+    getTopModal: function () {
+      return modalStack.length ? modalStack[modalStack.length - 1] : null;
+    },
+    getDepth: function () {
+      return modalStack.length;
+    }
+  };
+
+  /* --- Universal Design Engine (ThaiHistoryUD) --- */
+  var UD_STORAGE_KEY = "th_ud_prefs_v1";
+  var DEFAULT_UD_PREFS = {
+    ultraContrast: false,
+    fontScale: 100,
+    reduceMotion: false,
+    liveCaptions: true,
+    haptics: true,
+    touchBarMode: "auto"
+  };
+
+  var udPrefs = Object.assign({}, DEFAULT_UD_PREFS);
+  var captionHideTimer = null;
+
+  function loadUdPrefs() {
+    var base = Object.assign({}, DEFAULT_UD_PREFS);
+    try {
+      var raw = localStorage.getItem(UD_STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          base.ultraContrast = !!parsed.ultraContrast;
+          var fs = Number(parsed.fontScale);
+          if ([100, 125, 150, 175, 200].indexOf(fs) >= 0) base.fontScale = fs;
+          base.reduceMotion = !!parsed.reduceMotion;
+          if (typeof parsed.liveCaptions === "boolean") base.liveCaptions = parsed.liveCaptions;
+          if (typeof parsed.haptics === "boolean") base.haptics = parsed.haptics;
+          if (parsed.touchBarMode === "auto" || parsed.touchBarMode === "on" || parsed.touchBarMode === "off") {
+            base.touchBarMode = parsed.touchBarMode;
+          }
+        }
+      } else {
+        // Respect OS preferences on first run if no user override exists yet
+        if (typeof window.matchMedia === "function") {
+          try {
+            if (window.matchMedia("(prefers-contrast: more)").matches) base.ultraContrast = true;
+            if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) base.reduceMotion = true;
+          } catch (_) {}
+        }
+        if (window.TH_A11Y_PREFS && typeof window.TH_A11Y_PREFS.isReduceMotion === "function" && window.TH_A11Y_PREFS.isReduceMotion()) {
+          base.reduceMotion = true;
+        }
+      }
+    } catch (_) {}
+    udPrefs = base;
+    return Object.assign({}, udPrefs);
+  }
+
+  function saveUdPrefs() {
+    try {
+      localStorage.setItem(UD_STORAGE_KEY, JSON.stringify(udPrefs));
+    } catch (_) {}
+  }
+
+  function detectTouchCapableDevice() {
+    try {
+      if (typeof window.matchMedia === "function") {
+        if (window.matchMedia("(pointer: coarse)").matches) return true;
+        if (window.matchMedia("(any-pointer: coarse)").matches) return true;
+      }
+    } catch (_) {}
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.maxTouchPoints === "number" && navigator.maxTouchPoints > 0) {
+        return true;
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && ("ontouchstart" in window)) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function isElementShown(el) {
+    if (!el) return false;
+    if (el.hidden || el.hasAttribute("hidden") || el.classList.contains("hidden")) return false;
+    return true;
+  }
+
+  function isActiveGameplayVisible() {
+    if (typeof document === "undefined") return false;
+    var postHub = document.getElementById("post-login-hub");
+    var lwModal = document.getElementById("lw-modal");
+    var screenPlay = document.getElementById("screen-play");
+    return isElementShown(postHub) || isElementShown(lwModal) || isElementShown(screenPlay);
+  }
+
+  function refreshTouchBarVisibility() {
+    if (typeof document === "undefined" || !document.body) return false;
+    var bar = document.getElementById("th-touch-control-bar");
+    if (!bar) return false;
+    var topModal = window.ThaiHistoryModalInert ? window.ThaiHistoryModalInert.getTopModal() : null;
+    var blockedByModal = Boolean(topModal && topModal.id !== "lw-modal");
+    var gameplayActive = isActiveGameplayVisible();
+    var shouldShow = false;
+    if (!blockedByModal && gameplayActive) {
+      if (udPrefs.touchBarMode === "on") shouldShow = true;
+      else if (udPrefs.touchBarMode === "auto") shouldShow = detectTouchCapableDevice();
+    }
+    if (shouldShow) {
+      bar.hidden = false;
+      bar.removeAttribute("hidden");
+      bar.classList.remove("hidden");
+      bar.removeAttribute("aria-hidden");
+      try { bar.inert = false; } catch (_) {}
+      document.body.classList.add("th-touch-bar-visible");
+    } else {
+      bar.hidden = true;
+      bar.setAttribute("hidden", "");
+      bar.classList.add("hidden");
+      bar.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("th-touch-bar-visible");
+    }
+    return shouldShow;
+  }
+
+  var HAPTIC_PATTERNS = {
+    wall: [35, 30, 35],
+    correct: [28, 35, 55],
+    wrong: [85, 40, 85],
+    boss: [120, 45, 120, 45, 150],
+    bell: [45, 35, 75, 35, 100],
+    warn: [65, 45, 65],
+    tap: 18
+  };
+
+  function safeVibrate(kindOrPattern) {
+    if (!udPrefs.haptics) return false;
+    try {
+      if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return false;
+      var pat = Array.isArray(kindOrPattern) || typeof kindOrPattern === "number"
+        ? kindOrPattern
+        : (HAPTIC_PATTERNS[kindOrPattern] || HAPTIC_PATTERNS.tap);
+      return Boolean(navigator.vibrate(pat));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function showSoundCaption(tag, text, level) {
+    if (!udPrefs.liveCaptions) return false;
+    if (typeof document === "undefined") return false;
+    var box = document.getElementById("th-live-captions");
+    if (!box) return false;
+    var cleanTag = String(tag || "เสียง").trim().slice(0, 32);
+    var cleanText = String(text || "").trim().slice(0, 140);
+    if (!cleanText) return false;
+    var lv = (level === "danger" || level === "warn" || level === "success" || level === "spatial") ? level : "info";
+
+    box.setAttribute("aria-hidden", "true");
+    box.setAttribute("data-level", lv);
+    box.textContent = "[" + cleanTag + "] " + cleanText;
+    box.hidden = false;
+    box.removeAttribute("hidden");
+    box.classList.remove("hidden");
+
+    if (captionHideTimer) clearTimeout(captionHideTimer);
+    var duration = (lv === "danger") ? 5500 : 4200;
+    captionHideTimer = setTimeout(function () {
+      captionHideTimer = null;
+      box.hidden = true;
+      box.setAttribute("hidden", "");
+      box.classList.add("hidden");
+    }, duration);
+    return true;
+  }
+
+  function hideSoundCaptionNow() {
+    if (captionHideTimer) { clearTimeout(captionHideTimer); captionHideTimer = null; }
+    var box = typeof document !== "undefined" ? document.getElementById("th-live-captions") : null;
+    if (box) {
+      box.hidden = true;
+      box.setAttribute("hidden", "");
+      box.classList.add("hidden");
+    }
+  }
+
+  function syncUdControlsUI() {
+    if (typeof document === "undefined") return;
+    var range = document.getElementById("ud-font-scale-range");
+    var valLbl = document.getElementById("ud-font-scale-value");
+    if (range && String(range.value) !== String(udPrefs.fontScale)) range.value = String(udPrefs.fontScale);
+    if (valLbl) valLbl.textContent = udPrefs.fontScale + "%";
+
+    var btn200 = document.getElementById("btn-ud-font-200");
+    if (btn200) {
+      btn200.setAttribute("aria-pressed", udPrefs.fontScale === 200 ? "true" : "false");
+      btn200.classList.toggle("btn-primary", udPrefs.fontScale === 200);
+    }
+
+    var btnUltra = document.getElementById("btn-ud-ultra-contrast");
+    if (btnUltra) {
+      btnUltra.setAttribute("aria-pressed", udPrefs.ultraContrast ? "true" : "false");
+      btnUltra.classList.toggle("btn-primary", !!udPrefs.ultraContrast);
+      btnUltra.textContent = udPrefs.ultraContrast
+        ? "ความเปรียบต่างสูงพิเศษ 7:1: เปิดอยู่"
+        : "ความเปรียบต่างสูงพิเศษ 7:1: ปิดอยู่";
+    }
+
+    var btnCap = document.getElementById("btn-ud-live-captions");
+    if (btnCap) {
+      btnCap.setAttribute("aria-pressed", udPrefs.liveCaptions ? "true" : "false");
+      btnCap.classList.toggle("btn-primary", !!udPrefs.liveCaptions);
+      btnCap.textContent = udPrefs.liveCaptions
+        ? "คำบรรยายเสียงสด (หูหนวก/หูตึง): เปิดอยู่"
+        : "คำบรรยายเสียงสด (หูหนวก/หูตึง): ปิดอยู่";
+    }
+
+    var btnHap = document.getElementById("btn-ud-haptics");
+    if (btnHap) {
+      btnHap.setAttribute("aria-pressed", udPrefs.haptics ? "true" : "false");
+      btnHap.classList.toggle("btn-primary", !!udPrefs.haptics);
+      btnHap.textContent = udPrefs.haptics
+        ? "การสั่นตอบสนองมือถือ: เปิดอยู่"
+        : "การสั่นตอบสนองมือถือ: ปิดอยู่";
+    }
+
+    var selTouch = document.getElementById("ud-touch-bar-mode");
+    if (selTouch && selTouch.value !== udPrefs.touchBarMode) {
+      selTouch.value = udPrefs.touchBarMode;
+    }
+
+    var statusEl = document.getElementById("a11y-tools-status");
+    if (statusEl) {
+      statusEl.textContent = "ขนาดอักษร " + udPrefs.fontScale + "% · สี 7:1 " + (udPrefs.ultraContrast ? "เปิด" : "ปิด") + " · คำบรรยายเสียงสด " + (udPrefs.liveCaptions ? "เปิด" : "ปิด") + " · สั่น " + (udPrefs.haptics ? "เปิด" : "ปิด");
+    }
+  }
+
+  function applyUdPrefs(announceMsg) {
+    if (typeof document === "undefined") return;
+    var root = document.documentElement;
+    if (root) {
+      root.setAttribute("data-ud-font-scale", String(udPrefs.fontScale));
+      if (udPrefs.ultraContrast) root.setAttribute("data-ud-contrast", "ultra");
+      else root.removeAttribute("data-ud-contrast");
+    }
+    if (window.TH_A11Y_PREFS && typeof window.TH_A11Y_PREFS.setReduceMotion === "function") {
+      try { window.TH_A11Y_PREFS.setReduceMotion(!!udPrefs.reduceMotion); } catch (_) {}
+    } else if (document.body) {
+      document.body.classList.toggle("reduce-motion", !!udPrefs.reduceMotion);
+    }
+    if (!udPrefs.liveCaptions) hideSoundCaptionNow();
+    syncUdControlsUI();
+    refreshTouchBarVisibility();
+    if (announceMsg && window.ThaiHistoryAnnouncer) {
+      window.ThaiHistoryAnnouncer.announcePolite(announceMsg, 0);
+    }
+  }
+
+  function handleTouchBarCommand(cmd) {
+    safeVibrate("tap");
+    if (cmd === "north" || cmd === "south" || cmd === "west" || cmd === "east") {
+      if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.moveStep === "function") {
+        window.ThaiHistoryLivingWorld.moveStep(cmd);
+        return;
+      }
+      var keyMap = { north: "ArrowUp", south: "ArrowDown", west: "ArrowLeft", east: "ArrowRight" };
+      try {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: keyMap[cmd], bubbles: true, cancelable: true }));
+      } catch (_) {}
+      return;
+    }
+    if (cmd === "repeat") {
+      if (window.ThaiHistorySpeechHistory && typeof window.ThaiHistorySpeechHistory.replay === "function") {
+        window.ThaiHistorySpeechHistory.replay(0);
+      } else if (typeof window.repeatLastAnnouncement === "function") {
+        window.repeatLastAnnouncement();
+      } else if (window.ThaiHistoryUI && typeof window.ThaiHistoryUI.repeatLastAnnouncement === "function") {
+        window.ThaiHistoryUI.repeatLastAnnouncement();
+      }
+      return;
+    }
+    if (cmd === "stop") {
+      try { if (window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") window.speechSynthesis.cancel(); } catch (_) {}
+      try { if (typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true); } catch (_) {}
+      showSoundCaption("เสียงพูด", "หยุดเสียงพูดชั่วคราวแล้ว", "info");
+      return;
+    }
+    if (cmd === "dodge") {
+      if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.dodgeWorldBoss === "function") {
+        window.ThaiHistoryAudioMMO.dodgeWorldBoss();
+        return;
+      }
+      try {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "g", code: "KeyG", bubbles: true, cancelable: true }));
+      } catch (_) {}
+      return;
+    }
+    if (cmd === "f2") {
+      if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.openAudioMenu === "function") {
+        window.ThaiHistoryAudioMMO.openAudioMenu(document.getElementById("btn-touch-f2"));
+        return;
+      }
+      try {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "F2", code: "F2", bubbles: true, cancelable: true }));
+      } catch (_) {}
+    }
+  }
+
+  function bindUniversalDesignUI() {
+    var range = document.getElementById("ud-font-scale-range");
+    if (range) {
+      range.addEventListener("input", function () {
+        var val = Math.max(100, Math.min(200, Math.round(Number(range.value) / 25) * 25));
+        udPrefs.fontScale = val;
+        saveUdPrefs();
+        applyUdPrefs();
+      });
+      range.addEventListener("change", function () {
+        if (window.ThaiHistoryAnnouncer) {
+          window.ThaiHistoryAnnouncer.announcePolite("ตั้งขนาดตัวอักษรทั้งเกมเป็น " + udPrefs.fontScale + " เปอร์เซ็นต์", 0);
+        }
+      });
+    }
+
+    var btn200 = document.getElementById("btn-ud-font-200");
+    if (btn200) {
+      btn200.addEventListener("click", function () {
+        udPrefs.fontScale = 200;
+        saveUdPrefs();
+        applyUdPrefs("ขยายตัวอักษรใหญ่พิเศษ 200 เปอร์เซ็นต์พร้อมจัดเรียงอัตโนมัติไม่ล้นหน้าจอแล้วครับ");
+      });
+    }
+
+    var btnFontMd = document.getElementById("btn-a11y-font-md");
+    if (btnFontMd) {
+      btnFontMd.addEventListener("click", function () {
+        udPrefs.fontScale = 100;
+        saveUdPrefs();
+        applyUdPrefs();
+      });
+    }
+
+    var btnFontLg = document.getElementById("btn-a11y-font-lg");
+    if (btnFontLg) {
+      btnFontLg.addEventListener("click", function () {
+        udPrefs.fontScale = 150;
+        saveUdPrefs();
+        applyUdPrefs();
+      });
+    }
+
+    var btnUltra = document.getElementById("btn-ud-ultra-contrast");
+    if (btnUltra) {
+      btnUltra.addEventListener("click", function () {
+        udPrefs.ultraContrast = !udPrefs.ultraContrast;
+        saveUdPrefs();
+        applyUdPrefs(udPrefs.ultraContrast
+          ? "เปิดโหมดความเปรียบต่างสูงพิเศษ 7 ต่อ 1 ขึ้นไปเรียบร้อยแล้วครับ"
+          : "ปิดโหมดความเปรียบต่างสูงพิเศษ กลับสู่ธีมปกติแล้วครับ");
+      });
+    }
+
+    var btnCap = document.getElementById("btn-ud-live-captions");
+    if (btnCap) {
+      btnCap.addEventListener("click", function () {
+        udPrefs.liveCaptions = !udPrefs.liveCaptions;
+        saveUdPrefs();
+        applyUdPrefs(udPrefs.liveCaptions
+          ? "เปิดแถบคำบรรยายเสียงสดและสัญญาณภาพสำหรับผู้เล่นหูหนวกและหูตึงแล้วครับ"
+          : "ปิดแถบคำบรรยายเสียงสดแล้วครับ");
+        if (udPrefs.liveCaptions) {
+          showSoundCaption("คำบรรยายเสียงสด", "เปิดใช้งานคำบรรยายเสียงและสัญญาณภาพแล้ว", "success");
+        }
+      });
+    }
+
+    var btnHap = document.getElementById("btn-ud-haptics");
+    if (btnHap) {
+      btnHap.addEventListener("click", function () {
+        udPrefs.haptics = !udPrefs.haptics;
+        saveUdPrefs();
+        applyUdPrefs(udPrefs.haptics
+          ? "เปิดการสั่นตอบสนองบนมือถือเรียบร้อยแล้วครับ"
+          : "ปิดการสั่นตอบสนองบนมือถือแล้วครับ");
+        if (udPrefs.haptics) safeVibrate("tap");
+      });
+    }
+
+    var selTouch = document.getElementById("ud-touch-bar-mode");
+    if (selTouch) {
+      selTouch.addEventListener("change", function () {
+        var v = selTouch.value;
+        udPrefs.touchBarMode = (v === "on" || v === "off") ? v : "auto";
+        saveUdPrefs();
+        applyUdPrefs(udPrefs.touchBarMode === "on"
+          ? "เปิดแสดงแถบปุ่มควบคุมสัมผัสด้านล่างจอตลอดเวลาแล้วครับ"
+          : (udPrefs.touchBarMode === "off"
+            ? "ซ่อนแถบปุ่มควบคุมสัมผัสแล้วครับ"
+            : "ตั้งแถบปุ่มควบคุมสัมผัสเป็นโหมดอัตโนมัติตามอุปกรณ์จอสัมผัสแล้วครับ"));
+      });
+    }
+
+    var btnReset = document.getElementById("btn-a11y-reset");
+    if (btnReset) {
+      btnReset.addEventListener("click", function () {
+        udPrefs = Object.assign({}, DEFAULT_UD_PREFS);
+        saveUdPrefs();
+        applyUdPrefs("คืนค่า Universal Design และขนาดตัวอักษรเป็นค่าเริ่มต้นเรียบร้อยแล้วครับ");
+      });
+    }
+
+    var touchBar = document.getElementById("th-touch-control-bar");
+    if (touchBar) {
+      touchBar.addEventListener("click", function (ev) {
+        var target = ev.target && ev.target.closest ? ev.target.closest("button[data-touch-cmd]") : null;
+        if (!target) return;
+        var cmd = target.getAttribute("data-touch-cmd");
+        if (cmd) handleTouchBarCommand(cmd);
+      });
+    }
+
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("orientationchange", refreshTouchBarVisibility, { passive: true });
+      window.addEventListener("resize", refreshTouchBarVisibility, { passive: true });
+    }
+
+    if (typeof MutationObserver === "function") {
+      var visObs = new MutationObserver(refreshTouchBarVisibility);
+      ["post-login-hub", "screen-play"].forEach(function (id) {
+        var node = document.getElementById(id);
+        if (node) visObs.observe(node, { attributes: true, attributeFilter: ["hidden", "class"] });
+      });
+    }
+  }
+
+  window.ThaiHistoryUD = {
+    version: "34.1.0",
+    STORAGE_KEY: UD_STORAGE_KEY,
+    getPrefs: function () { return Object.assign({}, udPrefs); },
+    setPref: function (key, value, announceMsg) {
+      if (key === "ultraContrast") udPrefs.ultraContrast = !!value;
+      else if (key === "fontScale") {
+        var fs = Math.max(100, Math.min(200, Math.round(Number(value) / 25) * 25));
+        udPrefs.fontScale = isFinite(fs) ? fs : 100;
+      } else if (key === "reduceMotion") udPrefs.reduceMotion = !!value;
+      else if (key === "liveCaptions") udPrefs.liveCaptions = !!value;
+      else if (key === "haptics") udPrefs.haptics = !!value;
+      else if (key === "touchBarMode") udPrefs.touchBarMode = (value === "on" || value === "off") ? value : "auto";
+      saveUdPrefs();
+      applyUdPrefs(announceMsg);
+      return Object.assign({}, udPrefs);
+    },
+    resetPrefs: function () {
+      udPrefs = Object.assign({}, DEFAULT_UD_PREFS);
+      saveUdPrefs();
+      applyUdPrefs("คืนค่า Universal Design ทั้งหมดเรียบร้อยแล้วครับ");
+      return Object.assign({}, udPrefs);
+    },
+    detectTouchCapableDevice: detectTouchCapableDevice,
+    refreshTouchBarVisibility: refreshTouchBarVisibility,
+    vibrate: safeVibrate,
+    showSoundCaption: showSoundCaption,
+    hideSoundCaption: hideSoundCaptionNow,
+    handleTouchCommand: handleTouchBarCommand
+  };
+
+  if (typeof document !== "undefined") {
+    var initUd = function () {
+      loadUdPrefs();
+      applyUdPrefs();
+      bindUniversalDesignUI();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initUd);
+    else initUd();
+  }
 })();

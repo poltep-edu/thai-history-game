@@ -374,21 +374,41 @@
     return (root && root.ThaiHistoryVpsClient) || null;
   }
 
-  function announcePolite(msg) {
+  function getUD() {
+    return (root && root.ThaiHistoryUD) || null;
+  }
+
+  function notifySoundVisual(tag, text, level, hapticKind) {
+    var ud = getUD();
+    if (!ud) return;
+    if (text && typeof ud.showSoundCaption === "function") {
+      try { ud.showSoundCaption(tag, text, level || "info"); } catch (_) {}
+    }
+    if (hapticKind && typeof ud.vibrate === "function") {
+      try { ud.vibrate(hapticKind); } catch (_) {}
+    }
+  }
+
+  function announcePolite(msg, priority) {
     var clean = String(msg || "").trim();
     if (!clean) return;
-    var live = drawerEl ? drawerEl.querySelector("#v34-drawer-live") : null;
-    if (live) {
-      live.textContent = "";
-      setTimeout(function () {
-        if (live) live.textContent = clean;
-      }, 20);
-      return;
-    }
+    var mode = (priority === "assertive" || priority === "emergency") ? priority : "polite";
     try {
-      if (root && typeof root.thAnnounce === "function") root.thAnnounce(clean, "polite");
-      else if (root && typeof root.announce === "function") root.announce(clean, "polite");
+      if (root && root.ThaiHistoryAnnouncer && typeof root.ThaiHistoryAnnouncer.announce === "function") {
+        root.ThaiHistoryAnnouncer.announce(clean, mode, mode === "polite" ? 250 : 0, mode === "emergency" ? { emergency: true, force: true } : undefined);
+        return;
+      }
+      if (root && typeof root.thAnnounce === "function") {
+        root.thAnnounce(clean, mode);
+        return;
+      }
+      if (root && typeof root.announce === "function") {
+        root.announce(clean, mode);
+        return;
+      }
     } catch (_) {}
+    var live = drawerEl ? drawerEl.querySelector("#v34-drawer-live") : null;
+    if (live) live.textContent = clean;
   }
 
   function getPlayerDisplayName() {
@@ -858,11 +878,15 @@
           if (stStudio && typeof stStudio.playTimerWarningTick === "function") {
             stStudio.playTimerWarningTick(examState.remainingSec);
           }
+          if (examState.remainingSec <= 15) {
+            notifySoundVisual("นับถอยหลังสอบ", "เสียงเตือนเวลาสอบ เหลือ " + examState.remainingSec + " วินาที", examState.remainingSec <= 5 ? "danger" : "warn", "warn");
+          }
         }
-        if (examState.remainingSec === 30 || examState.remainingSec === 10) {
-          announcePolite("เหลือเวลาทำข้อสอบอีก " + examState.remainingSec + " วินาทีครับ");
+        if (examState.remainingSec === 30 || examState.remainingSec === 15 || examState.remainingSec === 10) {
+          announcePolite("เหลือเวลาทำข้อสอบอีก " + examState.remainingSec + " วินาทีครับ", examState.remainingSec <= 15 ? "emergency" : "polite");
         }
         if (examState.remainingSec <= 0) {
+          notifySoundVisual("หมดเวลาสอบ", "หมดเวลาทำข้อสอบแล้ว กำลังสรุปคะแนน", "danger", "wrong");
           finishExamSession();
           renderActiveDrawer();
         }
@@ -906,6 +930,7 @@
 
     var studio = getStudio();
     if (studio) studio.playSfx(isCorrect ? "exam_correct" : "exam_wrong");
+    notifySoundVisual(isCorrect ? "ตอบถูก" : "ตอบผิด", isCorrect ? "เสียงตอบถูก! รับคะแนนสะสม" : "เสียงตอบผิด เฉลยคือข้อ " + (q.answerIndex + 1), isCorrect ? "success" : "warn", isCorrect ? "correct" : "wrong");
 
     examState.lastFeedback = (isCorrect ? "ถูกต้อง! " : "ยังไม่ถูก คำตอบที่ถูกคือข้อ " + (q.answerIndex + 1) + " (" + q.choices[q.answerIndex] + ") — ") +
       q.explanation + " (อ้างอิง: " + q.reference + ")";
@@ -1186,6 +1211,7 @@
 
     var studio = getStudio();
     if (studio) studio.playSfx(isCorrect ? "exam_correct" : "exam_wrong");
+    notifySoundVisual(isCorrect ? "ห้องเรียนสด: ถูก" : "ห้องเรียนสด: ผิด", isCorrect ? "ตอบถูก +20 คะแนน" : "ตอบผิด เฉลยคือ " + q.choices[q.answerIndex], isCorrect ? "success" : "warn", isCorrect ? "correct" : "wrong");
 
     if (Array.isArray(r.participants)) {
       var me = r.participants.find(function (p) { return p.name === classroomState.studentName; });
@@ -1262,6 +1288,7 @@
       studio.startEraAmbience(gallery.eraId, { pan: 0.65, gain: 0.32 });
       studio.speakNpcRole(gallery.guideRole, gallery.guideName + " กล่าวว่า: " + gallery.greeting);
     }
+    notifySoundVisual("พิพิธภัณฑ์เสียง 3 มิติ", "บรรยากาศเสียง: " + gallery.eraName + " (" + gallery.guideName + ")", "spatial", "tap");
     return gallery;
   }
 
@@ -1273,6 +1300,7 @@
       : "";
     var summary = "ตำแหน่ง " + museumState.posX + " | ใกล้ที่สุด: " + (spatial.nearest ? spatial.nearest.title : "") +
       " (ห่าง " + spatial.distance + " ก้าว " + dirWord + ")";
+    notifySoundVisual("เสียง 3 มิติ", (spatial.nearest ? spatial.nearest.title + " " + dirWord : summary), "spatial");
     announcePolite(summary);
     return { ok: true, posX: museumState.posX, spatial: spatial, summary: summary };
   }
@@ -1300,6 +1328,7 @@
       studio.playSfx("exam_open");
       studio.speakNpcRole(gallery.guideRole, near.exhibit.title + " (" + near.exhibit.year + ") — " + near.exhibit.narration);
     }
+    notifySoundVisual("พิพิธภัณฑ์เสียง 3 มิติ", "กำลังบรรยาย: " + near.exhibit.title + " (" + gallery.eraName + ")", "spatial", "correct");
 
     // Check if all 3 exhibits in this era are discovered -> unlock Era Museum Mastery Certificate!
     var eraDoneCount = gallery.exhibits.filter(function (ex) { return Boolean(museumState.journal[ex.id]); }).length;
@@ -1446,6 +1475,8 @@
     var studio = getStudio();
     if (studio) studio.playCoopBeacon(st.beaconPan, 0.15);
     var dirHint = st.beaconDir === "left" ? "เสียงบีคอนดังเด่นฝั่งหูซ้าย" : (st.beaconDir === "right" ? "เสียงบีคอนดังเด่นฝั่งหูขวา" : "เสียงบีคอนดังสมดุลตรงกลาง");
+    var visualDir = st.beaconDir === "left" ? "ทิศทางบีคอน: ทางซ้าย (ซ้ายเด่น)" : (st.beaconDir === "right" ? "ทิศทางบีคอน: ทางขวา (ขวาเด่น)" : "ทิศทางบีคอน: ตรงกลาง (สมดุล)");
+    notifySoundVisual("บีคอนสเตอริโอ Co-op", visualDir, "spatial", "tap");
     announcePolite("ส่งสัญญาณบีคอนแล้ว (" + dirHint + ")");
     return { ok: true, pan: st.beaconPan, dir: st.beaconDir };
   }
@@ -1489,10 +1520,12 @@
     var studio = getStudio();
     if (!isRight) {
       if (studio) studio.playSfx("exam_wrong");
+      notifySoundVisual("Co-op", "พิกัดยังไม่ตรง ลองกดฟังบีคอนอีกครั้ง", "warn", "wrong");
       coopState.log.push("ทิศยังไม่ตรงบีคอน ลองกดฟังเสียงบีคอนสเตอริโออีกครั้งครับ");
       return Promise.resolve({ ok: false, correct: false });
     }
     if (studio) studio.playSfx("exam_correct");
+    notifySoundVisual("Co-op", "ส่งพิกัดบีคอนถูกต้อง!", "success", "correct");
     coopState.scoutDone = true;
     coopState.log.push("หน่วยฟังเสียงส่งพิกัดถูกต้อง (" + (dirChoice === "left" ? "ซ้าย" : (dirChoice === "right" ? "ขวา" : "กลาง")) + ")!");
 
@@ -1531,10 +1564,12 @@
     var studio = getStudio();
     if (!isRight) {
       if (studio) studio.playSfx("exam_wrong");
+      notifySoundVisual("Co-op", "รหัสประวัติศาสตร์ยังไม่ถูกต้อง", "warn", "wrong");
       coopState.log.push("รหัสประวัติศาสตร์ยังไม่ถูกต้อง ลองอ่านเบาะแสอีกครั้งครับ");
       return Promise.resolve({ ok: false, correct: false });
     }
     if (studio) studio.playSfx("exam_correct");
+    notifySoundVisual("Co-op", "ไขรหัสประวัติศาสตร์ถูกต้อง!", "success", "correct");
     coopState.archivistDone = true;
     coopState.log.push("นักจดหมายเหตุไขรหัสถูกต้อง (" + st.archivistChoices[st.archivistAnswerIndex] + ")!");
 
@@ -1715,6 +1750,7 @@
     if (studio && typeof studio.playFestiveBellChime === "function") {
       studio.playFestiveBellChime();
     }
+    notifySoundVisual("ระฆังอวยพรปีใหม่", "เสียงระฆังกังวาน — รับพรจาก " + chosen.source + " (" + chosen.era + ")", "success", "bell");
     var speakText = "ระฆังพรข้ามกาลเวลา (" + chosen.source + " · " + chosen.era + "): \"" + chosen.quote + "\" — " + chosen.blessing + (gainedExp > 0 ? " (รับพรประจำวัน +" + gainedExp + " EXP)" : "");
     blessingState.notice = gainedExp > 0 ? "ตีระฆังรับพรประจำวันสำเร็จ! ได้รับ +" + gainedExp + " EXP" : "ตีระฆังรับพรเรียบร้อยแล้ว ขอให้โชคดีมีความสุขตลอดวันครับ";
     if (studio && typeof studio.speakNpcRole === "function") {
@@ -1742,6 +1778,7 @@
     if (studio && typeof studio.playFestiveBellChime === "function") {
       studio.playFestiveBellChime();
     }
+    notifySoundVisual("ระฆังอวยพรปีใหม่", "เสียงระฆังฉลองปีใหม่ พ.ศ. " + info.beYear + " — รับฉายา " + titleText, "success", "bell");
     blessingState.notice = "สวัสดีปีใหม่ พ.ศ. " + info.beYear + "! ได้รับฉายาที่ระลึก \"" + titleText + "\" และโบนัสความรู้ +100 EXP ฟรี (ซิงก์ข้ามเครื่องอัตโนมัติ)";
     announcePolite(blessingState.notice);
     return { ok: true, alreadyClaimed: false, title: titleText, beYear: info.beYear, expAwarded: 100 };
@@ -1894,7 +1931,7 @@
       '      <button type="button" id="v34-btn-close-drawer" data-v34-action="close-drawer" style="min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid #f08080;background:#3a1919;color:#ffffff;cursor:pointer;">ปิดหน้าต่าง (Escape)</button>' +
       '    </div>' +
       '  </div>' +
-      '  <div id="v34-drawer-live" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;"></div>' +
+      '  <div id="v34-drawer-live" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;"></div>' +
       '  <div id="v34-drawer-body"></div>' +
       '</div>';
 
@@ -1925,6 +1962,9 @@
     activeFeature = null;
     if (drawerEl) {
       drawerEl.hidden = true;
+      if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.release === "function") {
+        root.ThaiHistoryModalInert.release(drawerEl);
+      }
     }
     if (lastFocusedBeforeOpen && typeof lastFocusedBeforeOpen.focus === "function") {
       try { lastFocusedBeforeOpen.focus(); } catch (_) {}
@@ -1939,6 +1979,9 @@
     activeFeature = String(featureId || "exam");
     if (el) {
       el.hidden = false;
+      if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.acquire === "function") {
+        root.ThaiHistoryModalInert.acquire(el);
+      }
     }
 
     if (activeFeature === "daily") {
@@ -2019,8 +2062,8 @@
     q.choices.forEach(function (ch, idx) {
       var isPicked = dailyState.answers[dailyState.currentIndex] === idx;
       var borderCol = isPicked ? (idx === q.answerIndex ? "#34d399" : "#f87171") : "#64748b";
-      html += '<button type="button" data-v34-action="daily-answer" data-choice="' + idx + '" ' + (answered ? 'disabled' : '') +
-        ' style="min-height:46px;text-align:left;padding:10px 14px;border-radius:8px;border:2px solid ' + borderCol + ';background:#1a2438;color:#fff;cursor:pointer;">' +
+      html += '<button type="button" class="v34-choice-btn" data-v34-action="daily-answer" data-choice="' + idx + '" ' + (answered ? 'disabled' : '') +
+        ' style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid ' + borderCol + ';background:#1a2438;color:#fff;cursor:pointer;">' +
         (idx + 1) + '. ' + escHtml(ch) + '</button>';
     });
     html += '</div>';
@@ -2101,8 +2144,8 @@
         if (idx === q.answerIndex) borderCol = "#34d399";
         else if (idx === examState.selectedIndex) borderCol = "#f87171";
       }
-      html += '<button type="button" data-v34-action="exam-answer" data-choice="' + idx + '" ' + (answered ? 'disabled' : '') +
-        ' style="min-height:46px;text-align:left;padding:10px 14px;border-radius:8px;border:2px solid ' + borderCol + ';background:#1a2438;color:#fff;cursor:pointer;">' +
+      html += '<button type="button" class="v34-choice-btn" data-v34-action="exam-answer" data-choice="' + idx + '" ' + (answered ? 'disabled' : '') +
+        ' style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid ' + borderCol + ';background:#1a2438;color:#fff;cursor:pointer;">' +
         (idx + 1) + '. ' + escHtml(ch) + '</button>';
     });
     html += '</div>';
@@ -2268,7 +2311,7 @@
       html += '<p>คำถามข้อที่ ' + (classroomState.currentQIndex + 1) + ' / ' + r.questionCount + ' (กดเลข 1–4 ตอบ, R ฟังโจทย์ซ้ำ)</p>' +
         '<h3 tabindex="-1" data-v34-question-anchor="1">' + escHtml(q.prompt) + '</h3><div style="display:grid;gap:8px;">';
       q.choices.forEach(function (ch, idx) {
-        html += '<button type="button" data-v34-action="cls-answer" data-choice="' + idx + '" style="min-height:46px;text-align:left;padding:10px 14px;border-radius:8px;border:2px solid #64748b;background:#1a2438;color:#fff;cursor:pointer;">' +
+        html += '<button type="button" class="v34-choice-btn" data-v34-action="cls-answer" data-choice="' + idx + '" style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid #64748b;background:#1a2438;color:#fff;cursor:pointer;">' +
           (idx + 1) + '. ' + escHtml(ch) + '</button>';
       });
       html += '</div><div style="margin-top:12px;"><button type="button" data-v34-action="cls-leave" style="min-height:44px;padding:8px 12px;border-radius:8px;background:#3a1919;color:#fff;border:1px solid #f08080;cursor:pointer;">ออกจากห้องเรียน</button></div>';
@@ -2361,16 +2404,16 @@
       if (coopState.role === "scout") {
         html += '<p>' + escHtml(st.scoutPrompt) + '</p>' +
           '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
-          '  <button type="button" data-v34-action="coop-ping" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#78350f;color:#fff;border:1px solid #fcd34d;cursor:pointer;">ฟังเสียงบีคอนสเตอริโอ</button>' +
-          '  <button type="button" data-v34-action="coop-dir" data-dir="left" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#1f4e79;color:#fff;border:1px solid #93c5fd;cursor:pointer;">ส่งพิกัด: ทางซ้าย</button>' +
-          '  <button type="button" data-v34-action="coop-dir" data-dir="center" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#1f4e79;color:#fff;border:1px solid #93c5fd;cursor:pointer;">ส่งพิกัด: ตรงกลาง</button>' +
-          '  <button type="button" data-v34-action="coop-dir" data-dir="right" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#1f4e79;color:#fff;border:1px solid #93c5fd;cursor:pointer;">ส่งพิกัด: ทางขวา</button>' +
+          '  <button type="button" class="v34-choice-btn" data-v34-action="coop-ping" style="min-height:52px;width:100%;padding:12px 16px;border-radius:10px;background:#78350f;color:#fff;border:2px solid #fcd34d;cursor:pointer;">ฟังเสียงบีคอนสเตอริโอ</button>' +
+          '  <button type="button" class="v34-choice-btn" data-v34-action="coop-dir" data-dir="left" style="min-height:52px;width:100%;padding:12px 16px;border-radius:10px;background:#1f4e79;color:#fff;border:2px solid #93c5fd;cursor:pointer;">ส่งพิกัด: ทางซ้าย</button>' +
+          '  <button type="button" class="v34-choice-btn" data-v34-action="coop-dir" data-dir="center" style="min-height:52px;width:100%;padding:12px 16px;border-radius:10px;background:#1f4e79;color:#fff;border:2px solid #93c5fd;cursor:pointer;">ส่งพิกัด: ตรงกลาง</button>' +
+          '  <button type="button" class="v34-choice-btn" data-v34-action="coop-dir" data-dir="right" style="min-height:52px;width:100%;padding:12px 16px;border-radius:10px;background:#1f4e79;color:#fff;border:2px solid #93c5fd;cursor:pointer;">ส่งพิกัด: ทางขวา</button>' +
           '</div>';
       } else {
         html += '<p><strong>เบาะแสประวัติศาสตร์:</strong> ' + escHtml(st.archivistClue) + '</p>' +
           '<div style="display:grid;gap:8px;margin-top:8px;">';
         st.archivistChoices.forEach(function (ch, idx) {
-          html += '<button type="button" data-v34-action="coop-archivist" data-choice="' + idx + '" style="min-height:46px;text-align:left;padding:10px 14px;border-radius:8px;border:2px solid #64748b;background:#1a2438;color:#fff;cursor:pointer;">' +
+          html += '<button type="button" class="v34-choice-btn" data-v34-action="coop-archivist" data-choice="' + idx + '" style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid #64748b;background:#1a2438;color:#fff;cursor:pointer;">' +
             (idx + 1) + '. ' + escHtml(ch) + '</button>';
         });
         html += '</div>';
@@ -2457,7 +2500,8 @@
       museum: "7. พิพิธภัณฑ์เสียงประวัติศาสตร์ไทย 3 มิติพร้อม NPC มัคคุเทศก์",
       coop: "8. ภารกิจคู่หูต่างสาย ตาบอดและตาดีเล่นด้วยกัน",
       blessing: "ของขวัญปีใหม่: ระฆังพรข้ามกาลเวลาและคำอวยพรจากปราชญ์ไทย",
-      chronicle: "ของขวัญปีใหม่: สมุดบันทึกเกียรติยศการเดินทางของฉัน"
+      chronicle: "ของขวัญปีใหม่: สมุดบันทึกเกียรติยศการเดินทางของฉัน",
+      ud_settings: "ศูนย์ตั้งค่า Universal Design (WCAG 2.2 AA)"
     };
     if (titleEl) titleEl.textContent = titles[activeFeature] || "ศูนย์การเรียนรู้ THAI HISTORY v34.0.0";
     if (!bodyEl) return;
@@ -2472,6 +2516,41 @@
     else if (activeFeature === "coop") bodyEl.innerHTML = renderCoopHtml();
     else if (activeFeature === "blessing") bodyEl.innerHTML = renderBlessingHtml();
     else if (activeFeature === "chronicle") bodyEl.innerHTML = renderChronicleHtml();
+    else if (activeFeature === "ud_settings") bodyEl.innerHTML = renderUniversalDesignHtml();
+  }
+
+  function renderUniversalDesignHtml() {
+    var ud = getUD();
+    var p = (ud && typeof ud.getPrefs === "function") ? ud.getPrefs() : { ultraContrast: false, fontScale: 100, reduceMotion: false, liveCaptions: true, haptics: true, touchBarMode: "auto" };
+    var touchInfo = (ud && typeof ud.detectTouchCapableDevice === "function" && ud.detectTouchCapableDevice()) ? "ตรวจพบอุปกรณ์จอสัมผัส (รองรับ Hybrid คีย์บอร์ด/เบรลล์ร่วมกัน)" : "อุปกรณ์คีย์บอร์ด/เมาส์ (สามารถเปิดแถบสัมผัสเพิ่มได้)";
+    var scaleBtns = [100, 125, 150, 175, 200].map(function (sc) {
+      var active = Number(p.fontScale) === sc;
+      return '<button type="button" data-v34-action="ud-font-scale" data-scale="' + sc + '" aria-pressed="' + (active ? "true" : "false") + '" style="min-height:48px;padding:10px 14px;border-radius:8px;border:2px solid ' + (active ? '#ffd86b' : '#64748b') + ';background:' + (active ? '#1f4e79' : '#1a2438') + ';color:#fff;cursor:pointer;font-weight:700;">' + sc + '%</button>';
+    }).join("");
+    return '<div style="display:grid;gap:12px;">' +
+      '<p style="margin:0;">ตั้งค่าการมองเห็น เสียง คำบรรยายเสียงสด การสั่น และแถบควบคุมสัมผัสมือถือ/iPad บันทึกอัตโนมัติและซิงก์ข้ามเครื่องครับ</p>' +
+      '<section style="padding:12px;border:1px solid #485b7a;border-radius:10px;background:#131d2e;">' +
+      '  <h3 style="margin:0 0 8px 0;color:#ffd86b;">1. ขนาดตัวอักษรทั้งเกม (Reflow ไม่ล้นหน้าจอแนวนอน) — ปัจจุบัน ' + escHtml(p.fontScale) + '%</h3>' +
+      '  <div style="display:flex;gap:8px;flex-wrap:wrap;">' + scaleBtns + '</div>' +
+      '</section>' +
+      '<section style="padding:12px;border:1px solid #485b7a;border-radius:10px;background:#131d2e;display:grid;gap:8px;">' +
+      '  <h3 style="margin:0 0 4px 0;color:#ffd86b;">2. สวิตช์ช่วยการมองเห็น การได้ยิน และการสั่น</h3>' +
+      '  <button type="button" class="v34-choice-btn" data-v34-action="ud-toggle" data-key="ultraContrast" aria-pressed="' + (p.ultraContrast ? "true" : "false") + '" style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid ' + (p.ultraContrast ? '#ffd86b' : '#64748b') + ';background:#1a2438;color:#fff;cursor:pointer;">โหมดความเปรียบต่างสูงพิเศษ 7:1 (สายตาเลือนราง): ' + (p.ultraContrast ? 'เปิดอยู่' : 'ปิดอยู่') + '</button>' +
+      '  <button type="button" class="v34-choice-btn" data-v34-action="ud-toggle" data-key="liveCaptions" aria-pressed="' + (p.liveCaptions ? "true" : "false") + '" style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid ' + (p.liveCaptions ? '#6ee7b7' : '#64748b') + ';background:#1a2438;color:#fff;cursor:pointer;">คำบรรยายเสียงสดและสัญญาณภาพ (ผู้เล่นหูหนวก/หูตึง): ' + (p.liveCaptions ? 'เปิดอยู่' : 'ปิดอยู่') + '</button>' +
+      '  <button type="button" class="v34-choice-btn" data-v34-action="ud-toggle" data-key="haptics" aria-pressed="' + (p.haptics ? "true" : "false") + '" style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid ' + (p.haptics ? '#6ee7b7' : '#64748b') + ';background:#1a2438;color:#fff;cursor:pointer;">การสั่นตอบสนองปลอดภัย (ชนกำแพง/ตอบคำถาม/บอส/ระฆัง): ' + (p.haptics ? 'เปิดอยู่' : 'ปิดอยู่') + '</button>' +
+      '  <button type="button" class="v34-choice-btn" data-v34-action="ud-toggle" data-key="reduceMotion" aria-pressed="' + (p.reduceMotion ? "true" : "false") + '" style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid ' + (p.reduceMotion ? '#6ee7b7' : '#64748b') + ';background:#1a2438;color:#fff;cursor:pointer;">โหมดลดการเคลื่อนไหวหน้าจอ (Reduce Motion): ' + (p.reduceMotion ? 'เปิดอยู่' : 'ปิดอยู่') + '</button>' +
+      '</section>' +
+      '<section style="padding:12px;border:1px solid #485b7a;border-radius:10px;background:#131d2e;display:grid;gap:8px;">' +
+      '  <h3 style="margin:0 0 4px 0;color:#ffd86b;">3. แถบปุ่มควบคุมสัมผัสด้านล่างจอ (มือถือ / iPad / แท็บเล็ต)</h3>' +
+      '  <p style="margin:0;color:#cbd5e1;">' + escHtml(touchInfo) + '</p>' +
+      '  <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '    <button type="button" data-v34-action="ud-touch-mode" data-mode="auto" aria-pressed="' + (p.touchBarMode === "auto" ? "true" : "false") + '" style="min-height:48px;padding:10px 14px;border-radius:8px;border:2px solid ' + (p.touchBarMode === "auto" ? '#ffd86b' : '#64748b') + ';background:#1a2438;color:#fff;cursor:pointer;">อัตโนมัติตามจอสัมผัส</button>' +
+      '    <button type="button" data-v34-action="ud-touch-mode" data-mode="on" aria-pressed="' + (p.touchBarMode === "on" ? "true" : "false") + '" style="min-height:48px;padding:10px 14px;border-radius:8px;border:2px solid ' + (p.touchBarMode === "on" ? '#ffd86b' : '#64748b') + ';background:#1a2438;color:#fff;cursor:pointer;">เปิดแสดงตลอดเวลา</button>' +
+      '    <button type="button" data-v34-action="ud-touch-mode" data-mode="off" aria-pressed="' + (p.touchBarMode === "off" ? "true" : "false") + '" style="min-height:48px;padding:10px 14px;border-radius:8px;border:2px solid ' + (p.touchBarMode === "off" ? '#ffd86b' : '#64748b') + ';background:#1a2438;color:#fff;cursor:pointer;">ซ่อนแถบสัมผัส</button>' +
+      '  </div>' +
+      '</section>' +
+      '<div><button type="button" data-v34-action="ud-reset" style="min-height:48px;padding:10px 16px;border-radius:8px;background:#3a1919;color:#fff;border:1px solid #f08080;cursor:pointer;">คืนค่า Universal Design ทั้งหมดเป็นค่าเริ่มต้น</button></div>' +
+      '</div>';
   }
 
   // ===== EVENT DELEGATION & KEYBOARD ACCESSIBILITY (ZERO INLINE ONCLICK) =====
@@ -2520,6 +2599,7 @@
           var ok = chIdx === qd.answerIndex;
           var st = getStudio();
           if (st) st.playSfx(ok ? "exam_correct" : "exam_wrong");
+          notifySoundVisual(ok ? "ภารกิจรายวัน: ถูก" : "ภารกิจรายวัน: ผิด", ok ? "ตอบถูกต้อง!" : "เฉลยคือข้อ " + (qd.answerIndex + 1), ok ? "success" : "warn", ok ? "correct" : "wrong");
           renderActiveDrawer();
           focusDrawerAnchor("[data-v34-feedback-anchor]");
           announcePolite((ok ? "ตอบถูกต้อง! " : "ยังไม่ถูก เฉลยคือข้อ " + (qd.answerIndex + 1) + " ") + qd.explanation);
@@ -2759,6 +2839,49 @@
         copyPlainText(buildPersonalChronicleText(), function (ok) {
           announcePolite(ok ? "คัดลอกสมุดบันทึกเกียรติยศการเดินทางเรียบร้อยแล้วครับ" : "ไม่สามารถคัดลอกข้อความได้");
         });
+        return;
+      }
+      if (action === "ud-font-scale") {
+        var udFs = getUD();
+        var scVal = Number(target.getAttribute("data-scale") || 100);
+        if (udFs && typeof udFs.setPref === "function") {
+          udFs.setPref("fontScale", scVal, "ตั้งขนาดตัวอักษรทั้งเกมเป็น " + scVal + " เปอร์เซ็นต์แล้วครับ");
+        }
+        renderActiveDrawer();
+        return;
+      }
+      if (action === "ud-toggle") {
+        var udTg = getUD();
+        var kName = target.getAttribute("data-key");
+        if (udTg && typeof udTg.getPrefs === "function" && typeof udTg.setPref === "function" && kName) {
+          var curP = udTg.getPrefs();
+          var nextV = !curP[kName];
+          var labelMap = {
+            ultraContrast: nextV ? "เปิดโหมดความเปรียบต่างสูงพิเศษ 7 ต่อ 1 แล้วครับ" : "ปิดโหมดความเปรียบต่างสูงพิเศษแล้วครับ",
+            liveCaptions: nextV ? "เปิดคำบรรยายเสียงสดแล้วครับ" : "ปิดคำบรรยายเสียงสดแล้วครับ",
+            haptics: nextV ? "เปิดการสั่นตอบสนองแล้วครับ" : "ปิดการสั่นตอบสนองแล้วครับ",
+            reduceMotion: nextV ? "เปิดโหมดลดการเคลื่อนไหวแล้วครับ" : "ปิดโหมดลดการเคลื่อนไหวแล้วครับ"
+          };
+          udTg.setPref(kName, nextV, labelMap[kName] || "บันทึกการตั้งค่าแล้วครับ");
+          if (kName === "liveCaptions" && nextV) notifySoundVisual("คำบรรยายเสียงสด", "เปิดใช้งานคำบรรยายเสียงและสัญญาณภาพแล้ว", "success");
+          if (kName === "haptics" && nextV) notifySoundVisual("", "", "info", "tap");
+        }
+        renderActiveDrawer();
+        return;
+      }
+      if (action === "ud-touch-mode") {
+        var udTm = getUD();
+        var mVal = target.getAttribute("data-mode") || "auto";
+        if (udTm && typeof udTm.setPref === "function") {
+          udTm.setPref("touchBarMode", mVal, "อัปเดตโหมดแถบปุ่มสัมผัสเรียบร้อยแล้วครับ");
+        }
+        renderActiveDrawer();
+        return;
+      }
+      if (action === "ud-reset") {
+        var udRs = getUD();
+        if (udRs && typeof udRs.resetPrefs === "function") udRs.resetPrefs();
+        renderActiveDrawer();
         return;
       }
     });
@@ -3111,6 +3234,7 @@
     openCoopChronicleDrawer: function (op) { return openDrawer("coop", op); },
     openBlessingDrawer: function (op) { return openDrawer("blessing", op); },
     openChronicleDrawer: function (op) { return openDrawer("chronicle", op); },
+    openUniversalDesignDrawer: function (op) { return openDrawer("ud_settings", op); },
     // Programmatic APIs for integration & automated testing
     HISTORICAL_BLESSINGS: HISTORICAL_BLESSINGS,
     drawDailyBlessing: drawDailyBlessing,

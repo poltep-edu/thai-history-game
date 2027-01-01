@@ -682,25 +682,30 @@
     if (speechMode === "tts") {
       speakViaBrowserTTS(txt);
     } else {
-      var usedDirectSlot = false;
+      var dispatched = false;
       try {
-        if (typeof document !== "undefined" && mode === "assertive") {
-          var a1 = document.getElementById("sr-live-assertive");
-          var a2 = document.getElementById("sr-live-assertive-b");
-          if (a1 && a2) {
-            assertiveSlotToggle = !assertiveSlotToggle;
-            var active = assertiveSlotToggle ? a1 : a2;
-            var idle = assertiveSlotToggle ? a2 : a1;
-            idle.textContent = "";
-            active.textContent = txt;
-            usedDirectSlot = true;
-          }
+        if (typeof window !== "undefined" && window.ThaiHistoryAnnouncer && typeof window.ThaiHistoryAnnouncer.announce === "function") {
+          window.ThaiHistoryAnnouncer.announce(txt, mode, mode === "polite" ? 200 : 0);
+          dispatched = true;
         }
       } catch (_) {}
-      if (!usedDirectSlot) {
+      if (!dispatched) {
         try {
           if (typeof window !== "undefined" && typeof window.thAnnounce === "function") {
             window.thAnnounce(txt, mode);
+            dispatched = true;
+          }
+        } catch (_) {}
+      }
+      if (!dispatched) {
+        try {
+          if (typeof document !== "undefined" && mode === "assertive") {
+            var a1 = document.getElementById("sr-live-assertive");
+            var a2 = document.getElementById("sr-live-assertive-b");
+            if (a1) {
+              if (a2) a2.textContent = "";
+              a1.textContent = txt;
+            }
           }
         } catch (_) {}
       }
@@ -2919,6 +2924,12 @@
         var btLine = fastCombatAudioMode
           ? ("เตือนบอส! " + dirTh + " กด G หลบใน 3 วิ!")
           : ("คำเตือนบอสโลก! " + sanitizeInput(payload.bossName || "บอสโลก", 48) + " กำลังเตรียมท่า " + sanitizeInput(payload.attackName || "โจมตีหนัก", 48) + " จาก" + dirTh + " กดปุ่ม G เพื่อหลบภายใน 3 วินาที!");
+        try {
+          if (typeof window !== "undefined" && window.ThaiHistoryUD) {
+            window.ThaiHistoryUD.showSoundCaption("เตือนภัยบอสโลก!", "บอสโจมตีจาก" + dirTh + " — กดหลบบอส (G) ภายใน 3 วินาที!", "danger");
+            window.ThaiHistoryUD.vibrate("boss");
+          }
+        } catch (_) {}
         pushHistory("combat", btLine);
         speak(btLine, "assertive");
         emitUiEvent("boss_telegraph", payload);
@@ -2930,6 +2941,12 @@
         var bdLine = fastCombatAudioMode
           ? "หลบสำเร็จ! +20 โบนัสโต้กลับ"
           : "หลบการโจมตีบอสโลกได้ทันเวลา! ได้รับโบนัสโจมตีโต้กลับ +20 หน่วยในครั้งถัดไป";
+        try {
+          if (typeof window !== "undefined" && window.ThaiHistoryUD) {
+            window.ThaiHistoryUD.showSoundCaption("หลบบอสสำเร็จ", "หลบการโจมตีทันเวลา! รับโบนัสโต้กลับ +20", "success");
+            window.ThaiHistoryUD.vibrate("correct");
+          }
+        } catch (_) {}
         pushHistory("combat", bdLine);
         speak(bdLine, "assertive");
         emitUiEvent("boss_dodge", payload);
@@ -2944,6 +2961,12 @@
           var hitLine = fastCombatAudioMode
             ? ("โดนบอสโจมตี -" + Number(payload.damage || 18) + " HP")
             : ("คุณหลบไม่ทัน! โดนท่าโจมตีของบอสโลก เสียพลังชีวิต " + Number(payload.damage || 18) + " หน่วย");
+          try {
+            if (typeof window !== "undefined" && window.ThaiHistoryUD) {
+              window.ThaiHistoryUD.showSoundCaption("โดนบอสโจมตี", "เสียพลังชีวิต " + Number(payload.damage || 18) + " หน่วย", "danger");
+              window.ThaiHistoryUD.vibrate("wrong");
+            }
+          } catch (_) {}
           pushHistory("combat", hitLine);
           speak(hitLine, "assertive");
         } else if (didDodge && !fastCombatAudioMode) {
@@ -2957,6 +2980,12 @@
         sfx.raidHorn();
         var rd = payload.raid;
         var rMsg = "ศึก Co-op " + sanitizeInput(rd.title || rd.scenarioId, 52) + " เวฟ " + Number(rd.wave || 1) + "/" + Number(rd.maxWaves || 3) + " ศัตรู: " + sanitizeInput(rd.enemyName || "ข้าศึก", 40) + " (" + Number(rd.enemyHp || 0) + "/" + Number(rd.enemyMaxHp || 0) + ")";
+        try {
+          if (typeof window !== "undefined" && window.ThaiHistoryUD) {
+            window.ThaiHistoryUD.showSoundCaption("แตรศึก Co-op", "เวฟ " + Number(rd.wave || 1) + "/" + Number(rd.maxWaves || 3) + " — " + sanitizeInput(rd.enemyName || "ข้าศึก", 40), "warn");
+            window.ThaiHistoryUD.vibrate("warn");
+          }
+        } catch (_) {}
         pushHistory("combat", rMsg);
         speak(rMsg, "assertive");
         emitUiEvent("raid", { raid: rd, reason: payload.reason || "update" });
@@ -4121,6 +4150,7 @@
             menuStack[menuStack.length - 1] = buildRootMenu();
             renderAudioMenu();
         } },
+        { label: "ศูนย์ตั้งค่า Universal Design (สี 7:1 · อักษร 200% · คำบรรยายเสียงสด · แถบสัมผัส /ud)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openUniversalDesignDrawer === "function") window.ThaiHistoryV34Academy.openUniversalDesignDrawer(lastMenuTriggerEl); } },
         { label: "ตั้งค่าเสียง คู่มือปุ่มลัด ทำเนียบทีมงาน และผู้ดูแลระบบ", run: function () { openSystemSubmenu(); } }
       ]
     };
@@ -4743,6 +4773,7 @@
     var modeLabel = speechMode === "tts" ? "เสียงพูดเบราว์เซอร์ (TTS)" : "โปรแกรมอ่านหน้าจอ (ARIA)";
     var volPct = Math.round(masterVolume * 100);
     pushSubmenu("ตั้งค่า ระบบ และผู้ดูแล", [
+      { label: "ศูนย์ตั้งค่า Universal Design (WCAG 2.2 AA · สี 7:1 · อักษร 200% · คำบรรยายเสียงสด · แถบสัมผัส)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openUniversalDesignDrawer === "function") window.ThaiHistoryV34Academy.openUniversalDesignDrawer(lastMenuTriggerEl); } },
       { label: "เปิดหน้าตั้งค่าระบบ เสียง ภาษา และตรวจเซิร์ฟเวอร์", run: function () { openHubSubPanel("hub-sub-settings"); } },
       { label: "ฟังคู่มือเล่นเกม 60 วินาที (เสียงบรรยาย + ข้อความเต็ม)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openOnboardingGuideDrawer(lastMenuTriggerEl); } },
       { label: "เกี่ยวกับเกมและผู้พัฒนา (พลเทพ เทพูปถัมภ์ · WCAG 2.2 AA · เครดิตเสียง CC0)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } },
@@ -4843,6 +4874,9 @@
     var el = ensureMenuEl();
     if (!el) return;
     el.style.display = "block";
+    if (typeof window !== "undefined" && window.ThaiHistoryModalInert && typeof window.ThaiHistoryModalInert.acquire === "function") {
+      window.ThaiHistoryModalInert.acquire(el);
+    }
     sfx.menuSelect();
     renderAudioMenu(true);
   }
@@ -4861,7 +4895,12 @@
   function closeAudioMenu(silent) {
     menuOpen = false;
     menuStack = [];
-    if (menuEl) menuEl.style.display = "none";
+    if (menuEl) {
+      menuEl.style.display = "none";
+      if (typeof window !== "undefined" && window.ThaiHistoryModalInert && typeof window.ThaiHistoryModalInert.release === "function") {
+        window.ThaiHistoryModalInert.release(menuEl);
+      }
+    }
     if (!silent) {
       sfx.menuBack();
       speak("ปิดเมนู", "polite");

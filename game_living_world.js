@@ -1683,13 +1683,27 @@
         }
       } catch (_) {}
       var wallMsg = "ชนกำแพงทาง" + dirName;
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryUD) {
+          window.ThaiHistoryUD.showSoundCaption("ชนกำแพง", "เสียงชนกำแพงทาง" + dirName, "warn");
+          window.ThaiHistoryUD.vibrate("wall");
+        }
+      } catch (_) {}
       updateWalkHudOnly(wallMsg);
       return { ok: false, blocked: true, x: state.posX, y: state.posY, message: wallMsg };
     }
 
     if (moved >= 5) consumeHunger(1);
-    if ((Number(state.hp) <= 25 || Number(state.hunger) <= 15) && typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.playLowVitalityCue === "function") {
-      try { window.ThaiHistoryV34AudioStudio.playLowVitalityCue(); } catch (_) {}
+    if (Number(state.hp) <= 25 || Number(state.hunger) <= 15) {
+      if (typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.playLowVitalityCue === "function") {
+        try { window.ThaiHistoryV34AudioStudio.playLowVitalityCue(); } catch (_) {}
+      }
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryUD) {
+          window.ThaiHistoryUD.showSoundCaption("เตือนพลังชีวิต", "เลือดหรือความอิ่มอยู่ในระดับต่ำมาก (" + state.hp + " HP / ความอิ่ม " + state.hunger + ")", "danger");
+          window.ThaiHistoryUD.vibrate("warn");
+        }
+      } catch (_) {}
     }
     if (typeof window !== "undefined" && window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.advanceEnvironmentTick === "function") { window.ThaiHistoryLivingSurvival.advanceEnvironmentTick(moved); }
     try {
@@ -3760,13 +3774,21 @@
   }
 
   function setBackgroundInert(isOpen) {
+    if (typeof window !== "undefined" && window.ThaiHistoryModalInert && modalEl) {
+      if (isOpen) window.ThaiHistoryModalInert.acquire(modalEl);
+      else window.ThaiHistoryModalInert.release(modalEl);
+      if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.refreshTouchBarVisibility === "function") {
+        window.ThaiHistoryUD.refreshTouchBarVisibility();
+      }
+      return;
+    }
     if (typeof document === "undefined" || !document.body) return;
     var children = Array.prototype.slice.call(document.body.children || []);
     for (var i = 0; i < children.length; i++) {
       var node = children[i];
       if (!node || node === modalEl) continue;
-      if (node.id === "th-audio-mmo-menu" || node.id === "th-char-creator-modal" || node.id === "th-sys-ops-modal" || node.id === "th-dh-modal" || node.id === "th-rpg-core-modal" || node.id === "th-geo-modal" || node.id === "th-wisdom-modal" || node.id === "sv-modal" || node.id === "th-a11y-suite-modal" || node.id === "th-accessible-dialog" || node.id === "th-maintenance-overlay" || node.id === "th-hist-depth-modal") continue;
-      if (node.getAttribute && (node.getAttribute("aria-live") || node.id === "sr-live-region" || node.id === "a11y-live-polite" || node.id === "a11y-live-assertive")) continue;
+      if (node.id === "th-audio-mmo-menu" || node.id === "v34-academy-drawer" || node.id === "th-live-captions" || node.id === "th-touch-control-bar" || node.id === "th-char-creator-modal" || node.id === "th-sys-ops-modal" || node.id === "th-dh-modal" || node.id === "th-rpg-core-modal" || node.id === "th-geo-modal" || node.id === "th-wisdom-modal" || node.id === "sv-modal" || node.id === "th-a11y-suite-modal" || node.id === "th-accessible-dialog" || node.id === "th-maintenance-overlay" || node.id === "th-hist-depth-modal") continue;
+      if (node.getAttribute && (node.getAttribute("aria-live") || node.id === "sr-live" || node.id === "sr-live-assertive" || node.id === "sr-live-region" || node.id === "a11y-live-polite" || node.id === "a11y-live-assertive")) continue;
       if (isOpen) {
         if (node.getAttribute("aria-hidden") !== "true") {
           node.setAttribute("data-lw-bg-hidden", "1");
@@ -4548,6 +4570,12 @@
     if (low === "/chronicle" || low === "/recap" || low === "/บันทึก") {
       if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openChronicleDrawer === "function") {
         window.ThaiHistoryV34Academy.openChronicleDrawer();
+      }
+      return true;
+    }
+    if (low === "/ud" || low === "/a11y" || low === "/ตั้งค่า") {
+      if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openUniversalDesignDrawer === "function") {
+        window.ThaiHistoryV34Academy.openUniversalDesignDrawer();
       }
       return true;
     }

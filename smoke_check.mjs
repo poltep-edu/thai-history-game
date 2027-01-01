@@ -4065,6 +4065,220 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       dupVpsCoop === 1,
       "dupServer=(" + dupServerClassroom + "," + dupServerCoop + ") dupVps=(" + dupVpsClassroom + "," + dupVpsCoop + ")"
     );
+
+    // =========================================================================
+    // 20. v34.1.0 UNIVERSAL DESIGN & WCAG 2.2 LEVEL AA AUDIT
+    // =========================================================================
+    console.log('\n=== 20. v34.1.0 UNIVERSAL DESIGN & WCAG 2.2 AA AUDIT ===');
+    const a11ySuiteSrc34 = fs.readFileSync(path.join(ROOT, "game_a11y_suite.js"), "utf8");
+    const onlineSrc34 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+    const engineSrc34 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
+
+    // 20.1 Mobile / iPad / Tablet Touch Bar, (pointer: coarse) / maxTouchPoints detection, 52px v34-choice-btn, Safe Haptics
+    const touchCmds = ["north", "south", "west", "east", "repeat", "stop", "dodge", "f2"];
+    const hasAllTouchBtns = touchCmds.every((c) => html.includes('data-touch-cmd="' + c + '"'));
+    const hasV34ChoiceCss = html.includes(".v34-choice-btn") && html.includes("min-height: 52px");
+    const hasTouchBarCss = html.includes(".th-touch-control-bar") && html.includes("min-width: 48px") && html.includes("min-height: 48px") && html.includes("touch-action: manipulation");
+    const hasOrientationCss = html.includes(".th-touch-control-grid") && html.includes("@media (orientation: landscape)");
+    const hasCoarseDetect = uiShellSrc34.includes("(pointer: coarse)") && uiShellSrc34.includes("(any-pointer: coarse)") && uiShellSrc34.includes("maxTouchPoints");
+    const hasV34ChoiceMarkup =
+      academySrc34.includes('class="v34-choice-btn" data-v34-action="daily-answer"') &&
+      academySrc34.includes('class="v34-choice-btn" data-v34-action="exam-answer"') &&
+      academySrc34.includes('class="v34-choice-btn" data-v34-action="cls-answer"') &&
+      academySrc34.includes('class="v34-choice-btn" data-v34-action="coop-archivist"') &&
+      academySrc34.includes('class="v34-choice-btn" data-v34-action="coop-dir"');
+
+    // Runtime VM test for ThaiHistoryUD + ThaiHistoryModalInert + Safe Haptics (iOS Safari throwing vibrate)
+    const udStore = {};
+    const makeDomNode = (id, tag = "DIV") => {
+      const attrs = {};
+      const classes = new Set();
+      return {
+        id,
+        tagName: tag,
+        nodeType: 1,
+        hidden: false,
+        inert: false,
+        textContent: "",
+        value: "",
+        children: [],
+        parentElement: null,
+        classList: {
+          add: (c) => classes.add(c),
+          remove: (c) => classes.delete(c),
+          contains: (c) => classes.has(c),
+          toggle: (c, f) => { if (f === undefined) { if (classes.has(c)) classes.delete(c); else classes.add(c); } else if (f) classes.add(c); else classes.delete(c); }
+        },
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        getAttribute: (k) => (k in attrs ? attrs[k] : null),
+        hasAttribute: (k) => (k in attrs),
+        removeAttribute: (k) => { delete attrs[k]; },
+        addEventListener: () => {},
+        contains: (other) => other === this
+      };
+    };
+    const mockHtmlEl = makeDomNode("html-root", "HTML");
+    const mockBodyEl = makeDomNode("body-root", "BODY");
+    const mockAppShell = makeDomNode("app-shell");
+    const mockSrLive = makeDomNode("sr-live");
+    const mockSrAssert = makeDomNode("sr-live-assertive");
+    const mockCaptions = makeDomNode("th-live-captions");
+    mockCaptions.setAttribute("aria-hidden", "true");
+    mockCaptions.hidden = true;
+    const mockTouchBar = makeDomNode("th-touch-control-bar", "NAV");
+    mockTouchBar.hidden = true;
+    const mockPostHub = makeDomNode("post-login-hub");
+    mockPostHub.hidden = false;
+    const mockDrawer = makeDomNode("v34-academy-drawer");
+    mockDrawer.hidden = false;
+    [mockAppShell, mockSrLive, mockSrAssert, mockCaptions, mockTouchBar, mockDrawer].forEach((n) => {
+      n.parentElement = mockBodyEl;
+      mockBodyEl.children.push(n);
+    });
+    mockBodyEl.contains = (el) => mockBodyEl.children.includes(el);
+    const byIdMap = {
+      "app-shell": mockAppShell,
+      "sr-live": mockSrLive,
+      "sr-live-assertive": mockSrAssert,
+      "th-live-captions": mockCaptions,
+      "th-touch-control-bar": mockTouchBar,
+      "post-login-hub": mockPostHub,
+      "v34-academy-drawer": mockDrawer
+    };
+    const udCtx = {
+      console,
+      setTimeout,
+      clearTimeout,
+      Date,
+      Math,
+      JSON,
+      Object,
+      Array,
+      Number,
+      String,
+      Boolean,
+      isFinite,
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(udStore, k) ? udStore[k] : null),
+        setItem: (k, v) => { udStore[k] = String(v); },
+        removeItem: (k) => { delete udStore[k]; }
+      },
+      navigator: {
+        maxTouchPoints: 5,
+        vibrate: () => { throw new Error("iOS Safari unsupported"); }
+      },
+      matchMedia: (q) => ({ matches: q.includes("pointer: coarse") }),
+      document: {
+        readyState: "complete",
+        documentElement: mockHtmlEl,
+        body: mockBodyEl,
+        getElementById: (id) => byIdMap[id] || null,
+        addEventListener: () => {}
+      },
+      addEventListener: () => {}
+    };
+    udCtx.window = udCtx;
+    udCtx.globalThis = udCtx;
+    vm.createContext(udCtx);
+    vm.runInContext(uiShellSrc34, udCtx, { filename: "game_ui_shell.js" });
+
+    let vibrateThrew = false;
+    let vibrateResult = true;
+    try { vibrateResult = udCtx.ThaiHistoryUD.vibrate("boss"); } catch (_) { vibrateThrew = true; }
+    const udTouchDetected = udCtx.ThaiHistoryUD.detectTouchCapableDevice() === true;
+    const udBarShownOnGameplay = udCtx.ThaiHistoryUD.refreshTouchBarVisibility() === true && !mockTouchBar.hidden;
+    udCtx.ThaiHistoryUD.showSoundCaption("เตือนภัยบอสโลก!", "บอสโจมตีจากทางซ้าย", "danger");
+    const udCaptionAriaHidden = mockCaptions.getAttribute("aria-hidden") === "true" && mockCaptions.textContent.includes("เตือนภัยบอสโลก!") && !mockCaptions.hidden;
+    udCtx.ThaiHistoryUD.setPref("fontScale", 200);
+    udCtx.ThaiHistoryUD.setPref("ultraContrast", true);
+    const udLowVisionApplied = mockHtmlEl.getAttribute("data-ud-font-scale") === "200" && mockHtmlEl.getAttribute("data-ud-contrast") === "ultra" && Boolean(udStore["th_ud_prefs_v1"]);
+
+    udCtx.ThaiHistoryModalInert.acquire(mockDrawer);
+    const udInertApplied = mockAppShell.inert === true && mockAppShell.getAttribute("aria-hidden") === "true" && mockSrLive.inert === false && mockSrAssert.inert === false && mockCaptions.inert === false && mockDrawer.inert === false;
+    udCtx.ThaiHistoryModalInert.release(mockDrawer);
+    const udInertRestored = mockAppShell.inert === false && !mockAppShell.hasAttribute("aria-hidden");
+
+    check("WCAG 2.2 [1] Mobile/iPad Touch Bar (8x >=48px buttons, coarse/maxTouchPoints detection, Portrait & Landscape CSS, 52px .v34-choice-btn in Exam/Daily/Classroom/Coop, iOS-safe haptics)",
+      hasAllTouchBtns && hasV34ChoiceCss && hasTouchBarCss && hasOrientationCss && hasCoarseDetect && hasV34ChoiceMarkup &&
+      !vibrateThrew && vibrateResult === false && udTouchDetected && udBarShownOnGameplay
+    );
+
+    // 20.2 Deaf & Hard-of-Hearing Live Sound Captions (WCAG 1.2)
+    check("WCAG 2.2 [2] Live Sound Captions (#th-live-captions aria-hidden='true', never read by SR) wired to wall bump, low HP/hunger, exam 15s countdown, Co-op beacon, New Year bell, 3D museum & boss telegraph",
+      html.includes('id="th-live-captions"') &&
+      html.includes('aria-hidden="true"') &&
+      udCaptionAriaHidden &&
+      lwSrc34.includes('showSoundCaption("ชนกำแพง"') &&
+      lwSrc34.includes('showSoundCaption("เตือนพลังชีวิต"') &&
+      academySrc34.includes('notifySoundVisual("นับถอยหลังสอบ"') &&
+      academySrc34.includes('notifySoundVisual("บีคอนสเตอริโอ Co-op"') &&
+      academySrc34.includes('notifySoundVisual("ระฆังอวยพรปีใหม่"') &&
+      academySrc34.includes('notifySoundVisual("พิพิธภัณฑ์เสียง 3 มิติ"') &&
+      mmoSrc34.includes('showSoundCaption("เตือนภัยบอสโลก!"')
+    );
+
+    // 20.3 Consolidated aria-live Architecture (Strictly <= 2 live regions in index.html, zero overlapping live regions)
+    const ariaLiveCountInHtml = (html.match(/aria-live\s*=\s*["'](?:polite|assertive)["']/gi) || []).length;
+    check("WCAG 2.2 [3] Consolidated 2-channel aria-live architecture (strictly 2 live regions in index.html: #sr-live polite + #sr-live-assertive emergency, zero duplicate live on v34/a11y drawers)",
+      ariaLiveCountInHtml === 2 &&
+      html.includes('id="sr-live" class="sr-only" role="status" aria-live="polite"') &&
+      html.includes('id="sr-live-assertive" class="sr-only" role="alert" aria-live="assertive"') &&
+      !academySrc34.includes('id="v34-drawer-live" role="status" aria-live="polite"') &&
+      !a11ySuiteSrc34.includes('id="a11y-log-status" role="status" aria-live="polite"') &&
+      typeof udCtx.ThaiHistoryAnnouncer.announceEmergency === "function" &&
+      engineSrc34.includes("Consolidated 2-channel live regions"),
+      "ariaLiveCountInHtml=" + ariaLiveCountInHtml
+    );
+
+    // 20.4 Touch Target Size >= 44x44px & Explicit Labels (WCAG 2.5.8 & 3.3.2)
+    const requiredCheckboxes = [
+      "chk-show-start-password",
+      "start-remember-me",
+      "chk-show-reset-password",
+      "chk-show-admin-password",
+      "chk-admin-maintenance",
+      "chk-exit-confirm"
+    ];
+    const allHtmlCheckboxesAccessible = requiredCheckboxes.every((id) =>
+      html.includes('for="' + id + '" class="th-check-target"') &&
+      new RegExp('id="' + id + '"[^>]*aria-label="[^"]+"').test(html)
+    );
+    const a11yCheckboxesAccessible = ["a11y-braille-quiet", "a11y-show-ts", "a11y-announce-pos", "a11y-haptics"].every((id) =>
+      a11ySuiteSrc34.includes('for="' + id + '" class="th-check-target"')
+    );
+    check("WCAG 2.2 [4] All 5 target checkboxes + exit-confirm + 4 a11y checkboxes upgraded to >=44x44px (.th-check-target) with explicit <label for> and aria-label",
+      allHtmlCheckboxesAccessible && a11yCheckboxesAccessible && html.includes(".th-check-target") && html.includes("min-height: 44px") && html.includes("min-width: 44px")
+    );
+
+    // 20.5 Low-Vision & Reflow (WCAG 1.4.3, 1.4.4, 1.4.10, 1.4.11)
+    check("WCAG 2.2 [5] Low-Vision & Reflow: prefers-contrast: more, forced-colors: active, 7:1 ultra contrast, 100%-200% font scale reflow, overflow-x: clip, UD Settings Center & F2/slash entry",
+      html.includes("@media (prefers-contrast: more)") &&
+      html.includes("@media (forced-colors: active)") &&
+      html.includes('html[data-ud-contrast="ultra"]') &&
+      html.includes('html[data-ud-font-scale="200"]') &&
+      html.includes("overflow-x: clip") &&
+      html.includes('id="ud-settings-center"') &&
+      udLowVisionApplied &&
+      typeof AC34.openUniversalDesignDrawer === "function" &&
+      mmoSrc34.includes("openUniversalDesignDrawer") &&
+      lwSrc34.includes('low === "/ud"')
+    );
+
+    // 20.6 Modal inert Isolation & Focus Not Obscured (WCAG 2.4.11) + Iron Rules Preserved
+    check("WCAG 2.2 [6] Stack-based ThaiHistoryModalInert across all 6 modal systems + scroll-margin-top/bottom + all Iron Rules & New Year Blessing Bell/Chronicle intact",
+      udInertApplied && udInertRestored &&
+      html.includes("scroll-margin-top:") &&
+      html.includes("scroll-margin-bottom:") &&
+      engineSrc34.includes("ThaiHistoryModalInert.acquire") &&
+      onlineSrc34.includes("ThaiHistoryModalInert.acquire") &&
+      mmoSrc34.includes("ThaiHistoryModalInert.acquire") &&
+      academySrc34.includes("ThaiHistoryModalInert.acquire") &&
+      lwSrc34.includes("ThaiHistoryModalInert.acquire") &&
+      a11ySuiteSrc34.includes("ThaiHistoryModalInert.acquire") &&
+      !fs.existsSync(path.join(ROOT, "server.js")) &&
+      typeof AC34.drawDailyBlessing === "function" &&
+      typeof AC34.gatherPersonalChronicle === "function"
+    );
   }
 }
 
