@@ -437,6 +437,51 @@
     return true;
   }
 
+  function playFestiveBellChime(opts) {
+    if (isMuted()) return { ok: false, muted: true };
+    var ctx = ensureAudioContext();
+    if (!ctx) return { ok: false, source: "no_audio_context" };
+    var o = opts || {};
+    var vol = clamp(o.gain !== undefined ? o.gain : 0.42, 0.05, 0.85);
+    var notes = [
+      { freq: 523.25, delay: 0.0, dur: 0.95, pan: -0.45 },
+      { freq: 659.25, delay: 0.16, dur: 0.95, pan: -0.15 },
+      { freq: 783.99, delay: 0.32, dur: 1.05, pan: 0.15 },
+      { freq: 1046.5, delay: 0.48, dur: 1.35, pan: 0.45 }
+    ];
+    try {
+      var now = ctx.currentTime;
+      for (var i = 0; i < notes.length; i++) {
+        var n = notes[i];
+        var osc = ctx.createOscillator();
+        var harmonic = ctx.createOscillator();
+        var g = ctx.createGain();
+        osc.type = "sine";
+        harmonic.type = "triangle";
+        osc.frequency.setValueAtTime(n.freq, now + n.delay);
+        harmonic.frequency.setValueAtTime(n.freq * 2, now + n.delay);
+        var hGain = ctx.createGain();
+        hGain.gain.setValueAtTime(0.18, now + n.delay);
+        var peak = clamp(vol * getMasterVolume(), 0.01, 0.85);
+        g.gain.setValueAtTime(0.0001, now + n.delay);
+        g.gain.exponentialRampToValueAtTime(peak, now + n.delay + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
+        var chain = createSpatialChain(ctx, n.pan, 1);
+        osc.connect(g);
+        harmonic.connect(hGain);
+        hGain.connect(g);
+        g.connect(chain.input);
+        osc.start(now + n.delay);
+        harmonic.start(now + n.delay);
+        osc.stop(now + n.delay + n.dur + 0.04);
+        harmonic.stop(now + n.delay + n.dur + 0.04);
+      }
+      return { ok: true, source: "festive_bell_stereo" };
+    } catch (_) {
+      return { ok: false, source: "audio_error" };
+    }
+  }
+
   // ===== Thai Web Speech API NPC Voices =====
   function pickThaiVoice() {
     try {
@@ -528,6 +573,7 @@
     playWallBumpCue: playWallBumpCue,
     playLowVitalityCue: playLowVitalityCue,
     playTimerWarningTick: playTimerWarningTick,
+    playFestiveBellChime: playFestiveBellChime,
     startEraAmbience: startEraAmbience,
     updateEraAmbienceSpatial: updateEraAmbienceSpatial,
     stopEraAmbience: stopEraAmbience,

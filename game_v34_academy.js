@@ -25,6 +25,7 @@
   var STORAGE_DAILY_KEY = "th_v34_daily_streak_v1";
   var STORAGE_MUSEUM_KEY = "th_v34_museum_journal_v1";
   var STORAGE_COOP_KEY = "th_v34_coop_progress_v1";
+  var STORAGE_BLESSING_KEY = "th_v34_blessing_v1";
 
   var DRAWER_ID = "v34-academy-drawer";
   var activeFeature = null;
@@ -1558,6 +1559,310 @@
     return Promise.resolve({ ok: true, correct: true });
   }
 
+  // ===== NEW YEAR GIFT 1: TIMELESS THAI HISTORICAL BLESSING BELL & ANNUAL TITLE =====
+  var HISTORICAL_BLESSINGS = [
+    {
+      id: "bls_phraruang",
+      era: "สมัยสุโขทัย",
+      source: "สุภาษิตพระร่วง",
+      quote: "เมื่อน้อยให้เรียนวิชา ให้หาสินเมื่อใหญ่",
+      blessing: "ขอให้ปีนี้เป็นปีแห่งปัญญาที่งอกงาม การเรียนรู้ที่สนุกสนาน และความมั่นคงในทุกเส้นทางชีวิตครับ"
+    },
+    {
+      id: "bls_inscription1",
+      era: "สมัยสุโขทัย (พ.ศ. 1835)",
+      source: "ศิลาจารึกพ่อขุนรามคำแหง หลักที่ 1",
+      quote: "ในน้ำมีปลา ในนามีข้าว",
+      blessing: "ขอให้ชีวิตอุดมสมบูรณ์ ร่มเย็นเป็นสุข และมีอิสรภาพในการเรียนรู้และสร้างสรรค์สิ่งดีงามตลอดปีครับ"
+    },
+    {
+      id: "bls_lokaniti",
+      era: "สมัยอยุธยา–รัตนโกสินทร์",
+      source: "โคลงโลกนิติ",
+      quote: "ความรู้ดูยิ่งล้ำ สินทรัพย์ คิดค่าควรเมืองนับ ยิ่งไซร้",
+      blessing: "ขอให้วิชาความรู้และความดีงามที่คุณสั่งสมไว้เป็นสมบัติอันล้ำค่าคอยคุ้มครองและนำทางคุณเสมอครับ"
+    },
+    {
+      id: "bls_thonburi",
+      era: "สมัยกรุงธนบุรี",
+      source: "จิตวิญญาณแห่งการกอบกู้และฟื้นฟู",
+      quote: "ความสามัคคีและความไม่ย่อท้อคือพลังที่พลิกวิกฤตเป็นชัยชนะ",
+      blessing: "ขอให้หัวใจของคุณเข้มแข็ง ก้าวข้ามทุกอุปสรรคได้อย่างสง่างาม และพบแต่มิตรแท้เคียงข้างเสมอครับ"
+    },
+    {
+      id: "bls_sunthornphu",
+      era: "รัตนโกสินทร์ตอนต้น",
+      source: "กลอนสอนใจสุนทรภู่",
+      quote: "รู้อะไรไม่สู้รู้วิชา รู้รักษาตัวรอดเป็นยอดดี",
+      blessing: "ขอให้มีสติปัญญาเฉลียวฉลาด รู้เท่าทันทุกสถานการณ์ และแคล้วคลาดปลอดภัยในทุกย่างก้าวครับ"
+    },
+    {
+      id: "bls_watpho",
+      era: "รัตนโกสินทร์ (วัดพระเชตุพนฯ)",
+      source: "ภูมิปัญญาจารึกวัดโพธิ์ มรดกความทรงจำแห่งโลก",
+      quote: "สุขภาพกายที่แข็งแรงคู่กับจิตใจที่ผ่องใสคือพรอันประเสริฐที่สุด",
+      blessing: "ขอให้สุขภาพกายแข็งแรง สุขภาพใจเบิกบาน พักผ่อนเต็มอิ่ม และมีพลังทำสิ่งที่รักทุกวันครับ"
+    },
+    {
+      id: "bls_r4_wako",
+      era: "สมัยรัชกาลที่ 4 (หว้ากอ พ.ศ. 2411)",
+      source: "วิถีแห่งวิทยาศาสตร์และเหตุผล",
+      quote: "ความใฝ่รู้และเหตุผลคือแสงสว่างที่ทำให้มองเห็นอนาคตได้กว้างไกล",
+      blessing: "ขอให้ค้นพบแรงบันดาลใจใหม่ๆ กล้าทดลอง กล้าตั้งคำถาม และประสบความสำเร็จตามที่ตั้งใจครับ"
+    },
+    {
+      id: "bls_r5_reform",
+      era: "สมัยรัชกาลที่ 5",
+      source: "ปณิธานแห่งการเลิกทาสและการศึกษาเพื่อทุกคน",
+      quote: "เมื่อทุกคนได้รับโอกาสและศักดิ์ศรีที่เท่าเทียม สังคมย่อมก้าวไปข้างหน้าอย่างยั่งยืน",
+      blessing: "ขอให้ปีนี้เปิดประตูโอกาสใหม่ๆ ที่ดีงามให้คุณ และได้แบ่งปันความหวังดีแก่ผู้คนรอบข้างครับ"
+    },
+    {
+      id: "bls_caulfield",
+      era: "พ.ศ. 2482 (โรงเรียนสอนคนตาบอดกรุงเทพ)",
+      source: "คำสอนมิสเจเนวีฟ คอล์ฟิลด์",
+      quote: "พร้อมเรียนรู้ พร้อมทำงาน พร้อมพึ่งพาตนเอง และพร้อมเป็นผู้ให้แก่สังคม",
+      blessing: "ขอให้เชื่อมั่นในศักยภาพของตนเองเสมอ ทุกความฝันของคุณมีคุณค่าและเป็นจริงได้ด้วยความเพียรครับ"
+    },
+    {
+      id: "bls_yimsu",
+      era: "พ.ศ. 2495",
+      source: "แรงบันดาลใจจากบทเพลงพระราชนิพนธ์ยิ้มสู้",
+      quote: "โลกจะสุขสบายนั้นเป็นได้หลายทาง ต้องหลบสิ่งกีดขวางหนทางให้พ้นไป",
+      blessing: "ขอให้มีรอยยิ้มที่อบอุ่น เสียงหัวเราะที่สดใส และกำลังใจเต็มเปี่ยมในทุกเช้าของปีใหม่ครับ"
+    },
+    {
+      id: "bls_puey",
+      era: "สังคมไทยร่วมสมัย",
+      source: "แนวคิดคุณภาพชีวิต ศ.ดร.ป๋วย อึ๊งภากรณ์",
+      quote: "สันติสุข ความยุติธรรม และชุมชนที่เกื้อกูลกันคือรากฐานของชีวิตที่ดี",
+      blessing: "ขอให้ได้พบแต่สังคมที่อบอุ่น กัลยาณมิตรที่จริงใจ และความสงบสุขในทุกวันครับ"
+    },
+    {
+      id: "bls_udl",
+      era: "ยุคปัจจุบัน (Universal Design)",
+      source: "ปณิธานโลกที่ทุกคนเดินไปด้วยกัน",
+      quote: "ไม่มีใครถูกทิ้งไว้ข้างหลัง เมื่อเราออกแบบโลกด้วยหัวใจแห่งความเท่าเทียม",
+      blessing: "ขอให้การเดินทางในเกมและในชีวิตจริงเต็มไปด้วยความสุข มิตรภาพ และความภาคภูมิใจตลอดไปครับ"
+    }
+  ];
+
+  var blessingState = {
+    activeBlessing: null,
+    notice: ""
+  };
+
+  function getBangkokYearInfo() {
+    var bank = getExamBank();
+    var dateKey = bank && typeof bank.getBangkokDateString === "function"
+      ? bank.getBangkokDateString()
+      : new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+    var parts = String(dateKey).split("-");
+    var ceYear = Number(parts[0]) || new Date().getFullYear();
+    var month = Number(parts[1]) || 1;
+    var day = Number(parts[2]) || 1;
+    var beYear = ceYear + 543;
+    var isNewYearWeek = (month === 1 && day >= 1 && day <= 7);
+    return { dateKey: dateKey, ceYear: ceYear, beYear: beYear, month: month, day: day, isNewYearWeek: isNewYearWeek };
+  }
+
+  function getBlessingRecord() {
+    var rec = lsGet(STORAGE_BLESSING_KEY, { totalDraws: 0, lastDrawDate: "", lastBlessingId: "", claimedYears: {}, annualTitle: "" });
+    if (!rec || typeof rec !== "object") rec = { totalDraws: 0, lastDrawDate: "", lastBlessingId: "", claimedYears: {}, annualTitle: "" };
+    if (!rec.claimedYears || typeof rec.claimedYears !== "object") rec.claimedYears = {};
+    return rec;
+  }
+
+  function hashBlessingSeed(str) {
+    var h = 2166136261;
+    var s = String(str || "");
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function drawDailyBlessing(isRandom) {
+    var info = getBangkokYearInfo();
+    var rec = getBlessingRecord();
+    var chosen;
+    if (isRandom) {
+      var rIdx = Math.floor(Math.random() * HISTORICAL_BLESSINGS.length);
+      if (blessingState.activeBlessing && HISTORICAL_BLESSINGS[rIdx].id === blessingState.activeBlessing.id) {
+        rIdx = (rIdx + 1) % HISTORICAL_BLESSINGS.length;
+      }
+      chosen = HISTORICAL_BLESSINGS[rIdx];
+    } else {
+      var idx = hashBlessingSeed("blessing:" + info.dateKey) % HISTORICAL_BLESSINGS.length;
+      chosen = HISTORICAL_BLESSINGS[idx];
+    }
+    blessingState.activeBlessing = chosen;
+
+    var gainedExp = 0;
+    if (rec.lastDrawDate !== info.dateKey) {
+      rec.lastDrawDate = info.dateKey;
+      rec.totalDraws = Number(rec.totalDraws || 0) + 1;
+      gainedExp = 15;
+      awardNonP2WExp(15, "daily_historical_blessing");
+    } else if (isRandom) {
+      rec.totalDraws = Number(rec.totalDraws || 0) + 1;
+    }
+    rec.lastBlessingId = chosen.id;
+    lsSet(STORAGE_BLESSING_KEY, rec);
+
+    var studio = getStudio();
+    if (studio && typeof studio.playFestiveBellChime === "function") {
+      studio.playFestiveBellChime();
+    }
+    var speakText = "ระฆังพรข้ามกาลเวลา (" + chosen.source + " · " + chosen.era + "): \"" + chosen.quote + "\" — " + chosen.blessing + (gainedExp > 0 ? " (รับพรประจำวัน +" + gainedExp + " EXP)" : "");
+    blessingState.notice = gainedExp > 0 ? "ตีระฆังรับพรประจำวันสำเร็จ! ได้รับ +" + gainedExp + " EXP" : "ตีระฆังรับพรเรียบร้อยแล้ว ขอให้โชคดีมีความสุขตลอดวันครับ";
+    if (studio && typeof studio.speakNpcRole === "function") {
+      studio.speakNpcRole("onboarding", speakText);
+    }
+    announcePolite(speakText);
+    return { ok: true, blessing: chosen, gainedExp: gainedExp, totalDraws: rec.totalDraws, beYear: info.beYear };
+  }
+
+  function claimAnnualNewYearTitle() {
+    var info = getBangkokYearInfo();
+    var rec = getBlessingRecord();
+    var yearKey = String(info.beYear);
+    var titleText = "ผู้พิทักษ์กาลเวลา พ.ศ. " + info.beYear;
+    if (rec.claimedYears[yearKey]) {
+      blessingState.notice = "คุณได้รับฉายาที่ระลึก \"" + titleText + "\" ของปีนี้เรียบร้อยแล้วครับ";
+      announcePolite(blessingState.notice);
+      return { ok: true, alreadyClaimed: true, title: titleText, beYear: info.beYear };
+    }
+    rec.claimedYears[yearKey] = { title: titleText, claimedAt: Date.now(), dateKey: info.dateKey };
+    rec.annualTitle = titleText;
+    lsSet(STORAGE_BLESSING_KEY, rec);
+    awardNonP2WExp(100, "annual_newyear_gift_" + yearKey);
+    var studio = getStudio();
+    if (studio && typeof studio.playFestiveBellChime === "function") {
+      studio.playFestiveBellChime();
+    }
+    blessingState.notice = "สวัสดีปีใหม่ พ.ศ. " + info.beYear + "! ได้รับฉายาที่ระลึก \"" + titleText + "\" และโบนัสความรู้ +100 EXP ฟรี (ซิงก์ข้ามเครื่องอัตโนมัติ)";
+    announcePolite(blessingState.notice);
+    return { ok: true, alreadyClaimed: false, title: titleText, beYear: info.beYear, expAwarded: 100 };
+  }
+
+  function buildBlessingShareText() {
+    var info = getBangkokYearInfo();
+    var rec = getBlessingRecord();
+    var b = blessingState.activeBlessing || HISTORICAL_BLESSINGS[hashBlessingSeed("blessing:" + info.dateKey) % HISTORICAL_BLESSINGS.length];
+    return [
+      "สวัสดีปีใหม่ พ.ศ. " + info.beYear + " จากเกม THAI HISTORY – LIFE THROUGH TIME",
+      "พรจากปราชญ์ไทย (" + b.source + " · " + b.era + "): \"" + b.quote + "\"",
+      b.blessing,
+      rec.annualTitle ? ("ฉายาผู้ส่งพร: " + getPlayerDisplayName() + " [" + rec.annualTitle + "]") : ("ผู้ส่งพร: " + getPlayerDisplayName())
+    ].join("\n");
+  }
+
+  // ===== NEW YEAR GIFT 2: PERSONAL HISTORICAL CHRONICLE & AUDIO RECAP =====
+  function gatherPersonalChronicle() {
+    var info = getBangkokYearInfo();
+    var certs = listCertificates();
+    var dailyRec = getLocalDailyRecord();
+    var museumRec = lsGet(STORAGE_MUSEUM_KEY, { visited: {} });
+    var museumVisited = (museumRec && museumRec.visited && typeof museumRec.visited === "object")
+      ? Object.keys(museumRec.visited).length
+      : 0;
+    var coopRec = lsGet(STORAGE_COOP_KEY, { completedMissions: {} });
+    var coopDone = (coopRec && coopRec.completedMissions && typeof coopRec.completedMissions === "object")
+      ? Object.keys(coopRec.completedMissions).length
+      : 0;
+    var blessingRec = getBlessingRecord();
+
+    var geoRec = lsGet("th_geo_explorer_v18_0", null);
+    var geoStamps = (geoRec && Array.isArray(geoRec.stamps)) ? geoRec.stamps.length : 0;
+
+    var encProg = { discoveredCount: 0, totalEntries: 0, overallPct: 0, civicRep: 0, civicRank: "ผู้เริ่มต้นเรียนรู้หน้าที่พลเมือง" };
+    try {
+      if (root && root.ThaiHistoryCultureHeritage && typeof root.ThaiHistoryCultureHeritage.getEncyclopediaProgress === "function") {
+        var ep = root.ThaiHistoryCultureHeritage.getEncyclopediaProgress();
+        if (ep) encProg = ep;
+      }
+    } catch (_) {}
+
+    var rpgLevel = 1;
+    try {
+      if (root && root.ThaiHistoryOnlineRPG && typeof root.ThaiHistoryOnlineRPG.getState === "function") {
+        var rs = root.ThaiHistoryOnlineRPG.getState();
+        if (rs && rs.level) rpgLevel = Number(rs.level) || 1;
+      } else if (root && root.ThaiHistoryLivingWorld && typeof root.ThaiHistoryLivingWorld.getState === "function") {
+        var lws = root.ThaiHistoryLivingWorld.getState();
+        if (lws && lws.level) rpgLevel = Number(lws.level) || 1;
+      }
+    } catch (_) {}
+
+    return {
+      playerName: getPlayerDisplayName(),
+      beYear: info.beYear,
+      dateThai: formatThaiDate(Date.now()),
+      annualTitle: blessingRec.annualTitle || "",
+      rpgLevel: rpgLevel,
+      civicRep: Number(encProg.civicRep || 0),
+      civicRank: encProg.civicRank || "ผู้เริ่มต้นเรียนรู้หน้าที่พลเมือง",
+      encyclopediaFound: Number(encProg.discoveredCount || 0),
+      encyclopediaTotal: Number(encProg.totalEntries || 0),
+      encyclopediaPct: Number(encProg.overallPct || 0),
+      dailyStreak: Number(dailyRec.streak || 0),
+      dailyBestStreak: Number(dailyRec.bestStreak || 0),
+      dailyTotalScore: Number(dailyRec.totalScore || 0),
+      certCount: certs.length,
+      certTitles: certs.slice(0, 6).map(function (c) { return c.title + " (" + c.scorePct + "%)"; }),
+      museumVisited: museumVisited,
+      museumTotal: 12,
+      coopCompleted: coopDone,
+      coopTotal: COOP_MISSIONS.length,
+      geoStamps: geoStamps,
+      geoTotal: 16,
+      blessingCount: Number(blessingRec.totalDraws || 0)
+    };
+  }
+
+  function buildPersonalChronicleText(summary) {
+    var s = summary || gatherPersonalChronicle();
+    var lines = [
+      "สมุดบันทึกเกียรติยศการเดินทาง — THAI HISTORY – LIFE THROUGH TIME (พ.ศ. " + s.beYear + ")",
+      "นักเดินทาง: " + s.playerName + (s.annualTitle ? (" | ฉายาที่ระลึก: " + s.annualTitle) : ""),
+      "วันที่บันทึก: " + s.dateThai,
+      "ระดับตัวละครโลกประวัติศาสตร์: เลเวล " + s.rpgLevel + " | บารมีพลเมือง: " + s.civicRep + " แต้ม (" + s.civicRank + ")",
+      "ภารกิจท้าทายประวัติศาสตร์รายวัน: สถิติต่อเนื่องปัจจุบัน " + s.dailyStreak + " วัน (สูงสุด " + s.dailyBestStreak + " วัน | คะแนนสะสม " + s.dailyTotalScore + ")",
+      "เกียรติบัตรดิจิทัลที่ปลดล็อกแล้ว: " + s.certCount + " ใบ" + (s.certTitles.length ? (" — " + s.certTitles.join(", ")) : ""),
+      "พิพิธภัณฑ์เสียง 3 มิติ: สำรวจแล้ว " + s.museumVisited + " จาก " + s.museumTotal + " โบราณวัตถุ",
+      "ภารกิจคู่หูต่างสาย (Co-op Chronicle): สำเร็จแล้ว " + s.coopCompleted + " จาก " + s.coopTotal + " ภารกิจ",
+      "สมุดคลังความรู้ 5 สาระสังคมศึกษา: ค้นพบแล้ว " + s.encyclopediaFound + "/" + s.encyclopediaTotal + " รายการ (" + s.encyclopediaPct + "%)",
+      "ตราประทับแผนที่ประวัติศาสตร์ไทยจริง (GPS): สะสมแล้ว " + s.geoStamps + " จาก " + s.geoTotal + " แหล่ง",
+      "จำนวนครั้งที่ตีระฆังรับพรปราชญ์ไทย: " + s.blessingCount + " ครั้ง"
+    ];
+    return lines.join("\n");
+  }
+
+  function narratePersonalChronicle() {
+    var s = gatherPersonalChronicle();
+    var script = "สวัสดีปีใหม่ พ.ศ. " + s.beYear + " คุณ " + s.playerName +
+      (s.annualTitle ? (" เจ้าของฉายา " + s.annualTitle) : "") +
+      " ขอสรุปเส้นทางเกียรติยศของคุณในเกม THAI HISTORY ครับ " +
+      "ปัจจุบันคุณอยู่ที่เลเวล " + s.rpgLevel +
+      " มีบารมีพลเมือง " + s.civicRep + " แต้ม ระดับ " + s.civicRank +
+      " ปลดล็อกเกียรติบัตรดิจิทัลแล้ว " + s.certCount + " ใบ " +
+      "ทำภารกิจท้าทายประวัติศาสตร์รายวันต่อเนื่องสูงสุด " + s.dailyBestStreak + " วัน " +
+      "สำรวจโบราณวัตถุในพิพิธภัณฑ์เสียง 3 มิติแล้ว " + s.museumVisited + " จาก " + s.museumTotal + " จุด " +
+      "และค้นพบคลังความรู้ 5 สาระสังคมศึกษาแล้ว " + s.encyclopediaPct + " เปอร์เซ็นต์ " +
+      "ขอบคุณที่ร่วมเดินทางผ่านประวัติศาสตร์ไทยไปด้วยกัน ขอให้ปี พ.ศ. " + s.beYear + " เต็มไปด้วยความสุขและความสำเร็จครับ";
+    var studio = getStudio();
+    if (studio && typeof studio.playFestiveBellChime === "function") {
+      studio.playFestiveBellChime();
+    }
+    if (studio && typeof studio.speakNpcRole === "function") {
+      studio.speakNpcRole("onboarding", script);
+    }
+    announcePolite(script);
+    return { ok: true, summary: s, script: script };
+  }
+
   // ===== MODAL DRAWER SHELL + FOCUS TRAP + ESCAPE RESTORE =====
   function ensureDrawerElement() {
     var doc = root && root.document;
@@ -2081,6 +2386,56 @@
     return html;
   }
 
+  function renderBlessingHtml() {
+    var info = getBangkokYearInfo();
+    var rec = getBlessingRecord();
+    var active = blessingState.activeBlessing || HISTORICAL_BLESSINGS[hashBlessingSeed("blessing:" + info.dateKey) % HISTORICAL_BLESSINGS.length];
+    var yearClaimed = Boolean(rec.claimedYears && rec.claimedYears[String(info.beYear)]);
+    var titleText = "ผู้พิทักษ์กาลเวลา พ.ศ. " + info.beYear;
+
+    var html = '<p style="font-size:1.05rem;color:#fde68a;"><strong>สวัสดีปีใหม่ พ.ศ. ' + info.beYear + '!</strong> ระฆังพรข้ามกาลเวลาและคำอวยพรจากปราชญ์ไทย 12 บท ตั้งแต่สุโขทัยถึงยุคปัจจุบัน (กดปุ่ม R เพื่อฟังซ้ำ หรือ Ctrl เพื่อหยุดเสียง)</p>';
+    if (blessingState.notice) {
+      html += '<p style="padding:10px;border-left:4px solid #6ee7b7;background:#122b23;border-radius:6px;color:#ecfdf5;">' + escHtml(blessingState.notice) + '</p>';
+    }
+    html += '<article style="border:2px solid #d4af37;border-radius:10px;padding:14px;background:#182235;margin-bottom:12px;">' +
+      '<h3 style="margin:0 0 6px;color:#ffd86b;">' + escHtml(active.source) + ' (' + escHtml(active.era) + ')</h3>' +
+      '<p style="margin:0 0 8px;font-size:1.08rem;color:#ffffff;"><strong>"' + escHtml(active.quote) + '"</strong></p>' +
+      '<p style="margin:0;color:#dbeafe;">' + escHtml(active.blessing) + '</p>' +
+      '</article>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
+      '  <button type="button" data-v34-action="blessing-draw-daily" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#2563eb;color:#fff;border:1px solid #93c5fd;cursor:pointer;font-weight:700;">ตีระฆังรับพรประจำวันนี้ (+15 EXP/วัน)</button>' +
+      '  <button type="button" data-v34-action="blessing-draw-random" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#1e3a5f;color:#fff;border:1px solid #93c5fd;cursor:pointer;">สุ่มรับพรปราชญ์ไทยบทใหม่</button>' +
+      '  <button type="button" data-v34-action="blessing-copy" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#1f5c3a;color:#fff;border:1px solid #6ee7b7;cursor:pointer;">คัดลอกคำอวยพรส่งให้เพื่อน</button>' +
+      '</div>' +
+      '<div style="border:1px solid #3d5070;border-radius:10px;padding:12px;background:#141e30;">' +
+      '  <h4 style="margin:0 0 6px;color:#ffd86b;">ของขวัญฉายาที่ระลึกประจำปี พ.ศ. ' + info.beYear + ' (ฟรีสำหรับทุกคน)</h4>' +
+      '  <p style="margin:0 0 8px;">ฉายา: <strong>' + escHtml(titleText) + '</strong> | ตีระฆังรับพรสะสมแล้ว: <strong>' + Number(rec.totalDraws || 0) + ' ครั้ง</strong></p>' +
+      '  <button type="button" data-v34-action="blessing-claim-title" style="min-height:46px;padding:10px 14px;border-radius:8px;background:' + (yearClaimed ? "#2d4a3e" : "#854d0e") + ';color:#fff;border:1px solid #ffd86b;cursor:pointer;font-weight:700;">' +
+      (yearClaimed ? ("ได้รับฉายา " + escHtml(titleText) + " เรียบร้อยแล้ว") : ("กดรับฉายา " + escHtml(titleText) + " (+100 EXP ฟรี)")) +
+      '</button>' +
+      '</div>';
+    return html;
+  }
+
+  function renderChronicleHtml() {
+    var s = gatherPersonalChronicle();
+    var html = '<p>รวมความสำเร็จทุกย่างก้าวของคุณในเกม <strong>THAI HISTORY – LIFE THROUGH TIME</strong> ประจำปี <strong>พ.ศ. ' + s.beYear + '</strong> แบบอ่านเรียงเส้นตรงสำหรับโปรแกรมอ่านหน้าจอ (กด R ฟังสรุปเสียงซ้ำ หรือ Ctrl หยุดเสียง)</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
+      '  <button type="button" data-v34-action="chronicle-narrate" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#2563eb;color:#fff;border:1px solid #93c5fd;cursor:pointer;font-weight:700;">ฟังเสียงสรุปการเดินทางของฉัน (Audio Recap)</button>' +
+      '  <button type="button" data-v34-action="chronicle-stop-speech" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#475569;color:#fff;border:1px solid #cbd5e1;cursor:pointer;">หยุดเสียงบรรยาย (Ctrl)</button>' +
+      '  <button type="button" data-v34-action="chronicle-copy" style="min-height:46px;padding:10px 14px;border-radius:8px;background:#1f5c3a;color:#fff;border:1px solid #6ee7b7;cursor:pointer;">คัดลอกสมุดบันทึกเกียรติยศ (ข้อความเส้นตรง)</button>' +
+      '</div>' +
+      '<ul style="list-style:none;padding:0;margin:0;display:grid;gap:8px;">' +
+      '  <li style="padding:10px;border-radius:8px;background:#162033;border-left:4px solid #ffd86b;"><strong>นักเดินทาง:</strong> ' + escHtml(s.playerName) + (s.annualTitle ? (' · <strong>ฉายาที่ระลึก:</strong> ' + escHtml(s.annualTitle)) : ' · (ยังไม่ได้รับฉายาปีใหม่ กดรับฟรีได้ที่เมนูระฆังพรข้ามกาลเวลา)') + '</li>' +
+      '  <li style="padding:10px;border-radius:8px;background:#162033;border-left:4px solid #60a5fa;"><strong>ระดับโลกประวัติศาสตร์และบารมีพลเมือง:</strong> เลเวล ' + s.rpgLevel + ' · บารมีพลเมือง ' + s.civicRep + ' แต้ม (' + escHtml(s.civicRank) + ')</li>' +
+      '  <li style="padding:10px;border-radius:8px;background:#162033;border-left:4px solid #34d399;"><strong>ภารกิจท้าทายประวัติศาสตร์รายวัน:</strong> ต่อเนื่องปัจจุบัน ' + s.dailyStreak + ' วัน · สถิติสูงสุด ' + s.dailyBestStreak + ' วัน · คะแนนสะสม ' + s.dailyTotalScore + ' คะแนน</li>' +
+      '  <li style="padding:10px;border-radius:8px;background:#162033;border-left:4px solid #f472b6;"><strong>เกียรติบัตรดิจิทัล:</strong> ปลดล็อกแล้ว ' + s.certCount + ' ใบ' + (s.certTitles.length ? (' (' + escHtml(s.certTitles.join(", ")) + ')') : '') + '</li>' +
+      '  <li style="padding:10px;border-radius:8px;background:#162033;border-left:4px solid #a78bfa;"><strong>พิพิธภัณฑ์เสียง 3 มิติ และภารกิจคู่หูต่างสาย:</strong> สำรวจโบราณวัตถุ ' + s.museumVisited + '/' + s.museumTotal + ' จุด · คู่หูต่างสาย ' + s.coopCompleted + '/' + s.coopTotal + ' ภารกิจ</li>' +
+      '  <li style="padding:10px;border-radius:8px;background:#162033;border-left:4px solid #fbbf24;"><strong>สมุดคลังความรู้ 5 สาระและแผนที่ GPS ไทยจริง:</strong> คลังความรู้ ' + s.encyclopediaFound + '/' + s.encyclopediaTotal + ' รายการ (' + s.encyclopediaPct + '%) · ตราประทับ GPS ' + s.geoStamps + '/' + s.geoTotal + ' แหล่ง · ตีระฆังรับพร ' + s.blessingCount + ' ครั้ง</li>' +
+      '</ul>';
+    return html;
+  }
+
   function renderActiveDrawer() {
     if (!drawerEl || !activeFeature) return;
     var titleEl = drawerEl.querySelector("#v34-drawer-title");
@@ -2100,7 +2455,9 @@
       about: "5. เกี่ยวกับเกมและผู้พัฒนา (THAI HISTORY v34.0.0)",
       classroom: "6. ห้องเรียนสดรหัส 6 หลักสำหรับครูสังคมศึกษา",
       museum: "7. พิพิธภัณฑ์เสียงประวัติศาสตร์ไทย 3 มิติพร้อม NPC มัคคุเทศก์",
-      coop: "8. ภารกิจคู่หูต่างสาย ตาบอดและตาดีเล่นด้วยกัน"
+      coop: "8. ภารกิจคู่หูต่างสาย ตาบอดและตาดีเล่นด้วยกัน",
+      blessing: "ของขวัญปีใหม่: ระฆังพรข้ามกาลเวลาและคำอวยพรจากปราชญ์ไทย",
+      chronicle: "ของขวัญปีใหม่: สมุดบันทึกเกียรติยศการเดินทางของฉัน"
     };
     if (titleEl) titleEl.textContent = titles[activeFeature] || "ศูนย์การเรียนรู้ THAI HISTORY v34.0.0";
     if (!bodyEl) return;
@@ -2113,6 +2470,8 @@
     else if (activeFeature === "classroom") bodyEl.innerHTML = renderClassroomHtml();
     else if (activeFeature === "museum") bodyEl.innerHTML = renderMuseumHtml();
     else if (activeFeature === "coop") bodyEl.innerHTML = renderCoopHtml();
+    else if (activeFeature === "blessing") bodyEl.innerHTML = renderBlessingHtml();
+    else if (activeFeature === "chronicle") bodyEl.innerHTML = renderChronicleHtml();
   }
 
   // ===== EVENT DELEGATION & KEYBOARD ACCESSIBILITY (ZERO INLINE ONCLICK) =====
@@ -2365,6 +2724,43 @@
         submitCoopArchivistAnswer(Number(target.getAttribute("data-choice"))).then(function () { renderActiveDrawer(); });
         return;
       }
+      if (action === "blessing-draw-daily") {
+        drawDailyBlessing(false);
+        renderActiveDrawer();
+        return;
+      }
+      if (action === "blessing-draw-random") {
+        drawDailyBlessing(true);
+        renderActiveDrawer();
+        return;
+      }
+      if (action === "blessing-claim-title") {
+        claimAnnualNewYearTitle();
+        renderActiveDrawer();
+        return;
+      }
+      if (action === "blessing-copy") {
+        copyPlainText(buildBlessingShareText(), function (ok) {
+          announcePolite(ok ? "คัดลอกคำอวยพรปราชญ์ไทยเรียบร้อยแล้ว ส่งให้เพื่อนได้เลยครับ" : "ไม่สามารถคัดลอกข้อความได้");
+        });
+        return;
+      }
+      if (action === "chronicle-narrate") {
+        narratePersonalChronicle();
+        return;
+      }
+      if (action === "chronicle-stop-speech") {
+        var stStop = getStudio();
+        if (stStop) stStop.stopNpcSpeech();
+        announcePolite("หยุดเสียงบรรยายสรุปการเดินทางแล้ว");
+        return;
+      }
+      if (action === "chronicle-copy") {
+        copyPlainText(buildPersonalChronicleText(), function (ok) {
+          announcePolite(ok ? "คัดลอกสมุดบันทึกเกียรติยศการเดินทางเรียบร้อยแล้วครับ" : "ไม่สามารถคัดลอกข้อความได้");
+        });
+        return;
+      }
     });
 
     function focusDrawerAnchor(selector) {
@@ -2430,6 +2826,15 @@
       }
       if (activeFeature === "onboarding") {
         playOnboardingChapter(onboardingState.chapterIndex);
+        return;
+      }
+      if (activeFeature === "blessing") {
+        drawDailyBlessing(false);
+        renderActiveDrawer();
+        return;
+      }
+      if (activeFeature === "chronicle") {
+        narratePersonalChronicle();
       }
     }
 
@@ -2704,7 +3109,16 @@
     openClassroomDrawer: function (op) { return openDrawer("classroom", op); },
     openAudioMuseumDrawer: function (op) { return openDrawer("museum", op); },
     openCoopChronicleDrawer: function (op) { return openDrawer("coop", op); },
+    openBlessingDrawer: function (op) { return openDrawer("blessing", op); },
+    openChronicleDrawer: function (op) { return openDrawer("chronicle", op); },
     // Programmatic APIs for integration & automated testing
+    HISTORICAL_BLESSINGS: HISTORICAL_BLESSINGS,
+    drawDailyBlessing: drawDailyBlessing,
+    claimAnnualNewYearTitle: claimAnnualNewYearTitle,
+    buildBlessingShareText: buildBlessingShareText,
+    gatherPersonalChronicle: gatherPersonalChronicle,
+    buildPersonalChronicleText: buildPersonalChronicleText,
+    narratePersonalChronicle: narratePersonalChronicle,
     unlockCertificate: unlockCertificate,
     listCertificates: listCertificates,
     buildCertificateText: buildCertificateText,

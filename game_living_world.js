@@ -4538,6 +4538,19 @@
       if (mmo && typeof mmo.checkGuildQuestStatus === "function") mmo.checkGuildQuestStatus();
       return true;
     }
+    if (low === "/blessing" || low === "/newyear" || low === "/พร") {
+      if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openBlessingDrawer === "function") {
+        window.ThaiHistoryV34Academy.openBlessingDrawer();
+        window.ThaiHistoryV34Academy.drawDailyBlessing(false);
+      }
+      return true;
+    }
+    if (low === "/chronicle" || low === "/recap" || low === "/บันทึก") {
+      if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openChronicleDrawer === "function") {
+        window.ThaiHistoryV34Academy.openChronicleDrawer();
+      }
+      return true;
+    }
     if (low === "/raid" || low.indexOf("/raid ") === 0) {
       if (!mmo) return true;
       var raidArg = val.slice(5).trim().toLowerCase();

@@ -4109,6 +4109,8 @@
         { label: "ห้องเรียนสดสำหรับครู รหัส 6 หลักและส่งออกคะแนน CSV", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openClassroomDrawer(lastMenuTriggerEl); } },
         { label: "คลังเกียรติบัตรดิจิทัล (ดาวน์โหลดภาพ PNG และคัดลอกข้อความ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCertificatesDrawer(lastMenuTriggerEl); } },
         { label: "ฟังคู่มือเล่นเกม 60 วินาที (เสียงบรรยาย + ข้อความเต็ม)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openOnboardingGuideDrawer(lastMenuTriggerEl); } },
+        { label: "ของขวัญปีใหม่: ระฆังพรข้ามกาลเวลาและคำอวยพรจากปราชญ์ไทย (/blessing)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openBlessingDrawer(lastMenuTriggerEl); } },
+        { label: "ของขวัญปีใหม่: สมุดบันทึกเกียรติยศการเดินทางของฉัน (/chronicle)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openChronicleDrawer(lastMenuTriggerEl); } },
         { label: "เกี่ยวกับเกมและผู้พัฒนา (โปรไฟล์ผู้สร้าง มาตรฐาน WCAG 2.2 AA และลิขสิทธิ์เสียง)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } },
         { label: "สลับช่องแชต 4 ช่อง (ตอนนี้: " + getChannelLabel() + ")", run: function () {
             var order = ["world", "city", "party", "whisper"];
@@ -4133,7 +4135,9 @@
       { label: "5. ห้องเรียนสดสำหรับครู รหัส 6 หลักและส่งออกคะแนน CSV", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openClassroomDrawer(lastMenuTriggerEl); } },
       { label: "6. คลังเกียรติบัตรดิจิทัล (ดาวน์โหลดภาพ PNG และคัดลอกข้อความ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCertificatesDrawer(lastMenuTriggerEl); } },
       { label: "7. ฟังคู่มือเล่นเกม 60 วินาที (เสียงบรรยาย + ข้อความเต็ม)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openOnboardingGuideDrawer(lastMenuTriggerEl); } },
-      { label: "8. เกี่ยวกับเกมและผู้พัฒนา (พลเทพ เทพูปถัมภ์ · WCAG 2.2 AA · ลิขสิทธิ์เสียง CC0)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } }
+      { label: "8. เกี่ยวกับเกมและผู้พัฒนา (พลเทพ เทพูปถัมภ์ · WCAG 2.2 AA · ลิขสิทธิ์เสียง CC0)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } },
+      { label: "9. ของขวัญปีใหม่: ระฆังพรข้ามกาลเวลาและคำอวยพรจากปราชญ์ไทย", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openBlessingDrawer(lastMenuTriggerEl); } },
+      { label: "10. ของขวัญปีใหม่: สมุดบันทึกเกียรติยศการเดินทางของฉัน (Audio Recap)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openChronicleDrawer(lastMenuTriggerEl); } }
     ]);
   }
 
