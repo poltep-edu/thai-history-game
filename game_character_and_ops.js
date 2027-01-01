@@ -906,7 +906,7 @@
       existing = document.createElement("div");
       existing.id = "th-maintenance-banner";
       existing.setAttribute("role", "alert");
-      existing.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:10050;background:#7c2d12;color:#fff7ed;padding:12px 16px;font-weight:700;text-align:center;border-bottom:2px solid #f59e0b;";
+      existing.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:100550;background:#7c2d12;color:#fff7ed;padding:12px 16px;font-weight:700;text-align:center;border-bottom:2px solid #f59e0b;";
       document.body.appendChild(existing);
     }
     existing.textContent = "โหมดปิดปรับปรุงเซิร์ฟเวอร์: " + String(message || "กำลังดูแลระบบชั่วคราวครับ");
@@ -951,7 +951,7 @@
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "th-cc-title");
-    overlay.style.cssText = "position:fixed;inset:0;z-index:10020;background:rgba(15,23,42,0.92);color:#f8fafc;overflow-y:auto;padding:20px;display:flex;justify-content:center;align-items:flex-start;";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:100020;background:rgba(15,23,42,0.92);color:#f8fafc;overflow-y:auto;padding:20px;display:flex;justify-content:center;align-items:flex-start;";
 
     var card = document.createElement("div");
     card.style.cssText = "width:100%;max-width:620px;background:#1e293b;border:2px solid #f59e0b;border-radius:14px;padding:20px;margin-top:16px;";
@@ -1075,7 +1075,7 @@
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "th-ops-title");
-    overlay.style.cssText = "position:fixed;inset:0;z-index:10030;background:rgba(15,23,42,0.92);color:#f8fafc;overflow-y:auto;padding:20px;display:flex;justify-content:center;align-items:flex-start;";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:100030;background:rgba(15,23,42,0.92);color:#f8fafc;overflow-y:auto;padding:20px;display:flex;justify-content:center;align-items:flex-start;";
 
     var card = document.createElement("div");
     card.style.cssText = "width:100%;max-width:660px;background:#1e293b;border:2px solid #38bdf8;border-radius:14px;padding:20px;margin-top:16px;";

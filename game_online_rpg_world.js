@@ -2602,6 +2602,9 @@
     renderModal();
     m.classList.remove("hidden");
     m.hidden = false;
+    if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.acquire === "function") {
+      root.ThaiHistoryModalInert.acquire(m);
+    }
     var title = m.querySelector("#th-rpg-world-title");
     if (title && typeof title.focus === "function") title.focus();
     announceResult("เข้าสู่โลกเกมออนไลน์ RPG ประวัติศาสตร์ไทยแล้ว ตอนนี้อยู่ที่ " + ROOMS[state.roomId].name + " แห่ง" + ERAS[state.eraId].cityName + " | " + getVpsStatusLabel());
@@ -2611,9 +2614,13 @@
     if (!modalEl) return;
     modalEl.classList.add("hidden");
     modalEl.hidden = true;
+    if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.release === "function") {
+      root.ThaiHistoryModalInert.release(modalEl);
+    }
+    if (root) root.__thEscConsumedAt = Date.now();
     try {
       var opener = document.getElementById("btn-open-online-rpg-world");
-      if (opener && typeof opener.focus === "function") opener.focus();
+      if (opener && !opener.hidden && typeof opener.focus === "function") opener.focus();
     } catch (_) {}
     announcePolite("กลับสู่หน้าเกมหลักแล้ว");
   }

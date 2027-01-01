@@ -738,11 +738,14 @@
     masterVolume = Math.max(0, Math.min(1, Math.round((masterVolume + (Number(delta) || 0)) * 10) / 10));
     try { if (typeof localStorage !== "undefined") localStorage.setItem(VOLUME_PREF_KEY, String(masterVolume)); } catch (_) {}
     try {
-      if (typeof window !== "undefined" && window.ThaiHistoryAudio && typeof window.ThaiHistoryAudio.setVolume === "function") {
-        window.ThaiHistoryAudio.setVolume(masterVolume);
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.setVolume === "function") {
+        window.THRealAudio.setVolume(masterVolume);
       }
       if (typeof window !== "undefined" && window.ThaiHistoryRealAudio && typeof window.ThaiHistoryRealAudio.setVolume === "function") {
         window.ThaiHistoryRealAudio.setVolume(masterVolume);
+      }
+      if (typeof window !== "undefined" && window.AudioEngine && typeof window.AudioEngine.setMasterGain === "function") {
+        window.AudioEngine.setMasterGain(masterVolume);
       }
       if (typeof window !== "undefined" && window.ThaiHistoryV34AudioStudio && typeof window.ThaiHistoryV34AudioStudio.setMasterVolume === "function") {
         window.ThaiHistoryV34AudioStudio.setMasterVolume(masterVolume);
@@ -4056,11 +4059,22 @@
   function openHubSubPanel(panelId) {
     closeAudioMenu(true);
     try {
+      if (typeof window !== "undefined" && window.ThaiHistoryNav && typeof window.ThaiHistoryNav.openHubSubPanel === "function") {
+        window.ThaiHistoryNav.openHubSubPanel(panelId);
+        return;
+      }
       if (typeof window !== "undefined" && window.TH_NAV_HUB && typeof window.TH_NAV_HUB.openSub === "function") {
         window.TH_NAV_HUB.openSub(panelId);
         return;
       }
-      var btn = typeof document !== "undefined" ? document.querySelector('[data-open-hub="' + panelId + '"]') : null;
+      var btnMap = {
+        "hub-sub-modes": "btn-menu-modes",
+        "hub-sub-archives": "btn-menu-archives",
+        "hub-sub-settings": "btn-menu-settings",
+        "hub-sub-staff": "btn-menu-staff"
+      };
+      var fallbackId = btnMap[panelId] || "";
+      var btn = (typeof document !== "undefined" && fallbackId) ? document.getElementById(fallbackId) : null;
       if (btn && typeof btn.click === "function") btn.click();
     } catch (_) {}
   }
@@ -4068,6 +4082,10 @@
   function openTownDrawerFromMenu(drawerId) {
     closeAudioMenu(true);
     try {
+      var lwModal = typeof document !== "undefined" ? document.getElementById("lw-modal") : null;
+      if (lwModal && lwModal.style && lwModal.style.display === "block" && typeof window !== "undefined" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.closeWorld === "function") {
+        window.ThaiHistoryLivingWorld.closeWorld();
+      }
       if (typeof window !== "undefined" && window.TH_TOWN_FLOW && typeof window.TH_TOWN_FLOW.openTownDrawer === "function") {
         window.TH_TOWN_FLOW.openTownDrawer(drawerId, lastMenuTriggerEl);
       }
@@ -4779,7 +4797,15 @@
       { label: "เกี่ยวกับเกมและผู้พัฒนา (พลเทพ เทพูปถัมภ์ · WCAG 2.2 AA · เครดิตเสียง CC0)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } },
       { label: "คู่มือการเล่นและปุ่มลัดคีย์บอร์ดทั้งหมด", run: function () { closeAudioMenu(true); var hb = document.getElementById("btn-help"); if (hb) hb.click(); } },
       { label: "ทำเนียบทีมงาน 5 แรงค์ (/stafflist)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryStaffRanks) window.ThaiHistoryStaffRanks.openPublicDirectoryModal(); } },
-      { label: "ศูนย์ควบคุมผู้ดูแลระบบ (Super Admin Dashboard)", run: function () { openHubSubPanel("hub-sub-staff"); } },
+      { label: "ศูนย์ควบคุมผู้ดูแลระบบ (Super Admin Dashboard · Alt+Shift+D)", run: function () {
+          closeAudioMenu(true);
+          if (typeof window !== "undefined" && typeof window.ThaiHistoryOpenAdmin === "function") {
+            window.ThaiHistoryOpenAdmin();
+          } else {
+            openHubSubPanel("hub-sub-staff");
+          }
+      } },
+      { label: "หน้าต่างผู้ดูแลและสิทธิ์ทีมงาน (GameMaster)", run: function () { openHubSubPanel("hub-sub-staff"); } },
       { label: "โหมดเสียงพูด: " + modeLabel, run: function () { toggleSpeechMode(); menuStack.pop(); openSystemSubmenu(); } },
       { label: "เสียงสภาพแวดล้อมเฉพาะจุด: " + (ambienceState.enabled ? "เปิด" : "ปิด"), run: function () { toggleSpatialAmbience(); menuStack.pop(); openSystemSubmenu(); } },
       { label: "อ่านข้อความล่าสุดซ้ำ (Shift+R)", run: function () { repeatLastSpoken(); } },

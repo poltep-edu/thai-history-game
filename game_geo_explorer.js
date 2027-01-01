@@ -420,7 +420,7 @@
       hostEl.id = "th-geo-modal";
       hostEl.setAttribute("role", "dialog");
       hostEl.setAttribute("aria-modal", "true");
-      hostEl.style.cssText = "display:none;position:fixed;inset:0;z-index:10050;background:rgba(10,14,22,0.96);color:#f8fafc;overflow-y:auto;padding:18px;font-family:sans-serif;";
+      hostEl.style.cssText = "display:none;position:fixed;inset:0;z-index:100050;background:rgba(10,14,22,0.96);color:#f8fafc;overflow-y:auto;padding:18px;font-family:sans-serif;";
       if (!document.body.contains(hostEl)) document.body.appendChild(hostEl);
     }
     return hostEl;

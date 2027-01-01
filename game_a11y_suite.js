@@ -112,8 +112,11 @@
   function unlockAudioOnce() {
     getAudioCtx();
     try {
-      if (window.ThaiHistoryAudio && typeof window.ThaiHistoryAudio.unlock === "function") {
-        window.ThaiHistoryAudio.unlock();
+      if (window.AudioEngine && typeof window.AudioEngine.unlock === "function") {
+        window.AudioEngine.unlock();
+      }
+      if (window.THRealAudio && typeof window.THRealAudio.preloadCoreBank === "function") {
+        window.THRealAudio.preloadCoreBank();
       }
     } catch (_) {}
   }
@@ -223,8 +226,8 @@
     recordAnnouncement(clean, prio || "polite");
     if (typeof window.announce === "function") {
       window.announce(clean, prio || "polite");
-    } else if (window.TH_UI_SHELL && typeof window.TH_UI_SHELL.announce === "function") {
-      window.TH_UI_SHELL.announce(clean, prio || "polite");
+    } else if (window.ThaiHistoryUI && typeof window.ThaiHistoryUI.announce === "function") {
+      window.ThaiHistoryUI.announce(clean, prio || "polite");
     }
   }
 
@@ -305,11 +308,11 @@
     var prefix = prefs.announcePos ? ("รายการที่ " + (reviewIndex + 1) + " จาก " + historyItems.length + ": ") : "";
     var suffix = prefs.showTimestamps ? (" (เวลา " + formatTimeHHMM(item.ts) + ")") : "";
     var text = prefix + item.text + suffix;
-    if (typeof window.announce === "function") {
-      // Announce directly without re-appending to history
-      if (window.TH_UI_SHELL && typeof window.TH_UI_SHELL.announce === "function") {
-        window.TH_UI_SHELL.announce(text, "assertive", 0, { force: true });
-      }
+    if (window.ThaiHistoryUI && typeof window.ThaiHistoryUI.announce === "function") {
+      window.ThaiHistoryUI.announce(text, "assertive", 0, { force: true });
+    } else {
+      var liveEl = el("sr-live-assertive");
+      if (liveEl) { liveEl.textContent = ""; setTimeout(function () { liveEl.textContent = text; }, 20); }
     }
   }
 
@@ -319,8 +322,12 @@
       return;
     }
     var item = historyItems[historyItems.length - 1];
-    if (window.TH_UI_SHELL && typeof window.TH_UI_SHELL.announce === "function") {
-      window.TH_UI_SHELL.announce("อ่านซ้ำล่าสุด: " + item.text, "assertive", 0, { force: true });
+    var text = "อ่านซ้ำล่าสุด: " + item.text;
+    if (window.ThaiHistoryUI && typeof window.ThaiHistoryUI.announce === "function") {
+      window.ThaiHistoryUI.announce(text, "assertive", 0, { force: true });
+    } else {
+      var liveEl = el("sr-live-assertive");
+      if (liveEl) { liveEl.textContent = ""; setTimeout(function () { liveEl.textContent = text; }, 20); }
     }
   }
 
@@ -403,7 +410,7 @@
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "th-a11y-suite-title");
-    overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(10,16,28,0.88);overflow-y:auto;padding:16px;display:flex;justify-content:center;align-items:flex-start;";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:100060;background:rgba(10,16,28,0.88);overflow-y:auto;padding:16px;display:flex;justify-content:center;align-items:flex-start;";
 
     var card = document.createElement("div");
     card.style.cssText = "background:#111b2e;color:#f4f7fb;border:2px solid #5ba4ff;border-radius:12px;max-width:760px;width:100%;padding:20px;box-sizing:border-box;margin:12px auto;";
@@ -812,6 +819,7 @@
     describeCurrentScene: describeCurrentScene,
     repeatLastAnnouncement: repeatLastAnnouncement,
     reviewHistory: reviewHistory,
+    recordLog: recordAnnouncement,
     buildDiagnosticsText: buildDiagnosticsText,
     getHistory: function () { return historyItems.slice(); },
     getPrefs: function () { return Object.assign({}, prefs); }
@@ -819,6 +827,7 @@
 
   if (typeof window !== "undefined") {
     window.TH_A11Y_SUITE = api;
+    window.ThaiHistoryA11ySuite = api;
     if (typeof document !== "undefined") {
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", initSuite);

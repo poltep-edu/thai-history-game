@@ -82,7 +82,39 @@
     return "screen-start";
   }
 
+  function dismissBlockingOverlays() {
+    try {
+      if (window.TH_TOWN_FLOW && typeof window.TH_TOWN_FLOW.closeTownDrawer === "function") {
+        window.TH_TOWN_FLOW.closeTownDrawer(false);
+      }
+    } catch (_) {}
+    try {
+      var lwModal = document.getElementById("lw-modal");
+      if (lwModal && lwModal.style && lwModal.style.display === "block" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.closeWorld === "function") {
+        window.ThaiHistoryLivingWorld.closeWorld();
+      }
+    } catch (_) {}
+    try {
+      var amMenu = document.getElementById("th-audio-mmo-menu");
+      if (amMenu && amMenu.style && amMenu.style.display !== "none" && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.closeAudioMenu === "function") {
+        window.ThaiHistoryAudioMMO.closeAudioMenu(true);
+      }
+    } catch (_) {}
+    try {
+      var v34Drawer = document.getElementById("v34-academy-drawer");
+      if (v34Drawer && !v34Drawer.hidden && window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.closeDrawer === "function") {
+        window.ThaiHistoryV34Academy.closeDrawer();
+      }
+    } catch (_) {}
+    try {
+      if (window.ThaiHistoryModalInert && typeof window.ThaiHistoryModalInert.clearAll === "function") {
+        window.ThaiHistoryModalInert.clearAll();
+      }
+    } catch (_) {}
+  }
+
   function switchScreenOnly(screenId) {
+    dismissBlockingOverlays();
     var screens = document.querySelectorAll("section.screen");
     for (var i = 0; i < screens.length; i++) {
       setVisible(screens[i], screens[i].id === screenId);
@@ -170,6 +202,12 @@
     var target = document.getElementById(panelId);
     if (!target) return false;
 
+    var rawTrigger = triggerEl || document.activeElement || null;
+    var townHost = document.getElementById("town-drawers-host");
+    var safeTrigger = (rawTrigger && townHost && townHost.contains(rawTrigger)) ? null : rawTrigger;
+
+    dismissBlockingOverlays();
+
     var prevScreenId = getActiveScreenId();
     var prevSubPanelId = activeSubPanelId;
 
@@ -179,7 +217,7 @@
       navStack.push({
         screenId: prevScreenId,
         subPanelId: prevSubPanelId,
-        triggerEl: triggerEl || document.activeElement || null
+        triggerEl: safeTrigger
       });
     }
 
@@ -464,10 +502,15 @@
     openScreen: openScreen,
     openHubSubPanel: openHubSubPanel,
     closeHubSubPanel: closeHubSubPanel,
+    dismissBlockingOverlays: dismissBlockingOverlays,
     goToMainMenuDirect: goToMainMenuDirect,
     confirmLeaveIfDirty: confirmLeaveIfDirty,
     hasUnsavedWorkOnScreen: hasUnsavedWorkOnScreen,
     getStackDepth: function () { return navStack.length; },
     ensureTopBackButtons: ensureTopBackButtons
+  };
+  window.TH_NAV_HUB = {
+    openSub: openHubSubPanel,
+    closeSub: closeHubSubPanel
   };
 })();

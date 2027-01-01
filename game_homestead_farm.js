@@ -845,11 +845,14 @@
       modalEl.setAttribute("role", "dialog");
       modalEl.setAttribute("aria-modal", "true");
       modalEl.setAttribute("aria-labelledby", "hf-modal-title");
-      modalEl.style.cssText = "position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,0.88);overflow-y:auto;padding:16px;";
+      modalEl.style.cssText = "position:fixed;inset:0;z-index:100045;background:rgba(0,0,0,0.88);overflow-y:auto;padding:16px;";
       document.body.appendChild(modalEl);
     }
     modalEl.hidden = false;
     modalEl.style.display = "block";
+    if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.acquire === "function") {
+      root.ThaiHistoryModalInert.acquire(modalEl);
+    }
     renderModal();
     var h = modalEl.querySelector("#hf-modal-title");
     if (h && typeof h.focus === "function") h.focus();
@@ -860,6 +863,10 @@
     if (!modalEl) return;
     modalEl.hidden = true;
     modalEl.style.display = "none";
+    if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.release === "function") {
+      root.ThaiHistoryModalInert.release(modalEl);
+    }
+    if (root) root.__thEscConsumedAt = Date.now();
     announce("ปิดหน้าต่างบ้านและไร่นาแล้วครับ", "polite");
   }
 
@@ -869,6 +876,7 @@
       var tag = (ev.target && ev.target.tagName) ? ev.target.tagName.toLowerCase() : "";
       if (tag === "input" || tag === "textarea" || tag === "select") return;
       if (ev.key === "Escape" && modalEl && !modalEl.hidden) {
+        ev.preventDefault();
         closePanel();
         return;
       }

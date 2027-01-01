@@ -690,7 +690,20 @@
         modal.setAttribute("role", "dialog");
         modal.setAttribute("aria-modal", "true");
         modal.setAttribute("aria-labelledby", "th-staff-pub-title");
-        modal.style.cssText = "position:fixed;inset:0;z-index:9650;background:rgba(0,0,0,0.88);overflow-y:auto;padding:16px;";
+        modal.style.cssText = "position:fixed;inset:0;z-index:100046;background:rgba(0,0,0,0.88);overflow-y:auto;padding:16px;";
+        modal.addEventListener("keydown", function (ev) {
+          if (ev && ev.key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            modal.hidden = true;
+            modal.style.display = "none";
+            if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.release === "function") {
+              root.ThaiHistoryModalInert.release(modal);
+            }
+            if (root) root.__thEscConsumedAt = Date.now();
+            announce("ปิดทำเนียบทีมงานแล้วครับ", "polite");
+          }
+        });
         document.body.appendChild(modal);
       }
       var rows = listStaff();
@@ -717,8 +730,19 @@
         "</div>";
       modal.hidden = false;
       modal.style.display = "block";
+      if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.acquire === "function") {
+        root.ThaiHistoryModalInert.acquire(modal);
+      }
       var btnC = modal.querySelector("#btn-close-staff-pub");
-      if (btnC) btnC.addEventListener("click", function () { modal.hidden = true; modal.style.display = "none"; announce("ปิดทำเนียบทีมงานแล้วครับ", "polite"); });
+      if (btnC) btnC.addEventListener("click", function () {
+        modal.hidden = true;
+        modal.style.display = "none";
+        if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.release === "function") {
+          root.ThaiHistoryModalInert.release(modal);
+        }
+        if (root) root.__thEscConsumedAt = Date.now();
+        announce("ปิดทำเนียบทีมงานแล้วครับ", "polite");
+      });
       var h = modal.querySelector("#th-staff-pub-title");
       if (h && h.focus) h.focus();
       announce("เปิดทำเนียบทีมงาน 5 แรงค์แล้ว ผู้พัฒนาสูงสุดคือ " + DEVELOPER_DISPLAY_NAME + " ปัจจุบันมีทีมงานที่แต่งตั้ง " + rows.length + " คน", "polite");

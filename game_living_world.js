@@ -749,8 +749,9 @@
       state.logCursor = state.logHistory.length - 1;
     }
     if (typeof window !== "undefined") {
-      if (window.ThaiHistoryA11ySuite && typeof window.ThaiHistoryA11ySuite.recordLog === "function") {
-        window.ThaiHistoryA11ySuite.recordLog(msg, "โลกมีชีวิต");
+      var a11ySuite = window.TH_A11Y_SUITE || window.ThaiHistoryA11ySuite;
+      if (a11ySuite && typeof a11ySuite.recordLog === "function") {
+        a11ySuite.recordLog(msg, "โลกมีชีวิต");
       }
       if (typeof window.thAnnounce === "function") {
         window.thAnnounce(msg, priority || "polite");
@@ -3946,9 +3947,14 @@
     var a11yModal = typeof document !== "undefined" ? document.getElementById("th-a11y-suite-modal") : null;
     var accDlg = typeof document !== "undefined" ? document.getElementById("th-accessible-dialog") : null;
     var audioMenuEl = typeof document !== "undefined" ? document.getElementById("th-audio-mmo-menu") : null;
-    var v34DrawerEl = typeof document !== "undefined" ? document.getElementById("th-v34-academy-drawer") : null;
+    var v34DrawerEl = typeof document !== "undefined" ? document.getElementById("v34-academy-drawer") : null;
+    var homesteadEl = typeof document !== "undefined" ? document.getElementById("th-homestead-farm-modal") : null;
+    var staffPubEl = typeof document !== "undefined" ? document.getElementById("th-staff-public-modal") : null;
+    var fishingEl = typeof document !== "undefined" ? document.getElementById("th-fishing-modal") : null;
+    var onlineRpgEl = typeof document !== "undefined" ? document.getElementById("th-online-rpg-modal") : null;
     var subPanelOpen = (inlinePanel && inlinePanel.style.display !== "none" && inlinePanel.innerHTML.trim().length > 0) ||
-                       isVisibleEl(audioMenuEl) || isVisibleEl(v34DrawerEl) || isVisibleEl(geoPanel) || isVisibleEl(rpgModal) || isVisibleEl(wisModal) ||
+                       isVisibleEl(audioMenuEl) || isVisibleEl(v34DrawerEl) || isVisibleEl(homesteadEl) || isVisibleEl(staffPubEl) ||
+                       isVisibleEl(fishingEl) || isVisibleEl(onlineRpgEl) || isVisibleEl(geoPanel) || isVisibleEl(rpgModal) || isVisibleEl(wisModal) ||
                        isVisibleEl(survModal) || isVisibleEl(dhModal) || isVisibleEl(sysOpsModal) ||
                        isVisibleEl(charModal) || isVisibleEl(a11yModal) || isVisibleEl(accDlg);
     if (ev.key === "Control" && !ev.altKey && !ev.shiftKey && !ev.metaKey) {
@@ -4188,27 +4194,7 @@
   function initLivingWorld() {
     loadState();
     publishWorldState("init", "idle");
-    if (!_lwSubscribed && typeof window !== "undefined") {
-      _lwSubscribed = true;
-      try {
-        if (window.ThaiHistoryWorldState && typeof window.ThaiHistoryWorldState.subscribe === "function") {
-          window.ThaiHistoryWorldState.subscribe(function (loc, meta) {
-            if (!meta || meta.source === "living_world") return;
-            syncToCanonicalLocation(loc);
-          });
-        }
-      } catch (_) {}
-      try {
-        if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.subscribeUiEvents === "function") {
-          window.ThaiHistoryAudioMMO.subscribeUiEvents(function (kind) {
-            // Update chat feed and online count in-place without destroying DOM or stealing focus!
-            if (kind === "chat" || kind === "presence") {
-              refreshLiveChatFeedInPlace();
-            }
-          });
-        }
-      } catch (_) {}
-    }
+    ensureWorldSubscriptions();
     if (typeof document !== "undefined") {
       injectEntryButton();
       document.addEventListener("keydown", handleKeydown);
@@ -4576,6 +4562,15 @@
     if (low === "/ud" || low === "/a11y" || low === "/ตั้งค่า") {
       if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openUniversalDesignDrawer === "function") {
         window.ThaiHistoryV34Academy.openUniversalDesignDrawer();
+      }
+      return true;
+    }
+    if (low === "/admin" || low === "/แอดมิน" || low === "/gm") {
+      closeWorld();
+      if (typeof window.ThaiHistoryOpenAdmin === "function") {
+        window.ThaiHistoryOpenAdmin();
+      } else if (window.ThaiHistoryNav && typeof window.ThaiHistoryNav.openHubSubPanel === "function") {
+        window.ThaiHistoryNav.openHubSubPanel("hub-sub-staff");
       }
       return true;
     }

@@ -723,7 +723,7 @@
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-labelledby", "th-dh-title");
-    overlay.style.cssText = "position:fixed;inset:0;z-index:10035;background:rgba(15,23,42,0.92);color:#f8fafc;overflow-y:auto;padding:20px;display:flex;justify-content:center;align-items:flex-start;";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:100035;background:rgba(15,23,42,0.92);color:#f8fafc;overflow-y:auto;padding:20px;display:flex;justify-content:center;align-items:flex-start;";
 
     var card = document.createElement("div");
     card.style.cssText = "width:100%;max-width:680px;background:#1e293b;border:2px solid #a855f7;border-radius:14px;padding:20px;margin-top:16px;";

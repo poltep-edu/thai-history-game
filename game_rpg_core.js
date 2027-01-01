@@ -836,8 +836,10 @@
   function fetchLiveErrorLogs(customFetch) {
     var logs = [];
     try {
-      if (typeof window !== "undefined" && window.ThaiHistoryErrLog && typeof window.ThaiHistoryErrLog.getLogs === "function") {
-        var loc = window.ThaiHistoryErrLog.getLogs() || [];
+      var errLogApi = (typeof window !== "undefined") ? (window.TH_ERRLOG || window.ThaiHistoryErrLog) : null;
+      var getter = errLogApi && (typeof errLogApi.getAll === "function" ? errLogApi.getAll : (typeof errLogApi.getLogs === "function" ? errLogApi.getLogs : null));
+      if (getter) {
+        var loc = getter() || [];
         loc.slice(0, 15).forEach(function (e) {
           logs.push({ source: "เครื่องนี้", ts: e.ts || Date.now(), msg: String(e.message || e.msg || e) });
         });
@@ -1455,7 +1457,7 @@
     modalEl.setAttribute("role", "dialog");
     modalEl.setAttribute("aria-modal", "true");
     modalEl.setAttribute("aria-label", "ศูนย์เกม RPG ขุดแร่ ดันเจี้ยน และคำสั่งผู้ดูแล");
-    modalEl.style.cssText = "display:none;position:fixed;inset:0;z-index:10040;background:rgba(12,10,8,0.96);color:#f7f1e1;overflow-y:auto;padding:18px;font-family:sans-serif;";
+    modalEl.style.cssText = "display:none;position:fixed;inset:0;z-index:100040;background:rgba(12,10,8,0.96);color:#f7f1e1;overflow-y:auto;padding:18px;font-family:sans-serif;";
     document.body.appendChild(modalEl);
     return modalEl;
   }

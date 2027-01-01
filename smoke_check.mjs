@@ -4028,7 +4028,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     check("v34.0 [6] Bug fixes (G boss dodge, drawer key-leak guard, Master Volume/Mute sync, NVDA focus + Thai 1-4, ? help) + Dark Horizon upgrades (F2 tree/1-9/Home/End, wall/low-HP/timer cues, Ctrl/R, real-time WS, zero duplicate routes)",
       lwSrc34.includes('k === "g" && ev.shiftKey') &&
-      lwSrc34.includes("th-v34-academy-drawer") &&
+      lwSrc34.includes('getElementById("v34-academy-drawer")') &&
       lwSrc34.includes("playWallBumpCue") &&
       lwSrc34.includes("playLowVitalityCue") &&
       lwSrc34.includes("G หลบสกิลบอสโลก") &&
@@ -4278,6 +4278,126 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       !fs.existsSync(path.join(ROOT, "server.js")) &&
       typeof AC34.drawDailyBlessing === "function" &&
       typeof AC34.gatherPersonalChronicle === "function"
+    );
+
+    // ===== 21. v34.1.1 ADMIN ACCESS, OVERLAY/INERT FIXES, Z-INDEX LAYERING & DEAD-CODE CLEANUP =====
+    console.log("\n=== 21. v34.1.1 ADMIN ACCESS, OVERLAY/INERT FIXES, Z-INDEX LAYERING & DEAD-CODE CLEANUP ===");
+    const navSrc34 = fs.readFileSync(path.join(ROOT, "game_nav_menu.js"), "utf8");
+    const errLogSrc34 = fs.readFileSync(path.join(ROOT, "game_errlog.js"), "utf8");
+    const rpgCoreSrc34 = fs.readFileSync(path.join(ROOT, "game_rpg_core.js"), "utf8");
+    const homesteadSrc34 = fs.readFileSync(path.join(ROOT, "game_homestead_farm.js"), "utf8");
+    const staffRanksSrc34 = fs.readFileSync(path.join(ROOT, "game_staff_ranks.js"), "utf8");
+    const fishingSrc34 = fs.readFileSync(path.join(ROOT, "game_thai_fishing.js"), "utf8");
+    const onlineRpgSrc34 = fs.readFileSync(path.join(ROOT, "game_online_rpg_world.js"), "utf8");
+
+    // 21.1 Runtime simulation: opening #hub-sub-staff while Town Drawer is open must close Town Drawer, clear inert & reveal #hub-sub-staff
+    let navDrawerClosed = false;
+    let navInertCleared = false;
+    const mkNavEl = (id, hiddenInit = false) => {
+      const cls = new Set(hiddenInit ? ["hidden"] : []);
+      return {
+        id,
+        hidden: hiddenInit,
+        inert: false,
+        style: { display: "" },
+        attrs: { "aria-hidden": hiddenInit ? "true" : "false" },
+        classList: {
+          add(c) { cls.add(c); },
+          remove(c) { cls.delete(c); },
+          contains(c) { return cls.has(c); }
+        },
+        setAttribute(k, v) { this.attrs[k] = String(v); },
+        getAttribute(k) { return this.attrs[k] || null; },
+        hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); },
+        contains() { return false; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        addEventListener() {},
+        focus() {}
+      };
+    };
+    const navEls = {
+      "screen-start": mkNavEl("screen-start", false),
+      "post-login-hub": mkNavEl("post-login-hub", false),
+      "main-menu-root": mkNavEl("main-menu-root", false),
+      "hub-sub-modes": mkNavEl("hub-sub-modes", true),
+      "hub-sub-archives": mkNavEl("hub-sub-archives", true),
+      "hub-sub-settings": mkNavEl("hub-sub-settings", true),
+      "hub-sub-staff": mkNavEl("hub-sub-staff", true),
+      "town-drawers-host": mkNavEl("town-drawers-host", false)
+    };
+    const navSimCtx = {
+      console, setTimeout, clearTimeout,
+      document: {
+        readyState: "complete",
+        activeElement: null,
+        getElementById(id) { return navEls[id] || null; },
+        querySelectorAll(sel) {
+          if (sel === "section.screen") return [navEls["screen-start"]];
+          return [];
+        },
+        addEventListener() {}
+      },
+      TH_TOWN_FLOW: {
+        closeTownDrawer() { navDrawerClosed = true; navEls["town-drawers-host"].hidden = true; }
+      },
+      ThaiHistoryModalInert: {
+        clearAll() { navInertCleared = true; navEls["hub-sub-staff"].inert = false; }
+      }
+    };
+    navSimCtx.window = navSimCtx;
+    vm.createContext(navSimCtx);
+    vm.runInContext(navSrc34, navSimCtx, { filename: "game_nav_menu.js" });
+    navEls["hub-sub-staff"].inert = true;
+    const staffOpenedOk = navSimCtx.ThaiHistoryNav.openHubSubPanel("hub-sub-staff");
+    check("v34.1.1 [1] Admin & Hub sub-panel opening closes blocking Town Drawer/Living World, clears inert & exposes both ThaiHistoryNav and TH_NAV_HUB",
+      staffOpenedOk === true &&
+      navDrawerClosed === true &&
+      navInertCleared === true &&
+      navEls["hub-sub-staff"].hidden === false &&
+      navEls["hub-sub-staff"].inert === false &&
+      navEls["main-menu-root"].hidden === true &&
+      typeof navSimCtx.TH_NAV_HUB.openSub === "function" &&
+      mmoSrc34.includes("window.ThaiHistoryNav.openHubSubPanel") &&
+      mmoSrc34.includes("window.ThaiHistoryOpenAdmin")
+    );
+
+    // 21.2 Admin PIN Enter key, Thai numerals normalization, Super Admin Google auto-unlock & /admin slash command
+    check("v34.1.1 [2] Admin PIN supports Enter submit, Thai numerals (๐-๙), Super Admin Google auto-unlock, clean returnFromAdminScreen & /admin slash command",
+      engineSrc34.includes("window.ThaiHistoryOpenAdmin = requestOpenAdmin") &&
+      engineSrc34.includes("normalizeAdminPinDigits") &&
+      engineSrc34.includes("isAuthenticatedSuperAdmin") &&
+      engineSrc34.includes('safeBind("input-admin-pin", "keydown"') &&
+      engineSrc34.includes("returnFromAdminScreen") &&
+      engineSrc34.includes("window.ThaiHistoryNav.dismissBlockingOverlays") &&
+      lwSrc34.includes('low === "/admin"')
+    );
+
+    // 21.3 Zero broken cross-module global names & dead stubs removed cleanly
+    check("v34.1.1 [3] Broken cross-module references fixed (TH_UI_SHELL, th-v34-academy-drawer, data-open-hub, closeHeaderDrawer removed; TH_A11Y_SUITE.recordLog & TH_ERRLOG.getLogs wired)",
+      !a11ySuiteSrc34.includes("TH_UI_SHELL") &&
+      !a11ySuiteSrc34.includes("ThaiHistoryAudio") &&
+      a11ySuiteSrc34.includes("recordLog: recordAnnouncement") &&
+      !lwSrc34.includes("th-v34-academy-drawer") &&
+      lwSrc34.includes('getElementById("v34-academy-drawer")') &&
+      !mmoSrc34.includes("data-open-hub") &&
+      !engineSrc34.includes("closeHeaderDrawer") &&
+      errLogSrc34.includes("getLogs: getAll") &&
+      rpgCoreSrc34.includes("window.TH_ERRLOG")
+    );
+
+    // 21.4 Z-index & Modal inert stack consistency across all overlays
+    check("v34.1.1 [4] Z-index layering & ModalInert consistent across dialogs, captions, touch bar, Homestead, Staff Directory, Fishing & Online RPG",
+      html.includes("#th-accessible-dialog { z-index: 100500; }") &&
+      html.includes("z-index: 100600;") &&
+      html.includes("z-index: 100010;") &&
+      html.includes("z-index: 100050;") &&
+      homesteadSrc34.includes("z-index:100045") &&
+      homesteadSrc34.includes("ThaiHistoryModalInert.acquire") &&
+      staffRanksSrc34.includes("z-index:100046") &&
+      staffRanksSrc34.includes("ThaiHistoryModalInert.acquire") &&
+      fishingSrc34.includes("ThaiHistoryModalInert.acquire") &&
+      onlineRpgSrc34.includes("ThaiHistoryModalInert.acquire")
     );
   }
 }

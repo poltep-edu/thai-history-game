@@ -110,11 +110,13 @@
     version: APP_VER,
     add: addError,
     getAll: getAll,
+    getLogs: getAll,
     count: function () { return safeRead().length; },
     clear: clear,
     exportText: exportText,
     refreshAdminSummary: refreshAdminSummary
   };
+  window.ThaiHistoryErrLog = window.TH_ERRLOG;
 
   window.addEventListener("error", function (ev) {
     if (!ev || !ev.message) return;

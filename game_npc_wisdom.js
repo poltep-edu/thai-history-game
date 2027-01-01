@@ -480,7 +480,7 @@
       hostEl.id = "th-wisdom-modal";
       hostEl.setAttribute("role", "dialog");
       hostEl.setAttribute("aria-modal", "true");
-      hostEl.style.cssText = "display:none;position:fixed;inset:0;z-index:10055;background:rgba(12,16,24,0.96);color:#f8fafc;overflow-y:auto;padding:18px;font-family:sans-serif;";
+      hostEl.style.cssText = "display:none;position:fixed;inset:0;z-index:100055;background:rgba(12,16,24,0.96);color:#f8fafc;overflow-y:auto;padding:18px;font-family:sans-serif;";
       if (!document.body.contains(hostEl)) document.body.appendChild(hostEl);
     }
     return hostEl;

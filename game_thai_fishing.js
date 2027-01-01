@@ -890,6 +890,9 @@
     renderModal();
     m.classList.remove("hidden");
     m.hidden = false;
+    if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.acquire === "function") {
+      root.ThaiHistoryModalInert.acquire(m);
+    }
     var title = m.querySelector("#th-fishing-title");
     if (title && typeof title.focus === "function") title.focus();
     announceResult("เปิดหน้าต่างตกปลาลุ่มน้ำไทยแล้ว " + getFishStatusText());
@@ -899,6 +902,10 @@
     if (!modalEl) return;
     modalEl.classList.add("hidden");
     modalEl.hidden = true;
+    if (root && root.ThaiHistoryModalInert && typeof root.ThaiHistoryModalInert.release === "function") {
+      root.ThaiHistoryModalInert.release(modalEl);
+    }
+    if (root) root.__thEscConsumedAt = Date.now();
     announcePolite("ปิดหน้าต่างตกปลาแล้ว");
   }
 

@@ -833,6 +833,20 @@
         "screen-online-hub": "ศูนย์กลางออนไลน์ 30 ระบบ"
       };
       function showScreen(screenId, focusId) {
+        if (window.ThaiHistoryNav && typeof window.ThaiHistoryNav.dismissBlockingOverlays === "function") {
+          window.ThaiHistoryNav.dismissBlockingOverlays();
+        } else {
+          try {
+            if (window.TH_TOWN_FLOW && typeof window.TH_TOWN_FLOW.closeTownDrawer === "function") window.TH_TOWN_FLOW.closeTownDrawer(false);
+            var lwM = document.getElementById("lw-modal");
+            if (lwM && lwM.style && lwM.style.display === "block" && window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.closeWorld === "function") {
+              window.ThaiHistoryLivingWorld.closeWorld();
+            }
+            if (window.ThaiHistoryModalInert && typeof window.ThaiHistoryModalInert.clearAll === "function") {
+              window.ThaiHistoryModalInert.clearAll();
+            }
+          } catch (_) {}
+        }
         document.querySelectorAll(".screen").forEach(function (s) {
           s.classList.add("hidden");
           s.hidden = true;
@@ -846,7 +860,10 @@
         }
         var tName = SCREEN_TITLES_WCAG[screenId] || "ประวัติศาสตร์ไทย";
         if (screenId !== "screen-play" && typeof window.__stopThaiNarrator === "function") window.__stopThaiNarrator(true);
-        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "14.18") + ")"; } catch (e) {}
+        try { document.title = tName + " | THAI HISTORY – LIFE THROUGH TIME (v" + ((window.GamesForAllAdapter && window.GamesForAllAdapter.devVersion) || "34.1.0") + ")"; } catch (e) {}
+        if (window.ThaiHistoryUD && typeof window.ThaiHistoryUD.refreshTouchBarVisibility === "function") {
+          window.ThaiHistoryUD.refreshTouchBarVisibility();
+        }
         if (focusId) {
           var fEl = document.getElementById(focusId);
           if (fEl && typeof fEl.focus === "function") fEl.focus();
@@ -5660,12 +5677,7 @@
         }
       });
 
-      function closeHeaderDrawer() {
-        var dr = null;
-        if (dr && typeof dr.removeAttribute === "function") dr.removeAttribute("open");
-      }
-      safeBind("btn-glossary", "click", closeHeaderDrawer);
-      safeBind("btn-help", "click", closeHeaderDrawer);
+      // Overlay dismissal is handled centrally by showScreen() and ThaiHistoryNav.dismissBlockingOverlays()
 
       safeBind("btn-cycle-theme", "click", function () {
         var cur = getVisualPrefs();
@@ -5854,7 +5866,6 @@
       }
 
       function openAdminPanel() {
-        closeHeaderDrawer();
         var playEl = document.getElementById("screen-play");
         screenBeforeSub = (playEl && !playEl.classList.contains("hidden")) ? "screen-play" : "screen-start";
         populateAdminJumpSelect();
@@ -5870,6 +5881,12 @@
       var __adminLastActiveTs = 0;
       var __pinFailCount = 0;
       var __pinLockUntil = 0;
+
+      function normalizeAdminPinDigits(raw) {
+        return String(raw || "").trim().replace(/[๐-๙]/g, function (ch) {
+          return String(ch.charCodeAt(0) - 0x0e50);
+        });
+      }
 
       function hashAdminPin(pinStr) {
         var s = "TH_HIST_SALT_v11_8::" + String(pinStr || "");
@@ -5911,11 +5928,22 @@
         return true;
       }
 
+      function isAuthenticatedSuperAdmin() {
+        try {
+          if (typeof window.ThaiHistoryGetAdminSessionInfo === "function") {
+            var info = window.ThaiHistoryGetAdminSessionInfo();
+            if (info && info.isSuperAdmin) return true;
+          }
+        } catch (_) {}
+        return false;
+      }
+
       function requestOpenAdmin() {
-        closeHeaderDrawer();
         var playEl = document.getElementById("screen-play");
         screenBeforeSub = (playEl && !playEl.classList.contains("hidden")) ? "screen-play" : "screen-start";
-        if (isAdminSessionValid()) {
+        if (isAdminSessionValid() || isAuthenticatedSuperAdmin()) {
+          __adminUnlockedSession = true;
+          __adminLastActiveTs = Date.now();
           openAdminPanel();
           return;
         }
@@ -5924,32 +5952,37 @@
         if (inp) inp.value = "";
         if (err) err.textContent = "";
         showScreen("screen-admin-pin", "admin-pin-heading");
-        announce("กรุณาใส่รหัส PIN 4 หลักเพื่อเข้าศูนย์ผู้ดูแลระบบ");
+        announce("กรุณาใส่รหัส PIN 4 หลัก แล้วกด Enter หรือปุ่มปลดล็อกเพื่อเข้าศูนย์ผู้ดูแลระบบครับ");
       }
 
+      function returnFromAdminScreen(announceMsg) {
+        var dest = screenBeforeSub || "screen-start";
+        if (dest === "screen-start" && window.ThaiHistoryNav && typeof window.ThaiHistoryNav.closeHubSubPanel === "function") {
+          showScreen("screen-start");
+          var mainRoot = document.getElementById("main-menu-root");
+          var hubStaff = document.getElementById("hub-sub-staff");
+          if (hubStaff && !hubStaff.hidden && mainRoot && mainRoot.hidden) {
+            window.ThaiHistoryNav.closeHubSubPanel(false);
+          }
+        } else {
+          showScreen(dest);
+        }
+        if (announceMsg) announce(announceMsg);
+      }
+
+      window.ThaiHistoryOpenAdmin = requestOpenAdmin;
       window.__isAdminUnlocked = isAdminSessionValid;
       window.__setAdminPinHash = function (newPin4) {
-        if (!/^[0-9]{4}$/.test(String(newPin4 || ""))) return false;
+        var cleanPin = normalizeAdminPinDigits(newPin4);
+        if (!/^[0-9]{4}$/.test(cleanPin)) return false;
         try {
-          localStorage.setItem(ADMIN_PIN_HASH_KEY, hashAdminPin(newPin4));
+          localStorage.setItem(ADMIN_PIN_HASH_KEY, hashAdminPin(cleanPin));
           localStorage.removeItem(ADMIN_PIN_KEY);
           return true;
         } catch (e) { return false; }
       };
 
-      safeBind("btn-admin-lock", "click", function () {
-        __adminUnlockedSession = false;
-        if (typeof window.__clearAdminAuthToken === "function") window.__clearAdminAuthToken();
-        __adminLastActiveTs = 0;
-        try { sessionStorage.removeItem("th_admin_secret_session"); } catch (e) {}
-        showScreen("screen-start", "start-heading");
-        announce("ล็อกและออกจากโหมดผู้ดูแลระบบเรียบร้อยแล้ว");
-      });
-      safeBind("btn-open-admin", "click", requestOpenAdmin);
-      safeBind("btn-pin-back", "click", function () {
-        showScreen(screenBeforeSub || "screen-start");
-      });
-      safeBind("btn-pin-submit", "click", function () {
+      function submitAdminPin() {
         var inp = document.getElementById("input-admin-pin");
         var err = document.getElementById("admin-pin-error");
         var now = Date.now();
@@ -5960,7 +5993,7 @@
           announce(lockMsg);
           return;
         }
-        var typed = inp ? String(inp.value || "").trim() : "";
+        var typed = inp ? normalizeAdminPinDigits(inp.value) : "";
         if (/^[0-9]{4}$/.test(typed) && hashAdminPin(typed) === getAdminPinHash()) {
           __adminUnlockedSession = true;
           __adminLastActiveTs = Date.now();
@@ -5984,10 +6017,28 @@
             announce(msgFail);
           }
         }
+      }
+
+      safeBind("btn-admin-lock", "click", function () {
+        __adminUnlockedSession = false;
+        if (typeof window.__clearAdminAuthToken === "function") window.__clearAdminAuthToken();
+        __adminLastActiveTs = 0;
+        try { sessionStorage.removeItem("th_admin_secret_session"); } catch (e) {}
+        returnFromAdminScreen("ล็อกและออกจากโหมดผู้ดูแลระบบเรียบร้อยแล้ว");
+      });
+      safeBind("btn-open-admin", "click", requestOpenAdmin);
+      safeBind("btn-pin-back", "click", function () {
+        returnFromAdminScreen("ปิดหน้ากรอกรหัสผู้ดูแลระบบ กลับสู่หน้าเดิมแล้ว");
+      });
+      safeBind("btn-pin-submit", "click", submitAdminPin);
+      safeBind("input-admin-pin", "keydown", function (ev) {
+        if (ev && ev.key === "Enter") {
+          ev.preventDefault();
+          submitAdminPin();
+        }
       });
       safeBind("btn-admin-back", "click", function () {
-        showScreen(screenBeforeSub || "screen-start");
-        announce("กลับสู่หน้าเกมเรียบร้อยแล้ว");
+        returnFromAdminScreen("กลับสู่หน้าเกมเรียบร้อยแล้ว");
       });
 
       document.addEventListener("keydown", function (ev) {
@@ -6338,7 +6389,6 @@
       });
 
       function openTeacherModeScreen() {
-        closeHeaderDrawer();
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         var sel = document.getElementById("select-teacher-era");
         renderTeacherEraGuide(sel ? sel.value : "sukhothai-early");
@@ -6353,7 +6403,6 @@
 
       // --- 4. PDPA Privacy & Audio Copyright Screen ---
       safeBind("btn-open-pdpa", "click", function () {
-        closeHeaderDrawer();
         screenBeforeSub = document.getElementById("screen-play").classList.contains("hidden") ? "screen-start" : "screen-play";
         showScreen("screen-pdpa-license", "pdpa-heading");
         announce("เปิดหน้านโยบายความเป็นส่วนตัว PDPA และลิขสิทธิ์เสียงแล้ว");
@@ -6669,7 +6718,6 @@
         restartCurrentGameClean(false);
       });
       safeBind("btn-quick-clear-cache", "click", function () {
-        closeHeaderDrawer();
         clearCacheAndJunkOnly();
       });
       safeBind("btn-admin-restart-game", "click", function () {
