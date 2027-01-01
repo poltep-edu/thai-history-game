@@ -4489,6 +4489,15 @@
 
     var k = (typeof window !== "undefined" && window.ThaiHistoryPlatform && typeof window.ThaiHistoryPlatform.normalizeKey === "function") ? window.ThaiHistoryPlatform.normalizeKey(ev) : String(ev.key || "").toLowerCase();
 
+    if (ev.key === "Control" && !ev.altKey && !ev.metaKey && !ev.shiftKey) {
+      if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.stopSpeechNow === "function") {
+        window.ThaiHistoryAudioMMO.stopSpeechNow();
+      } else if (typeof window.speechSynthesis !== "undefined") {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+      return;
+    }
+
     if (state.defense.active) {
       if (ev.key === "ArrowLeft") { ev.preventDefault(); defendSupply("left"); return; }
       if (ev.key === "ArrowUp") { ev.preventDefault(); defendSupply("center"); return; }
@@ -4528,58 +4537,72 @@
     if (ev.shiftKey && k === "t") { ev.preventDefault(); if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.toggleVeteranBriefMode(); return; }
     if (!ev.ctrlKey && !ev.altKey && (k === "-" || ev.key === "-" || ev.key === "_")) { ev.preventDefault(); if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.adjustMasterVolume(-0.1); return; }
     if (!ev.ctrlKey && !ev.altKey && (k === "=" || ev.key === "=" || ev.key === "+")) { ev.preventDefault(); if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.adjustMasterVolume(0.1); return; }
-    if (state.activeTab === "map" && !ev.shiftKey && !ev.altKey) {
-      if (k === "1") { ev.preventDefault(); quickConsumeEnergy(); return; }
-      if (k === "2") { ev.preventDefault(); scanRadar(); return; }
-      if (k === "3") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.mineOre === "function") { var mr3 = window.ThaiHistoryRPG.mineOre(); updateWalkHudOnly(mr3.message); } return; }
-      if (k === "4") { ev.preventDefault(); interactHere(); return; }
-      if (k === "5") { ev.preventDefault(); announceWorldBossAndOnline(); return; }
-    }
-    if (k === "h") { ev.preventDefault(); readQuickStatus(); return; }
-    if (k === "c" || k === "r") { ev.preventDefault(); readPosition(); return; }
-    if (k === "f") { ev.preventDefault(); scanRadar(); return; }
-    if (ev.key === "?") { ev.preventDefault(); announce("ปุ่มลูกศรเดิน 4 ทิศ (Shift ค้างวิ่ง), W คนออนไลน์, A โต้ตอบ, S เรดาร์, D กระเป๋า (Shift+Enter ฟังคำอธิบายไอเทม), G หลบสกิลบอสโลก, T เวลาและสภาพอากาศ, K คลังความรู้ 5 สาระ, N ข่าวบ้านเมือง, F2 เมนูหลัก v34 (ข้อสอบ พิพิธภัณฑ์ คู่หู ห้องเรียน), C พิกัด, H สถานะ, J วนเป้าสเตอริโอ, Z บีคอนนำทาง, ทับ (/) แชต, Ctrl หยุดเสียงพูดทันที, Shift+R อ่านซ้ำ, ลบและบวก ปรับเสียง, Shift+G ระบบเสริม, Esc กลับแผนที่, Shift+Esc ออก", "assertive"); return; }
-    if (k === "i") { ev.preventDefault(); state.activeTab = "bag"; renderModal(); var hBag = modalEl.querySelector("section h3"); if (hBag) { hBag.setAttribute("tabindex", "-1"); try { hBag.focus(); } catch (_) {} } announce("กระเป๋า", "polite"); return; }
-    if (k === "m") { ev.preventDefault(); state.activeTab = "era"; renderModal(); var hEra = modalEl.querySelector("section h3"); if (hEra) { hEra.setAttribute("tabindex", "-1"); try { hEra.focus(); } catch (_) {} } announce("เปลี่ยนยุค", "polite"); return; }
-    if (k === "e") { ev.preventDefault(); if (window.ThaiHistoryLivingSurvival && typeof window.ThaiHistoryLivingSurvival.openModal === "function") window.ThaiHistoryLivingSurvival.openModal(); return; }
-    if (k === "g" && ev.shiftKey) { ev.preventDefault(); if (window.ThaiHistoryDHSystems && typeof window.ThaiHistoryDHSystems.openDHModal === "function") window.ThaiHistoryDHSystems.openDHModal(); return; }
-    if (k === "o") { ev.preventDefault(); if (window.ThaiHistoryCharAndOps && typeof window.ThaiHistoryCharAndOps.openSystemOpsModal === "function") window.ThaiHistoryCharAndOps.openSystemOpsModal(); return; }
-    if (k === "p") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("status"); return; }
-    if (k === "k") {
+
+    // Unified Dark Horizon / STW-aligned keymap (100% matching Main Live Stage in game_online.js)
+    if (ev.key === "?" || k === "?" || (ev.code === "Slash" && ev.shiftKey)) {
       ev.preventDefault();
-      if (ev.shiftKey) {
-        if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("combat");
-      } else if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.openEncyclopediaModal === "function") {
-        window.ThaiHistoryCultureHeritage.openEncyclopediaModal("encyclopedia");
-      }
+      announce("คีย์ลัดหลัก: ปุ่มลูกศรเดิน 4 ทิศ (Shift ค้างวิ่ง), F ล่าศัตรู, E เก็บของหรือขุดแร่, เลข 1 ถึง 5 สกิลและยา, A โต้ตอบ, Backspace ออกอาคาร, S สแกนรอบตัว, J วนล็อกเป้า 3 มิติ, Z ส่งเสียงเป้า, H สถานะ, C พิกัด, D หรือ I กระเป๋า (Shift+Enter ฟังคำอธิบายไอเทม), W คนออนไลน์, R ทวนเหตุการณ์ล่าสุด, T เวลาและอากาศ, K คลังความรู้ 5 สาระ, N ข่าวบ้านเมือง, G หลบสกิลบอสโลก, F2 เมนูหลัก v34 แบบ 8 หมวด (หรือกด M), ทับ (/) แชต, Control หยุดเสียงพูดทันที, ลบและบวกปรับเสียง, Shift+G ระบบเสริม, Esc กลับแผนที่, Shift+Esc ออก", "assertive");
       return;
     }
-    if (k === "v") {
-      ev.preventDefault();
-      if (window.ThaiHistoryRPG) {
-        if (ev.shiftKey && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("mining");
-        else if (typeof window.ThaiHistoryRPG.mineOre === "function") { var mr = window.ThaiHistoryRPG.mineOre(); updateWalkHudOnly(mr.message); }
-      }
-      return;
-    }
-    if (k === "b") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("gear"); return; }
-    if (k === "u") { ev.preventDefault(); if (window.ThaiHistoryRPG && typeof window.ThaiHistoryRPG.openRpgModal === "function") window.ThaiHistoryRPG.openRpgModal("guild"); return; }
-    if (k === "l") { ev.preventDefault(); if (window.ThaiHistoryGeoExplorer && typeof window.ThaiHistoryGeoExplorer.openGeoPanel === "function") window.ThaiHistoryGeoExplorer.openGeoPanel("map"); return; }
-    if (k === "q") { ev.preventDefault(); if (window.ThaiHistoryNpcWisdom && typeof window.ThaiHistoryNpcWisdom.openPanel === "function") window.ThaiHistoryNpcWisdom.openPanel("temple_monk"); return; }
-    if (k === "t" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
-      ev.preventDefault();
-      if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
-        window.ThaiHistoryWorldTime.announceFullReport();
-      }
-      return;
-    }
-    if (ev.key === "/") {
+    if ((ev.key === "/" || k === "/" || ev.code === "Slash") && !ev.shiftKey) {
       ev.preventDefault();
       var ciEl = modalEl ? modalEl.querySelector("#lw-unified-cmd-input") : null;
       if (ciEl) {
         ciEl.focus();
         if (!ciEl.value) ciEl.value = "/";
         announce("แชต", "polite");
+      }
+      return;
+    }
+    if (/^[1-5]$/.test(k) && !ev.shiftKey && !ev.altKey) {
+      ev.preventDefault();
+      var skRes = useCombatSkill(Number(k));
+      if (skRes && skRes.message) updateWalkHudOnly(skRes.message);
+      return;
+    }
+    if (k === "f" && !ev.shiftKey) {
+      ev.preventDefault();
+      var huntRes = huntOrAttackNearest(1);
+      if (huntRes && huntRes.message) updateWalkHudOnly(huntRes.message);
+      return;
+    }
+    if (k === "e" && !ev.shiftKey) {
+      ev.preventDefault();
+      var gathRes = gatherResourceHere();
+      if (gathRes && gathRes.message) updateWalkHudOnly(gathRes.message);
+      return;
+    }
+    if (k === "r" && !ev.shiftKey) {
+      ev.preventDefault();
+      if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.repeatLastSpoken === "function") {
+        window.ThaiHistoryAudioMMO.repeatLastSpoken();
+      } else {
+        announce(state.lastLog || "ยังไม่มีเหตุการณ์ล่าสุด", "polite");
+      }
+      return;
+    }
+    if (k === "m" && !ev.shiftKey) {
+      ev.preventDefault();
+      if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.openAudioMenu === "function") {
+        window.ThaiHistoryAudioMMO.openAudioMenu();
+      }
+      return;
+    }
+    if (k === "h") { ev.preventDefault(); readQuickStatus(); return; }
+    if (k === "c") { ev.preventDefault(); readPosition(); return; }
+    if (k === "i") { ev.preventDefault(); state.activeTab = "bag"; renderModal(); var hBag = modalEl.querySelector("section h3"); if (hBag) { hBag.setAttribute("tabindex", "-1"); try { hBag.focus(); } catch (_) {} } announce("กระเป๋า", "polite"); return; }
+    if (k === "g" && ev.shiftKey) { ev.preventDefault(); if (window.ThaiHistoryDHSystems && typeof window.ThaiHistoryDHSystems.openDHModal === "function") window.ThaiHistoryDHSystems.openDHModal(); return; }
+    if (k === "k" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      ev.preventDefault();
+      if (window.ThaiHistoryCultureHeritage && typeof window.ThaiHistoryCultureHeritage.openEncyclopediaModal === "function") {
+        window.ThaiHistoryCultureHeritage.openEncyclopediaModal("encyclopedia");
+      }
+      return;
+    }
+    if (k === "t" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      ev.preventDefault();
+      if (window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.announceFullReport === "function") {
+        window.ThaiHistoryWorldTime.announceFullReport();
       }
       return;
     }

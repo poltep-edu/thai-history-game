@@ -736,7 +736,6 @@
     card.appendChild(h2);
 
     var out = document.createElement("div");
-    out.setAttribute("aria-live", "polite");
     out.style.cssText = "padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #475569;margin-bottom:14px;";
     out.textContent = "เงินฝากพระคลัง: " + st.bankBalance + " เหรียญ | โฉนดที่ดิน: " + st.landDeeds.length + " แปลง | เกียรติคุณ: " + st.honorPoints + " แต้ม | จุติย้อนกาล: รอบที่ " + st.rebirthCount + " (โบนัสถาวร +" + st.permanentBonusPct + "%)";
     card.appendChild(out);
@@ -748,7 +747,10 @@
       b.style.cssText = "display:block;width:100%;text-align:left;padding:11px 14px;margin-bottom:8px;border-radius:9px;border:none;background:" + bg + ";color:#ffffff;font-weight:700;cursor:pointer;";
       b.addEventListener("click", function () {
         var r = fn();
-        if (r && r.message) out.textContent = r.message;
+        if (r && r.message) {
+          out.textContent = r.message;
+          if (typeof window !== "undefined" && typeof window.announce === "function") window.announce(r.message, "polite");
+        }
       });
       card.appendChild(b);
     }

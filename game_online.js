@@ -944,7 +944,7 @@
     var roomLabel = q.roomCode || "CLASS-01";
     var html = "<p><strong>ห้องเรียน (" + escapeHtml(roomLabel) + "):</strong> " + escapeHtml(q.question) + "</p>";
     html += '<div id="live-quiz-opts" class="btn-group" style="flex-direction:column; align-items:stretch;"></div>';
-    html += '<p id="live-quiz-feedback" role="status" aria-live="polite" aria-atomic="true" style="font-weight:700; margin-top:8px;"></p>';
+    html += '<p id="live-quiz-feedback" style="font-weight:700; margin-top:8px;"></p>';
     box.innerHTML = html;
     var optsDiv = getEl("live-quiz-opts");
     (q.options || []).forEach(function (optText, idx) {
@@ -4901,7 +4901,7 @@
         }
         if (low === "/help" || low === "/ช่วยเหลือ") {
           townChatInput.value = "";
-          var helpMsg = "คีย์ลัดหลัก: ลูกศรเดิน (Shift+ลูกศรวิ่ง), F ล่าศัตรู, E เก็บของ, 1-5 สกิล/ยา, A โต้ตอบ, Backspace ออกอาคาร, S สแกน, J ล็อกเป้า 3 มิติ, Z ส่งเสียงเป้า, H สถานะ, C พิกัด, D/I กระเป๋า, W คนออนไลน์, F2/M เมนู 8 หมวด, / พิมพ์แชต";
+          var helpMsg = "คีย์ลัดหลัก: ปุ่มลูกศรเดิน 4 ทิศ (Shift ค้างวิ่ง), F ล่าศัตรู, E เก็บของหรือขุดแร่, เลข 1 ถึง 5 สกิลและยา, A โต้ตอบ, Backspace ออกอาคาร, S สแกนรอบตัว, J วนล็อกเป้า 3 มิติ, Z ส่งเสียงเป้า, H สถานะ, C พิกัด, D หรือ I กระเป๋า, W คนออนไลน์, R ทวนเหตุการณ์ล่าสุด, T เวลาและอากาศ, K คลังความรู้ 5 สาระ, N ข่าวบ้านเมือง, G หลบสกิลบอสโลก, F2 หรือ M เมนูหลัก v34 แบบ 8 หมวด, ทับ (/) แชต, Control หยุดเสียงพูดทันที";
           setStageEvent(helpMsg);
           announceSR(helpMsg);
           return;
@@ -5626,7 +5626,7 @@
           return;
         }
 
-        if (k === "/" && !ev.shiftKey) {
+        if ((kl === "/" || ev.code === "Slash") && !ev.shiftKey) {
           if (townChatInput) {
             ev.preventDefault();
             try { townChatInput.focus(); } catch (_) {}
@@ -5635,9 +5635,9 @@
           return;
         }
 
-        if (k === "?" || (ev.code === "Slash" && ev.shiftKey)) {
+        if (k === "?" || kl === "?" || (ev.code === "Slash" && ev.shiftKey)) {
           ev.preventDefault();
-          var guideMsg = "คีย์ลัดหลัก: ลูกศรเดิน (Shift+ลูกศรวิ่ง) · F ล่าศัตรู · E เก็บของ · 1-5 สกิลและยา · A โต้ตอบ · Backspace ออกอาคาร · S สแกน · J ล็อกเป้า 3 มิติ · Z ส่งเสียงเป้า · H สถานะ · C พิกัด · D/I กระเป๋า · W คนออนไลน์ · F2/M เมนู 8 หมวด · / พิมพ์แชต";
+          var guideMsg = "คีย์ลัดหลัก: ปุ่มลูกศรเดิน 4 ทิศ (Shift ค้างวิ่ง), F ล่าศัตรู, E เก็บของหรือขุดแร่, เลข 1 ถึง 5 สกิลและยา, A โต้ตอบ, Backspace ออกอาคาร, S สแกนรอบตัว, J วนล็อกเป้า 3 มิติ, Z ส่งเสียงเป้า, H สถานะ, C พิกัด, D หรือ I กระเป๋า, W คนออนไลน์, R ทวนเหตุการณ์ล่าสุด, T เวลาและอากาศ, K คลังความรู้ 5 สาระ, N ข่าวบ้านเมือง, G หลบสกิลบอสโลก, F2 หรือ M เมนูหลัก v34 แบบ 8 หมวด, ทับ (/) แชต, Control หยุดเสียงพูดทันที";
           setStageEvent(guideMsg);
           announceSR(guideMsg);
           return;
@@ -5978,7 +5978,8 @@
       renderTownNow: renderTownNow,
       openTownDrawer: openTownDrawer,
       closeTownDrawer: closeTownDrawer,
-      setStageEvent: setStageEvent
+      setStageEvent: setStageEvent,
+      isTownActive: isTownActive
     };
   }
   if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', initStartAliasBar); } else { initStartAliasBar(); }

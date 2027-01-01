@@ -70,8 +70,8 @@ for (const f of DYNAMIC_INDEX_JS_FILES) {
   const fullPath = path.join(ROOT, f);
   const exists = fs.existsSync(fullPath);
   check(`Active index.html JS file exists: ${f}`, exists);
-  check(`index.html loads ${f}?v=34.0.0`, html.includes(`${f}?v=34.0.0`));
-  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=34.0.0`, swMandatoryBlock.includes(`./${f}?v=34.0.0`));
+  check(`index.html loads ${f}?v=34.3.1`, html.includes(`${f}?v=34.3.1`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=34.3.1`, swMandatoryBlock.includes(`./${f}?v=34.3.1`));
   if (exists) {
     let syntaxOk = true;
     let syntaxErr = "";
@@ -86,8 +86,8 @@ for (const f of DELETED_OBSOLETE_FILES) {
 check("package.json version is 30.0.0", pkg.version === "30.0.0");
 check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
   html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
-check("sw.js cache version is v34.0.0 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v34.0.0"'));
+check("sw.js cache version is v34.3.1 with scoped prefix",
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v34.3.1"'));
 
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -272,10 +272,10 @@ function makeMockEnv(extraWindow = {}) {
   const r2 = W.answerQuest("det_case1", "A");
   check("v30.0.0 Solving NPC quest awards real RPG EXP once (no double-farming)",
     r1.ok && r1.correct && r1.firstTime && expEarned === 250 && r2.firstTime === false && expEarned === 250);
-  check("v30.0.0 Minigames restored cleanly in #hub-sub-modes & wired in Living World (hotkey Q + /quest)",
+  check("v30.0.0 Minigames restored cleanly in #hub-sub-modes & wired in Living World (NPC Wisdom + F2 Master Menu)",
     html.includes('id="btn-open-minigames"') &&
     html.includes('id="btn-view-matching-game"') &&
-    fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8").includes('k === "q"') &&
+    fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8").includes("ThaiHistoryNpcWisdom") &&
     fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8").includes('"th_npc_wisdom_v19_1"'));
 }
 
@@ -366,8 +366,8 @@ function makeMockEnv(extraWindow = {}) {
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=34.0.0") &&
-    sw.includes("./game_audio_mmo_engine.js?v=34.0.0"));
+    html.includes("game_audio_mmo_engine.js?v=34.3.1") &&
+    sw.includes("./game_audio_mmo_engine.js?v=34.3.1"));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
@@ -410,7 +410,7 @@ console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=34.0.0", idxSrc.includes("game_royal_economy.js?v=34.0.0"));
+  check("v25 index.html loads game_royal_economy.js?v=34.3.1", idxSrc.includes("game_royal_economy.js?v=34.3.1"));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -539,8 +539,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=34.0.0", idxSrc.includes("game_platform_compat.js?v=34.0.0"));
-  check("v25 sw.js precaches game_platform_compat.js?v=34.0.0", swSrc.includes("game_platform_compat.js?v=34.0.0"));
+  check("v25 index.html loads game_platform_compat.js?v=34.3.1", idxSrc.includes("game_platform_compat.js?v=34.3.1"));
+  check("v25 sw.js precaches game_platform_compat.js?v=34.3.1", swSrc.includes("game_platform_compat.js?v=34.3.1"));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -689,7 +689,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=34.0.0")
+    html26.includes("game_staff_ranks.js?v=34.3.1")
   );
 }
 
@@ -780,7 +780,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=34.0.0") &&
+    html27.includes("game_homestead_farm.js?v=34.3.1") &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -832,8 +832,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=34.0.0") &&
-    sw29.includes("./game_thai_fishing.js?v=34.0.0") &&
+    html29.includes("game_thai_fishing.js?v=34.3.1") &&
+    sw29.includes("./game_thai_fishing.js?v=34.3.1") &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -942,8 +942,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
-    html30.includes("game_online_rpg_world.js?v=34.0.0") &&
-    sw30.includes("./game_online_rpg_world.js?v=34.0.0") &&
+    html30.includes("game_online_rpg_world.js?v=34.3.1") &&
+    sw30.includes("./game_online_rpg_world.js?v=34.3.1") &&
     oaSrc30.includes("th_online_rpg_dynasty_v30") &&
     html30.includes("btn-open-online-rpg-world") &&
     html30.includes("btn-quick-online-world")
@@ -1937,12 +1937,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const lwSrc32 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
     const onSrc32 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
-    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=34.0.0 and cached in sw.js?v=34.0.0",
+    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=34.3.1 and cached in sw.js?v=34.3.1",
       fs.existsSync(chPath) &&
-      html.includes('src="game_thai_culture_heritage.js?v=34.0.0"') &&
-      sw.includes('./game_thai_culture_heritage.js?v=34.0.0') &&
+      html.includes('src="game_thai_culture_heritage.js?v=34.3.1"') &&
+      sw.includes('./game_thai_culture_heritage.js?v=34.3.1') &&
       html.includes("v34.0.0") &&
-      sw.includes('CACHE_PREFIX + "v34.0.0"')
+      sw.includes('CACHE_PREFIX + "v34.3.1"')
     );
 
     const chSrc = fs.readFileSync(chPath, "utf8");
@@ -2225,7 +2225,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       html.includes("enabled: true") &&
       html.includes('id="town-vps-status"') &&
       html.includes("v34.0.0") &&
-      sw.includes('CACHE_PREFIX + "v34.0.0"')
+      sw.includes('CACHE_PREFIX + "v34.3.1"')
     );
 
     // 2. VM runtime verification: VPS happy path (/health -> /api/session Bearer -> WSS auth -> change_zone -> chat -> incoming events)
@@ -2450,11 +2450,11 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const onSrc31 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
     // 1. Asset wiring, script load order & Admin VPS Health DOM
-    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=34.0.0"');
-    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=34.0.0"');
-    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=34.0.0"');
-    const idxOnlPos = html.indexOf('src="game_online.js?v=34.0.0"');
-    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=34.0.0"');
+    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=34.3.1"');
+    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=34.3.1"');
+    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=34.3.1"');
+    const idxOnlPos = html.indexOf('src="game_online.js?v=34.3.1"');
+    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=34.3.1"');
     check("v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v34.0.0, and Admin VPS /health UI present",
       fs.existsSync(vpsClientPath) &&
       idxVpsPos > 0 &&
@@ -2462,7 +2462,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       idxVpsPos < idxAdmPos &&
       idxVpsPos < idxOnlPos &&
       idxVpsPos < idxMmoPos &&
-      sw.includes('./game_vps_client.js?v=34.0.0') &&
+      sw.includes('./game_vps_client.js?v=34.3.1') &&
       html.includes('id="admin-vps-health-box"') &&
       html.includes('id="admin-vps-health-status"') &&
       html.includes('id="btn-admin-load-vps-health"') &&
@@ -3328,8 +3328,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     check("v31.3 [2] Zero leftover 'Firebase Spark' or 'แผนฟรี 0 บาท' text in index.html, and version 34.0.0 synced across index.html, sw.js & game-server",
       !/Firebase\s+Spark|Spark\s+Free\s+Plan|แผนฟรี\s*0\s*บาท/i.test(html) &&
       html.includes("v34.0.0") &&
-      html.includes("game_vps_client.js?v=34.0.0") &&
-      swSrc313.includes('v34.0.0') &&
+      html.includes("game_vps_client.js?v=34.3.1") &&
+      swSrc313.includes('v34.3.1') &&
       gsPkg.version === "34.0.0"
     );
 
@@ -4742,12 +4742,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     check("v34.2.0 [3] Universal Design (/ud) toggle '#btn-ud-visual-stage' (default ON), sw.js offline cache, event hooks (Living World & Academy) & Iron Rules verified",
       html.includes('id="btn-ud-visual-stage"') &&
-      html.includes('src="game_visual_stage.js?v=34.0.0"') &&
+      html.includes('src="game_visual_stage.js?v=34.3.1"') &&
       html.includes('html[data-ud-visual-stage="off"]') &&
       html.includes("@media (prefers-reduced-motion: reduce)") &&
       uiShellSrc342.includes("visualStage: true") &&
       uiShellSrc342.includes("btn-ud-visual-stage") &&
-      swSrc342.includes("./game_visual_stage.js?v=34.0.0") &&
+      swSrc342.includes("./game_visual_stage.js?v=34.3.1") &&
       lwSrc342.includes("ThaiHistoryVisualStage.triggerWallBump") &&
       lwSrc342.includes("ThaiHistoryVisualStage.triggerPlayerMove") &&
       v34AcSrc342.includes("ThaiHistoryVisualStage.triggerCelebration") &&
@@ -4909,6 +4909,118 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       vsSrc343.includes("getFieldEnemies") &&
       vsSrc343.includes("clickedEnemy") &&
       adminSlashMatches === 1 &&
+      !fs.existsSync(path.join(ROOT, "server.js"))
+    );
+  }
+  // =========================================================================
+  // 25. v34.3.1 DEEP AUDIT FIX REGRESSION SUITE
+  // =========================================================================
+  {
+    const lwSrc3431 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+    const onlSrc3431 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+    const engSrc3431 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
+    const swSrc3431 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+
+    // 25.1 Cache version & query strings bumped cleanly to v34.3.1
+    check("v34.3.1 [1] Cache version & all script query strings bumped cleanly to v34.3.1 (zero leftover ?v=34.0.0)",
+      !html.includes("?v=34.0.0") &&
+      !swSrc3431.includes("?v=34.0.0") &&
+      html.includes("game_living_world.js?v=34.3.1") &&
+      html.includes("game_online.js?v=34.3.1") &&
+      html.includes("game_visual_stage.js?v=34.3.1") &&
+      swSrc3431.includes('CACHE_PREFIX + "v34.3.1"') &&
+      swSrc3431.includes("./sounds/v34/cert_unlock.mp3") &&
+      swSrc3431.includes("./src/assets/images/era_sukhothai_1798786505575.jpg")
+    );
+
+    // 25.2 Living World keymap unified 100% with Main Live Stage (1-5, F, E, R, M) and legacy single-letter popups removed
+    const lwKeyStart = lwSrc3431.indexOf('if (ev.key === "Backspace" && state.indoorRoom)');
+    const lwKeyEnd = lwSrc3431.indexOf("function injectEntryButton()", lwKeyStart);
+    const lwKeyBlock = (lwKeyStart !== -1 && lwKeyEnd !== -1) ? lwSrc3431.slice(lwKeyStart, lwKeyEnd) : "";
+
+    check("v34.3.1 [2] Living World keymap matches game_online.js 100% (1-5 skills, F hunt, E gather, R repeat, M F2-menu) with zero legacy single-letter popups (B/P/U/O/L/Q/V)",
+      lwKeyBlock.includes("useCombatSkill(Number(k))") &&
+      lwKeyBlock.includes("huntOrAttackNearest(1)") &&
+      lwKeyBlock.includes("gatherResourceHere()") &&
+      lwKeyBlock.includes('if (k === "r" && !ev.shiftKey)') &&
+      lwKeyBlock.includes("repeatLastSpoken()") &&
+      lwKeyBlock.includes('if (k === "m" && !ev.shiftKey)') &&
+      lwKeyBlock.includes("openAudioMenu()") &&
+      lwKeyBlock.includes('ev.key === "Control"') &&
+      !lwKeyBlock.includes('k === "c" || k === "r"') &&
+      !lwKeyBlock.includes('if (k === "b")') &&
+      !lwKeyBlock.includes('if (k === "p")') &&
+      !lwKeyBlock.includes('if (k === "u")') &&
+      !lwKeyBlock.includes('if (k === "o")') &&
+      !lwKeyBlock.includes('if (k === "l")') &&
+      !lwKeyBlock.includes('if (k === "q")') &&
+      !lwKeyBlock.includes('if (k === "v")')
+    );
+
+    // 25.3 M-key collision in game_engine.js guarded against Online Town, Living World, and Audio MMO Menu
+    const engKeyStart = engSrc3431.indexOf('if (window.__singleKeyShortcutsEnabled !== true) return;');
+    const engKeySlice = engKeyStart !== -1 ? engSrc3431.slice(engKeyStart, engKeyStart + 1200) : "";
+
+    check("v34.3.1 [3] game_engine.js guards M-key (btn-toggle-bgm) & single-key listener when Online Town, Living World, or F2 Audio Menu is active",
+      engKeySlice.includes('document.getElementById("lw-modal")') &&
+      engKeySlice.includes('document.getElementById("th-audio-mmo-menu")') &&
+      engKeySlice.includes('document.getElementById("screen-online-town")') &&
+      engKeySlice.includes('document.getElementById("post-login-hub")') &&
+      engKeySlice.includes("TH_TOWN_FLOW.isTownActive()") &&
+      onlSrc3431.includes("isTownActive: isTownActive")
+    );
+
+    // 25.4 Thai keyboard Slash/? handling & updated Help Guide text (clean Thai commas, zero middle dots)
+    const onlGuideMatch = onlSrc3431.match(/var guideMsg = "([^"]+)";/);
+    const onlHelpMatch = onlSrc3431.match(/var helpMsg = "([^"]+)";/);
+    const lwHelpMatch = lwKeyBlock.match(/announce\("(คีย์ลัดหลัก:[^"]+)"/);
+    const onlGuide = onlGuideMatch ? onlGuideMatch[1] : "";
+    const onlHelp = onlHelpMatch ? onlHelpMatch[1] : "";
+    const lwHelp = lwHelpMatch ? lwHelpMatch[1] : "";
+
+    check("v34.3.1 [4] Thai keyboard / and ? use ev.code === 'Slash' and help guides list R, T, N, G, Control with clean Thai commas (zero middle dots)",
+      onlSrc3431.includes('if ((kl === "/" || ev.code === "Slash") && !ev.shiftKey)') &&
+      lwKeyBlock.includes('(ev.code === "Slash" && ev.shiftKey)') &&
+      lwKeyBlock.includes('(ev.key === "/" || k === "/" || ev.code === "Slash") && !ev.shiftKey') &&
+      onlGuide.includes("R ทวนเหตุการณ์ล่าสุด") &&
+      onlGuide.includes("T เวลาและอากาศ") &&
+      onlGuide.includes("N ข่าวบ้านเมือง") &&
+      onlGuide.includes("G หลบสกิลบอสโลก") &&
+      onlGuide.includes("Control หยุดเสียงพูดทันที") &&
+      !onlGuide.includes("·") &&
+      !onlHelp.includes("·") &&
+      lwHelp.includes("R ทวนเหตุการณ์ล่าสุด") &&
+      lwHelp.includes("T เวลาและอากาศ") &&
+      lwHelp.includes("N ข่าวบ้านเมือง") &&
+      lwHelp.includes("G หลบสกิลบอสโลก") &&
+      lwHelp.includes("Control หยุดเสียงพูดทันที") &&
+      !lwHelp.includes("·")
+    );
+
+    // 25.5 Zero redundant dynamic aria-live across all 12 audited JS files & strictly 2 central aria-live regions in index.html
+    const audited12Files = [
+      "game_character_and_ops.js",
+      "game_daily_year.js",
+      "game_dark_horizon_systems.js",
+      "game_detective.js",
+      "game_engine.js",
+      "game_historical_depth.js",
+      "game_online.js",
+      "game_online_rpg_world.js",
+      "game_thai_fishing.js",
+      "game_timeline_sort.js",
+      "game_v34_academy.js",
+      "game_voice_chat.js"
+    ];
+    const filesStillWithAriaLive = audited12Files.filter((f) => {
+      const content = fs.readFileSync(path.join(ROOT, f), "utf8");
+      return /aria-live/i.test(content);
+    });
+    const htmlAriaLiveCount = (html.match(/aria-live\s*=/gi) || []).length;
+
+    check("v34.3.1 [5] Zero dynamic aria-live across all 12 audited JS files, strictly 2 central aria-live regions in index.html, and Iron Rules preserved",
+      filesStillWithAriaLive.length === 0 &&
+      htmlAriaLiveCount === 2 &&
       !fs.existsSync(path.join(ROOT, "server.js"))
     );
   }

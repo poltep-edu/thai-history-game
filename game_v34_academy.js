@@ -14,7 +14,7 @@
  * Accessibility & Iron Rules:
  * - Opens exclusively as focus-trapped Modal Drawer; restores focus on Escape
  * - Strict WCAG 2.2 AA compliance: no application-role traps, no inline click handlers, no blocking browser dialogs
- * - ZERO unlabeled buttons; calm single aria-live="polite" announcements
+ * - ZERO unlabeled buttons; calm centralized screen-reader announcements
  * - Graceful 404/offline fallback to Local Practice / Simulation / NPC Partner Mode
  * ============================================================================ */
 (function (root) {

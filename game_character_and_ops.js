@@ -1089,7 +1089,6 @@
 
     var statusOut = document.createElement("div");
     statusOut.id = "th-ops-status";
-    statusOut.setAttribute("aria-live", "polite");
     statusOut.style.cssText = "padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #475569;margin-bottom:14px;color:#e2e8f0;";
     statusOut.textContent = prof
       ? ("ตัวละครปัจจุบัน: " + prof.name + " | ยุค: " + getEraMeta(prof.eraId).name + " | สาย: " + getClassMeta(prof.socialClass).name + " | พรสวรรค์: " + getTalentMeta(prof.talent).name)

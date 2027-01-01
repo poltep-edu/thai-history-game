@@ -734,7 +734,7 @@
           '<h2 id="th-fishing-title" tabindex="-1" style="margin:0;">ตกปลาลุ่มน้ำประวัติศาสตร์ไทย และสมุดสะสมปลา (Shift+L)</h2>' +
           '<button type="button" id="th-fishing-close" class="btn" style="min-height:44px; font-size:16px;">ปิดหน้าต่าง (Esc)</button>' +
         '</div>' +
-        '<p id="th-fishing-live-msg" role="status" aria-live="polite" style="font-weight:700; margin:10px 0;"></p>' +
+        '<p id="th-fishing-live-msg" style="font-weight:700; margin:10px 0;"></p>' +
         '<div id="th-fishing-body"></div>' +
       '</div>';
     document.body.appendChild(modalEl);

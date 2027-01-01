@@ -114,6 +114,9 @@
             playFeedbackSfx(false);
           }
           if (WHY[item.id]) rEl.textContent += " เกร็ดความรู้: " + WHY[item.id];
+          if (typeof window !== "undefined" && typeof window.announce === "function") {
+            window.announce(rEl.textContent, "polite");
+          }
           var share = document.createElement("button");
           share.type = "button";
           share.className = "btn";
@@ -123,8 +126,8 @@
           share.addEventListener("click", function () {
             var text = "ฉันตอบประวัติศาสตร์ไทยถูกต่อเนื่อง " + streak + " ข้อ มาลองกัน " + location.href.split("#")[0];
             if (navigator.share) navigator.share({ text: text }).catch(function () {});
-            else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { rEl.textContent = "คัดลอกข้อความแล้ว"; }, function () { rEl.textContent = text; });
-            else rEl.textContent = text;
+            else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { rEl.textContent = "คัดลอกข้อความแล้ว"; if (typeof window.announce === "function") window.announce(rEl.textContent, "polite"); }, function () { rEl.textContent = text; if (typeof window.announce === "function") window.announce(text, "polite"); });
+            else { rEl.textContent = text; if (typeof window.announce === "function") window.announce(text, "polite"); }
           });
           aEl.appendChild(share);
           var nextBtn = document.getElementById("dy-n");
@@ -192,9 +195,6 @@
 
     var rEl = document.createElement("p");
     rEl.id = "dy-r";
-    rEl.setAttribute("role", "status");
-    rEl.setAttribute("aria-live", "polite");
-    rEl.setAttribute("aria-atomic", "true");
     rEl.style.minHeight = "1.5em";
     rEl.style.fontWeight = "700";
     rEl.style.marginBottom = "12px";

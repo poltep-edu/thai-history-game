@@ -16,7 +16,7 @@
       box.setAttribute("hidden", "");
       box.setAttribute("aria-hidden", "true");
     }
-    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ข้อความเสียงกลุ่ม</summary><p>ผู้เล่นออนไลน์ทุกคนฟังได้ อย่าบอกข้อมูลส่วนตัว (ความยาวไม่เกิน 15 วินาที และลบข้อความเก่าเกิน 24 ชั่วโมงอัตโนมัติเมื่อกดโหลด)</p><div class="btn-group"><button type="button" class="btn" id="vc-rec" aria-label="เริ่มหรือหยุดอัดเสียงข้อความกลุ่ม" style="min-height:44px;">เริ่มอัดเสียง</button> <button type="button" class="btn" id="vc-send" aria-label="ส่งข้อความเสียงกลุ่ม" aria-disabled="true" style="min-height:44px;">ส่ง</button> <button type="button" class="btn" id="vc-cancel" aria-label="ยกเลิกการอัดเสียง" aria-disabled="true" style="min-height:44px;">ยกเลิก</button> <button type="button" class="btn" id="vc-load" aria-label="โหลดข้อความเสียงกลุ่มและลบข้อความเก่าเกิน 24 ชั่วโมง" style="min-height:44px;">โหลดข้อความ</button> <button type="button" class="btn" id="vc-del" aria-label="ลบข้อความเสียงของฉัน" style="min-height:44px;">ลบข้อความของฉัน</button> <button type="button" class="btn" id="vc-close" aria-label="ปิดหน้าต่างข้อความเสียงกลุ่มและคืนโฟกัสกลับไปยังหัวข้อ" style="min-height:44px;">ปิด</button></div><p id="vc-status" role="status" aria-live="polite" aria-atomic="true"></p><ul id="vc-list" aria-label="รายการข้อความเสียงกลุ่ม"></ul>';
+    box.innerHTML = '<summary style="cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;">ข้อความเสียงกลุ่ม</summary><p>ผู้เล่นออนไลน์ทุกคนฟังได้ อย่าบอกข้อมูลส่วนตัว (ความยาวไม่เกิน 15 วินาที และลบข้อความเก่าเกิน 24 ชั่วโมงอัตโนมัติเมื่อกดโหลด)</p><div class="btn-group"><button type="button" class="btn" id="vc-rec" aria-label="เริ่มหรือหยุดอัดเสียงข้อความกลุ่ม" style="min-height:44px;">เริ่มอัดเสียง</button> <button type="button" class="btn" id="vc-send" aria-label="ส่งข้อความเสียงกลุ่ม" aria-disabled="true" style="min-height:44px;">ส่ง</button> <button type="button" class="btn" id="vc-cancel" aria-label="ยกเลิกการอัดเสียง" aria-disabled="true" style="min-height:44px;">ยกเลิก</button> <button type="button" class="btn" id="vc-load" aria-label="โหลดข้อความเสียงกลุ่มและลบข้อความเก่าเกิน 24 ชั่วโมง" style="min-height:44px;">โหลดข้อความ</button> <button type="button" class="btn" id="vc-del" aria-label="ลบข้อความเสียงของฉัน" style="min-height:44px;">ลบข้อความของฉัน</button> <button type="button" class="btn" id="vc-close" aria-label="ปิดหน้าต่างข้อความเสียงกลุ่มและคืนโฟกัสกลับไปยังหัวข้อ" style="min-height:44px;">ปิด</button></div><p id="vc-status"></p><ul id="vc-list" aria-label="รายการข้อความเสียงกลุ่ม"></ul>';
     host.appendChild(box);
     var summaryEl = box.querySelector("summary");
     var $ = function (id) { return box.querySelector("#vc-" + id); };
@@ -38,7 +38,7 @@
         closeAndRestoreFocus();
       }
     });
-    function say(t) { $("status").textContent = t; }
+    function say(t) { $("status").textContent = t; if (t && typeof window.announce === "function") window.announce(t, "polite"); }
     function setAriaDisabled(btn, flag) {
       if (!btn) return;
       if (flag) btn.setAttribute("aria-disabled", "true");

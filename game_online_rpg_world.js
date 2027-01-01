@@ -2247,7 +2247,7 @@
           '<h2 id="th-rpg-world-title" tabindex="-1" style="margin:0;">โลกเกมออนไลน์ RPG แฟนตาซีประวัติศาสตร์ไทย (Alt+O)</h2>' +
           '<button type="button" id="th-rpg-world-close" class="btn" style="min-height:44px; font-size:16px;">กลับหน้าเกมหลัก (Esc)</button>' +
         '</div>' +
-        '<p id="th-rpg-world-live" tabindex="-1" role="status" aria-live="polite" style="font-weight:700; margin:10px 0;"></p>' +
+        '<p id="th-rpg-world-live" tabindex="-1" style="font-weight:700; margin:10px 0;"></p>' +
         '<div id="th-rpg-world-body"></div>' +
       '</div>';
     document.body.appendChild(modalEl);
@@ -2495,7 +2495,7 @@
       : (liveOnline.liveChatConnected ? "ระบบสำรอง Firebase สด" : "พร้อมซิงค์ออนไลน์");
     body.innerHTML =
       '<section class="card" style="padding:12px; margin:8px 0;" aria-label="สถานะการเชื่อมต่อเซิร์ฟเวอร์ออนไลน์">' +
-        '<p id="th-rpg-vps-status" role="status" aria-live="polite" data-vps-mode="' + escHtml(vpsState.mode) + '" style="margin:0 0 8px 0; font-weight:700;">สถานะเซิร์ฟเวอร์: ' + escHtml(vpsStatusLabel) + '</p>' +
+        '<p id="th-rpg-vps-status" data-vps-mode="' + escHtml(vpsState.mode) + '" style="margin:0 0 8px 0; font-weight:700;">สถานะเซิร์ฟเวอร์: ' + escHtml(vpsStatusLabel) + '</p>' +
         '<div class="btn-group">' +
           '<button type="button" class="btn" data-rw-act="reconnectVps" style="min-height:44px; font-size:15px;">ตรวจสอบและเชื่อมต่อเซิร์ฟเวอร์หลักอีกครั้ง</button>' +
         '</div>' +

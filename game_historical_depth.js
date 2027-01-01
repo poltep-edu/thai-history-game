@@ -335,11 +335,10 @@
     if (!msg) return;
     try {
       var live = document.getElementById("th-depth-live");
-      if (live) {
-        live.textContent = "";
-        setTimeout(function () { live.textContent = msg; }, 25);
-      }
-      if (typeof window.speak === "function") {
+      if (live) live.textContent = msg;
+      if (typeof window.announce === "function") {
+        window.announce(msg, "polite");
+      } else if (typeof window.speak === "function") {
         window.speak(msg);
       }
     } catch (e) {}
@@ -810,7 +809,7 @@
     modalEl.innerHTML = [
       "<div style='max-width:780px;margin:0 auto;background:#1e1912;border:2px solid #d4af37;border-radius:12px;padding:18px;'>",
       "<h2 id='th-depth-title' tabindex='-1'>ระบบประวัติศาสตร์เชิงลึก (Alt+M)</h2>",
-      "<div id='th-depth-live' aria-live='polite' style='padding:8px;background:#2b2318;border-radius:6px;margin-bottom:10px;'>พร้อมใช้งานระบบกรมกอง ตลาดกลาง ภัยพิบัติ และพงศาวดาร</div>",
+      "<div id='th-depth-live' style='padding:8px;background:#2b2318;border-radius:6px;margin-bottom:10px;'>พร้อมใช้งานระบบกรมกอง ตลาดกลาง ภัยพิบัติ และพงศาวดาร</div>",
       "<button type='button' id='th-depth-close'>ปิดหน้าต่าง (Esc)</button>",
       "<div id='th-depth-body' style='margin-top:12px;'></div>",
       "</div>"

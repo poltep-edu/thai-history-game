@@ -2287,7 +2287,6 @@
         sheetStatus.id = "quiz-sheet-status";
         sheetStatus.className = "muted";
         sheetStatus.style.marginTop = "8px";
-        sheetStatus.setAttribute("aria-live", "polite");
         sheetBox.appendChild(sheetStatus);
 
         var quizAttemptSubmitted = false;
@@ -3071,6 +3070,13 @@
         var key = e.key.toLowerCase();
         var lwOpenM = document.getElementById("lw-modal");
         if (lwOpenM && lwOpenM.style.display === "block") return;
+        var audioMmoMenu = document.getElementById("th-audio-mmo-menu");
+        if (audioMmoMenu && !audioMmoMenu.hidden && audioMmoMenu.style.display !== "none") return;
+        var onlineTownScreen = document.getElementById("screen-online-town");
+        if (onlineTownScreen && !onlineTownScreen.classList.contains("hidden") && !onlineTownScreen.hidden) return;
+        var postLoginHub = document.getElementById("post-login-hub");
+        if (postLoginHub && !postLoginHub.classList.contains("hidden") && !postLoginHub.hidden) return;
+        if (window.TH_TOWN_FLOW && typeof window.TH_TOWN_FLOW.isTownActive === "function" && window.TH_TOWN_FLOW.isTownActive()) return;
         if (key === "m") {
           var bBgm = document.getElementById("btn-toggle-bgm");
           if (bBgm) bBgm.click();
