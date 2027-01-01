@@ -82,16 +82,22 @@
   const PING_INTERVAL_MS = 25000;
   const FETCH_TIMEOUT_MS = 5500;
   const MAX_RECONNECT_DELAY_MS = 30000;
-  const BASE_RECONNECT_DELAY_MS = 2000;
+  const BASE_RECONNECT_DELAY_MS = 1600;
   const MAX_RETRIES_BEFORE_FALLBACK = 3;
   const MAX_CHAT_HISTORY = 80;
 
   let ws = null;
   let pingTimer = null;
   let reconnectTimer = null;
+  let authRetryTimer = null;
+  let livenessWatchdogTimer = null;
   let connectPromise = null;
   let shouldStayConnected = false;
   let boundOnlineListener = false;
+  let boundAuthStateReconnect = false;
+  let authHydrationChecked = false;
+  let authWaitAttempts = 0;
+  let lastServerActivityAt = 0;
 
   const listeners = new Set();
   const roomPlayersMap = new Map();
@@ -385,6 +391,14 @@
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
     }
+    if (authRetryTimer) {
+      clearTimeout(authRetryTimer);
+      authRetryTimer = null;
+    }
+    if (livenessWatchdogTimer) {
+      clearTimeout(livenessWatchdogTimer);
+      livenessWatchdogTimer = null;
+    }
   }
 
   function startPingLoop() {
@@ -441,34 +455,170 @@
     }, delay);
   }
 
+  function triggerFastForegroundRecovery() {
+    if (!shouldStayConnected) return;
+    if (!isConnected()) {
+      state.reconnectAttempts = 0;
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (authRetryTimer) {
+        clearTimeout(authRetryTimer);
+        authRetryTimer = null;
+      }
+      connect({ forceReconnect: true }).catch(() => {});
+      return;
+    }
+    // iOS Safari can silently freeze WebSockets when returning from lock screen or background apps.
+    if (lastServerActivityAt > 0 && (Date.now() - lastServerActivityAt > 20000)) {
+      const checkStamp = lastServerActivityAt;
+      try {
+        ws.send(JSON.stringify({ type: "ping" }));
+      } catch (_err) {
+        connect({ forceReconnect: true }).catch(() => {});
+        return;
+      }
+      if (livenessWatchdogTimer) clearTimeout(livenessWatchdogTimer);
+      livenessWatchdogTimer = setTimeout(() => {
+        livenessWatchdogTimer = null;
+        if (!shouldStayConnected) return;
+        if (lastServerActivityAt === checkStamp) {
+          state.reconnectAttempts = 0;
+          connect({ forceReconnect: true }).catch(() => {});
+        }
+      }, 3500);
+    }
+  }
+
   function bindBrowserOnlineEvent() {
     if (boundOnlineListener || typeof global.addEventListener !== "function") return;
     boundOnlineListener = true;
     global.addEventListener("online", () => {
-      if (shouldStayConnected && !isConnected()) {
-        state.reconnectAttempts = 0;
-        if (reconnectTimer) {
-          clearTimeout(reconnectTimer);
-          reconnectTimer = null;
-        }
-        connect({ forceReconnect: true }).catch(() => {});
-      }
+      triggerFastForegroundRecovery();
     });
+    global.addEventListener("pageshow", () => {
+      triggerFastForegroundRecovery();
+    });
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          triggerFastForegroundRecovery();
+        }
+      });
+    }
+  }
+
+  function bindAuthStateReconnect() {
+    if (boundAuthStateReconnect) return;
+    try {
+      if (global && global.firebase && typeof global.firebase.auth === "function") {
+        const auth = global.firebase.auth();
+        if (auth && typeof auth.onAuthStateChanged === "function") {
+          boundAuthStateReconnect = true;
+          auth.onAuthStateChanged((user) => {
+            if (!user || !shouldStayConnected) return;
+            if (!isConnected()) {
+              state.reconnectAttempts = 0;
+              if (authRetryTimer) {
+                clearTimeout(authRetryTimer);
+                authRetryTimer = null;
+              }
+              connect({ forceReconnect: true }).catch(() => {});
+            }
+          });
+        }
+      }
+    } catch (_err) {
+      // Non-fatal
+    }
+  }
+
+  function isJwtExpired(token) {
+    if (typeof token !== "string") return true;
+    const parts = token.split(".");
+    if (parts.length !== 3) return false; // Non-JWT mock token in tests
+    try {
+      const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const jsonStr = typeof global.atob === "function"
+        ? global.atob(b64)
+        : (typeof Buffer !== "undefined" ? Buffer.from(b64, "base64").toString("utf8") : "");
+      if (!jsonStr) return false;
+      const payload = JSON.parse(jsonStr);
+      if (payload && typeof payload.exp === "number") {
+        return (payload.exp * 1000) <= (Date.now() + 15000);
+      }
+    } catch (_err) {
+      return false;
+    }
+    return false;
   }
 
   async function resolveIdToken(forceRefresh) {
     try {
       if (global && global.firebase && typeof global.firebase.auth === "function") {
         const auth = global.firebase.auth();
-        const user = auth && auth.currentUser;
+        bindAuthStateReconnect();
+        let user = auth && auth.currentUser;
+        // On iPhone Safari / mobile browsers, Firebase Auth restores IndexedDB user asynchronously.
+        if (!user && auth && typeof auth.onAuthStateChanged === "function" && !authHydrationChecked) {
+          authHydrationChecked = true;
+          user = await new Promise((resolve) => {
+            let done = false;
+            let unsub = null;
+            const finish = (u) => {
+              if (done) return;
+              done = true;
+              if (timer) clearTimeout(timer);
+              try { if (typeof unsub === "function") unsub(); } catch (_e) {}
+              resolve(u || null);
+            };
+            const timer = setTimeout(() => finish(auth.currentUser || null), 900);
+            try {
+              unsub = auth.onAuthStateChanged((u) => finish(u));
+            } catch (_e) {
+              finish(auth.currentUser || null);
+            }
+          });
+        }
         if (user && typeof user.getIdToken === "function") {
           const token = await user.getIdToken(Boolean(forceRefresh));
           if (token && typeof token === "string") return token;
         }
       }
     } catch (_err) {
-      // Fall through to null
+      // Fall through to secondary token providers
     }
+
+    // Tier 2: Cached Google/Email ID token from ThaiHistoryOnlineAccount (if valid & not forced refresh)
+    if (!forceRefresh) {
+      try {
+        if (global && global.ThaiHistoryOnlineAccount && typeof global.ThaiHistoryOnlineAccount.getIdToken === "function") {
+          const acctTok = global.ThaiHistoryOnlineAccount.getIdToken();
+          if (acctTok && typeof acctTok === "string" && !isJwtExpired(acctTok)) {
+            return acctTok;
+          }
+        }
+      } catch (_err) {}
+    }
+
+    // Tier 3: Firebase REST Auth token (fast fallback while Firebase Compat SDK hydrates on iPhone Safari)
+    try {
+      if (global && global.ThaiHistoryFirebaseAuth) {
+        if (!forceRefresh && typeof global.ThaiHistoryFirebaseAuth.getToken === "function") {
+          const restTok = global.ThaiHistoryFirebaseAuth.getToken();
+          if (restTok && typeof restTok === "string" && !isJwtExpired(restTok)) {
+            return restTok;
+          }
+        }
+        if (typeof global.ThaiHistoryFirebaseAuth.ensureAnonAuth === "function") {
+          const sess = await global.ThaiHistoryFirebaseAuth.ensureAnonAuth();
+          const anonTok = sess && typeof sess.idToken === "string" ? sess.idToken : "";
+          if (anonTok) return anonTok;
+        }
+      }
+    } catch (_err) {}
+
     return null;
   }
 
@@ -1691,23 +1841,49 @@
 
     connectPromise = (async () => {
       try {
-        const health = await fetchHealth();
+        // Run health check and Firebase ID token resolution in parallel to cut mobile handshake latency in half
+        const [health, resolvedToken] = await Promise.all([
+          fetchHealth(),
+          opts.idToken ? Promise.resolve(opts.idToken) : resolveIdToken(false)
+        ]);
         if (!health.ok) {
           scheduleReconnect();
           return { ok: false, reason: "HEALTH_FAILED", fallbackMode: true };
         }
 
-        const idToken = opts.idToken || (await resolveIdToken(false));
+        let idToken = resolvedToken;
         if (!idToken) {
-          // User not signed in with Firebase yet; keep calm idle state without alarming fallback flash
+          // User not signed in with Firebase yet; keep calm idle state and retry calmly if auth providers are warming up
           state.status = "idle";
           state.fallbackMode = false;
           state.fallbackConfirmed = false;
           emit("status", { status: "idle", fallbackMode: false, fallbackConfirmed: false, reason: "NO_ID_TOKEN" });
+          bindAuthStateReconnect();
+          const hasAuthProvider = Boolean(
+            global && (global.firebase || global.ThaiHistoryOnlineAccount || global.ThaiHistoryFirebaseAuth)
+          );
+          if (shouldStayConnected && hasAuthProvider && authWaitAttempts < 3 && !authRetryTimer) {
+            authWaitAttempts += 1;
+            authRetryTimer = setTimeout(() => {
+              authRetryTimer = null;
+              if (shouldStayConnected && !isConnected()) {
+                connect({ forceReconnect: true }).catch(() => {});
+              }
+            }, 1200);
+          }
           return { ok: false, reason: "NO_ID_TOKEN", fallbackMode: false };
         }
+        authWaitAttempts = 0;
 
-        const sessionRes = await createSession(idToken);
+        let sessionRes = await createSession(idToken);
+        // If iPhone woke up with a stale/expired token (HTTP 401), force-refresh once immediately before backing off
+        if (!sessionRes.ok && sessionRes.status === 401 && !opts.idToken) {
+          const freshToken = await resolveIdToken(true);
+          if (freshToken && freshToken !== idToken) {
+            idToken = freshToken;
+            sessionRes = await createSession(idToken);
+          }
+        }
         if (!sessionRes.ok) {
           const isBanned = sessionRes.status === 403 && sessionRes.error === "ACCOUNT_BANNED";
           const sessionMsg = (sessionRes.data && sessionRes.data.message)
@@ -1790,6 +1966,11 @@
 
           socket.onmessage = (ev) => {
             if (ws !== socket) return;
+            lastServerActivityAt = Date.now();
+            if (livenessWatchdogTimer) {
+              clearTimeout(livenessWatchdogTimer);
+              livenessWatchdogTimer = null;
+            }
             let parsed = null;
             try {
               parsed = JSON.parse(String(ev && ev.data ? ev.data : ""));

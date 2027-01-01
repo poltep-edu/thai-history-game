@@ -834,7 +834,7 @@
           window.ThaiHistoryOnlineAccount.tryAutoResumeSession();
         }
       } catch (_) {}
-    }, 220);
+    }, 40);
   }
 
   window.TH_START_AUTH = {

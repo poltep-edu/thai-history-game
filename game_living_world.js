@@ -4574,6 +4574,15 @@
       }
       return true;
     }
+    if (low === "/admin" || low === "/แอดมิน" || low === "/gm") {
+      closeWorld();
+      if (typeof window.ThaiHistoryOpenAdmin === "function") {
+        window.ThaiHistoryOpenAdmin();
+      } else if (window.ThaiHistoryNav && typeof window.ThaiHistoryNav.openHubSubPanel === "function") {
+        window.ThaiHistoryNav.openHubSubPanel("hub-sub-staff");
+      }
+      return true;
+    }
     if (low === "/raid" || low.indexOf("/raid ") === 0) {
       if (!mmo) return true;
       var raidArg = val.slice(5).trim().toLowerCase();

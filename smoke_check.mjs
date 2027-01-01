@@ -4400,6 +4400,154 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       onlineRpgSrc34.includes("ThaiHistoryModalInert.acquire")
     );
   }
+
+  // ===== 22. v34.1.2 iPHONE SAFARI FAST VPS CONNECT, AUTO-RESUME AUTH HYDRATION & FOREGROUND RECOVERY =====
+  console.log("\n=== 22. v34.1.2 iPHONE SAFARI FAST VPS CONNECT, AUTO-RESUME AUTH HYDRATION & FOREGROUND RECOVERY ===");
+  {
+    const vpsSrc342 = fs.readFileSync(path.join(ROOT, "game_vps_client.js"), "utf8");
+    const accSrc342 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
+    const onlSrc342 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+
+    // 22.1 Behavioral test: VPS client resolves fallback token when firebase.auth().currentUser is not yet hydrated,
+    // retries HTTP 401 ONCE with forceRefresh token, and connects cleanly without hanging in NO_ID_TOKEN!
+    let sessionCallCount342 = 0;
+    let lastBearer342 = "";
+    let forceRefreshCalled342 = false;
+    const visHandlers342 = {};
+    const winHandlers342 = {};
+    const statusDom342 = { textContent: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+    let wsOpened342 = 0;
+
+    function MockWs342() {
+      wsOpened342 += 1;
+      this.readyState = 1;
+      this.send = (raw) => {
+        const p = JSON.parse(raw);
+        if (p.type === "auth") {
+          setTimeout(() => {
+            if (typeof this.onmessage === "function") {
+              this.onmessage({
+                data: JSON.stringify({
+                  type: "auth_ok",
+                  player: { uid: "rlruYYwU5ZMJiVQYBv61oT87wPo1", displayName: "พลเทพ", gold: 500 },
+                  roomPlayers: []
+                })
+              });
+            }
+          }, 5);
+        }
+      };
+      this.close = () => { this.readyState = 3; };
+      setTimeout(() => { if (typeof this.onopen === "function") this.onopen(); }, 5);
+    }
+
+    const ctx342 = {
+      console, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, Map, Set,
+      setTimeout, clearTimeout,
+      setInterval: () => 1,
+      clearInterval: () => {},
+      addEventListener: (ev, fn) => { winHandlers342[ev] = fn; },
+      document: {
+        visibilityState: "visible",
+        getElementById: (id) => (id === "town-vps-status" ? statusDom342 : null),
+        addEventListener: (ev, fn) => { visHandlers342[ev] = fn; }
+      },
+      THAI_HISTORY_VPS_CONFIG: { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true },
+      firebase: {
+        auth: () => ({
+          currentUser: {
+            uid: "rlruYYwU5ZMJiVQYBv61oT87wPo1",
+            getIdToken: (force) => {
+              if (force) {
+                forceRefreshCalled342 = true;
+                return Promise.resolve("fresh_iphone_token_v2");
+              }
+              return Promise.resolve("stale_iphone_token_v1");
+            }
+          }
+        })
+      },
+      fetch: (url, opts) => {
+        if (url.endsWith("/health")) {
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ status: "ok", onlinePlayers: 3 }) });
+        }
+        if (url.endsWith("/api/session")) {
+          sessionCallCount342 += 1;
+          lastBearer342 = opts && opts.headers ? opts.headers.Authorization : "";
+          if (lastBearer342 === "Bearer stale_iphone_token_v1") {
+            return Promise.resolve({ ok: false, status: 401, json: () => Promise.resolve({ ok: false, error: "TOKEN_EXPIRED" }) });
+          }
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, player: { uid: "rlruYYwU5ZMJiVQYBv61oT87wPo1", displayName: "พลเทพ" } }) });
+        }
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+      },
+      WebSocket: MockWs342
+    };
+    ctx342.window = ctx342;
+    ctx342.globalThis = ctx342;
+    vm.createContext(ctx342);
+    vm.runInContext(vpsSrc342, ctx342, { filename: "game_vps_client.js" });
+
+    const res342 = await ctx342.ThaiHistoryVpsClient.connect();
+    check("v34.1.2 [1] VPS client auto-refreshes expired HTTP 401 token once immediately (no backoff stall), connects cleanly & binds iPhone Safari visibilitychange/pageshow recovery",
+      res342 && res342.ok === true &&
+      forceRefreshCalled342 === true &&
+      sessionCallCount342 === 2 &&
+      lastBearer342 === "Bearer fresh_iphone_token_v2" &&
+      wsOpened342 === 1 &&
+      typeof visHandlers342.visibilitychange === "function" &&
+      typeof winHandlers342.pageshow === "function" &&
+      statusDom342.textContent.includes("เชื่อมต่อเซิร์ฟเวอร์หลักสำเร็จ"),
+      JSON.stringify({ ok: res342 && res342.ok, sessionCallCount342, forceRefreshCalled342, status: statusDom342.textContent })
+    );
+
+    // 22.2 Behavioral test: Secondary token fallback (ThaiHistoryFirebaseAuth) connects VPS even before firebase-auth-compat.js loads
+    let anonFallbackUsed342 = false;
+    const ctx342b = {
+      console, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Promise, Error, Map, Set,
+      setTimeout, clearTimeout,
+      setInterval: () => 1,
+      clearInterval: () => {},
+      addEventListener: () => {},
+      document: { getElementById: () => null, addEventListener: () => {} },
+      THAI_HISTORY_VPS_CONFIG: { apiBase: "https://119-59-110-39.sslip.io", wsUrl: "wss://119-59-110-39.sslip.io/ws", enabled: true },
+      ThaiHistoryFirebaseAuth: {
+        getToken: () => { anonFallbackUsed342 = true; return "anon_rest_fast_tok"; }
+      },
+      fetch: (url, opts) => {
+        if (url.endsWith("/health")) {
+          return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ status: "ok", onlinePlayers: 2 }) });
+        }
+        if (url.endsWith("/api/session")) {
+          const ok = opts && opts.headers && opts.headers.Authorization === "Bearer anon_rest_fast_tok";
+          return Promise.resolve({ ok, status: ok ? 200 : 401, json: () => Promise.resolve({ ok, player: { uid: "anon_u1", displayName: "ผู้เล่นสยาม" } }) });
+        }
+        return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
+      },
+      WebSocket: MockWs342
+    };
+    ctx342b.window = ctx342b;
+    ctx342b.globalThis = ctx342b;
+    vm.createContext(ctx342b);
+    vm.runInContext(vpsSrc342, ctx342b, { filename: "game_vps_client.js" });
+
+    const res342b = await ctx342b.ThaiHistoryVpsClient.connect();
+    check("v34.1.2 [2] VPS client connects immediately via ThaiHistoryFirebaseAuth fallback token instead of stalling forever on NO_ID_TOKEN while Firebase Compat SDK loads",
+      res342b && res342b.ok === true &&
+      anonFallbackUsed342 === true &&
+      ctx342b.ThaiHistoryVpsClient.isConnected() === true
+    );
+
+    // 22.3 Static & architectural checks: background Firebase Auth hydration on local_session resume, parallel connect, and iOS Safari admin Google popup gesture
+    check("v34.1.2 [3] Auto-resume hydrates Firebase Auth & upgrades VPS socket in background, enterUnifiedTown connects in parallel, and adminGoogleSignIn uses synchronous iOS popup gesture",
+      accSrc342.includes("hydrateFirebaseAuthSessionInBackground()") &&
+      accSrc342.includes("syncVpsWithAuthToken(idToken, user.uid)") &&
+      vpsSrc342.includes("Promise.all([") &&
+      vpsSrc342.includes("triggerFastForegroundRecovery") &&
+      onlSrc342.includes("startVpsConnectionNow();") &&
+      onlSrc342.includes("var authSync = getFirebaseAuthSync();")
+    );
+  }
 }
 
 console.log('=== FINAL TOTALS: PASSED=' + passed + ' FAILED=' + failed + ' ===');

@@ -1243,6 +1243,19 @@
     return "google";
   }
 
+  function syncVpsWithAuthToken(idToken, uid) {
+    try {
+      var vps = (typeof window !== "undefined" && window.ThaiHistoryVpsClient) ? window.ThaiHistoryVpsClient : null;
+      if (!vps || typeof vps.connect !== "function" || !idToken) return;
+      var st = (typeof vps.getState === "function") ? vps.getState() : null;
+      var curUid = st && st.player && st.player.uid ? String(st.player.uid) : "";
+      var alreadySame = Boolean(vps.isConnected && vps.isConnected() && uid && curUid === String(uid));
+      if (!alreadySame) {
+        vps.connect({ idToken: idToken, forceReconnect: true }).catch(function () {});
+      }
+    } catch (_) {}
+  }
+
   function completeGoogleSignIn(user, providerOverride) {
     if (!user || !user.uid) return Promise.resolve({ ok: false, reason: "no_user" });
     var core = getOnlineCore();
@@ -1255,6 +1268,8 @@
       state.googleIdToken = idToken || "";
       state.ownerUid = user.uid;
       try { localStorage.setItem("th_online_alias_v1", gAcct.accountName); } catch (_) {}
+      // Start VPS handshake immediately in parallel with save restore so town shows connected instantly
+      syncVpsWithAuthToken(idToken, user.uid);
       // v31.1.0: Check VPS SQLite /api/save as primary cross-device source of truth, falling back to Firebase RTDB
       return loadFromVpsSave(idToken).then(function (vpsSave) {
         if (vpsSave && vpsSave.ok && vpsSave.hasSave && vpsSave.snapshot) {
@@ -1679,12 +1694,65 @@
     return { ok: true };
   }
 
+  var authHydrationListenerBound = false;
+
+  function hydrateFirebaseAuthSessionInBackground() {
+    var core = getOnlineCore();
+    if (!core || typeof core.ensureFirebaseAuthReady !== "function") return;
+    core.ensureFirebaseAuthReady().then(function (readyAuth) {
+      var auth = readyAuth || ((typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : null);
+      if (!auth) return;
+
+      var handleHydratedUser = function (user) {
+        if (!user || user.isAnonymous || !user.uid) return;
+        user.getIdToken().then(function (idToken) {
+          if (!idToken) return;
+          state.googleIdToken = idToken;
+          state.ownerUid = user.uid;
+          // Upgrade VPS connection from idle/anonymous to the player's real Google/Email UID immediately
+          syncVpsWithAuthToken(idToken, user.uid);
+          if (state.loggedIn) {
+            renderAccountUI();
+            try {
+              if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.syncVpsHeaderBadge === "function") {
+                window.ThaiHistoryAudioMMO.syncVpsHeaderBadge();
+              }
+            } catch (_) {}
+            return;
+          }
+          try {
+            if (localStorage.getItem("th_auto_remember_v16") === "0") return;
+            if (localStorage.getItem("th_explicit_logout_v16") === "1") return;
+          } catch (_) {}
+          completeGoogleSignIn(user).then(function (res) {
+            if (res && res.ok && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+              window.dispatchEvent(new CustomEvent("th-auto-resume-complete", { detail: { ok: true, name: res.name, source: "firebase_auth" } }));
+            }
+          }).catch(function () {});
+        }).catch(function () {});
+      };
+
+      if (auth.currentUser && !auth.currentUser.isAnonymous) {
+        handleHydratedUser(auth.currentUser);
+      }
+      if (!authHydrationListenerBound && typeof auth.onAuthStateChanged === "function") {
+        authHydrationListenerBound = true;
+        auth.onAuthStateChanged(function (u) {
+          if (u && !u.isAnonymous) handleHydratedUser(u);
+        });
+      }
+    }).catch(function () {});
+  }
+
   function tryAutoResumeSession() {
     try {
       if (localStorage.getItem("th_auto_remember_v16") === "0") return { resumed: false, reason: "remember_off" };
       if (localStorage.getItem("th_explicit_logout_v16") === "1") return { resumed: false, reason: "logged_out" };
       var savedName = state.accountName || localStorage.getItem("th_online_alias_v1") || "";
       if (state.loggedIn && savedName) {
+        // CRITICAL iPhone Safari fix: hydrate Firebase Auth SDK in the background even on fast local_session resume
+        // so firebase.auth().currentUser, real Super Admin UID, and VPS WebSocket auth never stall in idle/NO_ID_TOKEN!
+        hydrateFirebaseAuthSessionInBackground();
         if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
           window.dispatchEvent(new CustomEvent("th-auto-resume-complete", { detail: { ok: true, name: savedName, source: "local_session" } }));
         }
@@ -1698,19 +1766,7 @@
       if (!hasPriorSessionMarker) {
         return { resumed: false, reason: "no_saved_session" };
       }
-      var core = getOnlineCore();
-      if (core && typeof core.ensureFirebaseAuthReady === "function") {
-        core.ensureFirebaseAuthReady().then(function () {
-          var auth = (typeof core.getFirebaseAuthSync === "function") ? core.getFirebaseAuthSync() : null;
-          if (auth && auth.currentUser && !auth.currentUser.isAnonymous) {
-            completeGoogleSignIn(auth.currentUser).then(function (res) {
-              if (res && res.ok && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
-                window.dispatchEvent(new CustomEvent("th-auto-resume-complete", { detail: { ok: true, name: res.name, source: "firebase_auth" } }));
-              }
-            });
-          }
-        }).catch(function () {});
-      }
+      hydrateFirebaseAuthSessionInBackground();
     } catch (_) {}
     return { resumed: false, reason: "no_saved_session" };
   }

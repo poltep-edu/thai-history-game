@@ -831,7 +831,8 @@
         if (evBox) evBox.textContent = "ข่าวด่วนประวัติศาสตร์จากผู้ดูแล: " + meta.breakingEvent;
       }
     }).catch(function () {
-      if (statusEl) statusEl.textContent = "ระบบออนไลน์ 100%: กำลังเชื่อมต่อเซิร์ฟเวอร์";
+      var vpsOk = Boolean(window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.isConnected === "function" && window.ThaiHistoryVpsClient.isConnected());
+      if (statusEl) statusEl.textContent = vpsOk ? "ระบบออนไลน์: พร้อมใช้งาน" : "ระบบออนไลน์ 100%: กำลังเชื่อมต่อเซิร์ฟเวอร์";
     });
 
     // Heartbeat Presence: ONLY write presence after player has logged into the unified town (never on Auth Screen)
@@ -1937,18 +1938,29 @@
       announceSR("กรุณาวางรหัสเชื่อมโปรเจกต์ครั้งแรกก่อนเข้าสู่ระบบด้วย Google");
       return;
     }
-    if (st) st.textContent = "กำลังเปิดหน้าต่างเลือกบัญชี Google...";
-    ensureFirebaseAuthReady(apiKey).then(function (auth) {
-      var provider = new window.firebase.auth.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
-      return auth.signInWithPopup(provider).catch(function (err) {
-        if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
-          if (st) st.textContent = "เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กำลังเปลี่ยนไปหน้าเข้าสู่ระบบ Google แบบเต็มจอ...";
-          try { sessionStorage.setItem("th_admin_google_pending_redirect", "1"); } catch (_) {}
-          return auth.signInWithRedirect(provider);
-        }
-        throw err;
+    // iOS Safari fix: call signInWithPopup synchronously inside user click event when SDK is ready
+    var authSync = getFirebaseAuthSync();
+    if (!authSync) {
+      if (st) st.textContent = "กำลังเตรียมระบบเข้าสู่ระบบผู้ดูแลด้วย Google สักครู่ครับ...";
+      announceSR("กำลังเตรียมระบบเข้าสู่ระบบ Google สักครู่ครับ");
+      ensureFirebaseAuthReady(apiKey).then(function () {
+        if (st) st.textContent = "ระบบ Google พร้อมแล้วครับ กรุณากดปุ่มเข้าสู่ระบบด้วย Google อีกครั้งได้เลย";
+        announceSR("ระบบ Google พร้อมแล้วครับ กรุณากดปุ่มเข้าสู่ระบบด้วย Google อีกครั้งได้เลย");
+      }).catch(function (err) {
+        if (st) st.textContent = "โหลดระบบ Google ไม่สำเร็จ: " + String((err && err.message) || "unknown");
       });
+      return;
+    }
+    if (st) st.textContent = "กำลังเปิดหน้าต่างเลือกบัญชี Google...";
+    var provider = new window.firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    authSync.signInWithPopup(provider).catch(function (err) {
+      if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+        if (st) st.textContent = "เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กำลังเปลี่ยนไปหน้าเข้าสู่ระบบ Google แบบเต็มจอ...";
+        try { sessionStorage.setItem("th_admin_google_pending_redirect", "1"); } catch (_) {}
+        return authSync.signInWithRedirect(provider);
+      }
+      throw err;
     }).then(function (result) {
       if (!result || !result.user) return;
       return result.user.getIdToken().then(function (token) {
@@ -5605,7 +5617,7 @@
         try { window.ThaiHistoryCharAndOps.onPostLogin(cleanName); } catch (_) {}
       }
       if (typeof updateOnlinePolicyUI === "function") updateOnlinePolicyUI();
-      ensureAnonAuth().then(function () {
+      var startVpsConnectionNow = function () {
         try {
           if (window.ThaiHistoryVpsClient && typeof window.ThaiHistoryVpsClient.connect === "function") {
             window.ThaiHistoryVpsClient.connect().then(function () {
@@ -5621,6 +5633,15 @@
             }).catch(function () {});
           } else if (window.ThaiHistoryOnlineRPG && typeof window.ThaiHistoryOnlineRPG.connectVpsServer === "function") {
             window.ThaiHistoryOnlineRPG.connectVpsServer().catch(function () {});
+          }
+        } catch (_) {}
+      };
+      // Start VPS handshake immediately without waiting sequentially behind ensureAnonAuth()
+      startVpsConnectionNow();
+      ensureAnonAuth().then(function () {
+        try {
+          if (!window.ThaiHistoryVpsClient || !window.ThaiHistoryVpsClient.isConnected || !window.ThaiHistoryVpsClient.isConnected()) {
+            startVpsConnectionNow();
           }
           if (window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.startRealtime === "function") {
             window.ThaiHistoryAudioMMO.startRealtime();
@@ -5750,7 +5771,7 @@
     if (!inEmbeddedFrame) {
       setTimeout(function () {
         try { ensureFirebaseAuthReady(DEFAULT_PUBLIC_WEB_API_KEY).catch(function () {}); } catch (_) {}
-      }, 250);
+      }, 80);
     }
   }
 
