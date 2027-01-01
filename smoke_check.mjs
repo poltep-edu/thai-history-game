@@ -20,6 +20,8 @@ function check(label, cond, detail = "") {
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const versionJson = JSON.parse(fs.readFileSync(path.join(ROOT, "version.json"), "utf8"));
+const APP_VERSION = String(versionJson.version || "").trim();
 
 const DYNAMIC_INDEX_JS_FILES = Array.from(
   new Set(
@@ -70,8 +72,8 @@ for (const f of DYNAMIC_INDEX_JS_FILES) {
   const fullPath = path.join(ROOT, f);
   const exists = fs.existsSync(fullPath);
   check(`Active index.html JS file exists: ${f}`, exists);
-  check(`index.html loads ${f}?v=34.3.1`, html.includes(`${f}?v=34.3.1`));
-  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=34.3.1`, swMandatoryBlock.includes(`./${f}?v=34.3.1`));
+  check(`index.html loads ${f}?v=${APP_VERSION}`, html.includes(`${f}?v=${APP_VERSION}`));
+  check(`sw.js MANDATORY_ASSETS caches ./${f}?v=${APP_VERSION}`, swMandatoryBlock.includes(`./${f}?v=${APP_VERSION}`));
   if (exists) {
     let syntaxOk = true;
     let syntaxErr = "";
@@ -83,11 +85,11 @@ for (const f of DELETED_OBSOLETE_FILES) {
   check(`Obsolete file purged from disk: ${f}`, !fs.existsSync(path.join(ROOT, f)));
 }
 
-check("package.json version is 30.0.0", pkg.version === "30.0.0");
-check("index.html locks publicVersion 1.0 and devVersion 30.0.0",
-  html.includes('publicVersion: "1.0"') && html.includes('devVersion: "30.0.0"'));
-check("sw.js cache version is v34.3.1 with scoped prefix",
-  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes('CACHE_PREFIX + "v34.3.1"'));
+check(`package.json version matches version.json (${APP_VERSION})`, pkg.version === APP_VERSION);
+check(`index.html locks publicVersion 1.0 and devVersion ${APP_VERSION}`,
+  html.includes('publicVersion: "1.0"') && html.includes(`devVersion: "${APP_VERSION}"`) && html.includes(`releaseVersion: "v${APP_VERSION}"`));
+check(`sw.js cache version is v${APP_VERSION} with scoped prefix`,
+  sw.includes('CACHE_PREFIX = "thai-history-life-through-time-"') && sw.includes(`CACHE_PREFIX + "v${APP_VERSION}"`));
 
 for (const f of DELETED_OBSOLETE_FILES) {
   check(`index.html has ZERO references to deleted ${f}`, !html.includes(f));
@@ -366,8 +368,8 @@ function makeMockEnv(extraWindow = {}) {
     mmoSrc21.includes("onDisconnect().remove()") &&
     mmoSrc21.includes('ref.on("child_added"') &&
     mmoSrc21.includes("createStereoPanner") &&
-    html.includes("game_audio_mmo_engine.js?v=34.3.1") &&
-    sw.includes("./game_audio_mmo_engine.js?v=34.3.1"));
+    html.includes(`game_audio_mmo_engine.js?v=${APP_VERSION}`) &&
+    sw.includes(`./game_audio_mmo_engine.js?v=${APP_VERSION}`));
   mmo.pushHistory("chat", "ทดสอบแชตสด");
   mmo.pushHistory("combat", "โจมตีบอสโลก 150");
   const hChat = mmo.switchHistoryCategory(1);
@@ -410,7 +412,7 @@ console.log("\n--- v30.0.0 Royal Economy & Accessibility Verification ---");
   const idxSrc = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const swSrc = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-  check("v25 index.html loads game_royal_economy.js?v=34.3.1", idxSrc.includes("game_royal_economy.js?v=34.3.1"));
+  check(`v25 index.html loads game_royal_economy.js?v=${APP_VERSION}`, idxSrc.includes(`game_royal_economy.js?v=${APP_VERSION}`));
   check("v25 sw.js precaches game_royal_economy.js", swSrc.includes("game_royal_economy.js"));
   check("v25 Living World has Mobile Touch Accessibility Toolbar", lwSrc.includes("lw-btn-royal-econ") && lwSrc.includes("lw-btn-repeat-last") && lwSrc.includes("lw-btn-vol-down") && lwSrc.includes("lw-btn-vol-up") && lwSrc.includes("lw-btn-speech-mode"));
   check("v25 Living World binds Shift+E, Shift+R, Shift+V, -/+", lwSrc.includes('k === "e"') && lwSrc.includes('k === "r"') && lwSrc.includes('k === "v"') && lwSrc.includes('adjustMasterVolume(-0.1)') && lwSrc.includes('adjustMasterVolume(0.1)'));
@@ -539,8 +541,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const gaSrc = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
   const graSrc = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
 
-  check("v25 index.html loads game_platform_compat.js?v=34.3.1", idxSrc.includes("game_platform_compat.js?v=34.3.1"));
-  check("v25 sw.js precaches game_platform_compat.js?v=34.3.1", swSrc.includes("game_platform_compat.js?v=34.3.1"));
+  check(`v25 index.html loads game_platform_compat.js?v=${APP_VERSION}`, idxSrc.includes(`game_platform_compat.js?v=${APP_VERSION}`));
+  check(`v25 sw.js precaches game_platform_compat.js?v=${APP_VERSION}`, swSrc.includes(`game_platform_compat.js?v=${APP_VERSION}`));
   check("v25 game_audio.js & game_real_audio.js handle iOS Safari 'interrupted' AudioContext", gaSrc.includes('"interrupted"') && graSrc.includes('"interrupted"'));
 
   // Test across 5 simulated OS/Browser matrices
@@ -689,7 +691,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     stab.ok === true && stab.staffSystemReady === true &&
     html26.includes("admin-staff-target-input") &&
     html26.includes("btn-admin-staff-revoke-all") &&
-    html26.includes("game_staff_ranks.js?v=34.3.1")
+    html26.includes(`game_staff_ranks.js?v=${APP_VERSION}`)
   );
 }
 
@@ -780,7 +782,7 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
   check("v27 Zero Pay-to-Win, Cloud Sync (th_homestead_farm_v27) & Quick-Pad mobile buttons verified",
     oaSrc27.includes("th_homestead_farm_v27") &&
-    html27.includes("game_homestead_farm.js?v=34.3.1") &&
+    html27.includes(`game_homestead_farm.js?v=${APP_VERSION}`) &&
     html27.includes("btn-quick-homestead") &&
     html27.includes("btn-quick-staff-dir") &&
     !farmSrc27.includes("stripe") && !farmSrc27.includes("paypal")
@@ -832,8 +834,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc29 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v29 Fishing HTML/SW/CloudSync wiring: script, precache, Quick-Pad, ARIA live channels & th_thai_fishing_v29",
-    html29.includes("game_thai_fishing.js?v=34.3.1") &&
-    sw29.includes("./game_thai_fishing.js?v=34.3.1") &&
+    html29.includes(`game_thai_fishing.js?v=${APP_VERSION}`) &&
+    sw29.includes(`./game_thai_fishing.js?v=${APP_VERSION}`) &&
     oaSrc29.includes("th_thai_fishing_v29") &&
     html29.includes("btn-quick-fishing") &&
     html29.includes("btn-quick-sr-overview") &&
@@ -942,8 +944,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
   const oaSrc30 = fs.readFileSync(path.join(ROOT, "game_online_account.js"), "utf8");
 
   check("v30 Online RPG World HTML/SW/CloudSync wiring: script, precache, menu/quick buttons & th_online_rpg_dynasty_v30",
-    html30.includes("game_online_rpg_world.js?v=34.3.1") &&
-    sw30.includes("./game_online_rpg_world.js?v=34.3.1") &&
+    html30.includes(`game_online_rpg_world.js?v=${APP_VERSION}`) &&
+    sw30.includes(`./game_online_rpg_world.js?v=${APP_VERSION}`) &&
     oaSrc30.includes("th_online_rpg_dynasty_v30") &&
     html30.includes("btn-open-online-rpg-world") &&
     html30.includes("btn-quick-online-world")
@@ -1937,12 +1939,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const lwSrc32 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
     const onSrc32 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
-    check("v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=34.3.1 and cached in sw.js?v=34.3.1",
+    check(`v30.2 game_thai_culture_heritage.js exists, loaded in index.html?v=${APP_VERSION} and cached in sw.js?v=${APP_VERSION}`,
       fs.existsSync(chPath) &&
-      html.includes('src="game_thai_culture_heritage.js?v=34.3.1"') &&
-      sw.includes('./game_thai_culture_heritage.js?v=34.3.1') &&
-      html.includes("v34.0.0") &&
-      sw.includes('CACHE_PREFIX + "v34.3.1"')
+      html.includes(`src="game_thai_culture_heritage.js?v=${APP_VERSION}"`) &&
+      sw.includes(`./game_thai_culture_heritage.js?v=${APP_VERSION}`) &&
+      html.includes(`v${APP_VERSION}`) &&
+      sw.includes(`CACHE_PREFIX + "v${APP_VERSION}"`)
     );
 
     const chSrc = fs.readFileSync(chPath, "utf8");
@@ -2224,8 +2226,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       html.includes('wsUrl: "wss://119-59-110-39.sslip.io/ws"') &&
       html.includes("enabled: true") &&
       html.includes('id="town-vps-status"') &&
-      html.includes("v34.0.0") &&
-      sw.includes('CACHE_PREFIX + "v34.3.1"')
+      html.includes(`v${APP_VERSION}`) &&
+      sw.includes(`CACHE_PREFIX + "v${APP_VERSION}"`)
     );
 
     // 2. VM runtime verification: VPS happy path (/health -> /api/session Bearer -> WSS auth -> change_zone -> chat -> incoming events)
@@ -2450,19 +2452,19 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const onSrc31 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
 
     // 1. Asset wiring, script load order & Admin VPS Health DOM
-    const idxVpsPos = html.indexOf('src="game_vps_client.js?v=34.3.1"');
-    const idxRpgPos = html.indexOf('src="game_online_rpg_world.js?v=34.3.1"');
-    const idxAdmPos = html.indexOf('src="game_admin_dashboard.js?v=34.3.1"');
-    const idxOnlPos = html.indexOf('src="game_online.js?v=34.3.1"');
-    const idxMmoPos = html.indexOf('src="game_audio_mmo_engine.js?v=34.3.1"');
-    check("v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v34.0.0, and Admin VPS /health UI present",
+    const idxVpsPos = html.indexOf(`src="game_vps_client.js?v=${APP_VERSION}"`);
+    const idxRpgPos = html.indexOf(`src="game_online_rpg_world.js?v=${APP_VERSION}"`);
+    const idxAdmPos = html.indexOf(`src="game_admin_dashboard.js?v=${APP_VERSION}"`);
+    const idxOnlPos = html.indexOf(`src="game_online.js?v=${APP_VERSION}"`);
+    const idxMmoPos = html.indexOf(`src="game_audio_mmo_engine.js?v=${APP_VERSION}"`);
+    check(`v31.0 [1] game_vps_client.js exists, loads before all online modules, cached in sw.js v${APP_VERSION}, and Admin VPS /health UI present`,
       fs.existsSync(vpsClientPath) &&
       idxVpsPos > 0 &&
       idxVpsPos < idxRpgPos &&
       idxVpsPos < idxAdmPos &&
       idxVpsPos < idxOnlPos &&
       idxVpsPos < idxMmoPos &&
-      sw.includes('./game_vps_client.js?v=34.3.1') &&
+      sw.includes(`./game_vps_client.js?v=${APP_VERSION}`) &&
       html.includes('id="admin-vps-health-box"') &&
       html.includes('id="admin-vps-health-status"') &&
       html.includes('id="btn-admin-load-vps-health"') &&
@@ -3285,17 +3287,18 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       onlSrc312.includes("updateTownMailSummaryBadge") &&
       onlSrc312.includes("renderTownRedeemWardrobe") &&
       onlSrc312.includes('addEventListener("toggle"') &&
-      footerText.includes("v34.0.0") &&
+      footerText.includes(`v${APP_VERSION}`) &&
       footerText.includes("NVDA") &&
       !footerText.includes("Firebase Spark")
     );
 
-    // 15.6 Backend Thai errors, automatic expired OTP cleanup & version 34.0.0
-    check("v31.2 [6] Backend game-server/ provides Thai API/WS errors, automatic expired OTP cleanup timer & /health version 34.0.0",
+    // 15.6 Backend Thai errors, automatic expired OTP cleanup & dynamic /health version
+    check(`v31.2 [6] Backend game-server/ provides Thai API/WS errors, automatic expired OTP cleanup timer & dynamic /health version (${APP_VERSION})`,
       gsServerSrc.includes("formatThaiApiError") &&
       gsServerSrc.includes("otpCleanupTimer") &&
       gsServerSrc.includes("purgeExpiredEmailOtps") &&
-      gsServerSrc.includes("version: '34.0.0'") &&
+      gsServerSrc.includes("resolveServerVersion") &&
+      gsServerSrc.includes("version: SERVER_VERSION") &&
       gsDbSrc.includes("deleteExpiredEmailOtps") &&
       gsLoopSrc.includes("WS_ERROR_THAI")
     );
@@ -3323,14 +3326,14 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       "unlabeled=" + JSON.stringify(emptyUnlabeledButtons)
     );
 
-    // 16.2 Zero leftover Spark / 0 THB copy in index.html & version synced to v31.3.0
+    // 16.2 Zero leftover Spark / 0 THB copy in index.html & version synced to APP_VERSION
     const swSrc313 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
-    check("v31.3 [2] Zero leftover 'Firebase Spark' or 'แผนฟรี 0 บาท' text in index.html, and version 34.0.0 synced across index.html, sw.js & game-server",
+    check(`v31.3 [2] Zero leftover 'Firebase Spark' or 'แผนฟรี 0 บาท' text in index.html, and version ${APP_VERSION} synced across index.html, sw.js & game-server`,
       !/Firebase\s+Spark|Spark\s+Free\s+Plan|แผนฟรี\s*0\s*บาท/i.test(html) &&
-      html.includes("v34.0.0") &&
-      html.includes("game_vps_client.js?v=34.3.1") &&
-      swSrc313.includes('v34.3.1') &&
-      gsPkg.version === "34.0.0"
+      html.includes(`v${APP_VERSION}`) &&
+      html.includes(`game_vps_client.js?v=${APP_VERSION}`) &&
+      swSrc313.includes(`v${APP_VERSION}`) &&
+      gsPkg.version === APP_VERSION
     );
 
     // 16.3 Start screen quick connection check & shortcut guide buttons + OTP ARIA announcements
@@ -3761,8 +3764,8 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     // 18.5 Backend game-server/ v34.0.0 living tick engine, co-op raids, atomic escrow trade, friends, guild quests, world events & OTP reset routes
     const gsAuthSrc33 = fs.readFileSync(path.join(ROOT, "game-server", "src", "auth.js"), "utf8");
-    check("v33.0 [5] Backend game-server/ v34.0.0 verified: living worldTick, Boss telegraph/dodge, 3 Co-op Raids, atomic SQLite Escrow Trade, Friends, Guild Quests, World Events & OTP Password Reset",
-      gsPkg.version === "34.0.0" &&
+    check(`v33.0 [5] Backend game-server/ v${APP_VERSION} verified: living worldTick, Boss telegraph/dodge, 3 Co-op Raids, atomic SQLite Escrow Trade, Friends, Guild Quests, World Events & OTP Password Reset`,
+      gsPkg.version === APP_VERSION &&
       gsLoopSrc.includes("runWorldTick") &&
       gsLoopSrc.includes("boss_telegraph") &&
       gsLoopSrc.includes("RAID_SCENARIOS") &&
@@ -4742,12 +4745,12 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
 
     check("v34.2.0 [3] Universal Design (/ud) toggle '#btn-ud-visual-stage' (default ON), sw.js offline cache, event hooks (Living World & Academy) & Iron Rules verified",
       html.includes('id="btn-ud-visual-stage"') &&
-      html.includes('src="game_visual_stage.js?v=34.3.1"') &&
+      html.includes(`src="game_visual_stage.js?v=${APP_VERSION}"`) &&
       html.includes('html[data-ud-visual-stage="off"]') &&
       html.includes("@media (prefers-reduced-motion: reduce)") &&
       uiShellSrc342.includes("visualStage: true") &&
       uiShellSrc342.includes("btn-ud-visual-stage") &&
-      swSrc342.includes("./game_visual_stage.js?v=34.3.1") &&
+      swSrc342.includes(`./game_visual_stage.js?v=${APP_VERSION}`) &&
       lwSrc342.includes("ThaiHistoryVisualStage.triggerWallBump") &&
       lwSrc342.includes("ThaiHistoryVisualStage.triggerPlayerMove") &&
       v34AcSrc342.includes("ThaiHistoryVisualStage.triggerCelebration") &&
@@ -4921,14 +4924,16 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
     const engSrc3431 = fs.readFileSync(path.join(ROOT, "game_engine.js"), "utf8");
     const swSrc3431 = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
 
-    // 25.1 Cache version & query strings bumped cleanly to v34.3.1
-    check("v34.3.1 [1] Cache version & all script query strings bumped cleanly to v34.3.1 (zero leftover ?v=34.0.0)",
+    // 25.1 Cache version & query strings bumped cleanly to APP_VERSION
+    check(`v34.3.1 [1] Cache version & all script query strings bumped cleanly to v${APP_VERSION} (zero leftover ?v=34.0.0 or ?v=34.3.1)`,
       !html.includes("?v=34.0.0") &&
+      !html.includes("?v=34.3.1") &&
       !swSrc3431.includes("?v=34.0.0") &&
-      html.includes("game_living_world.js?v=34.3.1") &&
-      html.includes("game_online.js?v=34.3.1") &&
-      html.includes("game_visual_stage.js?v=34.3.1") &&
-      swSrc3431.includes('CACHE_PREFIX + "v34.3.1"') &&
+      !swSrc3431.includes("?v=34.3.1") &&
+      html.includes(`game_living_world.js?v=${APP_VERSION}`) &&
+      html.includes(`game_online.js?v=${APP_VERSION}`) &&
+      html.includes(`game_visual_stage.js?v=${APP_VERSION}`) &&
+      swSrc3431.includes(`CACHE_PREFIX + "v${APP_VERSION}"`) &&
       swSrc3431.includes("./sounds/v34/cert_unlock.mp3") &&
       swSrc3431.includes("./src/assets/images/era_sukhothai_1798786505575.jpg")
     );
@@ -5022,6 +5027,91 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       filesStillWithAriaLive.length === 0 &&
       htmlAriaLiveCount === 2 &&
       !fs.existsSync(path.join(ROOT, "server.js"))
+    );
+  }
+
+  // =========================================================================
+  // 26. v34.4.0 PHASE 5 SINGLE SOURCE OF TRUTH VERSION-SYNC & IRONCLAD GUARD
+  // =========================================================================
+  {
+    const expectedVer = APP_VERSION;
+    const rootPkg344 = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+    const gsPkg344 = JSON.parse(fs.readFileSync(path.join(ROOT, "game-server", "package.json"), "utf8"));
+    const gsServer344 = fs.readFileSync(path.join(ROOT, "game-server", "src", "server.js"), "utf8");
+    const readme344 = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+    const syncScriptPath = path.join(ROOT, "scripts", "sync_version.mjs");
+    const syncScriptExists = fs.existsSync(syncScriptPath);
+
+    const allHtmlScriptsSynced = DYNAMIC_INDEX_JS_FILES.every((f) => html.includes(`${f}?v=${expectedVer}`));
+    const allSwScriptsSynced = DYNAMIC_INDEX_JS_FILES.every((f) => swMandatoryBlock.includes(`./${f}?v=${expectedVer}`));
+
+    check(`v34.4.0 [1] Single Source of Truth version.json (${expectedVer}) matches index.html, sw.js, package.json, game-server/package.json, server.js dynamic /health, README.md & sync:version script`,
+      /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(expectedVer) &&
+      syncScriptExists &&
+      Boolean(rootPkg344.scripts && rootPkg344.scripts["sync:version"] === "node scripts/sync_version.mjs") &&
+      rootPkg344.version === expectedVer &&
+      gsPkg344.version === expectedVer &&
+      allHtmlScriptsSynced &&
+      allSwScriptsSynced &&
+      !html.includes("?v=34.0.0") &&
+      !html.includes("?v=34.3.1") &&
+      !sw.includes("?v=34.0.0") &&
+      !sw.includes("?v=34.3.1") &&
+      html.includes(`window.THAI_HISTORY_APP_VERSION = "${expectedVer}"`) &&
+      html.includes(`<title>THAI HISTORY – LIFE THROUGH TIME (v${expectedVer})`) &&
+      html.includes(`THAI HISTORY - LIFE THROUGH TIME (v${expectedVer})`) &&
+      html.includes(`releaseVersion: "v${expectedVer}"`) &&
+      sw.includes(`CACHE_PREFIX + "v${expectedVer}"`) &&
+      gsServer344.includes("resolveServerVersion") &&
+      gsServer344.includes("../../version.json") &&
+      gsServer344.includes("../package.json") &&
+      gsServer344.includes("version: SERVER_VERSION") &&
+      readme344.includes(`# THAI HISTORY – LIFE THROUGH TIME (v${expectedVer})`) &&
+      readme344.includes(`thai-history-life-through-time-v${expectedVer}`)
+    );
+
+    check("v34.4.0 [2] README.md accurately documents hybrid Static Web App + game-server/ Node.js/SQLite/WebSocket VPS architecture (no outdated no-Node-server claim)",
+      readme344.includes("game-server/") &&
+      readme344.includes("SQLite") &&
+      readme344.includes("WebSocket") &&
+      readme344.includes("GitHub Pages") &&
+      readme344.includes("VPS") &&
+      !readme344.includes("ไม่ต้องมี `server.js` หรือเซิร์ฟเวอร์ Node.js หลังบ้าน") &&
+      !readme344.includes("ทำงานแบบ **Static Web App ล้วน 100%** ไม่ต้องมี")
+    );
+
+    // Verify zero native alert/prompt/confirm calls across index.html and all active JS files
+    const nativeDialogHits = [];
+    if (/\b(?:window\.)?(?:alert|prompt|confirm)\s*\(/i.test(html)) {
+      nativeDialogHits.push("index.html");
+    }
+    for (const f of DYNAMIC_INDEX_JS_FILES) {
+      const stripped = fs.readFileSync(path.join(ROOT, f), "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/\/\/.*$/gm, "")
+        .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "");
+      if (/(?<![.\w])(?:window\.)?(?:alert|prompt|confirm)\s*\(/.test(stripped)) {
+        nativeDialogHits.push(f);
+      }
+    }
+
+    const soundsRealOk = fs.existsSync(path.join(ROOT, "sounds", "real")) && fs.readdirSync(path.join(ROOT, "sounds", "real")).length > 0;
+    const soundsNpcOk = fs.existsSync(path.join(ROOT, "sounds", "npc")) && fs.readdirSync(path.join(ROOT, "sounds", "npc")).length > 0;
+    const soundsV34Ok = fs.existsSync(path.join(ROOT, "sounds", "v34")) && fs.readdirSync(path.join(ROOT, "sounds", "v34")).length > 0;
+    const eraImagesOk = fs.existsSync(path.join(ROOT, "src", "assets", "images")) && fs.readdirSync(path.join(ROOT, "src", "assets", "images")).length >= 4;
+    const htmlAriaLiveTotal = (html.match(/aria-live\s*=/gi) || []).length;
+
+    check("v34.4.0 [3] ALL Ironclad Rules verified: static root (no server.js), deploy-vps.yml intact, sounds/real+npc+v34 & era images intact, strictly 2 aria-live, zero onclick=, zero role=application, zero native dialogs, Blind-Safe Visual Stage aria-hidden=true",
+      !fs.existsSync(path.join(ROOT, "server.js")) &&
+      fs.existsSync(path.join(ROOT, ".github", "workflows", "deploy-vps.yml")) &&
+      soundsRealOk && soundsNpcOk && soundsV34Ok && eraImagesOk &&
+      htmlAriaLiveTotal === 2 &&
+      !/onclick\s*=/i.test(html) &&
+      !/role\s*=\s*"application"/i.test(html) &&
+      nativeDialogHits.length === 0 &&
+      html.includes('id="th-visual-stage-host" class="th-visual-stage-host" aria-hidden="true" tabindex="-1"') &&
+      html.includes('id="th-visual-map-canvas" aria-hidden="true" tabindex="-1"'),
+      nativeDialogHits.length ? `nativeDialogs=${nativeDialogHits.join(",")}` : ""
     );
   }
 }

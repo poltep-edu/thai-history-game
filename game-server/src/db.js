@@ -2,6 +2,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
+import {
+  getDailyChallengePublicQuestions,
+  getQuestionById,
+  gradeDailyAnswers,
+  gradeQuestionAnswer,
+  sanitizeQuestionForClient,
+  selectQuestionsForArena,
+} from './question_bank.js';
 
 const STARTER_GOLD = 100;
 const MAX_SAFE_GOLD = 1_000_000_000;
@@ -292,6 +300,17 @@ export function createDatabase(dbPath) {
       FOREIGN KEY (room_code) REFERENCES classrooms(code) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS classroom_answers (
+      room_code TEXT NOT NULL,
+      participant_key TEXT NOT NULL,
+      question_id TEXT NOT NULL,
+      choice_index INTEGER NOT NULL CHECK (choice_index >= 0 AND choice_index <= 10),
+      is_correct INTEGER NOT NULL CHECK (is_correct IN (0, 1)),
+      answered_at INTEGER NOT NULL,
+      PRIMARY KEY (room_code, participant_key, question_id),
+      FOREIGN KEY (room_code) REFERENCES classrooms(code) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS coop_chronicle_parties (
       code TEXT PRIMARY KEY,
       mission_id TEXT NOT NULL,
@@ -305,9 +324,22 @@ export function createDatabase(dbPath) {
       scout_done INTEGER NOT NULL DEFAULT 0 CHECK (scout_done IN (0, 1)),
       archivist_done INTEGER NOT NULL DEFAULT 0 CHECK (archivist_done IN (0, 1)),
       completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+      reward_granted INTEGER NOT NULL DEFAULT 0 CHECK (reward_granted IN (0, 1)),
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       FOREIGN KEY (host_uid) REFERENCES players(uid) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS coop_chronicle_stage_actions (
+      party_code TEXT NOT NULL,
+      stage_index INTEGER NOT NULL CHECK (stage_index >= 0),
+      role TEXT NOT NULL CHECK (role IN ('scout', 'archivist')),
+      uid TEXT NOT NULL,
+      action_payload TEXT NOT NULL,
+      completed_at INTEGER NOT NULL,
+      PRIMARY KEY (party_code, stage_index, role),
+      FOREIGN KEY (party_code) REFERENCES coop_chronicle_parties(code) ON DELETE CASCADE,
+      FOREIGN KEY (uid) REFERENCES players(uid) ON DELETE CASCADE
     );
 
     CREATE INDEX IF NOT EXISTS idx_market_status_created
@@ -328,6 +360,8 @@ export function createDatabase(dbPath) {
       ON guild_quests(week_key);
     CREATE INDEX IF NOT EXISTS idx_classroom_participants_room
       ON classroom_participants(room_code, score DESC, updated_at ASC);
+    CREATE INDEX IF NOT EXISTS idx_coop_stage_actions_party_stage
+      ON coop_chronicle_stage_actions(party_code, stage_index);
   `);
 
   // Safe migration for pre-v31.1.0 SQLite databases missing civic_rep / encyclopedia_score columns
@@ -337,6 +371,12 @@ export function createDatabase(dbPath) {
   }
   if (!existingCols.has('encyclopedia_score')) {
     db.exec('ALTER TABLE players ADD COLUMN encyclopedia_score INTEGER NOT NULL DEFAULT 0');
+  }
+
+  // Safe migration for pre-v34.4.0 SQLite databases missing reward_granted on coop_chronicle_parties
+  const existingCoopCols = new Set(db.prepare('PRAGMA table_info(coop_chronicle_parties)').all().map((c) => c.name));
+  if (!existingCoopCols.has('reward_granted')) {
+    db.exec('ALTER TABLE coop_chronicle_parties ADD COLUMN reward_granted INTEGER NOT NULL DEFAULT 0');
   }
 
   const stmts = {
@@ -377,7 +417,7 @@ export function createDatabase(dbPath) {
     `),
     updatePlayerFromSave: db.prepare(`
       UPDATE players
-      SET display_name = ?, era_id = ?, level = ?, exp = ?, gold = ?, civic_rep = ?, encyclopedia_score = ?, updated_at = ?
+      SET display_name = ?, era_id = ?, civic_rep = ?, encyclopedia_score = ?, updated_at = ?
       WHERE uid = ?
     `),
 
@@ -788,12 +828,21 @@ export function createDatabase(dbPath) {
         score = excluded.score,
         updated_at = excluded.updated_at
     `),
+    getClassroomAnswer: db.prepare(`
+      SELECT room_code, participant_key, question_id, choice_index, is_correct, answered_at
+      FROM classroom_answers
+      WHERE room_code = ? AND participant_key = ? AND question_id = ?
+    `),
+    insertClassroomAnswer: db.prepare(`
+      INSERT INTO classroom_answers (room_code, participant_key, question_id, choice_index, is_correct, answered_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `),
     insertCoopParty: db.prepare(`
-      INSERT INTO coop_chronicle_parties (code, mission_id, host_uid, host_name, host_role, partner_uid, partner_name, partner_role, stage_index, scout_done, archivist_done, completed, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 0, 0, 0, 0, ?, ?)
+      INSERT INTO coop_chronicle_parties (code, mission_id, host_uid, host_name, host_role, partner_uid, partner_name, partner_role, stage_index, scout_done, archivist_done, completed, reward_granted, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 0, 0, 0, 0, 0, ?, ?)
     `),
     getCoopParty: db.prepare(`
-      SELECT code, mission_id, host_uid, host_name, host_role, partner_uid, partner_name, partner_role, stage_index, scout_done, archivist_done, completed, created_at, updated_at
+      SELECT code, mission_id, host_uid, host_name, host_role, partner_uid, partner_name, partner_role, stage_index, scout_done, archivist_done, completed, reward_granted, created_at, updated_at
       FROM coop_chronicle_parties
       WHERE code = ?
     `),
@@ -804,8 +853,28 @@ export function createDatabase(dbPath) {
     `),
     updateCoopPartyProgress: db.prepare(`
       UPDATE coop_chronicle_parties
-      SET stage_index = ?, scout_done = ?, archivist_done = ?, completed = ?, updated_at = ?
+      SET stage_index = ?, scout_done = ?, archivist_done = ?, completed = ?, reward_granted = ?, updated_at = ?
       WHERE code = ?
+    `),
+    getCoopStageActions: db.prepare(`
+      SELECT party_code, stage_index, role, uid, action_payload, completed_at
+      FROM coop_chronicle_stage_actions
+      WHERE party_code = ?
+      ORDER BY stage_index ASC, completed_at ASC
+    `),
+    getCoopStageActionsForStage: db.prepare(`
+      SELECT party_code, stage_index, role, uid, action_payload, completed_at
+      FROM coop_chronicle_stage_actions
+      WHERE party_code = ? AND stage_index = ?
+    `),
+    getCoopStageAction: db.prepare(`
+      SELECT party_code, stage_index, role, uid, action_payload, completed_at
+      FROM coop_chronicle_stage_actions
+      WHERE party_code = ? AND stage_index = ? AND role = ?
+    `),
+    insertCoopStageAction: db.prepare(`
+      INSERT INTO coop_chronicle_stage_actions (party_code, stage_index, role, uid, action_payload, completed_at)
+      VALUES (?, ?, ?, ?, ?, ?)
     `),
 
     // Aggregate Stats
@@ -865,7 +934,47 @@ export function createDatabase(dbPath) {
     const player = stmts.getPlayer.get(uid);
     if (!player) throw new Error('PLAYER_NOT_FOUND');
 
-    const saveData = payload.saveData && typeof payload.saveData === 'object' ? payload.saveData : payload;
+    const existingSave = stmts.getPlayerSave.get(uid);
+    const currentRevision = existingSave ? Number(existingSave.revision) : 0;
+
+    // Optimistic concurrency check: if client provides expectedRevision, verify exact match
+    if (
+      payload &&
+      payload.expectedRevision !== undefined &&
+      payload.expectedRevision !== null &&
+      payload.expectedRevision !== ''
+    ) {
+      const expectedRev = Number(payload.expectedRevision);
+      if (!Number.isInteger(expectedRev) || expectedRev < 0 || expectedRev !== currentRevision) {
+        const conflictErr = new Error('SAVE_REVISION_CONFLICT');
+        conflictErr.code = 'SAVE_REVISION_CONFLICT';
+        conflictErr.serverRevision = currentRevision;
+        conflictErr.serverSave = existingSave ? getPlayerSave(uid) : null;
+        conflictErr.player = serializePlayer(player);
+        throw conflictErr;
+      }
+    }
+
+    // Store only non-economic state in saveData (strip client-submitted gold/exp/level)
+    const rawSaveObj =
+      payload.saveData && typeof payload.saveData === 'object' && !Array.isArray(payload.saveData)
+        ? payload.saveData
+        : payload && typeof payload === 'object' && !Array.isArray(payload)
+          ? payload
+          : {};
+    const saveData = { ...rawSaveObj };
+    delete saveData.gold;
+    delete saveData.exp;
+    delete saveData.level;
+    delete saveData.expectedRevision;
+    if (saveData.summary && typeof saveData.summary === 'object' && !Array.isArray(saveData.summary)) {
+      const cleanNestedSummary = { ...saveData.summary };
+      delete cleanNestedSummary.gold;
+      delete cleanNestedSummary.exp;
+      delete cleanNestedSummary.level;
+      saveData.summary = cleanNestedSummary;
+    }
+
     const rawJson = JSON.stringify(saveData);
     if (Buffer.byteLength(rawJson, 'utf8') > MAX_SAVE_BYTES) {
       throw new Error('SAVE_PAYLOAD_TOO_LARGE');
@@ -874,17 +983,10 @@ export function createDatabase(dbPath) {
     const summary = payload.summary && typeof payload.summary === 'object' ? payload.summary : saveData;
     const nextName = sanitizeText(summary.displayName || player.display_name, 32, player.display_name);
     const nextEra = sanitizeText(summary.eraId || summary.currentEra || player.era_id, 48, player.era_id);
-    const nextLevel = clampInt(summary.level, 1, 999, player.level);
-    const nextExp = clampInt(summary.exp, 0, 10_000_000, player.exp);
-    // Keep gold strictly non-negative and within sane bounds; never allow absurd client-forged jumps (> 100k per save)
-    const rawGold = Number(summary.gold);
-    let nextGold = player.gold;
-    if (Number.isFinite(rawGold) && rawGold >= 0) {
-      const clampedGold = Math.min(10_000_000, Math.round(rawGold));
-      if (clampedGold <= player.gold + 100_000) {
-        nextGold = clampedGold;
-      }
-    }
+    // SQLite players table is the single source of truth for gold, exp, and level (ignore client values)
+    const authoritativeLevel = Number(player.level);
+    const authoritativeExp = Number(player.exp);
+    const authoritativeGold = Number(player.gold);
     const nextCivicRep = clampInt(summary.civicRep, 0, 1_000_000, Number(player.civic_rep || 0));
     const nextEncyc = clampInt(summary.encyclopediaScore, 0, 100_000, Number(player.encyclopedia_score || 0));
     const deviceLabel = sanitizeText(payload.deviceLabel || '', 64, '');
@@ -894,9 +996,9 @@ export function createDatabase(dbPath) {
       uid,
       rawJson,
       nextEra,
-      nextLevel,
-      nextExp,
-      nextGold,
+      authoritativeLevel,
+      authoritativeExp,
+      authoritativeGold,
       nextCivicRep,
       nextEncyc,
       deviceLabel,
@@ -906,9 +1008,6 @@ export function createDatabase(dbPath) {
     stmts.updatePlayerFromSave.run(
       nextName,
       nextEra,
-      nextLevel,
-      nextExp,
-      nextGold,
       nextCivicRep,
       nextEncyc,
       ts,
@@ -920,9 +1019,9 @@ export function createDatabase(dbPath) {
       uid: row.uid,
       revision: row.revision,
       eraId: row.era_id,
-      level: row.level,
-      exp: row.exp,
-      gold: row.gold,
+      level: authoritativeLevel,
+      exp: authoritativeExp,
+      gold: authoritativeGold,
       civicRep: row.civic_rep,
       encyclopediaScore: row.encyclopedia_score,
       deviceLabel: row.device_label,
@@ -934,6 +1033,7 @@ export function createDatabase(dbPath) {
   function getPlayerSave(uid) {
     const row = stmts.getPlayerSave.get(uid);
     if (!row) return null;
+    const player = stmts.getPlayer.get(uid);
     let parsed = {};
     try {
       parsed = JSON.parse(row.save_json);
@@ -944,9 +1044,9 @@ export function createDatabase(dbPath) {
       uid: row.uid,
       revision: row.revision,
       eraId: row.era_id,
-      level: row.level,
-      exp: row.exp,
-      gold: row.gold,
+      level: player ? Number(player.level) : row.level,
+      exp: player ? Number(player.exp) : row.exp,
+      gold: player ? Number(player.gold) : row.gold,
       civicRep: row.civic_rep,
       encyclopediaScore: row.encyclopedia_score,
       deviceLabel: row.device_label,
@@ -2146,9 +2246,11 @@ export function createDatabase(dbPath) {
       : getBangkokDateKey();
     const row = stmts.getDailyChallenge.get(cleanUid);
     const todayLog = stmts.getDailyChallengeLog.get(cleanUid, dateKey);
+    const dailyPack = getDailyChallengePublicQuestions(dateKey);
     return {
       dateKey,
       timezone: 'Asia/Bangkok',
+      questions: dailyPack.questions,
       streak: Number(row?.streak || 0),
       bestStreak: Number(row?.best_streak || 0),
       totalScore: Number(row?.total_score || 0),
@@ -2165,7 +2267,7 @@ export function createDatabase(dbPath) {
     };
   }
 
-  const submitDailyChallengeTx = db.transaction((uid, { dateKey = '', correctCount = 0, totalQuestions = 5 } = {}) => {
+  const submitDailyChallengeTx = db.transaction((uid, { dateKey = '', answers = null } = {}) => {
     const cleanUid = sanitizeText(uid, 128);
     const player = stmts.getPlayer.get(cleanUid);
     if (!player) throw new Error('PLAYER_NOT_FOUND');
@@ -2180,9 +2282,14 @@ export function createDatabase(dbPath) {
     if (existingLog) {
       throw new Error('DAILY_ALREADY_COMPLETED');
     }
+    if (!Array.isArray(answers)) {
+      throw new Error('INVALID_DAILY_ANSWERS');
+    }
 
-    const safeTotal = clampInt(totalQuestions, 1, 10, 5);
-    const safeCorrect = clampInt(correctCount, 0, safeTotal, 0);
+    // Server-authoritative grading: ignore any client-supplied correctCount or totalQuestions
+    const graded = gradeDailyAnswers(effectiveDate, answers);
+    const safeTotal = Math.max(1, Number(graded.totalQuestions || 5));
+    const safeCorrect = clampInt(graded.correctCount, 0, safeTotal, 0);
     const scoreEarned = safeCorrect * 20;
     const expEarned = safeCorrect * 30 + 25;
     const ts = nowMs();
@@ -2213,6 +2320,7 @@ export function createDatabase(dbPath) {
       bestStreak: nextBest,
       totalScore: nextTotalScore,
       completedToday: true,
+      results: graded.results,
       player: serializePlayer(stmts.getPlayer.get(cleanUid)),
       level: prog.level,
     };
@@ -2227,6 +2335,9 @@ export function createDatabase(dbPath) {
     } catch {
       qIds = [];
     }
+    const questions = qIds
+      .map((qid) => sanitizeQuestionForClient(getQuestionById(qid)))
+      .filter(Boolean);
     const participants = stmts.listClassroomParticipants.all(row.code).map((p) => ({
       id: p.participant_key,
       name: p.nickname,
@@ -2241,6 +2352,7 @@ export function createDatabase(dbPath) {
       arenaId: row.arena_id,
       questionCount: row.question_count,
       questionIds: qIds,
+      questions,
       status: row.status,
       participants,
       createdAt: row.created_at,
@@ -2254,10 +2366,23 @@ export function createDatabase(dbPath) {
     if (!player) throw new Error('PLAYER_NOT_FOUND');
 
     const cleanArena = sanitizeText(arenaId, 32, 'onet');
-    const safeCount = clampInt(questionCount, 1, 20, 5);
-    const safeIds = Array.isArray(questionIds)
-      ? questionIds.slice(0, 20).map((x) => sanitizeText(x, 32)).filter(Boolean)
-      : [];
+    const requestedCount = clampInt(questionCount, 1, 20, 5);
+    const dedupedValidIds = [];
+    const seen = new Set();
+    if (Array.isArray(questionIds)) {
+      for (const rawId of questionIds.slice(0, 20)) {
+        const cleanId = sanitizeText(rawId, 48);
+        if (cleanId && !seen.has(cleanId) && getQuestionById(cleanId)) {
+          seen.add(cleanId);
+          dedupedValidIds.push(cleanId);
+        }
+      }
+    }
+    const finalIds =
+      dedupedValidIds.length > 0
+        ? dedupedValidIds
+        : selectQuestionsForArena(cleanArena, requestedCount).map((q) => q.id);
+    const safeCount = Math.max(1, Math.min(20, finalIds.length));
     const ts = nowMs();
 
     let code = '';
@@ -2270,7 +2395,7 @@ export function createDatabase(dbPath) {
     }
     if (!code) throw new Error('CLASSROOM_CODE_GENERATION_FAILED');
 
-    stmts.insertClassroom.run(code, cleanHost, cleanArena, safeCount, JSON.stringify(safeIds), ts, ts);
+    stmts.insertClassroom.run(code, cleanHost, cleanArena, safeCount, JSON.stringify(finalIds), ts, ts);
     return serializeClassroom(stmts.getClassroom.get(code));
   });
 
@@ -2291,21 +2416,55 @@ export function createDatabase(dbPath) {
     return serializeClassroom(stmts.getClassroom.get(cleanCode));
   });
 
-  const submitClassroomAnswerTx = db.transaction((code, { nickname = '', uid = null, correct = false } = {}) => {
+  const submitClassroomAnswerTx = db.transaction((code, { nickname = '', uid = null, questionId = '', choiceIndex = null } = {}) => {
     const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 6);
     if (cleanCode.length !== 6) throw new Error('INVALID_CLASSROOM_CODE');
     const room = stmts.getClassroom.get(cleanCode);
     if (!room || room.status !== 'open') throw new Error('CLASSROOM_NOT_FOUND');
 
+    let roomQuestionIds = [];
+    try {
+      roomQuestionIds = JSON.parse(room.question_ids_json || '[]');
+      if (!Array.isArray(roomQuestionIds)) roomQuestionIds = [];
+    } catch {
+      roomQuestionIds = [];
+    }
+
+    const cleanQuestionId = sanitizeText(questionId, 48);
+    if (!cleanQuestionId || !roomQuestionIds.includes(cleanQuestionId)) {
+      throw new Error('CLASSROOM_QUESTION_NOT_IN_ROOM');
+    }
+
+    const graded = gradeQuestionAnswer(cleanQuestionId, choiceIndex);
+    if (!graded.ok) {
+      throw new Error(graded.error || 'INVALID_CHOICE_INDEX');
+    }
+
     const cleanName = sanitizeText(nickname, 32, 'นักเรียน');
     const partKey = uid ? `uid:${sanitizeText(uid, 128)}` : `nick:${cleanName.toLowerCase()}`;
+
+    // Prevent duplicate scoring for the same (roomCode, participantKey, questionId)
+    const alreadyAnswered = stmts.getClassroomAnswer.get(cleanCode, partKey, cleanQuestionId);
+    if (alreadyAnswered) {
+      throw new Error('CLASSROOM_DUPLICATE_ANSWER');
+    }
+
     const existing = stmts.getClassroomParticipant.get(cleanCode, partKey);
     const prevAnswered = Number(existing?.answered_count || 0);
     const prevCorrect = Number(existing?.correct_count || 0);
     const nextAnswered = Math.min(room.question_count, prevAnswered + 1);
-    const nextCorrect = Math.min(room.question_count, prevCorrect + (correct ? 1 : 0));
+    const nextCorrect = Math.min(room.question_count, prevCorrect + (graded.correct ? 1 : 0));
     const nextScore = nextCorrect * 20;
     const ts = nowMs();
+
+    stmts.insertClassroomAnswer.run(
+      cleanCode,
+      partKey,
+      cleanQuestionId,
+      graded.choiceIndex,
+      graded.correct ? 1 : 0,
+      ts
+    );
 
     stmts.upsertClassroomParticipant.run(
       cleanCode,
@@ -2317,7 +2476,18 @@ export function createDatabase(dbPath) {
       nextScore,
       ts
     );
-    return serializeClassroom(stmts.getClassroom.get(cleanCode));
+
+    return {
+      room: serializeClassroom(stmts.getClassroom.get(cleanCode)),
+      grading: {
+        questionId: cleanQuestionId,
+        choiceIndex: graded.choiceIndex,
+        correct: graded.correct,
+        correctIndex: graded.correctIndex,
+        explanation: graded.explanation,
+        pointsAwarded: graded.correct ? 20 : 0,
+      },
+    };
   });
 
   function getClassroom(code) {
@@ -2326,8 +2496,49 @@ export function createDatabase(dbPath) {
     return serializeClassroom(stmts.getClassroom.get(cleanCode));
   }
 
+  // Canonical server-authoritative Co-op Chronicle missions (synced 1:1 with game_v34_academy.js)
+  const COOP_MISSION_SPECS = Object.freeze({
+    coop_sukhothai: Object.freeze({
+      id: 'coop_sukhothai',
+      stages: Object.freeze([
+        Object.freeze({ beaconDir: 'left', archivistAnswerIndex: 1, choicesCount: 4 }),
+        Object.freeze({ beaconDir: 'right', archivistAnswerIndex: 0, choicesCount: 4 }),
+      ]),
+    }),
+    coop_ayutthaya: Object.freeze({
+      id: 'coop_ayutthaya',
+      stages: Object.freeze([
+        Object.freeze({ beaconDir: 'center', archivistAnswerIndex: 0, choicesCount: 4 }),
+        Object.freeze({ beaconDir: 'left', archivistAnswerIndex: 1, choicesCount: 4 }),
+      ]),
+    }),
+    coop_thonburi: Object.freeze({
+      id: 'coop_thonburi',
+      stages: Object.freeze([
+        Object.freeze({ beaconDir: 'right', archivistAnswerIndex: 2, choicesCount: 4 }),
+        Object.freeze({ beaconDir: 'center', archivistAnswerIndex: 0, choicesCount: 4 }),
+      ]),
+    }),
+    coop_rattanakosin: Object.freeze({
+      id: 'coop_rattanakosin',
+      stages: Object.freeze([
+        Object.freeze({ beaconDir: 'left', archivistAnswerIndex: 2, choicesCount: 4 }),
+        Object.freeze({ beaconDir: 'right', archivistAnswerIndex: 2, choicesCount: 4 }),
+      ]),
+    }),
+  });
+
+  const VALID_COOP_DIRS = new Set(['left', 'center', 'right']);
+
   function serializeCoopParty(row) {
     if (!row) return null;
+    const spec = COOP_MISSION_SPECS[row.mission_id] || COOP_MISSION_SPECS.coop_sukhothai;
+    const actions = stmts.getCoopStageActions.all(row.code).map((a) => ({
+      stageIndex: a.stage_index,
+      role: a.role,
+      uid: a.uid,
+      completedAt: a.completed_at,
+    }));
     return {
       code: row.code,
       missionId: row.mission_id,
@@ -2338,9 +2549,12 @@ export function createDatabase(dbPath) {
       partnerName: row.partner_name,
       partnerRole: row.partner_role,
       stageIndex: row.stage_index,
+      totalStages: spec.stages.length,
       scoutDone: Boolean(row.scout_done),
       archivistDone: Boolean(row.archivist_done),
       completed: Boolean(row.completed),
+      rewardGranted: Boolean(row.reward_granted),
+      stageActions: actions,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };
@@ -2351,7 +2565,11 @@ export function createDatabase(dbPath) {
     const player = stmts.getPlayer.get(cleanHost);
     if (!player) throw new Error('PLAYER_NOT_FOUND');
 
-    const cleanMission = sanitizeText(missionId, 48, 'coop_sukhothai');
+    const rawMission = sanitizeText(missionId, 48, 'coop_sukhothai');
+    if (!Object.prototype.hasOwnProperty.call(COOP_MISSION_SPECS, rawMission)) {
+      throw new Error('INVALID_COOP_MISSION');
+    }
+    const cleanMission = rawMission;
     const cleanRole = role === 'archivist' ? 'archivist' : 'scout';
     const cleanName = sanitizeText(displayName || player.display_name, 32, player.display_name);
     const code = `COOP${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
@@ -2384,44 +2602,151 @@ export function createDatabase(dbPath) {
     return { ...serializeCoopParty(updated), assignedRole: updated.partner_role || partnerRole };
   });
 
-  const submitCoopActionTx = db.transaction((uid, { code = '', role = '', stageIndex = 0, verified = true } = {}) => {
+  const submitCoopActionTx = db.transaction((uid, { code = '', role = '', stageIndex = undefined, direction = undefined, choiceIndex = undefined, action = null } = {}) => {
     const cleanUid = sanitizeText(uid, 128);
     const cleanCode = sanitizeText(code, 16).toUpperCase();
     const party = stmts.getCoopParty.get(cleanCode);
     if (!party) throw new Error('COOP_PARTY_NOT_FOUND');
-    if (party.host_uid !== cleanUid && party.partner_uid !== cleanUid) {
+
+    // 1. Strict membership verification
+    const isHost = party.host_uid === cleanUid;
+    const isPartner = Boolean(party.partner_uid) && party.partner_uid === cleanUid;
+    if (!isHost && !isPartner) {
       throw new Error('FORBIDDEN_COOP_MEMBER');
     }
+
+    // 2. Determine effectiveRole exclusively from database (host_role or partner_role)
+    const effectiveRole = isHost ? party.host_role : party.partner_role;
+    if (effectiveRole !== 'scout' && effectiveRole !== 'archivist') {
+      throw new Error('ROLE_MISMATCH');
+    }
+    const requestedRole = typeof role === 'string' ? role.trim().toLowerCase() : '';
+    if (requestedRole && requestedRole !== effectiveRole) {
+      throw new Error('ROLE_MISMATCH');
+    }
+
+    // Already completed missions are immutable and never award EXP twice
     if (party.completed) {
       return serializeCoopParty(party);
     }
 
-    const expectedRole = party.host_uid === cleanUid ? party.host_role : party.partner_role;
-    const effectiveRole = role === 'scout' || role === 'archivist' ? role : expectedRole;
-    let nextStage = party.stage_index;
-    let nextScout = Boolean(party.scout_done);
-    let nextArchivist = Boolean(party.archivist_done);
-    let nextCompleted = Boolean(party.completed);
+    // 3. Validate stageIndex strictly matches party's active stage
+    const parsedStage = Number(stageIndex);
+    if (
+      stageIndex === null ||
+      stageIndex === undefined ||
+      stageIndex === '' ||
+      !Number.isInteger(parsedStage) ||
+      parsedStage !== party.stage_index
+    ) {
+      throw new Error('COOP_STAGE_MISMATCH');
+    }
 
-    if (verified && Number(stageIndex) === party.stage_index) {
-      if (effectiveRole === 'scout') nextScout = true;
-      if (effectiveRole === 'archivist') nextArchivist = true;
-      if (nextScout && nextArchivist) {
-        if (nextStage + 1 >= 2) {
-          nextCompleted = true;
+    const missionSpec = COOP_MISSION_SPECS[party.mission_id];
+    const stageSpec = missionSpec && missionSpec.stages[party.stage_index];
+    if (!missionSpec || !stageSpec) {
+      throw new Error('INVALID_COOP_MISSION');
+    }
+
+    // 4. Server-side validation of authentic role action payload (no client verified flag)
+    const actionObj = action && typeof action === 'object' ? action : {};
+    let normalizedPayloadJson = '';
+
+    if (effectiveRole === 'scout') {
+      const rawDir =
+        direction !== undefined
+          ? direction
+          : (actionObj.direction !== undefined ? actionObj.direction : actionObj.beaconDir);
+      const cleanDir = typeof rawDir === 'string' ? rawDir.trim().toLowerCase() : '';
+      if (!VALID_COOP_DIRS.has(cleanDir)) {
+        throw new Error('INVALID_COOP_ACTION');
+      }
+      if (cleanDir !== stageSpec.beaconDir) {
+        throw new Error('COOP_ACTION_INCORRECT');
+      }
+      normalizedPayloadJson = JSON.stringify({ direction: cleanDir });
+    } else {
+      const rawChoice =
+        choiceIndex !== undefined
+          ? choiceIndex
+          : (actionObj.choiceIndex !== undefined ? actionObj.choiceIndex : actionObj.answerIndex);
+      const parsedChoice = Number(rawChoice);
+      if (
+        rawChoice === null ||
+        rawChoice === undefined ||
+        rawChoice === '' ||
+        !Number.isInteger(parsedChoice) ||
+        parsedChoice < 0 ||
+        parsedChoice >= stageSpec.choicesCount
+      ) {
+        throw new Error('INVALID_COOP_ACTION');
+      }
+      if (parsedChoice !== stageSpec.archivistAnswerIndex) {
+        throw new Error('COOP_ACTION_INCORRECT');
+      }
+      normalizedPayloadJson = JSON.stringify({ choiceIndex: parsedChoice });
+    }
+
+    // 5. Persist per-stage authenticated UID + role completion
+    const ts = nowMs();
+    const existingAction = stmts.getCoopStageAction.get(cleanCode, party.stage_index, effectiveRole);
+    if (!existingAction) {
+      stmts.insertCoopStageAction.run(
+        cleanCode,
+        party.stage_index,
+        effectiveRole,
+        cleanUid,
+        normalizedPayloadJson,
+        ts
+      );
+    } else if (existingAction.uid !== cleanUid) {
+      throw new Error('ROLE_MISMATCH');
+    }
+
+    // 6. Recompute stage progression strictly from persisted per-stage UID actions
+    const stageRows = stmts.getCoopStageActionsForStage.all(cleanCode, party.stage_index);
+    const scoutRow = stageRows.find((r) => r.role === 'scout');
+    const archivistRow = stageRows.find((r) => r.role === 'archivist');
+
+    let nextStage = party.stage_index;
+    let nextScout = Boolean(scoutRow);
+    let nextArchivist = Boolean(archivistRow);
+    let nextCompleted = Boolean(party.completed);
+    let nextRewardGranted = Boolean(party.reward_granted);
+
+    const hasDistinctPartner = Boolean(party.partner_uid) && party.partner_uid !== party.host_uid;
+    const validTwoPlayerStageClear =
+      Boolean(scoutRow) &&
+      Boolean(archivistRow) &&
+      hasDistinctPartner &&
+      scoutRow.uid !== archivistRow.uid &&
+      (scoutRow.uid === party.host_uid || scoutRow.uid === party.partner_uid) &&
+      (archivistRow.uid === party.host_uid || archivistRow.uid === party.partner_uid);
+
+    if (validTwoPlayerStageClear) {
+      if (nextStage + 1 >= missionSpec.stages.length) {
+        nextCompleted = true;
+        if (!nextRewardGranted) {
           addExpAndGoldTx(party.host_uid, { expDelta: 120, goldDelta: 0, reason: 'coop_chronicle_clear', refId: cleanCode });
-          if (party.partner_uid) {
-            addExpAndGoldTx(party.partner_uid, { expDelta: 120, goldDelta: 0, reason: 'coop_chronicle_clear', refId: cleanCode });
-          }
-        } else {
-          nextStage += 1;
-          nextScout = false;
-          nextArchivist = false;
+          addExpAndGoldTx(party.partner_uid, { expDelta: 120, goldDelta: 0, reason: 'coop_chronicle_clear', refId: cleanCode });
+          nextRewardGranted = true;
         }
+      } else {
+        nextStage += 1;
+        nextScout = false;
+        nextArchivist = false;
       }
     }
 
-    stmts.updateCoopPartyProgress.run(nextStage, nextScout ? 1 : 0, nextArchivist ? 1 : 0, nextCompleted ? 1 : 0, nowMs(), cleanCode);
+    stmts.updateCoopPartyProgress.run(
+      nextStage,
+      nextScout ? 1 : 0,
+      nextArchivist ? 1 : 0,
+      nextCompleted ? 1 : 0,
+      nextRewardGranted ? 1 : 0,
+      ts,
+      cleanCode
+    );
     return serializeCoopParty(stmts.getCoopParty.get(cleanCode));
   });
 

@@ -305,6 +305,35 @@ export function createGameLoop({ db, config, auth }) {
 
   let rejectedMutations = 0;
   let rateLimitedMessages = 0;
+  let heartbeatTimeouts = 0;
+  const maxConnectionsPerUid = Math.max(1, Math.min(20, Number(config.maxConnectionsPerUid || 5)));
+
+  function pruneStaleConnectionsForUid(uid) {
+    const connSet = connectionsByUid.get(uid);
+    if (!connSet) return;
+    for (const cid of Array.from(connSet)) {
+      const s = connectionsById.get(cid);
+      if (!s || s.disconnected || !s.ws || s.ws.readyState >= 2) {
+        if (s && !s.disconnected) {
+          handleDisconnect(s);
+        } else {
+          connSet.delete(cid);
+          connectionsById.delete(cid);
+        }
+      }
+    }
+    if (connSet.size === 0) {
+      connectionsByUid.delete(uid);
+    }
+  }
+
+  function pruneClosedConnections() {
+    for (const session of Array.from(connectionsById.values())) {
+      if (session.disconnected || !session.ws || session.ws.readyState >= 2) {
+        handleDisconnect(session);
+      }
+    }
+  }
 
   function getOrCreateSet(map, key) {
     let set = map.get(key);
@@ -389,7 +418,7 @@ export function createGameLoop({ db, config, auth }) {
     roomSet.add(session.connectionId);
   }
 
-  function leaveRoom(session) {
+  function leaveRoom(session, { suppressBroadcast = false } = {}) {
     const oldRoomKey = session.roomKey;
     if (!oldRoomKey) return;
     const roomSet = rooms.get(oldRoomKey);
@@ -401,13 +430,17 @@ export function createGameLoop({ db, config, auth }) {
     }
     session.roomKey = null;
 
-    // Only notify room if this user has no other connections still in the old room.
+    if (suppressBroadcast) {
+      return;
+    }
+
+    // Only notify room if this user has no other live connections still in the old room.
     const userConns = connectionsByUid.get(session.uid);
     let stillInOldRoom = false;
     if (userConns) {
       for (const id of userConns) {
         const other = connectionsById.get(id);
-        if (other && other.roomKey === oldRoomKey) {
+        if (other && !other.disconnected && other.roomKey === oldRoomKey) {
           stillInOldRoom = true;
           break;
         }
@@ -432,12 +465,13 @@ export function createGameLoop({ db, config, auth }) {
   }
 
   function syncPlayerAcrossTabs(player) {
+    pruneStaleConnectionsForUid(player.uid);
     const connIds = connectionsByUid.get(player.uid);
     if (!connIds) return;
     const nextRoomKey = makeRoomKey(player.eraId, player.cityId, player.roomId);
-    for (const id of connIds) {
+    for (const id of Array.from(connIds)) {
       const s = connectionsById.get(id);
-      if (!s) continue;
+      if (!s || s.disconnected || !s.ws || s.ws.readyState !== 1) continue;
       s.player = player;
       if (s.roomKey !== nextRoomKey) {
         joinRoom(s, nextRoomKey);
@@ -510,6 +544,10 @@ export function createGameLoop({ db, config, auth }) {
     if (session.authenticated) return;
     try {
       const verified = await auth.verifyIdToken(rawToken);
+      // Guard against race condition where socket disconnected while auth token was verifying
+      if (session.disconnected || !session.ws || session.ws.readyState !== 1) {
+        return;
+      }
       if (verified.uid !== config.superAdminUid && typeof db.getBan === 'function') {
         const ban = db.getBan(verified.uid);
         if (ban) {
@@ -538,12 +576,38 @@ export function createGameLoop({ db, config, auth }) {
         session.authTimer = null;
       }
 
+      // Prune any dead/closing sockets for this UID before evaluating online state
+      pruneStaleConnectionsForUid(player.uid);
+      const userConns = getOrCreateSet(connectionsByUid, player.uid);
+      const wasOffline = userConns.size === 0;
+
+      // Enforce per-UID concurrent device cap (evict oldest session cleanly on reconnect storms)
+      while (userConns.size >= maxConnectionsPerUid) {
+        const oldestId = userConns.values().next().value;
+        if (!oldestId) break;
+        const oldestSession = connectionsById.get(oldestId);
+        if (oldestSession && oldestSession !== session) {
+          safeSend(oldestSession.ws, {
+            type: 'session_replaced',
+            code: 'MAX_DEVICE_SESSIONS',
+            message: 'มีการเชื่อมต่ออุปกรณ์ใหม่เข้ามา จึงสลับเซสชันจากอุปกรณ์เดิมออกโดยอัตโนมัติครับ',
+          });
+          handleDisconnect(oldestSession);
+          try {
+            oldestSession.ws.close(4009, 'Replaced by newer device session');
+          } catch {
+            // ignore
+          }
+        } else {
+          userConns.delete(oldestId);
+        }
+      }
+
       session.authenticated = true;
       session.uid = player.uid;
       session.player = player;
-
-      const userConns = getOrCreateSet(connectionsByUid, player.uid);
-      const wasOffline = userConns.size === 0;
+      session.isAlive = true;
+      session.lastSeenAt = Date.now();
       userConns.add(session.connectionId);
 
       const roomKey = makeRoomKey(player.eraId, player.cityId, player.roomId);
@@ -2376,7 +2440,14 @@ export function createGameLoop({ db, config, auth }) {
     }
 
     if (msg.type === 'ping') {
+      session.isAlive = true;
+      session.lastSeenAt = Date.now();
       safeSend(session.ws, { type: 'pong', ts: Date.now() });
+      return;
+    }
+    if (msg.type === 'pong') {
+      session.isAlive = true;
+      session.lastSeenAt = Date.now();
       return;
     }
 
@@ -2534,7 +2605,12 @@ export function createGameLoop({ db, config, auth }) {
     }
   }
 
-  function handleDisconnect(session) {
+  function handleDisconnect(session, { suppressLeaveBroadcast = false } = {}) {
+    if (!session || session.disconnected) {
+      return;
+    }
+    session.disconnected = true;
+
     if (session.authTimer) {
       clearTimeout(session.authTimer);
       session.authTimer = null;
@@ -2546,23 +2622,45 @@ export function createGameLoop({ db, config, auth }) {
       return;
     }
 
-    const userConns = connectionsByUid.get(session.uid);
+    const uid = session.uid;
+    const userConns = connectionsByUid.get(uid);
+    let remainingLive = 0;
     if (userConns) {
       userConns.delete(session.connectionId);
-      if (userConns.size === 0) {
-        connectionsByUid.delete(session.uid);
-        removePlayerFromParty(session.uid, 'disconnected');
-        cleanupDuelOnDisconnect(session.uid);
-        removePlayerFromRaid(session.uid, 'disconnected');
-        cleanupTradeOnDisconnect(session.uid);
+      // Drop any other already-closed sockets for this UID so stale sockets cannot keep ghost presence alive
+      for (const otherId of Array.from(userConns)) {
+        const other = connectionsById.get(otherId);
+        if (!other || other.disconnected || !other.ws || other.ws.readyState >= 2) {
+          userConns.delete(otherId);
+          if (other && !other.disconnected) {
+            handleDisconnect(other, { suppressLeaveBroadcast: true });
+          } else {
+            connectionsById.delete(otherId);
+          }
+        }
+      }
+      remainingLive = userConns.size;
+      if (remainingLive === 0) {
+        connectionsByUid.delete(uid);
+        removePlayerFromParty(uid, 'disconnected');
+        cleanupDuelOnDisconnect(uid);
+        removePlayerFromRaid(uid, 'disconnected');
+        cleanupTradeOnDisconnect(uid);
+      } else {
+        sendToUid(uid, {
+          type: 'session_count_updated',
+          activeConnectionsForAccount: remainingLive,
+          ts: Date.now(),
+        });
       }
     }
 
-    leaveRoom(session);
+    leaveRoom(session, { suppressBroadcast: suppressLeaveBroadcast });
   }
 
   function handleConnection(ws, req) {
     const connectionId = crypto.randomUUID();
+    const now = Date.now();
     const session = {
       connectionId,
       ws,
@@ -2571,6 +2669,9 @@ export function createGameLoop({ db, config, auth }) {
       player: null,
       roomKey: null,
       isAlive: true,
+      disconnected: false,
+      connectedAt: now,
+      lastSeenAt: now,
       authTimer: null,
     };
 
@@ -2578,10 +2679,17 @@ export function createGameLoop({ db, config, auth }) {
 
     ws.on('pong', () => {
       session.isAlive = true;
+      session.lastSeenAt = Date.now();
+    });
+
+    ws.on('ping', () => {
+      session.isAlive = true;
+      session.lastSeenAt = Date.now();
     });
 
     ws.on('message', (data) => {
       session.isAlive = true;
+      session.lastSeenAt = Date.now();
       handleMessage(session, data);
     });
 
@@ -2607,8 +2715,9 @@ export function createGameLoop({ db, config, auth }) {
       void authenticateSession(session, initialToken);
     } else {
       session.authTimer = setTimeout(() => {
-        if (!session.authenticated) {
+        if (!session.authenticated && !session.disconnected) {
           safeSend(ws, { type: 'error', code: 'AUTH_TIMEOUT', message: 'Authentication timeout' });
+          handleDisconnect(session);
           try {
             ws.close(4001, 'Authentication timeout');
           } catch {
@@ -2622,9 +2731,22 @@ export function createGameLoop({ db, config, auth }) {
     }
   }
 
-  const heartbeatInterval = setInterval(() => {
-    for (const session of connectionsById.values()) {
-      if (!session.isAlive) {
+  const heartbeatMs = Math.max(40, Number(config.wsHeartbeatMs || 30000));
+  const heartbeatTimeoutMs = Math.max(
+    heartbeatMs * 2,
+    Number(config.wsHeartbeatTimeoutMs || heartbeatMs * 2 + 50)
+  );
+
+  function sweepStaleConnections() {
+    const now = Date.now();
+    for (const session of Array.from(connectionsById.values())) {
+      if (session.disconnected || !session.ws || session.ws.readyState >= 2) {
+        handleDisconnect(session);
+        continue;
+      }
+      if (!session.isAlive || now - session.lastSeenAt > heartbeatTimeoutMs) {
+        heartbeatTimeouts += 1;
+        handleDisconnect(session);
         try {
           session.ws.terminate();
         } catch {
@@ -2636,10 +2758,20 @@ export function createGameLoop({ db, config, auth }) {
       try {
         session.ws.ping();
       } catch {
-        // ignore
+        heartbeatTimeouts += 1;
+        handleDisconnect(session);
+        try {
+          session.ws.terminate();
+        } catch {
+          // ignore
+        }
       }
     }
-  }, config.wsHeartbeatMs);
+  }
+
+  const heartbeatInterval = setInterval(() => {
+    sweepStaleConnections();
+  }, heartbeatMs);
 
   if (typeof heartbeatInterval.unref === 'function') {
     heartbeatInterval.unref();
@@ -2807,6 +2939,13 @@ export function createGameLoop({ db, config, auth }) {
     },
     getEnrichedFriends,
     runWorldTick,
+    pruneClosedConnections,
+    sweepStaleConnections,
+    getActiveConnectionsForUid(uid) {
+      pruneStaleConnectionsForUid(String(uid || ''));
+      const set = connectionsByUid.get(String(uid || ''));
+      return set ? set.size : 0;
+    },
     getTotalConnections() {
       return connectionsById.size;
     },
@@ -2829,6 +2968,7 @@ export function createGameLoop({ db, config, auth }) {
         bossMaxHp: worldBoss.maxHp,
         rejectedMutations,
         rateLimitedMessages,
+        heartbeatTimeouts,
       };
     },
     shutdown,

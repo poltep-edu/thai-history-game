@@ -700,12 +700,17 @@
       if (res && res.ok && res.data && res.data.ok) {
         var d = res.data;
         dailyState.mode = "vps";
-        dailyState.notice = "เชื่อมต่อภารกิจรายวันบนเซิร์ฟเวอร์ VPS สำเร็จ";
+        dailyState.notice = "เชื่อมต่อภารกิจรายวันบนเซิร์ฟเวอร์ VPS สำเร็จ (ตรวจคะแนนโดยเซิร์ฟเวอร์)";
         if (d.dateKey) {
           dailyState.dateKey = d.dateKey;
-          if (bank) {
-            dailyState.questions = bank.getDailyChallengeQuestions(d.dateKey).questions;
-          }
+        }
+        if (Array.isArray(d.questions) && d.questions.length > 0) {
+          dailyState.questions = d.questions.map(function (q) {
+            var qid = q.questionId || q.id;
+            return Object.assign({}, q, { id: qid, questionId: qid });
+          });
+        } else if (d.dateKey && bank) {
+          dailyState.questions = bank.getDailyChallengeQuestions(d.dateKey).questions;
         }
         dailyState.streak = Math.max(dailyState.streak, Number(d.streak || 0));
         dailyState.bestStreak = Math.max(dailyState.bestStreak, Number(d.bestStreak || 0));
@@ -726,92 +731,148 @@
 
   function submitDailyChallenge() {
     var qs = dailyState.questions;
-    var correctCount = 0;
-    for (var i = 0; i < qs.length; i++) {
-      if (dailyState.answers[i] === qs[i].answerIndex) correctCount += 1;
-    }
-    var total = Math.max(1, qs.length);
-    var pct = Math.round((correctCount / total) * 100);
     var dateKey = dailyState.dateKey;
+    var submittedAnswers = qs.map(function (q, idx) {
+      var picked = dailyState.answers[idx];
+      var choiceIndex = (picked === undefined || picked === null) ? -1 : Number(picked);
+      return {
+        questionId: q.questionId || q.id,
+        choiceIndex: Number.isInteger(choiceIndex) ? choiceIndex : -1
+      };
+    });
 
-    var rec = getLocalDailyRecord();
-    if (!rec.history) rec.history = {};
-    var alreadyDone = Boolean(rec.history[dateKey]);
-    if (!alreadyDone) {
-      if (isConsecutiveDay(rec.lastDateKey, dateKey)) {
-        rec.streak = Number(rec.streak || 0) + 1;
-      } else {
-        rec.streak = 1;
+    function finalizeDailyOutcome(correctCount, total, overrides) {
+      var ov = overrides && typeof overrides === "object" ? overrides : {};
+      var safeTotal = Math.max(1, Number(total || qs.length || 1));
+      var safeCorrect = Math.max(0, Math.min(safeTotal, Number(correctCount || 0)));
+      var pct = Math.round((safeCorrect / safeTotal) * 100);
+
+      var rec = getLocalDailyRecord();
+      if (!rec.history) rec.history = {};
+      var alreadyDone = Boolean(rec.history[dateKey]);
+      if (!alreadyDone) {
+        if (typeof ov.streak === "number") {
+          rec.streak = ov.streak;
+        } else if (isConsecutiveDay(rec.lastDateKey, dateKey)) {
+          rec.streak = Number(rec.streak || 0) + 1;
+        } else {
+          rec.streak = 1;
+        }
+        rec.bestStreak = typeof ov.bestStreak === "number"
+          ? Math.max(Number(rec.bestStreak || 0), ov.bestStreak)
+          : Math.max(Number(rec.bestStreak || 0), rec.streak);
+        rec.totalScore = typeof ov.totalScore === "number"
+          ? Math.max(Number(rec.totalScore || 0), ov.totalScore)
+          : (Number(rec.totalScore || 0) + safeCorrect * 20);
+        rec.lastDateKey = dateKey;
+        rec.history[dateKey] = { correct: safeCorrect, total: safeTotal, pct: pct, ts: Date.now() };
+        lsSet(STORAGE_DAILY_KEY, rec);
+        if (!ov.fromServer) {
+          awardNonP2WExp(safeCorrect * 30 + 25, "daily_history_challenge");
+        }
+      } else if (ov.fromServer) {
+        if (typeof ov.streak === "number") rec.streak = ov.streak;
+        if (typeof ov.bestStreak === "number") rec.bestStreak = ov.bestStreak;
+        if (typeof ov.totalScore === "number") rec.totalScore = ov.totalScore;
+        lsSet(STORAGE_DAILY_KEY, rec);
       }
-      rec.bestStreak = Math.max(Number(rec.bestStreak || 0), rec.streak);
-      rec.totalScore = Number(rec.totalScore || 0) + correctCount * 20;
-      rec.lastDateKey = dateKey;
-      rec.history[dateKey] = { correct: correctCount, total: total, pct: pct, ts: Date.now() };
-      lsSet(STORAGE_DAILY_KEY, rec);
-      awardNonP2WExp(correctCount * 30 + 25, "daily_history_challenge");
+
+      dailyState.streak = typeof ov.streak === "number" ? ov.streak : rec.streak;
+      dailyState.bestStreak = typeof ov.bestStreak === "number" ? ov.bestStreak : rec.bestStreak;
+      dailyState.totalScore = typeof ov.totalScore === "number" ? ov.totalScore : rec.totalScore;
+      dailyState.submitted = true;
+      dailyState.completedToday = true;
+
+      var certMsg = "";
+      if (pct >= 80) {
+        var cRes = unlockCertificate({
+          categoryId: "daily_challenge",
+          title: "ภารกิจท้าทายประวัติศาสตร์รายวัน",
+          scorePct: pct,
+          detail: "ตอบถูก " + safeCorrect + " จาก " + safeTotal + " ข้อ ประจำวันที่ " + dateKey
+        });
+        if (cRes && cRes.unlocked) {
+          certMsg = " ปลดล็อกเกียรติบัตรดิจิทัลรหัส " + cRes.certificate.id + " แล้ว!";
+        }
+      }
+
+      var titleBadge = dailyState.streak >= 7 ? "นักประวัติศาสตร์ผู้ไม่เคยหยุดเรียนรู้ (7 วันติด)"
+        : (dailyState.streak >= 3 ? "ผู้รักษาคลังความจำสยาม (3 วันติด)" : "ผู้พิชิตภารกิจรายวัน");
+
+      dailyState.lastResult = {
+        correct: safeCorrect,
+        total: safeTotal,
+        pct: pct,
+        streak: dailyState.streak,
+        bestStreak: dailyState.bestStreak,
+        totalScore: dailyState.totalScore,
+        scoreEarned: typeof ov.scoreEarned === "number" ? ov.scoreEarned : (safeCorrect * 20),
+        expEarned: typeof ov.expEarned === "number" ? ov.expEarned : (safeCorrect * 30 + 25),
+        results: Array.isArray(ov.results) ? ov.results : null,
+        titleBadge: titleBadge,
+        certMsg: certMsg
+      };
+      return { ok: true, result: dailyState.lastResult };
     }
 
-    dailyState.streak = rec.streak;
-    dailyState.bestStreak = rec.bestStreak;
-    dailyState.totalScore = rec.totalScore;
-    dailyState.submitted = true;
-    dailyState.completedToday = true;
-
-    var certMsg = "";
-    if (pct >= 80) {
-      var cRes = unlockCertificate({
-        categoryId: "daily_challenge",
-        title: "ภารกิจท้าทายประวัติศาสตร์รายวัน",
-        scorePct: pct,
-        detail: "ตอบถูก " + correctCount + " จาก " + total + " ข้อ ประจำวันที่ " + dateKey
-      });
-      if (cRes && cRes.unlocked) {
-        certMsg = " ปลดล็อกเกียรติบัตรดิจิทัลรหัส " + cRes.certificate.id + " แล้ว!";
+    function computeLocalFallback() {
+      var bank = getExamBank();
+      var localCorrect = 0;
+      for (var i = 0; i < qs.length; i++) {
+        var qItem = qs[i];
+        var ansIdx = typeof qItem.answerIndex === "number" ? qItem.answerIndex : null;
+        if (ansIdx === null && bank && Array.isArray(bank.QUESTIONS)) {
+          var qid = qItem.questionId || qItem.id;
+          var found = bank.QUESTIONS.find(function (x) { return x.id === qid; });
+          if (found) ansIdx = found.answerIndex;
+        }
+        if (ansIdx !== null && dailyState.answers[i] === ansIdx) localCorrect += 1;
       }
+      return finalizeDailyOutcome(localCorrect, Math.max(1, qs.length), { fromServer: false });
     }
-
-    var titleBadge = rec.streak >= 7 ? "นักประวัติศาสตร์ผู้ไม่เคยหยุดเรียนรู้ (7 วันติด)"
-      : (rec.streak >= 3 ? "ผู้รักษาคลังความจำสยาม (3 วันติด)" : "ผู้พิชิตภารกิจรายวัน");
-
-    dailyState.lastResult = {
-      correct: correctCount,
-      total: total,
-      pct: pct,
-      streak: rec.streak,
-      bestStreak: rec.bestStreak,
-      totalScore: rec.totalScore,
-      titleBadge: titleBadge,
-      certMsg: certMsg
-    };
 
     var vps = getVps();
     if (vps && typeof vps.submitDailyChallenge === "function" && dailyState.mode === "vps") {
       return vps.submitDailyChallenge({
         dateKey: dateKey,
-        correctCount: correctCount,
-        totalQuestions: total,
-        answers: dailyState.answers.slice()
+        answers: submittedAnswers
       }).then(function (res) {
         if (res && res.ok && res.data && res.data.ok) {
-          dailyState.streak = Number(res.data.streak || dailyState.streak);
-          dailyState.bestStreak = Number(res.data.bestStreak || dailyState.bestStreak);
-          dailyState.totalScore = Number(res.data.totalScore || dailyState.totalScore);
-          dailyState.lastResult.streak = dailyState.streak;
-          dailyState.lastResult.bestStreak = dailyState.bestStreak;
-          dailyState.lastResult.totalScore = dailyState.totalScore;
-        } else if (res && res.data && res.data.code === "DAILY_DATE_MISMATCH") {
-          dailyState.notice = "ขึ้นวันใหม่ตามเวลาไทยแล้ว กรุณารีเฟรชภารกิจประจำวันเพื่อทำชุดข้อสอบของวันนี้ครับ";
-        } else {
-          dailyState.mode = "local";
-          dailyState.notice = "บันทึกสถิติลงเครื่องเรียบร้อยแล้ว (โหมดซ้อมในเครื่อง)";
+          var d = res.data;
+          return finalizeDailyOutcome(
+            Number(d.correctCount || 0),
+            Number(d.totalQuestions || qs.length || 1),
+            {
+              fromServer: true,
+              streak: Number(d.streak || 0),
+              bestStreak: Number(d.bestStreak || 0),
+              totalScore: Number(d.totalScore || 0),
+              scoreEarned: Number(d.scoreEarned || 0),
+              expEarned: Number(d.expEarned || 0),
+              results: Array.isArray(d.results) ? d.results : null
+            }
+          );
         }
-        return { ok: true, result: dailyState.lastResult };
+        if (res && res.data && res.data.code === "DAILY_DATE_MISMATCH") {
+          dailyState.notice = "ขึ้นวันใหม่ตามเวลาไทยแล้ว กรุณารีเฟรชภารกิจประจำวันเพื่อทำชุดข้อสอบของวันนี้ครับ";
+          return { ok: false, error: "DAILY_DATE_MISMATCH", message: dailyState.notice };
+        }
+        if (res && res.data && res.data.code === "DAILY_ALREADY_COMPLETED") {
+          dailyState.completedToday = true;
+          dailyState.submitted = true;
+          dailyState.notice = res.data.message || "วันนี้คุณทำภารกิจท้าทายประวัติศาสตร์รายวันครบแล้วครับ";
+          return { ok: false, error: "DAILY_ALREADY_COMPLETED", message: dailyState.notice };
+        }
+        dailyState.mode = "local";
+        dailyState.notice = "บันทึกสถิติลงเครื่องเรียบร้อยแล้ว (โหมดซ้อมในเครื่อง)";
+        return computeLocalFallback();
       }).catch(function () {
         dailyState.mode = "local";
-        return { ok: true, result: dailyState.lastResult };
+        dailyState.notice = "บันทึกสถิติลงเครื่องเรียบร้อยแล้ว (โหมดซ้อมในเครื่อง)";
+        return computeLocalFallback();
       });
     }
-    return Promise.resolve({ ok: true, result: dailyState.lastResult });
+    return Promise.resolve(computeLocalFallback());
   }
 
   // ===== 3. COMPREHENSIVE SOCIAL STUDIES & HISTORY EXAM ARENA =====
@@ -1179,7 +1240,12 @@
       if (res && res.ok && res.data && res.data.ok && res.data.room) {
         var r = res.data.room;
         var mappedQs = [];
-        if (bank && Array.isArray(r.questionIds) && r.questionIds.length > 0) {
+        if (Array.isArray(r.questions) && r.questions.length > 0) {
+          mappedQs = r.questions.map(function (q) {
+            var qid = q.questionId || q.id;
+            return Object.assign({}, q, { id: qid, questionId: qid });
+          });
+        } else if (bank && Array.isArray(r.questionIds) && r.questionIds.length > 0) {
           r.questionIds.forEach(function (qid) {
             var found = bank.QUESTIONS.find(function (x) { return x.id === qid; });
             if (found) mappedQs.push(found);
@@ -1190,10 +1256,10 @@
         }
         classroomState.role = "student";
         classroomState.mode = "vps";
-        classroomState.notice = "เข้าร่วมห้องเรียนสดบน VPS รหัส " + cleanCode + " สำเร็จ!";
+        classroomState.notice = "เข้าร่วมห้องเรียนสดบน VPS รหัส " + cleanCode + " สำเร็จ! (ตรวจคะแนนโดยเซิร์ฟเวอร์)";
         classroomState.roomCode = cleanCode;
         classroomState.studentName = cleanName;
-        classroomState.room = Object.assign({}, r, { questions: mappedQs });
+        classroomState.room = Object.assign({}, r, { questions: mappedQs, questionCount: mappedQs.length || r.questionCount });
         classroomState.currentQIndex = 0;
         classroomState.answeredCount = 0;
         classroomState.localCorrect = 0;
@@ -1216,21 +1282,78 @@
     if (!r || !Array.isArray(r.questions)) return Promise.resolve({ ok: false });
     var q = r.questions[classroomState.currentQIndex];
     if (!q) return Promise.resolve({ ok: false });
-    var isCorrect = Number(choiceIdx) === q.answerIndex;
-    classroomState.answeredCount += 1;
-    if (isCorrect) classroomState.localCorrect += 1;
-    classroomState.lastFeedback = (isCorrect ? "ตอบถูกต้อง! (+20 คะแนน) " : "ยังไม่ถูก คำตอบคือ " + q.choices[q.answerIndex] + " — ") + q.explanation;
+    var cleanChoice = Number(choiceIdx);
+    var questionId = q.questionId || q.id;
 
-    var studio = getStudio();
-    if (studio) studio.playSfx(isCorrect ? "exam_correct" : "exam_wrong");
-    if (isCorrect) {
-      try {
-        if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerCelebration === "function") {
-          window.ThaiHistoryVisualStage.triggerCelebration("exam", "ห้องเรียนสด: ตอบถูก +20!");
-        }
-      } catch (_) {}
+    function applyClassroomGradingFeedback(isCorrect, correctIndex, explanation) {
+      var correctChoiceText = (Array.isArray(q.choices) && typeof correctIndex === "number" && q.choices[correctIndex])
+        ? q.choices[correctIndex]
+        : ("ข้อ " + (Number(correctIndex || 0) + 1));
+      var expText = explanation ? (" " + explanation) : "";
+      classroomState.lastFeedback = (isCorrect ? "ตอบถูกต้อง! (+20 คะแนน)" : "ยังไม่ถูก คำตอบคือ " + correctChoiceText + " —") + expText;
+
+      var studio = getStudio();
+      if (studio) studio.playSfx(isCorrect ? "exam_correct" : "exam_wrong");
+      if (isCorrect) {
+        try {
+          if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.triggerCelebration === "function") {
+            window.ThaiHistoryVisualStage.triggerCelebration("exam", "ห้องเรียนสด: ตอบถูก +20!");
+          }
+        } catch (_) {}
+      }
+      notifySoundVisual(
+        isCorrect ? "ห้องเรียนสด: ถูก" : "ห้องเรียนสด: ผิด",
+        isCorrect ? "ตอบถูก +20 คะแนน" : "ตอบผิด เฉลยคือ " + correctChoiceText,
+        isCorrect ? "success" : "warn",
+        isCorrect ? "correct" : "wrong"
+      );
     }
-    notifySoundVisual(isCorrect ? "ห้องเรียนสด: ถูก" : "ห้องเรียนสด: ผิด", isCorrect ? "ตอบถูก +20 คะแนน" : "ตอบผิด เฉลยคือ " + q.choices[q.answerIndex], isCorrect ? "success" : "warn", isCorrect ? "correct" : "wrong");
+
+    var vps = getVps();
+    if (classroomState.mode === "vps" && vps && typeof vps.submitClassroomAnswer === "function") {
+      return vps.submitClassroomAnswer({
+        roomCode: classroomState.roomCode,
+        code: classroomState.roomCode,
+        nickname: classroomState.studentName,
+        questionId: questionId,
+        choiceIndex: cleanChoice
+      }).then(function (res) {
+        if (res && res.ok && res.data && res.data.ok) {
+          var grading = res.data.grading || {};
+          var isCorrect = Boolean(res.data.correct !== undefined ? res.data.correct : grading.correct);
+          var correctIndex = typeof grading.correctIndex === "number" ? grading.correctIndex : q.answerIndex;
+          var explanation = grading.explanation || q.explanation || "";
+          classroomState.answeredCount += 1;
+          if (isCorrect) classroomState.localCorrect += 1;
+          if (res.data.room && Array.isArray(res.data.room.participants)) {
+            classroomState.room.participants = res.data.room.participants;
+            var meServer = res.data.room.participants.find(function (p) { return p.name === classroomState.studentName; });
+            if (meServer) {
+              classroomState.answeredCount = Number(meServer.answered || classroomState.answeredCount);
+              classroomState.localCorrect = Number(meServer.correct || classroomState.localCorrect);
+            }
+          }
+          applyClassroomGradingFeedback(isCorrect, correctIndex, explanation);
+          classroomState.currentQIndex += 1;
+          return { ok: true, correct: isCorrect, grading: grading };
+        }
+        if (res && res.data && res.data.code === "CLASSROOM_DUPLICATE_ANSWER") {
+          classroomState.lastFeedback = res.data.message || "คุณส่งคำตอบข้อนี้ในห้องเรียนไปแล้วครับ";
+          classroomState.currentQIndex += 1;
+          return { ok: false, duplicate: true, message: classroomState.lastFeedback };
+        }
+        classroomState.lastFeedback = (res && res.data && res.data.message) || "ส่งคำตอบไปยังเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองอีกครั้งครับ";
+        return { ok: false, message: classroomState.lastFeedback };
+      }).catch(function () {
+        classroomState.lastFeedback = "การเชื่อมต่อเซิร์ฟเวอร์ขัดข้อง กรุณาลองส่งคำตอบอีกครั้งครับ";
+        return { ok: false, message: classroomState.lastFeedback };
+      });
+    }
+
+    var isCorrectLocal = cleanChoice === q.answerIndex;
+    classroomState.answeredCount += 1;
+    if (isCorrectLocal) classroomState.localCorrect += 1;
+    applyClassroomGradingFeedback(isCorrectLocal, q.answerIndex, q.explanation || "");
 
     if (Array.isArray(r.participants)) {
       var me = r.participants.find(function (p) { return p.name === classroomState.studentName; });
@@ -1241,24 +1364,7 @@
       }
     }
     classroomState.currentQIndex += 1;
-
-    var vps = getVps();
-    if (classroomState.mode === "vps" && vps && typeof vps.submitClassroomAnswer === "function") {
-      return vps.submitClassroomAnswer({
-        code: classroomState.roomCode,
-        nickname: classroomState.studentName,
-        questionId: q.id,
-        correct: isCorrect
-      }).then(function (res) {
-        if (res && res.ok && res.data && res.data.room) {
-          classroomState.room.participants = res.data.room.participants || classroomState.room.participants;
-        }
-        return { ok: true, correct: isCorrect };
-      }).catch(function () {
-        return { ok: true, correct: isCorrect };
-      });
-    }
-    return Promise.resolve({ ok: true, correct: isCorrect });
+    return Promise.resolve({ ok: true, correct: isCorrectLocal });
   }
 
   // ===== 7. INTERACTIVE 3D HISTORICAL AUDIO MUSEUM =====
@@ -1531,12 +1637,64 @@
     return true;
   }
 
+  function syncCoopStateFromServerParty(party, mission) {
+    if (!party || typeof party !== "object") return;
+    var prevCompleted = Boolean(coopState.completed);
+    coopState.stageIndex = Number(party.stageIndex || 0);
+    coopState.scoutDone = Boolean(party.scoutDone);
+    coopState.archivistDone = Boolean(party.archivistDone);
+    coopState.completed = Boolean(party.completed);
+    if (!prevCompleted && coopState.completed && mission) {
+      coopState.completedMissions[mission.id] = { completedAt: Date.now() };
+      lsSet(STORAGE_COOP_KEY, coopState.completedMissions);
+      unlockCertificate({
+        categoryId: "coop_" + mission.eraId,
+        title: "คู่หูต่างสาย: " + mission.eraName,
+        scorePct: 100,
+        detail: "ผ่านภารกิจร่วมมือ 2 บทบาท (หน่วยฟังเสียง + นักจดหมายเหตุ) ครบทุกด่าน"
+      });
+      var studio = getStudio();
+      if (studio) studio.speakNpcRole("coop_partner", "ยอดเยี่ยมมากคู่หู! เราผ่าน" + mission.eraName + "สำเร็จแล้ว!");
+    }
+  }
+
   function submitCoopScoutDirection(dirChoice) {
     var mission = getCurrentCoopMission();
     var st = mission.stages[coopState.stageIndex];
     if (!st || coopState.completed) return Promise.resolve({ ok: false });
-    var isRight = String(dirChoice) === st.beaconDir;
+    var cleanDir = String(dirChoice || "").trim().toLowerCase();
     var studio = getStudio();
+
+    if (coopState.playMode === "online") {
+      var vps = getVps();
+      if (vps && typeof vps.sendCoopAction === "function") {
+        return vps.sendCoopAction({
+          code: coopState.partyCode,
+          role: coopState.role,
+          stageIndex: coopState.stageIndex,
+          direction: cleanDir
+        }).then(function (res) {
+          if (res && res.ok && res.data && res.data.ok && res.data.party) {
+            if (studio) studio.playSfx("exam_correct");
+            notifySoundVisual("Co-op", "ส่งพิกัดบีคอนถูกต้อง!", "success", "correct");
+            coopState.log.push("หน่วยฟังเสียงส่งพิกัดถูกต้อง (" + (cleanDir === "left" ? "ซ้าย" : (cleanDir === "right" ? "ขวา" : "กลาง")) + ")!");
+            syncCoopStateFromServerParty(res.data.party, mission);
+            return { ok: true, correct: true, party: res.data.party };
+          }
+          if (studio) studio.playSfx("exam_wrong");
+          var errMsg = (res && res.data && res.data.message) || "พิกัดยังไม่ตรง ลองกดฟังเสียงบีคอนสเตอริโออีกครั้งครับ";
+          notifySoundVisual("Co-op", errMsg, "warn", "wrong");
+          coopState.log.push(errMsg);
+          return { ok: false, correct: false, error: res && res.data && res.data.code, message: errMsg };
+        }).catch(function () {
+          var netMsg = "เชื่อมต่อเซิร์ฟเวอร์คู่หูขัดข้อง กรุณาลองส่งพิกัดอีกครั้งครับ";
+          coopState.log.push(netMsg);
+          return { ok: false, correct: false, message: netMsg };
+        });
+      }
+    }
+
+    var isRight = cleanDir === st.beaconDir;
     if (!isRight) {
       if (studio) studio.playSfx("exam_wrong");
       notifySoundVisual("Co-op", "พิกัดยังไม่ตรง ลองกดฟังบีคอนอีกครั้ง", "warn", "wrong");
@@ -1546,7 +1704,7 @@
     if (studio) studio.playSfx("exam_correct");
     notifySoundVisual("Co-op", "ส่งพิกัดบีคอนถูกต้อง!", "success", "correct");
     coopState.scoutDone = true;
-    coopState.log.push("หน่วยฟังเสียงส่งพิกัดถูกต้อง (" + (dirChoice === "left" ? "ซ้าย" : (dirChoice === "right" ? "ขวา" : "กลาง")) + ")!");
+    coopState.log.push("หน่วยฟังเสียงส่งพิกัดถูกต้อง (" + (cleanDir === "left" ? "ซ้าย" : (cleanDir === "right" ? "ขวา" : "กลาง")) + ")!");
 
     if (coopState.playMode === "npc") {
       // NPC Archivist decodes historical clue automatically and announces the real history fact!
@@ -1558,20 +1716,6 @@
       advanceCoopStageIfReady();
       return Promise.resolve({ ok: true, correct: true, stageAdvanced: true });
     }
-
-    var vps = getVps();
-    if (vps && typeof vps.sendCoopAction === "function") {
-      return vps.sendCoopAction({ code: coopState.partyCode, role: "scout", stageIndex: coopState.stageIndex, verified: true })
-        .then(function (res) {
-          if (res && res.ok && res.data && res.data.party) {
-            coopState.stageIndex = res.data.party.stageIndex;
-            coopState.scoutDone = res.data.party.scoutDone;
-            coopState.archivistDone = res.data.party.archivistDone;
-            coopState.completed = res.data.party.completed;
-          }
-          return { ok: true, correct: true };
-        }).catch(function () { return { ok: true, correct: true }; });
-    }
     return Promise.resolve({ ok: true, correct: true });
   }
 
@@ -1579,8 +1723,40 @@
     var mission = getCurrentCoopMission();
     var st = mission.stages[coopState.stageIndex];
     if (!st || coopState.completed) return Promise.resolve({ ok: false });
-    var isRight = Number(choiceIdx) === st.archivistAnswerIndex;
+    var cleanChoice = Number(choiceIdx);
     var studio = getStudio();
+
+    if (coopState.playMode === "online") {
+      var vps = getVps();
+      if (vps && typeof vps.sendCoopAction === "function") {
+        return vps.sendCoopAction({
+          code: coopState.partyCode,
+          role: coopState.role,
+          stageIndex: coopState.stageIndex,
+          choiceIndex: cleanChoice
+        }).then(function (res) {
+          if (res && res.ok && res.data && res.data.ok && res.data.party) {
+            if (studio) studio.playSfx("exam_correct");
+            notifySoundVisual("Co-op", "ไขรหัสประวัติศาสตร์ถูกต้อง!", "success", "correct");
+            var pickedText = (Array.isArray(st.archivistChoices) && st.archivistChoices[cleanChoice]) ? st.archivistChoices[cleanChoice] : ("ข้อ " + (cleanChoice + 1));
+            coopState.log.push("นักจดหมายเหตุไขรหัสถูกต้อง (" + pickedText + ")!");
+            syncCoopStateFromServerParty(res.data.party, mission);
+            return { ok: true, correct: true, party: res.data.party };
+          }
+          if (studio) studio.playSfx("exam_wrong");
+          var errMsg = (res && res.data && res.data.message) || "รหัสประวัติศาสตร์ยังไม่ถูกต้อง ลองอ่านเบาะแสอีกครั้งครับ";
+          notifySoundVisual("Co-op", errMsg, "warn", "wrong");
+          coopState.log.push(errMsg);
+          return { ok: false, correct: false, error: res && res.data && res.data.code, message: errMsg };
+        }).catch(function () {
+          var netMsg = "เชื่อมต่อเซิร์ฟเวอร์คู่หูขัดข้อง กรุณาลองส่งคำตอบอีกครั้งครับ";
+          coopState.log.push(netMsg);
+          return { ok: false, correct: false, message: netMsg };
+        });
+      }
+    }
+
+    var isRight = cleanChoice === st.archivistAnswerIndex;
     if (!isRight) {
       if (studio) studio.playSfx("exam_wrong");
       notifySoundVisual("Co-op", "รหัสประวัติศาสตร์ยังไม่ถูกต้อง", "warn", "wrong");
@@ -1596,19 +1772,6 @@
       coopState.scoutDone = true;
       advanceCoopStageIfReady();
       return Promise.resolve({ ok: true, correct: true, stageAdvanced: true });
-    }
-    var vps = getVps();
-    if (vps && typeof vps.sendCoopAction === "function") {
-      return vps.sendCoopAction({ code: coopState.partyCode, role: "archivist", stageIndex: coopState.stageIndex, verified: true })
-        .then(function (res) {
-          if (res && res.ok && res.data && res.data.party) {
-            coopState.stageIndex = res.data.party.stageIndex;
-            coopState.scoutDone = res.data.party.scoutDone;
-            coopState.archivistDone = res.data.party.archivistDone;
-            coopState.completed = res.data.party.completed;
-          }
-          return { ok: true, correct: true };
-        }).catch(function () { return { ok: true, correct: true }; });
     }
     return Promise.resolve({ ok: true, correct: true });
   }
@@ -2076,6 +2239,20 @@
         '<p>สถิติต่อเนื่อง: ' + r.streak + ' วัน | ฉายาที่ได้รับ: ' + escHtml(r.titleBadge) + '</p>' +
         (r.certMsg ? '<p><strong>' + escHtml(r.certMsg) + '</strong></p>' : '') +
         '</div>';
+      if (Array.isArray(r.results) && r.results.length > 0) {
+        html += '<ol style="margin-top:12px;padding-left:20px;display:grid;gap:8px;">';
+        r.results.forEach(function (item, idx) {
+          var qRef = dailyState.questions[idx] || {};
+          var correctText = (Array.isArray(qRef.choices) && typeof item.correctIndex === "number" && qRef.choices[item.correctIndex])
+            ? qRef.choices[item.correctIndex]
+            : ('ข้อ ' + (Number(item.correctIndex || 0) + 1));
+          html += '<li style="padding:10px;border-radius:8px;background:' + (item.correct ? '#122b23' : '#331a1a') + ';">' +
+            '<strong>' + (item.correct ? 'ตอบถูกต้อง' : 'ยังไม่ถูก (เฉลย: ' + escHtml(correctText) + ')') + '</strong>' +
+            (item.explanation ? '<p style="margin:4px 0 0 0;">' + escHtml(item.explanation) + '</p>' : '') +
+            '</li>';
+        });
+        html += '</ol>';
+      }
       return html;
     }
     if (dailyState.completedToday && !dailyState.lastResult) {
@@ -2085,25 +2262,35 @@
     var q = dailyState.questions[dailyState.currentIndex];
     if (!q) return html + '<p>กำลังเตรียมคำถามรายวัน 5 ข้อ...</p>';
     var answered = dailyState.answers[dailyState.currentIndex] !== undefined;
-    html += '<p>ข้อที่ ' + (dailyState.currentIndex + 1) + ' จาก ' + dailyState.questions.length + ' (' + escHtml(q.level) + ' · กดเลข 1–4 ตอบ, R ฟังซ้ำ)</p>' +
+    var hasLocalKey = typeof q.answerIndex === "number";
+    html += '<p>ข้อที่ ' + (dailyState.currentIndex + 1) + ' จาก ' + dailyState.questions.length + ' (' + escHtml(q.level || "") + ' · กดเลข 1–4 ตอบ, R ฟังซ้ำ)</p>' +
       '<h3 tabindex="-1" data-v34-question-anchor="1" style="margin:6px 0 12px 0;">' + escHtml(q.prompt) + '</h3>' +
       '<div style="display:grid;gap:8px;">';
     q.choices.forEach(function (ch, idx) {
       var isPicked = dailyState.answers[dailyState.currentIndex] === idx;
-      var borderCol = isPicked ? (idx === q.answerIndex ? "#34d399" : "#f87171") : "#64748b";
+      var borderCol = "#64748b";
+      if (isPicked) {
+        borderCol = hasLocalKey ? (idx === q.answerIndex ? "#34d399" : "#f87171") : "#ffd86b";
+      }
       html += '<button type="button" class="v34-choice-btn" data-v34-action="daily-answer" data-choice="' + idx + '" ' + (answered ? 'disabled' : '') +
         ' style="min-height:52px;width:100%;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid ' + borderCol + ';background:#1a2438;color:#fff;cursor:pointer;">' +
         (idx + 1) + '. ' + escHtml(ch) + '</button>';
     });
     html += '</div>';
     if (answered) {
-      var ok = dailyState.answers[dailyState.currentIndex] === q.answerIndex;
-      html += '<div tabindex="-1" data-v34-feedback-anchor="1" style="margin-top:12px;padding:12px;border-radius:8px;background:' + (ok ? '#122b23' : '#331a1a') + ';">' +
-        '<p style="margin:0 0 6px 0;"><strong>' + (ok ? 'ตอบถูกต้อง!' : 'เฉลย: ข้อ ' + (q.answerIndex + 1) + ' ' + escHtml(q.choices[q.answerIndex])) + '</strong></p>' +
-        '<p style="margin:0 0 6px 0;">' + escHtml(q.explanation) + '</p>' +
-        '<p style="margin:0;color:#cbd5e1;">แหล่งอ้างอิง: ' + escHtml(q.reference) + '</p>' +
-        '</div>' +
-        '<div style="margin-top:12px;">' +
+      if (hasLocalKey) {
+        var ok = dailyState.answers[dailyState.currentIndex] === q.answerIndex;
+        html += '<div tabindex="-1" data-v34-feedback-anchor="1" style="margin-top:12px;padding:12px;border-radius:8px;background:' + (ok ? '#122b23' : '#331a1a') + ';">' +
+          '<p style="margin:0 0 6px 0;"><strong>' + (ok ? 'ตอบถูกต้อง!' : 'เฉลย: ข้อ ' + (q.answerIndex + 1) + ' ' + escHtml(q.choices[q.answerIndex])) + '</strong></p>' +
+          '<p style="margin:0 0 6px 0;">' + escHtml(q.explanation || "") + '</p>' +
+          (q.reference ? '<p style="margin:0;color:#cbd5e1;">แหล่งอ้างอิง: ' + escHtml(q.reference) + '</p>' : '') +
+          '</div>';
+      } else {
+        html += '<div tabindex="-1" data-v34-feedback-anchor="1" style="margin-top:12px;padding:12px;border-radius:8px;background:#162238;border-left:4px solid #ffd86b;">' +
+          '<p style="margin:0;"><strong>บันทึกคำตอบข้อ ' + (dailyState.answers[dailyState.currentIndex] + 1) + ' เรียบร้อยแล้ว</strong> — เซิร์ฟเวอร์จะตรวจคะแนนและแสดงเฉลยครบทุกข้อเมื่อส่งคำตอบครบทั้งชุดครับ</p>' +
+          '</div>';
+      }
+      html += '<div style="margin-top:12px;">' +
         (dailyState.currentIndex + 1 < dailyState.questions.length
           ? '<button type="button" data-v34-action="daily-next" style="min-height:44px;padding:10px 16px;border-radius:8px;background:#1f4e79;color:#fff;border:1px solid #93c5fd;cursor:pointer;">ไปข้อถัดไป (Enter)</button>'
           : '<button type="button" data-v34-action="daily-submit" style="min-height:44px;padding:10px 16px;border-radius:8px;background:#1f6f4a;color:#fff;border:1px solid #6ee7b7;cursor:pointer;">ส่งคำตอบและบันทึกสถิติรายวัน (Enter)</button>') +
@@ -2625,13 +2812,21 @@
         var qd = dailyState.questions[dailyState.currentIndex];
         if (qd && dailyState.answers[dailyState.currentIndex] === undefined) {
           dailyState.answers[dailyState.currentIndex] = chIdx;
-          var ok = chIdx === qd.answerIndex;
           var st = getStudio();
-          if (st) st.playSfx(ok ? "exam_correct" : "exam_wrong");
-          notifySoundVisual(ok ? "ภารกิจรายวัน: ถูก" : "ภารกิจรายวัน: ผิด", ok ? "ตอบถูกต้อง!" : "เฉลยคือข้อ " + (qd.answerIndex + 1), ok ? "success" : "warn", ok ? "correct" : "wrong");
-          renderActiveDrawer();
-          focusDrawerAnchor("[data-v34-feedback-anchor]");
-          announcePolite((ok ? "ตอบถูกต้อง! " : "ยังไม่ถูก เฉลยคือข้อ " + (qd.answerIndex + 1) + " ") + qd.explanation);
+          if (typeof qd.answerIndex === "number") {
+            var ok = chIdx === qd.answerIndex;
+            if (st) st.playSfx(ok ? "exam_correct" : "exam_wrong");
+            notifySoundVisual(ok ? "ภารกิจรายวัน: ถูก" : "ภารกิจรายวัน: ผิด", ok ? "ตอบถูกต้อง!" : "เฉลยคือข้อ " + (qd.answerIndex + 1), ok ? "success" : "warn", ok ? "correct" : "wrong");
+            renderActiveDrawer();
+            focusDrawerAnchor("[data-v34-feedback-anchor]");
+            announcePolite((ok ? "ตอบถูกต้อง! " : "ยังไม่ถูก เฉลยคือข้อ " + (qd.answerIndex + 1) + " ") + (qd.explanation || ""));
+          } else {
+            if (st) st.playSfx("ui_click");
+            notifySoundVisual("ภารกิจรายวัน", "บันทึกคำตอบข้อ " + (chIdx + 1) + " แล้ว รอเซิร์ฟเวอร์ตรวจตอนส่ง", "info", "select");
+            renderActiveDrawer();
+            focusDrawerAnchor("[data-v34-feedback-anchor]");
+            announcePolite("บันทึกคำตอบข้อ " + (chIdx + 1) + " แล้ว กด Enter เพื่อดำเนินการต่อ");
+          }
         }
         return;
       }

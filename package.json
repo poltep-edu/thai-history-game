@@ -1,14 +1,17 @@
 {
   "name": "thai-history-game-tests",
-  "version": "30.0.0",
+  "version": "34.4.0",
   "private": true,
-  "description": "Local smoke check and Firebase RTDB Security Rules Emulator test suite for THAI HISTORY – LIFE THROUGH TIME v22.0.0",
+  "description": "Static Web App frontend, automated smoke checks, and test suites for THAI HISTORY – LIFE THROUGH TIME v34.4.0 (paired with server-authoritative Node.js/SQLite/WebSocket backend in game-server/)",
   "scripts": {
     "dev": "superstatic serve . --port 3000 --host 0.0.0.0",
     "start": "superstatic serve . --port 3000 --host 0.0.0.0",
     "build": "node smoke_check.mjs",
     "lint": "node -e \"const fs=require('fs'),cp=require('child_process');const h=fs.readFileSync('index.html','utf8');const files=['sw.js',...Array.from(h.matchAll(/<script[^>]+src=\\\"([^\\\"?]+\\.js)(?:\\?[^\\\"]*)?\\\"/g),m=>m[1]).filter(f=>!/^https?:/.test(f)),'smoke_check.mjs','rules_emulator_test.mjs','scripts/load_test_emulator.mjs'];const uniq=[...new Set(files)];for(const f of uniq){cp.execFileSync(process.execPath,['--check',f],{stdio:'inherit'});}console.log('LINT OK: checked '+uniq.length+' JS files');\"",
     "smoke": "node smoke_check.mjs",
+    "sync:version": "node scripts/sync_version.mjs",
+    "sync:all": "node scripts/sync_all.mjs",
+    "check:all": "node scripts/check_all.mjs",
     "test:rules": "firebase emulators:exec --only database --project demo-thai-history-game \"node rules_emulator_test.mjs\"",
     "test:load:emulator": "firebase emulators:exec --only database --project demo-thai-history-game \"node scripts/load_test_emulator.mjs --tiers=10,25,50,75,100\""
   },

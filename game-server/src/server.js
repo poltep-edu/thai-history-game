@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
-import { pathToFileURL, URL } from 'node:url';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL, URL } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -11,6 +12,29 @@ import { loadConfig } from './config.js';
 import { createAuthVerifier } from './auth.js';
 import { createDatabase } from './db.js';
 import { createGameLoop } from './game_loop.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export function resolveServerVersion() {
+  const candidates = [
+    path.resolve(__dirname, '../../version.json'),
+    path.resolve(__dirname, '../package.json'),
+  ];
+  for (const filePath of candidates) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      if (parsed && typeof parsed.version === 'string' && parsed.version.trim()) {
+        return parsed.version.trim();
+      }
+    } catch {
+      // Try next fallback candidate
+    }
+  }
+  return '0.0.0';
+}
+
+export const SERVER_VERSION = resolveServerVersion();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const OTP_CODE_RE = /^\d{6}$/;
@@ -38,6 +62,7 @@ function formatThaiApiError(code, fallbackThai, extra = {}) {
     INVALID_TOKEN: 'สิทธิ์การเข้าสู่ระบบหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้งครับ',
     FORBIDDEN_ADMIN: 'ปฏิเสธการเข้าถึง: เฉพาะผู้ดูแลสูงสุด (Super Admin) เท่านั้นที่ใช้งานคำสั่งนี้ได้ครับ',
     SAVE_PAYLOAD_TOO_LARGE: 'ข้อมูลเซฟมีขนาดใหญ่เกินกำหนด (สูงสุด 200 KB) กรุณาลองใหม่อีกครั้งครับ',
+    SAVE_REVISION_CONFLICT: 'พบข้อมูลเซฟรุ่นใหม่กว่าจากอุปกรณ์อื่น ระบบกำลังโหลดข้อมูลล่าสุดจากเซิร์ฟเวอร์ครับ',
     SAVE_FAILED: 'ไม่สามารถบันทึกเซฟขึ้นเซิร์ฟเวอร์ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ',
     RECIPIENT_NOT_FOUND: 'ไม่พบชื่อตัวละครผู้รับในระบบ กรุณาตรวจสอบตัวสะกดชื่อผู้เล่นให้ถูกต้องครับ',
     CANNOT_MAIL_SELF: 'ไม่สามารถส่งจดหมายถึงตัวเองได้ครับ',
@@ -67,6 +92,11 @@ function formatThaiApiError(code, fallbackThai, extra = {}) {
     INVALID_UID: 'กรุณาระบุรหัสผู้เล่น (UID) ที่ต้องการจัดการครับ',
     SMTP_NOT_CONFIGURED: 'ยังไม่ได้ตั้งค่าระบบส่งอีเมล Gmail SMTP บนเซิร์ฟเวอร์ กรุณารันเมนู easy_menu.sh ข้อ 2 ก่อนครับ',
     SMTP_TEST_FAILED: 'ทดสอบส่งอีเมลไม่สำเร็จ กรุณาตรวจสอบอีเมล Gmail และรหัสผ่านแอป 16 หลักครับ',
+    INVALID_DAILY_ANSWERS: 'กรุณาส่งรายการคำตอบภารกิจรายวันให้ครบถ้วนก่อนส่งตรวจครับ',
+    CLASSROOM_QUESTION_NOT_IN_ROOM: 'ไม่พบรหัสข้อสอบนี้ในห้องเรียนปัจจุบันครับ',
+    CLASSROOM_DUPLICATE_ANSWER: 'คุณได้ส่งคำตอบข้อสอบข้อนี้ในห้องเรียนแล้ว ไม่สามารถส่งซ้ำได้ครับ',
+    INVALID_CHOICE_INDEX: 'ตัวเลือกคำตอบไม่ถูกต้อง กรุณาเลือกตัวเลือก 1 ถึง 4 ครับ',
+    QUESTION_NOT_FOUND: 'ไม่พบข้อสอบข้อนี้ในคลังข้อสอบของระบบครับ',
     BACKUP_FAILED: 'ไม่สามารถสำรองฐานข้อมูลได้ในขณะนี้ กรุณาลองใหม่อีกครั้งครับ',
     WEAK_PASSWORD: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษรครับ',
     ACCOUNT_NOT_FOUND: 'ไม่พบบัญชีอีเมลนี้ในระบบ กรุณาตรวจสอบอีเมลอีกครั้งครับ',
@@ -82,6 +112,11 @@ function formatThaiApiError(code, fallbackThai, extra = {}) {
     COOP_PARTY_NOT_FOUND: 'ไม่พบปาร์ตี้คู่หูรหัสนี้ในระบบครับ',
     COOP_PARTY_FULL: 'ปาร์ตี้คู่หูนี้มีผู้เล่นครบ 2 คนแล้วครับ',
     FORBIDDEN_COOP_MEMBER: 'คุณไม่ได้เป็นสมาชิกในปาร์ตี้คู่หูนี้ครับ',
+    ROLE_MISMATCH: 'บทบาทไม่ตรงกับสิทธิ์ของคุณในปาร์ตี้คู่หูนี้ครับ',
+    COOP_STAGE_MISMATCH: 'ลำดับด่านไม่ตรงกับด่านปัจจุบันของปาร์ตี้ กรุณาอัปเดตสถานะล่าสุดครับ',
+    INVALID_COOP_ACTION: 'ข้อมูลการดำเนินการในด่านคู่หูไม่ถูกต้องครับ',
+    COOP_ACTION_INCORRECT: 'คำตอบหรือพิกัดยังไม่ถูกต้อง ลองตรวจสอบเสียงบีคอนหรือเบาะแสอีกครั้งครับ',
+    INVALID_COOP_MISSION: 'ไม่พบภารกิจคู่หูที่ระบุในระบบครับ',
     FORBIDDEN_ORIGIN: 'ไม่อนุญาตให้เชื่อมต่อจากโดเมนนี้ครับ',
     INTERNAL_ERROR: 'เซิร์ฟเวอร์ขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งครับ',
   };
@@ -114,7 +149,7 @@ export function createGameServer(overrides = {}) {
     return entry;
   }
 
-  recordEvent('info', 'startup', 'เริ่มทำงานเซิร์ฟเวอร์ THAI HISTORY รุ่น 34.0.0 เรียบร้อยแล้ว');
+  recordEvent('info', 'startup', `เริ่มทำงานเซิร์ฟเวอร์ THAI HISTORY รุ่น ${SERVER_VERSION} เรียบร้อยแล้ว`);
 
   const db = createDatabase(config.dbPath);
   const auth = createAuthVerifier(config);
@@ -257,7 +292,7 @@ export function createGameServer(overrides = {}) {
     res.status(200).json({
       status: 'ok',
       service: 'thai-history-game-server',
-      version: '34.0.0',
+      version: SERVER_VERSION,
       uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
       onlinePlayers: loopMetrics.onlinePlayers,
       totalConnections: loopMetrics.totalConnections,
@@ -266,6 +301,7 @@ export function createGameServer(overrides = {}) {
       activeRaids: loopMetrics.activeRaids || 0,
       activeTrades: loopMetrics.activeTrades || 0,
       livingEntities: loopMetrics.livingEntities || 0,
+      heartbeatTimeouts: loopMetrics.heartbeatTimeouts || 0,
       activeWorldEventTitle: curEvent ? curEvent.title : '',
       totalRegisteredPlayers: dbStats.totalRegisteredPlayers,
       openMarketListings: dbStats.openMarketListings,
@@ -318,9 +354,35 @@ export function createGameServer(overrides = {}) {
         ok: true,
         save,
         player: updatedPlayer,
+        gold: updatedPlayer.gold,
+        exp: updatedPlayer.exp,
+        level: updatedPlayer.level,
       });
     } catch (err) {
-      const code = err?.message || 'SAVE_FAILED';
+      const code = err?.code || err?.message || 'SAVE_FAILED';
+      if (code === 'SAVE_REVISION_CONFLICT') {
+        const serverSave = err.serverSave !== undefined ? err.serverSave : db.getPlayerSave(ctx.player.uid);
+        const serverPlayer = err.player || db.getPlayer(ctx.player.uid);
+        const serverRevision =
+          Number.isInteger(err.serverRevision)
+            ? err.serverRevision
+            : serverSave
+              ? Number(serverSave.revision)
+              : 0;
+        res.status(409).json({
+          ok: false,
+          error: 'SAVE_REVISION_CONFLICT',
+          code: 'SAVE_REVISION_CONFLICT',
+          message: formatThaiApiError(
+            'SAVE_REVISION_CONFLICT',
+            'พบข้อมูลเซฟรุ่นใหม่กว่าจากอุปกรณ์อื่น ระบบกำลังโหลดข้อมูลล่าสุดจากเซิร์ฟเวอร์ครับ'
+          ),
+          serverRevision,
+          serverSave,
+          player: serverPlayer,
+        });
+        return;
+      }
       const status = code === 'SAVE_PAYLOAD_TOO_LARGE' ? 413 : 400;
       res.status(status).json({
         ok: false,
@@ -661,7 +723,7 @@ export function createGameServer(overrides = {}) {
     const metrics = gameLoop.getHealthMetrics();
     res.status(200).json({
       ok: true,
-      version: '34.0.0',
+      version: SERVER_VERSION,
       onlinePlayers: metrics.onlinePlayers,
       activeRooms: metrics.activeRooms,
       activeRaids: metrics.activeRaids || 0,
@@ -752,16 +814,16 @@ export function createGameServer(overrides = {}) {
     const ctx = await requireAuth(req, res);
     if (!ctx) return;
     try {
+      // Server-authoritative grading: ignore client-supplied correctCount or totalQuestions
       const result = db.submitDailyChallengeTx(ctx.player.uid, {
         dateKey: req.body?.dateKey,
-        correctCount: req.body?.correctCount,
-        totalQuestions: req.body?.totalQuestions,
+        answers: req.body?.answers,
       });
       gameLoop.syncPlayerState(ctx.player.uid);
       res.status(200).json({
         ok: true,
         ...result,
-        message: `บันทึกภารกิจท้าทายประวัติศาสตร์รายวันสำเร็จ! สถิติต่อเนื่อง ${result.streak} วัน`,
+        message: `บันทึกภารกิจท้าทายประวัติศาสตร์รายวันสำเร็จ! ตอบถูก ${result.correctCount}/${result.totalQuestions} ข้อ สถิติต่อเนื่อง ${result.streak} วัน`,
       });
     } catch (err) {
       const codeErr = err?.message || 'INTERNAL_ERROR';
@@ -880,19 +942,24 @@ export function createGameServer(overrides = {}) {
       }
     }
     try {
-      const isCorrect = Boolean(req.body?.correct);
-      const room = db.submitClassroomAnswerTx(req.body?.code, {
+      const roomCode = req.body?.roomCode ?? req.body?.code;
+      // Server-authoritative grading: grade choiceIndex strictly on server, ignore client-supplied correct boolean
+      const result = db.submitClassroomAnswerTx(roomCode, {
         nickname: req.body?.nickname,
         uid: optionalUid,
-        correct: isCorrect,
+        questionId: req.body?.questionId,
+        choiceIndex: req.body?.choiceIndex,
       });
+      const room = result.room;
+      const grading = result.grading;
       if (room?.hostUid) {
         gameLoop.sendToUid(room.hostUid, {
           type: 'classroom_update',
           event: 'answer_submitted',
           code: room.code,
           nickname: String(req.body?.nickname || 'นักเรียน').trim().slice(0, 48),
-          correct: isCorrect,
+          questionId: grading.questionId,
+          correct: grading.correct,
           room,
           ts: Date.now(),
         });
@@ -900,15 +967,22 @@ export function createGameServer(overrides = {}) {
       res.status(200).json({
         ok: true,
         room,
-        message: 'บันทึกคำตอบห้องเรียนเรียบร้อยแล้ว',
+        correct: grading.correct,
+        grading,
+        message: grading.correct ? 'ตอบถูกต้อง! (+20 คะแนน)' : 'บันทึกคำตอบห้องเรียนเรียบร้อยแล้ว',
       });
     } catch (err) {
       const codeErr = err?.message || 'CLASSROOM_NOT_FOUND';
-      const status = codeErr === 'CLASSROOM_NOT_FOUND' ? 404 : 400;
+      const status =
+        codeErr === 'CLASSROOM_NOT_FOUND'
+          ? 404
+          : codeErr === 'CLASSROOM_DUPLICATE_ANSWER'
+            ? 409
+            : 400;
       res.status(status).json({
         ok: false,
         code: codeErr,
-        error: 'Could not submit classroom answer',
+        error: codeErr,
         message: formatThaiApiError(codeErr),
       });
     }
@@ -1058,7 +1132,9 @@ export function createGameServer(overrides = {}) {
         code: req.body?.code,
         role: req.body?.role,
         stageIndex: req.body?.stageIndex,
-        verified: req.body?.verified !== false,
+        direction: req.body?.direction,
+        choiceIndex: req.body?.choiceIndex,
+        action: req.body?.action,
       });
       if (party.completed) {
         if (party.hostUid) gameLoop.syncPlayerState(party.hostUid);
@@ -1082,11 +1158,14 @@ export function createGameServer(overrides = {}) {
       });
     } catch (err) {
       const codeErr = err?.message || 'INTERNAL_ERROR';
-      const status = codeErr === 'COOP_PARTY_NOT_FOUND' ? 404 : (codeErr === 'FORBIDDEN_COOP_MEMBER' ? 403 : 400);
+      const status =
+        codeErr === 'COOP_PARTY_NOT_FOUND'
+          ? 404
+          : (codeErr === 'FORBIDDEN_COOP_MEMBER' || codeErr === 'ROLE_MISMATCH' ? 403 : 400);
       res.status(status).json({
         ok: false,
         code: codeErr,
-        error: 'Could not update co-op party',
+        error: codeErr,
         message: formatThaiApiError(codeErr),
       });
     }
@@ -1298,7 +1377,7 @@ export function createGameServer(overrides = {}) {
 
     res.status(200).json({
       ok: true,
-      version: '34.0.0',
+      version: SERVER_VERSION,
       overallStatus,
       checkedAt: Date.now(),
       summaryThai,
@@ -1512,9 +1591,9 @@ export function createGameServer(overrides = {}) {
       await smtpTransport.sendMail({
         from: config.smtp.from,
         to: toEmail,
-        subject: 'ทดสอบระบบส่งอีเมล Gmail OTP - THAI HISTORY LIFE THROUGH TIME (v34.0.0)',
+        subject: `ทดสอบระบบส่งอีเมล Gmail OTP - THAI HISTORY LIFE THROUGH TIME (v${SERVER_VERSION})`,
         text:
-          'สวัสดีครับ\n\nนี่คืออีเมลทดสอบจากศูนย์บัญชาการ Super Admin ของเกม THAI HISTORY - LIFE THROUGH TIME (v34.0.0)\n' +
+          `สวัสดีครับ\n\nนี่คืออีเมลทดสอบจากศูนย์บัญชาการ Super Admin ของเกม THAI HISTORY - LIFE THROUGH TIME (v${SERVER_VERSION})\n` +
           'หากคุณได้รับอีเมลนี้ แสดงว่าระบบส่งรหัสยืนยันตัวตน Gmail OTP 6 หลักทำงานสมบูรณ์ 100% ครับ\n',
       });
       const msg = `ส่งอีเมลทดสอบระบบ Gmail OTP ไปยัง ${toEmail} สำเร็จแล้วครับ กรุณาตรวจสอบกล่องจดหมายของคุณ`;
@@ -1595,6 +1674,18 @@ export function createGameServer(overrides = {}) {
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
       socket.destroy();
       return;
+    }
+
+    socket.on('error', () => {
+      try {
+        socket.destroy();
+      } catch {
+        // ignore
+      }
+    });
+
+    if (typeof gameLoop.pruneClosedConnections === 'function') {
+      gameLoop.pruneClosedConnections();
     }
 
     if (gameLoop.getTotalConnections() >= config.maxConnections) {

@@ -140,7 +140,9 @@
     lastError: null,
     lastEventAt: 0,
     reconnectAttempts: 0,
-    desiredZone: null
+    desiredZone: null,
+    cloudSaveRevision: null,
+    lastCloudSave: null
   };
 
   function getConfig() {
@@ -814,13 +816,119 @@
   }
 
   async function getCloudSave(idToken) {
-    return authedRestRequest("GET", "/api/save", null, idToken);
+    const res = await authedRestRequest("GET", "/api/save", null, idToken);
+    if (res.ok && res.data) {
+      if (res.data.hasSave && res.data.save) {
+        const rev = Number(res.data.save.revision);
+        if (Number.isInteger(rev) && rev >= 0) {
+          state.cloudSaveRevision = rev;
+        }
+        state.lastCloudSave = res.data.save;
+      } else if (res.data.hasSave === false) {
+        state.cloudSaveRevision = 0;
+        state.lastCloudSave = null;
+      }
+      if (res.data.player && typeof res.data.player === "object") {
+        state.player = { ...(state.player || {}), ...res.data.player };
+      }
+      emit("cloud_save_loaded", {
+        hasSave: Boolean(res.data.hasSave),
+        revision: state.cloudSaveRevision,
+        save: state.lastCloudSave,
+        player: state.player
+      });
+    }
+    return res;
   }
 
   async function saveCloudSave(payload, idToken, opts) {
-    const p = payload && typeof payload === "object" ? payload : {};
+    const p = payload && typeof payload === "object" ? { ...payload } : {};
     const keepalive = Boolean(opts && opts.keepalive);
-    return authedRestRequest("POST", "/api/save", p, idToken, { keepalive });
+
+    // Send expectedRevision for multi-device optimistic concurrency protection
+    if (p.expectedRevision === undefined || p.expectedRevision === null) {
+      if (opts && opts.expectedRevision !== undefined && opts.expectedRevision !== null) {
+        p.expectedRevision = Number(opts.expectedRevision);
+      } else if (Number.isInteger(state.cloudSaveRevision) && state.cloudSaveRevision >= 0) {
+        p.expectedRevision = state.cloudSaveRevision;
+      }
+    }
+
+    const res = await authedRestRequest("POST", "/api/save", p, idToken, { keepalive });
+
+    if (res.ok && res.data) {
+      if (res.data.save) {
+        const nextRev = Number(res.data.save.revision);
+        if (Number.isInteger(nextRev) && nextRev >= 0) {
+          state.cloudSaveRevision = nextRev;
+        }
+        state.lastCloudSave = res.data.save;
+      }
+      if (res.data.player && typeof res.data.player === "object") {
+        state.player = { ...(state.player || {}), ...res.data.player };
+      }
+      emit("cloud_save_synced", {
+        revision: state.cloudSaveRevision,
+        save: state.lastCloudSave,
+        player: state.player
+      });
+      return res;
+    }
+
+    // Graceful HTTP 409 conflict recovery: adopt authoritative serverSave & revision
+    if (!res.ok && res.status === 409 && res.data && res.data.error === "SAVE_REVISION_CONFLICT") {
+      let serverSave = res.data.serverSave || null;
+      let serverPlayer = res.data.player || null;
+      let serverRevision = Number(res.data.serverRevision);
+
+      if (!serverSave && !keepalive) {
+        const reloaded = await getCloudSave(idToken);
+        if (reloaded && reloaded.ok && reloaded.data) {
+          serverSave = reloaded.data.save || null;
+          serverPlayer = reloaded.data.player || serverPlayer;
+          if (serverSave && Number.isInteger(Number(serverSave.revision))) {
+            serverRevision = Number(serverSave.revision);
+          }
+        }
+      }
+
+      if (Number.isInteger(serverRevision) && serverRevision >= 0) {
+        state.cloudSaveRevision = serverRevision;
+      } else if (serverSave && Number.isInteger(Number(serverSave.revision))) {
+        state.cloudSaveRevision = Number(serverSave.revision);
+      }
+      if (serverSave) {
+        state.lastCloudSave = serverSave;
+      }
+      if (serverPlayer && typeof serverPlayer === "object") {
+        state.player = { ...(state.player || {}), ...serverPlayer };
+      }
+
+      emit("cloud_save_conflict", {
+        serverRevision: state.cloudSaveRevision,
+        serverSave: state.lastCloudSave,
+        player: state.player
+      });
+      announceVpsStatus(
+        "พบข้อมูลเซฟรุ่นใหม่กว่าจากอุปกรณ์อื่น ระบบโหลดข้อมูลล่าสุดจากเซิร์ฟเวอร์เรียบร้อยแล้วครับ",
+        "polite"
+      );
+
+      return {
+        ...res,
+        conflict: true,
+        reloaded: Boolean(state.lastCloudSave),
+        serverRevision: state.cloudSaveRevision,
+        serverSave: state.lastCloudSave,
+        player: state.player
+      };
+    }
+
+    return res;
+  }
+
+  function getCloudSaveRevision() {
+    return state.cloudSaveRevision;
   }
 
   async function getLeaderboard(sortBy, limit) {
@@ -1056,12 +1164,26 @@
 
   async function submitDailyChallenge(payload, idToken) {
     const p = payload && typeof payload === "object" ? payload : {};
-    const correctCount = p.correctCount !== undefined ? p.correctCount : p.score;
-    const totalQuestions = p.totalQuestions !== undefined ? p.totalQuestions : p.total;
+    const rawAnswers = Array.isArray(p.answers) ? p.answers : [];
+    const answers = [];
+    for (let i = 0; i < rawAnswers.length && answers.length < 20; i += 1) {
+      const item = rawAnswers[i];
+      if (!item || typeof item !== "object") continue;
+      const questionId = String(item.questionId || item.id || "").trim().slice(0, 48);
+      if (!questionId) continue;
+      const rawChoice = item.choiceIndex;
+      const choiceIndex =
+        rawChoice === null || rawChoice === undefined || rawChoice === ""
+          ? -1
+          : Math.floor(Number(rawChoice));
+      answers.push({
+        questionId,
+        choiceIndex: Number.isFinite(choiceIndex) && choiceIndex >= 0 && choiceIndex <= 10 ? choiceIndex : -1
+      });
+    }
     return authedRestRequest("POST", "/api/daily-challenge/submit", {
       dateKey: p.dateKey ? String(p.dateKey).trim().slice(0, 16) : undefined,
-      correctCount: Math.max(0, Math.min(20, Math.floor(Number(correctCount || 0)))),
-      totalQuestions: Math.max(1, Math.min(20, Math.floor(Number(totalQuestions || 5))))
+      answers
     }, idToken);
   }
 
@@ -1097,15 +1219,32 @@
 
   async function submitClassroomAnswer(payload, idToken) {
     const p = payload && typeof payload === "object" ? payload : {};
-    const code = String(p.code || "").replace(/\D+/g, "").slice(0, 6);
-    if (code.length !== 6) {
+    const roomCode = String(p.roomCode || p.code || "").replace(/\D+/g, "").slice(0, 6);
+    if (roomCode.length !== 6) {
       return { ok: false, status: 400, error: "INVALID_ROOM_CODE", message: "รหัสห้องเรียนไม่ถูกต้อง", data: null };
     }
-    const isCorrect = p.correct !== undefined ? Boolean(p.correct) : Boolean(p.isCorrect);
+    const questionId = String(p.questionId || p.id || "").trim().slice(0, 48);
+    if (!questionId) {
+      return { ok: false, status: 400, error: "QUESTION_NOT_FOUND", message: "ไม่พบรหัสข้อสอบที่ต้องการส่งคำตอบ", data: null };
+    }
+    const rawChoice = p.choiceIndex;
+    const choiceIndex = Number(rawChoice);
+    if (
+      rawChoice === null ||
+      rawChoice === undefined ||
+      rawChoice === "" ||
+      !Number.isInteger(choiceIndex) ||
+      choiceIndex < 0 ||
+      choiceIndex > 10
+    ) {
+      return { ok: false, status: 400, error: "INVALID_CHOICE_INDEX", message: "ตัวเลือกคำตอบไม่ถูกต้อง", data: null };
+    }
     return optionalAuthedRestRequest("POST", "/api/classroom/answer", {
-      code,
+      roomCode,
+      code: roomCode,
       nickname: p.nickname ? String(p.nickname).trim().slice(0, 48) : undefined,
-      correct: isCorrect
+      questionId,
+      choiceIndex
     }, idToken);
   }
 
@@ -1165,12 +1304,24 @@
     if (code.length < 4) {
       return { ok: false, status: 400, error: "INVALID_PARTY_CODE", message: "รหัสห้องคู่หูไม่ถูกต้อง", data: null };
     }
-    return authedRestRequest("POST", "/api/coop-chronicle/action", {
+    const role = p.role === "archivist" ? "archivist" : (p.role === "scout" ? "scout" : undefined);
+    const body = {
       code,
-      role: p.role === "archivist" ? "archivist" : "scout",
-      stageIndex: Math.max(0, Math.min(10, Math.floor(Number(p.stageIndex || 0)))),
-      verified: Boolean(p.verified)
-    }, idToken);
+      stageIndex: Math.max(0, Math.min(10, Math.floor(Number(p.stageIndex || 0))))
+    };
+    if (role) body.role = role;
+    const rawDir = p.direction !== undefined ? p.direction : (p.action && p.action.direction);
+    if (rawDir !== undefined && rawDir !== null && rawDir !== "") {
+      body.direction = String(rawDir).trim().toLowerCase().slice(0, 16);
+    }
+    const rawChoice = p.choiceIndex !== undefined ? p.choiceIndex : (p.action && p.action.choiceIndex);
+    if (rawChoice !== undefined && rawChoice !== null && rawChoice !== "") {
+      const parsedChoice = Number(rawChoice);
+      if (Number.isInteger(parsedChoice)) {
+        body.choiceIndex = parsedChoice;
+      }
+    }
+    return authedRestRequest("POST", "/api/coop-chronicle/action", body, idToken);
   }
 
   // End v34.0.0 Educational Academy REST APIs
@@ -2607,9 +2758,10 @@
     listFriends,
     getGuildQuestStatus,
     joinWorldEvent,
-    // v31.1.0 - v34.0.0 REST APIs
+    // v31.1.0 - v34.4.0 REST APIs
     getCloudSave,
     saveCloudSave,
+    getCloudSaveRevision,
     getLeaderboard,
     getMail,
     sendMail,

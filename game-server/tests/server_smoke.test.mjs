@@ -3,8 +3,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { createGameServer, redactSensitiveText } from '../src/server.js';
+import { getDailyChallengeQuestions, getQuestionById } from '../src/question_bank.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_VERSION = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, '../../version.json'), 'utf8')
+).version;
+const GS_PKG_VERSION = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')
+).version;
 
 function waitForMessage(ws, predicate, timeoutMs = 4000) {
   return new Promise((resolve, reject) => {
@@ -116,7 +127,8 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const body = await res.json();
 
     assert.equal(body.status, 'ok');
-    assert.equal(body.version, '34.0.0');
+    assert.equal(body.version, ROOT_VERSION);
+    assert.equal(body.version, GS_PKG_VERSION);
     assert.equal(typeof body.onlinePlayers, 'number');
     assert.equal(typeof body.totalConnections, 'number');
     assert.equal(typeof body.activeRooms, 'number');
@@ -295,7 +307,12 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const postData = await postRes.json();
     assert.equal(postData.ok, true);
     assert.equal(postData.save.revision, 1);
-    assert.equal(postData.save.level, 14);
+    // v34.4.0: SQLite players table is single source of truth for level/exp/gold (ignores client summary)
+    assert.equal(postData.save.level, 1);
+    assert.equal(postData.save.exp, 0);
+    assert.equal(postData.save.gold, 100);
+    assert.equal(postData.player.level, 1);
+    assert.equal(postData.player.gold, 100);
     assert.equal(postData.save.civicRep, 420);
     assert.equal(postData.save.encyclopediaScore, 85);
 
@@ -311,6 +328,8 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     assert.equal(getData.ok, true);
     assert.equal(getData.hasSave, true);
     assert.equal(getData.save.eraId, 'ayutthaya');
+    assert.equal(getData.save.gold, 100);
+    assert.equal(getData.save.level, 1);
     assert.ok(getData.save.saveData.keys.th_homestead_farm_v27.includes('"plots":4'));
 
     // Leaderboard reflects updated stats across all 4 sort keys with zero PII
@@ -320,8 +339,12 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       const lbData = await lbRes.json();
       assert.equal(lbData.ok, true);
       assert.ok(Array.isArray(lbData.entries) && lbData.entries.length > 0);
-      assert.equal(lbData.entries[0].uid, 'sync_hero');
-      assert.equal('email' in lbData.entries[0], false);
+      const heroRow = lbData.entries.find((entry) => entry.uid === 'sync_hero');
+      assert.ok(heroRow, `Expected sync_hero in leaderboard sorted by ${sortBy}`);
+      assert.equal('email' in heroRow, false);
+      if (sortBy === 'civic_rep' || sortBy === 'encyclopedia_score') {
+        assert.equal(lbData.entries[0].uid, 'sync_hero');
+      }
     }
   });
 
@@ -612,10 +635,10 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
   });
 
   it('returns clear Thai error messages (HTTP & WS) and automatically purges expired email_otps', async () => {
-    // 1. Health reports v34.0.0
+    // 1. Health reports dynamic version matching version.json / package.json
     const healthRes = await fetch(`${baseUrl}/health`);
     const health = await healthRes.json();
-    assert.equal(health.version, '34.0.0');
+    assert.equal(health.version, ROOT_VERSION);
 
     // 2. Unauthenticated request returns clear Thai message
     const unauthRes = await fetch(`${baseUrl}/api/save`);
@@ -701,7 +724,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     assert.equal(scRes.status, 200);
     const sc = await scRes.json();
     assert.equal(sc.ok, true);
-    assert.equal(sc.version, '34.0.0');
+    assert.equal(sc.version, ROOT_VERSION);
     assert.equal(sc.checks.database.ok, true);
     assert.equal(sc.checks.smtp.ok, true);
     assert.ok(sc.checks.memory.rssMb > 0);
@@ -870,7 +893,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       const wsStateRes = await fetch(`${baseUrl}/api/world/state`);
       assert.equal(wsStateRes.status, 200);
       const wsState = await wsStateRes.json();
-      assert.equal(wsState.version, '34.0.0');
+      assert.equal(wsState.version, ROOT_VERSION);
       assert.ok(wsState.activeWorldEvent && wsState.activeWorldEvent.title);
     } finally {
       u1.ws.close();
@@ -1048,7 +1071,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     assert.equal(replayRes.status, 400);
   });
 
-  it('persists v34.0.0 Daily History Challenge streak and blocks duplicate same-day submission with Thai error', async () => {
+  it('grades v34.4.0 Daily History Challenge strictly on the server (no answer keys leaked, ignores forged correctCount, preserves UTC+7 once-per-day lock)', async () => {
     const token = makeDevToken('v34_daily_student', 'นักเรียนประวัติศาสตร์');
     const authHeaders = {
       'Content-Type': 'application/json',
@@ -1062,26 +1085,52 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     assert.match(initData.dateKey, /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(initData.completedToday, false);
     assert.equal(initData.streak, 0);
+    assert.ok(Array.isArray(initData.questions) && initData.questions.length === 5);
+    for (const q of initData.questions) {
+      assert.ok(typeof q.questionId === 'string' && q.questionId.length > 0);
+      assert.ok(typeof q.prompt === 'string' && q.prompt.length > 0);
+      assert.ok(Array.isArray(q.choices) && q.choices.length >= 2);
+      assert.equal('answerIndex' in q, false, 'GET /api/daily-challenge must never leak answerIndex');
+    }
 
-    const submitRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
+    // Missing answers array must be rejected with 400 INVALID_DAILY_ANSWERS
+    const missingAnsRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
       method: 'POST',
       headers: authHeaders,
       body: JSON.stringify({ dateKey: initData.dateKey, correctCount: 5, totalQuestions: 5 }),
+    });
+    assert.equal(missingAnsRes.status, 400);
+    const missingAnsData = await missingAnsRes.json();
+    assert.equal(missingAnsData.code, 'INVALID_DAILY_ANSWERS');
+
+    // Submit all 5 canonical correct answers -> full 100 points & 175 EXP
+    const canonicalPack = getDailyChallengeQuestions(initData.dateKey);
+    const allCorrectAnswers = canonicalPack.questions.map((q) => ({
+      questionId: q.id,
+      choiceIndex: q.answerIndex,
+    }));
+    const submitRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ dateKey: initData.dateKey, answers: allCorrectAnswers }),
     });
     assert.equal(submitRes.status, 200);
     const submitData = await submitRes.json();
     assert.equal(submitData.ok, true);
     assert.equal(submitData.completedToday, true);
+    assert.equal(submitData.correctCount, 5);
+    assert.equal(submitData.totalQuestions, 5);
     assert.equal(submitData.streak, 1);
     assert.equal(submitData.bestStreak, 1);
-    assert.ok(submitData.expEarned > 0);
+    assert.equal(submitData.expEarned, 175);
     assert.equal(submitData.scoreEarned, 100);
+    assert.ok(Array.isArray(submitData.results) && submitData.results.length === 5);
 
     // Duplicate same-day submission must be rejected with 409 and Thai message
     const dupRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
       method: 'POST',
       headers: authHeaders,
-      body: JSON.stringify({ dateKey: initData.dateKey, correctCount: 5, totalQuestions: 5 }),
+      body: JSON.stringify({ dateKey: initData.dateKey, answers: allCorrectAnswers }),
     });
     assert.equal(dupRes.status, 409);
     const dupData = await dupRes.json();
@@ -1089,18 +1138,45 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     assert.ok(/[\u0E00-\u0E7F]/.test(dupData.message));
 
     // Forged past/future dateKey must be rejected with 400 DAILY_DATE_MISMATCH
-    const forgedRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
+    const forgedDateRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
       method: 'POST',
       headers: authHeaders,
-      body: JSON.stringify({ dateKey: '2099-01-01', correctCount: 5, totalQuestions: 5 }),
+      body: JSON.stringify({ dateKey: '2099-01-01', answers: allCorrectAnswers }),
     });
-    assert.equal(forgedRes.status, 400);
-    const forgedData = await forgedRes.json();
-    assert.equal(forgedData.code, 'DAILY_DATE_MISMATCH');
-    assert.ok(/[\u0E00-\u0E7F]/.test(forgedData.message));
+    assert.equal(forgedDateRes.status, 400);
+    const forgedDateData = await forgedDateRes.json();
+    assert.equal(forgedDateData.code, 'DAILY_DATE_MISMATCH');
+    assert.ok(/[\u0E00-\u0E7F]/.test(forgedDateData.message));
+
+    // Second student sends forged correctCount=5 while only 2 of 5 choiceIndex answers are correct
+    const cheaterHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeDevToken('v34_daily_tamper_test', 'ผู้ทดสอบกันโกงรายวัน')}`,
+    };
+    const mixedAnswers = canonicalPack.questions.map((q, idx) => ({
+      questionId: q.id,
+      choiceIndex: idx < 2 ? q.answerIndex : ((q.answerIndex + 1) % q.choices.length),
+    }));
+    const tamperRes = await fetch(`${baseUrl}/api/daily-challenge/submit`, {
+      method: 'POST',
+      headers: cheaterHeaders,
+      body: JSON.stringify({
+        dateKey: initData.dateKey,
+        correctCount: 5,
+        totalQuestions: 5,
+        answers: mixedAnswers,
+      }),
+    });
+    assert.equal(tamperRes.status, 200);
+    const tamperData = await tamperRes.json();
+    assert.equal(tamperData.ok, true);
+    assert.equal(tamperData.correctCount, 2, 'Server must ignore client-supplied correctCount and grade strictly from answers');
+    assert.equal(tamperData.totalQuestions, 5);
+    assert.equal(tamperData.scoreEarned, 40);
+    assert.equal(tamperData.expEarned, 85);
   });
 
-  it('runs v34.0.0 Live Teacher Classroom (6-digit code, join, score, real-time WS push, UTF-8 BOM CSV export with formula neutralization & host RBAC)', async () => {
+  it('runs v34.4.0 Live Teacher Classroom with server-authoritative grading, duplicate-scoring prevention, real-time WS push, UTF-8 BOM CSV export with formula neutralization & host RBAC', async () => {
     const teacherToken = makeDevToken('v34_teacher_1', 'ครูพลเทพ');
     const teacherHeaders = {
       'Content-Type': 'application/json',
@@ -1111,15 +1187,20 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       Authorization: `Bearer ${makeDevToken('v34_outsider', 'บุคคลภายนอก')}`,
     };
 
+    const roomQuestionIds = ['onet_01', 'onet_02', 'onet_03', 'onet_04', 'onet_05'];
+    const q1 = getQuestionById('onet_01');
+    const q2 = getQuestionById('onet_02');
+    assert.ok(q1 && q2, 'Canonical questions onet_01 and onet_02 must exist in server question bank');
+
     const { ws: teacherWs } = await connectAuthenticatedClient(baseWsUrl, teacherToken);
     try {
       const createRes = await fetch(`${baseUrl}/api/classroom/create`, {
         method: 'POST',
         headers: teacherHeaders,
         body: JSON.stringify({
-          arenaId: 'onet_m3',
+          arenaId: 'onet',
           questionCount: 5,
-          questionIds: ['om3_01', 'om3_02', 'om3_03', 'om3_04', 'om3_05'],
+          questionIds: roomQuestionIds,
         }),
       });
       assert.equal(createRes.status, 201);
@@ -1127,6 +1208,11 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       assert.equal(created.ok, true);
       const roomCode = created.room.code;
       assert.match(roomCode, /^\d{6}$/);
+      assert.deepEqual(created.room.questionIds, roomQuestionIds);
+      assert.ok(Array.isArray(created.room.questions) && created.room.questions.length === 5);
+      for (const q of created.room.questions) {
+        assert.equal('answerIndex' in q, false, 'Classroom questions must never expose answerIndex');
+      }
 
       // Guest student joins with a CSV formula-injection attempt in nickname -> host gets instant WS push
       const rawStudentName = '=SUM(A1:A5) น้องภูมิ';
@@ -1146,34 +1232,111 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       const joinPush = await waitJoinPush;
       assert.equal(joinPush.room.participants.length, 1);
 
-      // Student submits answer -> host gets instant WS push
+      // 1) Student submits WRONG choiceIndex for onet_01 along with forged correct: true -> server grades FALSE (0 points)
+      const wrongChoiceQ1 = (q1.answerIndex + 1) % q1.choices.length;
+      const forgedWrongRes = await fetch(`${baseUrl}/api/classroom/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomCode,
+          nickname: rawStudentName,
+          questionId: 'onet_01',
+          choiceIndex: wrongChoiceQ1,
+          correct: true,
+        }),
+      });
+      assert.equal(forgedWrongRes.status, 200);
+      const forgedWrongData = await forgedWrongRes.json();
+      assert.equal(forgedWrongData.ok, true);
+      assert.equal(forgedWrongData.correct, false, 'Server must ignore client-supplied correct=true when choiceIndex is wrong');
+      assert.equal(forgedWrongData.room.participants[0].answered, 1);
+      assert.equal(forgedWrongData.room.participants[0].correct, 0);
+      assert.equal(forgedWrongData.room.participants[0].score, 0);
+
+      // 2) Duplicate submission for same (roomCode, participantKey, questionId=onet_01) -> 409 CLASSROOM_DUPLICATE_ANSWER
+      const dupQ1Res = await fetch(`${baseUrl}/api/classroom/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomCode,
+          nickname: rawStudentName,
+          questionId: 'onet_01',
+          choiceIndex: q1.answerIndex,
+        }),
+      });
+      assert.equal(dupQ1Res.status, 409);
+      const dupQ1Data = await dupQ1Res.json();
+      assert.equal(dupQ1Data.code, 'CLASSROOM_DUPLICATE_ANSWER');
+      assert.ok(/[\u0E00-\u0E7F]/.test(dupQ1Data.message));
+
+      // 3) Submitting a questionId NOT belonging to the room must fail with 400 CLASSROOM_QUESTION_NOT_IN_ROOM
+      const outsideQRes = await fetch(`${baseUrl}/api/classroom/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomCode,
+          nickname: rawStudentName,
+          questionId: 'alevel_01',
+          choiceIndex: 0,
+        }),
+      });
+      assert.equal(outsideQRes.status, 400);
+      const outsideQData = await outsideQRes.json();
+      assert.equal(outsideQData.code, 'CLASSROOM_QUESTION_NOT_IN_ROOM');
+
+      // 4) Student submits CORRECT choiceIndex for onet_02 -> server awards +20 & host gets instant WS push
       const waitAnsPush = waitForMessage(
         teacherWs,
-        (m) => m.type === 'classroom_update' && m.event === 'answer_submitted' && m.room?.code === roomCode
+        (m) =>
+          m.type === 'classroom_update' &&
+          m.event === 'answer_submitted' &&
+          m.room?.code === roomCode &&
+          m.questionId === 'onet_02'
       );
       const ansRes = await fetch(`${baseUrl}/api/classroom/answer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          code: roomCode,
+          roomCode,
           nickname: rawStudentName,
-          correct: true,
+          questionId: 'onet_02',
+          choiceIndex: q2.answerIndex,
         }),
       });
       assert.equal(ansRes.status, 200);
       const ansData = await ansRes.json();
       assert.equal(ansData.ok, true);
+      assert.equal(ansData.correct, true);
+      assert.equal(ansData.room.participants[0].answered, 2);
       assert.equal(ansData.room.participants[0].correct, 1);
       assert.equal(ansData.room.participants[0].score, 20);
       const ansPush = await waitAnsPush;
+      assert.equal(ansPush.correct, true);
       assert.equal(ansPush.room.participants[0].score, 20);
 
-      // Public state check
+      // 5) Re-submitting onet_02 must be rejected with 409 so student cannot farm duplicate points
+      const dupQ2Res = await fetch(`${baseUrl}/api/classroom/answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomCode,
+          nickname: rawStudentName,
+          questionId: 'onet_02',
+          choiceIndex: q2.answerIndex,
+        }),
+      });
+      assert.equal(dupQ2Res.status, 409);
+
+      // Public state check (must confirm score stayed 20 and questions contain no answerIndex)
       const stateRes = await fetch(`${baseUrl}/api/classroom/state?code=${roomCode}`);
       assert.equal(stateRes.status, 200);
       const stateData = await stateRes.json();
       assert.equal(stateData.ok, true);
       assert.equal(stateData.room.participants.length, 1);
+      assert.equal(stateData.room.participants[0].score, 20);
+      for (const q of stateData.room.questions) {
+        assert.equal('answerIndex' in q, false);
+      }
 
       // Non-host export must be rejected with 403
       const forbiddenExport = await fetch(`${baseUrl}/api/classroom/export?code=${roomCode}`, {
@@ -1198,7 +1361,7 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     }
   });
 
-  it('completes v34.0.0 Blind-Sighted Co-op Chronicle 2-player mission (create, join, real-time WS push, scout + archivist actions & cooperative EXP)', async () => {
+  it('enforces v34.4.0 server-authoritative Co-op Chronicle role binding, stage validation, 2-player distinct completion & once-per-mission EXP', async () => {
     const scoutToken = makeDevToken('v34_coop_scout', 'ผู้ฟังเสียงทิศทาง');
     const scoutHeaders = {
       'Content-Type': 'application/json',
@@ -1207,6 +1370,10 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
     const archivistHeaders = {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${makeDevToken('v34_coop_archivist', 'ผู้ถอดรหัสเอกสาร')}`,
+    };
+    const outsiderHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${makeDevToken('v34_coop_outsider', 'บุคคลภายนอกปาร์ตี้')}`,
     };
 
     const { ws: scoutWs } = await connectAuthenticatedClient(baseWsUrl, scoutToken);
@@ -1223,6 +1390,74 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       assert.equal(created.party.hostUid, 'v34_coop_scout');
       assert.equal(created.party.hostRole, 'scout');
 
+      const scoutExpBefore = server.db.getPlayer('v34_coop_scout').exp;
+
+      // 1) Outsider (non-member) must be rejected with 403 FORBIDDEN_COOP_MEMBER
+      const outsiderRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: outsiderHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 0, choiceIndex: 1 }),
+      });
+      assert.equal(outsiderRes.status, 403);
+      const outsiderData = await outsiderRes.json();
+      assert.equal(outsiderData.code, 'FORBIDDEN_COOP_MEMBER');
+
+      // 2) Single-player role spoofing: host (scout) tries to act as archivist -> 403 ROLE_MISMATCH
+      const soloSpoofRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: scoutHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 0, choiceIndex: 1, verified: true }),
+      });
+      assert.equal(soloSpoofRes.status, 403);
+      const soloSpoofData = await soloSpoofRes.json();
+      assert.equal(soloSpoofData.code, 'ROLE_MISMATCH');
+
+      // 3) Forged client verified=true with missing direction payload must be rejected with 400 INVALID_COOP_ACTION
+      const missingPayloadRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: scoutHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 0, verified: true }),
+      });
+      assert.equal(missingPayloadRes.status, 400);
+      const missingPayloadData = await missingPayloadRes.json();
+      assert.equal(missingPayloadData.code, 'INVALID_COOP_ACTION');
+
+      // 4) Wrong stageIndex (stageIndex=1 when active stage is 0) -> 400 COOP_STAGE_MISMATCH
+      const wrongStageRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: scoutHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 1, direction: 'right' }),
+      });
+      assert.equal(wrongStageRes.status, 400);
+      const wrongStageData = await wrongStageRes.json();
+      assert.equal(wrongStageData.code, 'COOP_STAGE_MISMATCH');
+
+      // 5) Wrong beacon direction for coop_sukhothai stage 0 ('right' instead of 'left') -> 400 COOP_ACTION_INCORRECT
+      const wrongDirRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: scoutHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 0, direction: 'right' }),
+      });
+      assert.equal(wrongDirRes.status, 400);
+      const wrongDirData = await wrongDirRes.json();
+      assert.equal(wrongDirData.code, 'COOP_ACTION_INCORRECT');
+
+      // 6) Host submits valid stage 0 scout action BEFORE partner joins -> recorded, cannot advance/complete solo
+      const a1Res = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: scoutHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 0, direction: 'left' }),
+      });
+      assert.equal(a1Res.status, 200);
+      const a1 = await a1Res.json();
+      assert.equal(a1.ok, true);
+      assert.equal(a1.party.stageIndex, 0);
+      assert.equal(a1.party.scoutDone, true);
+      assert.equal(a1.party.archivistDone, false);
+      assert.equal(a1.party.completed, false);
+      assert.equal(server.db.getPlayer('v34_coop_scout').exp, scoutExpBefore);
+
+      // 7) Partner joins as archivist -> host receives real-time WS push
       const waitPartnerPush = waitForMessage(
         scoutWs,
         (m) => m.type === 'coop_chronicle_update' && m.event === 'partner_joined' && m.party?.code === partyCode
@@ -1239,49 +1474,389 @@ describe('THAI HISTORY Game Server smoke & security tests', () => {
       const partnerPush = await waitPartnerPush;
       assert.equal(partnerPush.party.partnerUid, 'v34_coop_archivist');
 
-      const scoutExpBefore = server.db.getPlayer('v34_coop_scout').exp;
       const archExpBefore = server.db.getPlayer('v34_coop_archivist').exp;
 
-      // Stage 0: Scout + Archivist
-      const a1 = await (await fetch(`${baseUrl}/api/coop-chronicle/action`, {
-        method: 'POST',
-        headers: scoutHeaders,
-        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 0, verified: true }),
-      })).json();
-      assert.equal(a1.ok, true);
-      assert.equal(a1.party.scoutDone, true);
-
-      const a2 = await (await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+      // 8) Partner (archivist) spoofing scout role -> 403 ROLE_MISMATCH
+      const partnerSpoofRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
         method: 'POST',
         headers: archivistHeaders,
-        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 0, verified: true }),
-      })).json();
+        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 0, direction: 'left' }),
+      });
+      assert.equal(partnerSpoofRes.status, 403);
+      assert.equal((await partnerSpoofRes.json()).code, 'ROLE_MISMATCH');
+
+      // 9) Partner submits wrong choiceIndex (3 instead of 1) -> 400 COOP_ACTION_INCORRECT
+      const wrongChoiceRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: archivistHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 0, choiceIndex: 3 }),
+      });
+      assert.equal(wrongChoiceRes.status, 400);
+      assert.equal((await wrongChoiceRes.json()).code, 'COOP_ACTION_INCORRECT');
+
+      // 10) Partner submits valid stage 0 archivist answer (choiceIndex: 1) -> advances cleanly to stage 1
+      const a2Res = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: archivistHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 0, choiceIndex: 1 }),
+      });
+      assert.equal(a2Res.status, 200);
+      const a2 = await a2Res.json();
       assert.equal(a2.ok, true);
       assert.equal(a2.party.stageIndex, 1);
+      assert.equal(a2.party.scoutDone, false);
+      assert.equal(a2.party.archivistDone, false);
 
-      // Stage 1 (Final): Scout + Archivist completes mission & awards +120 EXP + real-time WS push
-      await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+      // 11) Stage 1 (Final): Scout ('right') + Archivist (choiceIndex: 0) completes mission & awards +120 EXP once
+      const s1ScoutRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
         method: 'POST',
         headers: scoutHeaders,
-        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 1, verified: true }),
+        body: JSON.stringify({ code: partyCode, role: 'scout', stageIndex: 1, direction: 'right' }),
       });
+      assert.equal(s1ScoutRes.status, 200);
+      const s1Scout = await s1ScoutRes.json();
+      assert.equal(s1Scout.party.scoutDone, true);
+      assert.equal(s1Scout.party.completed, false);
+
       const waitCompletePush = waitForMessage(
         scoutWs,
         (m) => m.type === 'coop_chronicle_update' && m.event === 'mission_completed' && m.party?.code === partyCode
       );
-      const finalRes = await (await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+      const finalRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
         method: 'POST',
         headers: archivistHeaders,
-        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 1, verified: true }),
-      })).json();
-      assert.equal(finalRes.ok, true);
-      assert.equal(finalRes.party.completed, true);
+        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 1, choiceIndex: 0 }),
+      });
+      assert.equal(finalRes.status, 200);
+      const finalData = await finalRes.json();
+      assert.equal(finalData.ok, true);
+      assert.equal(finalData.party.completed, true);
+      assert.equal(finalData.party.rewardGranted, true);
+      assert.equal(finalData.party.stageActions.length, 4);
       const completePush = await waitCompletePush;
       assert.equal(completePush.party.completed, true);
-      assert.ok(server.db.getPlayer('v34_coop_scout').exp >= scoutExpBefore + 120);
-      assert.ok(server.db.getPlayer('v34_coop_archivist').exp >= archExpBefore + 120);
+
+      const scoutExpAfter = server.db.getPlayer('v34_coop_scout').exp;
+      const archExpAfter = server.db.getPlayer('v34_coop_archivist').exp;
+      assert.equal(scoutExpAfter, scoutExpBefore + 120);
+      assert.equal(archExpAfter, archExpBefore + 120);
+
+      // 12) Replay action after completion must NOT award EXP a second time
+      const replayRes = await fetch(`${baseUrl}/api/coop-chronicle/action`, {
+        method: 'POST',
+        headers: archivistHeaders,
+        body: JSON.stringify({ code: partyCode, role: 'archivist', stageIndex: 1, choiceIndex: 0 }),
+      });
+      assert.equal(replayRes.status, 200);
+      assert.equal(server.db.getPlayer('v34_coop_scout').exp, scoutExpAfter);
+      assert.equal(server.db.getPlayer('v34_coop_archivist').exp, archExpAfter);
     } finally {
       scoutWs.close();
     }
   });
+
+  it('v34.4.0 enforces server-authoritative gold/exp/level in POST /api/save, stable gold across repeated saves, and HTTP 409 SAVE_REVISION_CONFLICT', async () => {
+    const uid = 'v344_auth_save_hero';
+    const token = makeDevToken(uid, 'ขุนศึกสุโขทัย');
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      Origin: 'https://poltep-edu.github.io',
+    };
+
+    // Bootstrap player via GET /api/save and inspect authoritative baseline from SQLite players table
+    const initRes = await fetch(`${baseUrl}/api/save`, { headers });
+    assert.equal(initRes.status, 200);
+    const initData = await initRes.json();
+    assert.equal(initData.hasSave, false);
+    const baseGold = initData.player.gold;
+    const baseExp = initData.player.exp;
+    const baseLevel = initData.player.level;
+
+    // (a) Attempt to forge gold, exp, and level in POST /api/save (both summary and saveData)
+    const forgedRes = await fetch(`${baseUrl}/api/save`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        expectedRevision: 0,
+        deviceLabel: 'Device-A',
+        summary: {
+          displayName: 'ขุนศึกสุโขทัย',
+          eraId: 'sukhothai',
+          gold: 999999,
+          exp: 888888,
+          level: 99,
+        },
+        saveData: {
+          gold: 999999,
+          exp: 888888,
+          level: 99,
+          settings: { bgmVolume: 0.6, speechMode: 'aria' },
+          locationBookmark: 'sukhothai::market',
+          uiPreferences: { highContrast: true },
+          notes: 'บันทึกการเดินทางครั้งแรก',
+        },
+      }),
+    });
+    assert.equal(forgedRes.status, 200);
+    const forgedData = await forgedRes.json();
+    assert.equal(forgedData.ok, true);
+    assert.equal(forgedData.save.revision, 1);
+    assert.equal(forgedData.save.gold, baseGold);
+    assert.equal(forgedData.save.exp, baseExp);
+    assert.equal(forgedData.save.level, baseLevel);
+    assert.equal(forgedData.player.gold, baseGold);
+    assert.equal(forgedData.player.exp, baseExp);
+    assert.equal(forgedData.player.level, baseLevel);
+    assert.equal(forgedData.gold, baseGold);
+    assert.equal(forgedData.exp, baseExp);
+    assert.equal(forgedData.level, baseLevel);
+    // Non-economic state is persisted while top-level forged economic fields are stripped from saveData
+    assert.equal(forgedData.save.saveData.locationBookmark, 'sukhothai::market');
+    assert.equal(forgedData.save.saveData.notes, 'บันทึกการเดินทางครั้งแรก');
+    assert.equal('gold' in forgedData.save.saveData, false);
+    assert.equal('exp' in forgedData.save.saveData, false);
+    assert.equal('level' in forgedData.save.saveData, false);
+
+    // Verify SQLite players table directly
+    const dbPlayerAfterFirst = server.db.getPlayer(uid);
+    assert.equal(dbPlayerAfterFirst.gold, baseGold);
+    assert.equal(dbPlayerAfterFirst.exp, baseExp);
+    assert.equal(dbPlayerAfterFirst.level, baseLevel);
+
+    // (b) Repeated /api/save calls keep gold, exp, and level completely unchanged while incrementing revision
+    for (let step = 1; step <= 2; step += 1) {
+      const repeatRes = await fetch(`${baseUrl}/api/save`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          expectedRevision: step,
+          deviceLabel: 'Device-A',
+          summary: {
+            gold: baseGold + 50000 * step,
+            exp: baseExp + 12345 * step,
+            level: baseLevel + 10 * step,
+          },
+          saveData: {
+            locationBookmark: `ayutthaya::room_${step}`,
+            notes: `บันทึกรอบที่ ${step + 1}`,
+          },
+        }),
+      });
+      assert.equal(repeatRes.status, 200);
+      const repeatData = await repeatRes.json();
+      assert.equal(repeatData.ok, true);
+      assert.equal(repeatData.save.revision, step + 1);
+      assert.equal(repeatData.save.gold, baseGold);
+      assert.equal(repeatData.player.gold, baseGold);
+      assert.equal(repeatData.player.exp, baseExp);
+      assert.equal(repeatData.player.level, baseLevel);
+    }
+    assert.equal(server.db.getPlayer(uid).gold, baseGold);
+
+    // (c) Stale expectedRevision (e.g. Device-B still thinks revision is 1 while server is at 3) returns HTTP 409
+    const conflictRes = await fetch(`${baseUrl}/api/save`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        expectedRevision: 1,
+        deviceLabel: 'Device-B (Stale)',
+        saveData: {
+          locationBookmark: 'stale::should_not_overwrite',
+        },
+      }),
+    });
+    assert.equal(conflictRes.status, 409);
+    const conflictData = await conflictRes.json();
+    assert.equal(conflictData.ok, false);
+    assert.equal(conflictData.error, 'SAVE_REVISION_CONFLICT');
+    assert.equal(conflictData.serverRevision, 3);
+    assert.ok(conflictData.serverSave);
+    assert.equal(conflictData.serverSave.revision, 3);
+    assert.equal(conflictData.serverSave.saveData.locationBookmark, 'ayutthaya::room_2');
+    assert.ok(conflictData.player);
+    assert.equal(conflictData.player.gold, baseGold);
+
+    // Verify stale write did NOT overwrite server data, and saving with refreshed revision (3) succeeds
+    const retryRes = await fetch(`${baseUrl}/api/save`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        expectedRevision: conflictData.serverRevision,
+        deviceLabel: 'Device-B (Reloaded)',
+        saveData: {
+          locationBookmark: 'thonburi::palace',
+        },
+      }),
+    });
+    assert.equal(retryRes.status, 200);
+    const retryData = await retryRes.json();
+    assert.equal(retryData.ok, true);
+    assert.equal(retryData.save.revision, 4);
+    assert.equal(retryData.save.saveData.locationBookmark, 'thonburi::palace');
+    assert.equal(retryData.player.gold, baseGold);
+  });
+
+  it('v34.4.0 handles same-UID multi-device sessions (iPhone + iPad) cleanly without duplicate presence or premature party/room drop', async () => {
+    const uid = 'v344_multidevice_user';
+    const token = makeDevToken(uid, 'ผู้เล่นสองอุปกรณ์');
+    const observerToken = makeDevToken('v344_observer_user', 'ผู้สังเกตการณ์ห้อง');
+
+    const observer = await connectAuthenticatedClient(baseWsUrl, observerToken);
+    let iphone = null;
+    let ipad = null;
+    let reconnectedIphone = null;
+    let leftEvents = 0;
+
+    const onObserverMsg = (raw) => {
+      try {
+        const m = JSON.parse(raw.toString('utf8'));
+        if (m.type === 'player_left_zone' && m.uid === uid && m.roomId === 'hall_1') {
+          leftEvents += 1;
+        }
+      } catch {
+        // ignore
+      }
+    };
+    observer.ws.on('message', onObserverMsg);
+
+    try {
+      // Connect iPhone (device 1)
+      iphone = await connectAuthenticatedClient(baseWsUrl, token);
+      assert.equal(iphone.authOk.activeConnectionsForAccount, 1);
+
+      // Move to a fresh room for clean presence inspection
+      const movedP = waitForMessage(iphone.ws, (m) => m.type === 'zone_changed');
+      iphone.ws.send(JSON.stringify({ type: 'change_zone', eraId: 'sukhothai', cityId: 'multidevice_city', roomId: 'hall_1' }));
+      await movedP;
+
+      const obsMovedP = waitForMessage(observer.ws, (m) => m.type === 'zone_changed');
+      observer.ws.send(JSON.stringify({ type: 'change_zone', eraId: 'sukhothai', cityId: 'multidevice_city', roomId: 'hall_1' }));
+      const obsMoved = await obsMovedP;
+      assert.equal(obsMoved.roomPlayers.filter((p) => p.uid === uid).length, 1);
+
+      // Create a party on iPhone
+      const partyP = waitForMessage(iphone.ws, (m) => m.type === 'party_update' && m.reason === 'created');
+      iphone.ws.send(JSON.stringify({ type: 'party_create' }));
+      await partyP;
+
+      // Connect iPad (device 2, SAME UID)
+      ipad = await connectAuthenticatedClient(baseWsUrl, token);
+      assert.equal(ipad.authOk.activeConnectionsForAccount, 2);
+      // Presence must NOT be duplicated in roomPlayers or onlinePlayers
+      assert.equal(ipad.authOk.roomPlayers.filter((p) => p.uid === uid).length, 1);
+      assert.equal(server.gameLoop.getActiveConnectionsForUid(uid), 2);
+      const metricsDual = server.gameLoop.getHealthMetrics();
+      assert.equal(metricsDual.activeParties, 1);
+
+      // Disconnect iPhone while iPad stays connected -> NO false player_left_zone, player stays online & keeps party
+      const countUpdateP = waitForMessage(ipad.ws, (m) => m.type === 'session_count_updated');
+      iphone.ws.close();
+      const countUpdate = await countUpdateP;
+      assert.equal(countUpdate.activeConnectionsForAccount, 1);
+      await new Promise((r) => setTimeout(r, 60));
+      assert.equal(leftEvents, 0, 'Disconnecting one of two devices must not emit player_left_zone');
+      assert.equal(server.gameLoop.isPlayerOnline(uid), true);
+      assert.equal(server.gameLoop.getHealthMetrics().activeParties, 1);
+
+      // Reconnect iPhone cleanly -> active connections returns to 2 without ghost sockets
+      reconnectedIphone = await connectAuthenticatedClient(baseWsUrl, token);
+      assert.equal(reconnectedIphone.authOk.activeConnectionsForAccount, 2);
+      assert.equal(server.gameLoop.getActiveConnectionsForUid(uid), 2);
+
+      // Now close BOTH devices -> presence is fully removed, party cleaned up, observer receives player_left_zone once
+      const leftZoneP = waitForMessage(observer.ws, (m) => m.type === 'player_left_zone' && m.uid === uid);
+      reconnectedIphone.ws.close();
+      ipad.ws.close();
+      await leftZoneP;
+      await new Promise((r) => setTimeout(r, 60));
+      assert.equal(server.gameLoop.isPlayerOnline(uid), false);
+      assert.equal(server.gameLoop.getActiveConnectionsForUid(uid), 0);
+      assert.equal(server.gameLoop.getHealthMetrics().activeParties, 0);
+      assert.equal(leftEvents, 1);
+    } finally {
+      observer.ws.off('message', onObserverMsg);
+      try { observer.ws.close(); } catch {}
+      try { iphone?.ws.close(); } catch {}
+      try { ipad?.ws.close(); } catch {}
+      try { reconnectedIphone?.ws.close(); } catch {}
+    }
+  });
+
+  it('v34.4.0 terminates unresponsive half-open sockets via WebSocket ping/pong heartbeat timeout and cleans up stale presence & party/raid state', async () => {
+    const hbTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'thai-history-hb-test-'));
+    const hbServer = createGameServer({
+      host: '127.0.0.1',
+      port: 0,
+      dbPath: path.join(hbTmpDir, 'hb.sqlite'),
+      devAuthBypass: true,
+      allowedOrigins: ['https://poltep-edu.github.io'],
+      wsHeartbeatMs: 60,
+      wsHeartbeatTimeoutMs: 140,
+      worldTickMs: 250,
+    });
+
+    let silentWs = null;
+    try {
+      const { port } = await hbServer.start();
+      const hbWsUrl = `ws://127.0.0.1:${port}/ws`;
+      const hbHealthUrl = `http://127.0.0.1:${port}/health`;
+      const token = makeDevToken('v344_frozen_phone', 'มือถือหน้าจอดับ');
+
+      // Simulate an unresponsive/frozen mobile client that stops answering WS ping frames (autoPong: false)
+      silentWs = new WebSocket(hbWsUrl, {
+        headers: { Origin: 'https://poltep-edu.github.io' },
+        autoPong: false,
+      });
+      await new Promise((resolve, reject) => {
+        silentWs.once('open', resolve);
+        silentWs.once('error', reject);
+      });
+
+      const authP = waitForMessage(silentWs, (m) => m.type === 'auth_ok');
+      silentWs.send(JSON.stringify({ type: 'auth', token }));
+      await authP;
+
+      // Put the player into both a party and a raid before going silent
+      const partyP = waitForMessage(silentWs, (m) => m.type === 'party_update' && m.reason === 'created');
+      silentWs.send(JSON.stringify({ type: 'party_create' }));
+      await partyP;
+
+      const raidP = waitForMessage(silentWs, (m) => m.type === 'raid_update');
+      silentWs.send(JSON.stringify({ type: 'raid_create', scenarioId: 'ayutthaya_wall', role: 'warrior' }));
+      await raidP;
+
+      const beforeHealth = await (await fetch(hbHealthUrl)).json();
+      assert.equal(beforeHealth.onlinePlayers, 1);
+      assert.equal(beforeHealth.activeParties, 1);
+      assert.equal(beforeHealth.activeRaids, 1);
+
+      // Do not reply to pings: heartbeat sweeper must terminate socket and release all stale state
+      let cleanedHealth = null;
+      for (let i = 0; i < 20; i += 1) {
+        await new Promise((r) => setTimeout(r, 40));
+        cleanedHealth = await (await fetch(hbHealthUrl)).json();
+        if (
+          cleanedHealth.onlinePlayers === 0 &&
+          cleanedHealth.totalConnections === 0 &&
+          cleanedHealth.activeParties === 0 &&
+          cleanedHealth.activeRaids === 0
+        ) {
+          break;
+        }
+      }
+
+      assert.equal(cleanedHealth.onlinePlayers, 0, 'Heartbeat timeout must remove stale online presence');
+      assert.equal(cleanedHealth.totalConnections, 0, 'Heartbeat timeout must remove dead socket connection');
+      assert.equal(cleanedHealth.activeRooms, 0, 'Heartbeat timeout must release empty room');
+      assert.equal(cleanedHealth.activeParties, 0, 'Heartbeat timeout must release stuck party state');
+      assert.equal(cleanedHealth.activeRaids, 0, 'Heartbeat timeout must release stuck raid state');
+      assert.ok(cleanedHealth.heartbeatTimeouts >= 1, 'Heartbeat timeout counter must record stale termination');
+    } finally {
+      try { silentWs?.terminate(); } catch {}
+      await hbServer.stop();
+      fs.rmSync(hbTmpDir, { recursive: true, force: true });
+    }
+  });
 });
+

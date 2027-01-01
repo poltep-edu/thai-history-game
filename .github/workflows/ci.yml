@@ -45,6 +45,9 @@ jobs:
         run: |
           node -e "JSON.parse(require('fs').readFileSync('firebase_rules_v15_8.json','utf8')); console.log('JSON OK: firebase_rules_v15_8.json');"
 
+      - name: Verify Single-Source Auto-Sync (version, sw.js assets & exam bank)
+        run: node scripts/sync_all.mjs --check
+
       - name: Lint JavaScript syntax
         run: npm run lint
 
@@ -56,3 +59,13 @@ jobs:
 
       - name: Run Firebase RTDB Rules Emulator Test Suite (local only, never touches Production)
         run: npm run test:rules
+
+      - name: Install Game Server Dependencies
+        run: npm ci --prefix game-server --no-audit --no-fund
+
+      - name: Run Game Server Authoritative Test Suite
+        run: npm test --prefix game-server
+
+      - name: Run VPS Load Test Self-Test (Latency, Reconnect & Zero Ghost Presence)
+        run: node game-server/scripts/load_test_vps.mjs --self-test
+
