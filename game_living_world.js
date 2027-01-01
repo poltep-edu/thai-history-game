@@ -813,6 +813,8 @@
       gold: state.gold,
       xp: state.xp,
       level: state.level,
+      hp: typeof state.hp === "number" ? state.hp : 100,
+      maxHp: typeof state.maxHp === "number" ? state.maxHp : 100,
       energy: state.energy,
       maxEnergy: state.maxEnergy,
       hunger: state.hunger,
@@ -832,6 +834,423 @@
     if (typeof window !== "undefined" && window.ThaiHistoryOnlineAccount && typeof window.ThaiHistoryOnlineAccount.scheduleAutoSync === "function") {
       try { window.ThaiHistoryOnlineAccount.scheduleAutoSync("living_world"); } catch (_) {}
     }
+  }
+
+  var HISTORICAL_ENEMIES_BY_ERA = {
+    sukhothai: [
+      { id: "sk_bandit", name: "โจรป่าด่านแม่ละเมา", maxHp: 48, atk: 7, gold: 26, xp: 28, drop: "wild_herb", altDrop: "bamboo_stalk", lore: "ผู้ดักปล้นกองเกวียนสินค้าชายแดนเมืองสุโขทัย" },
+      { id: "sk_scout", name: "ทหารลาดตระเวนต่างแคว้น", maxHp: 64, atk: 10, gold: 36, xp: 38, drop: "iron_ore", altDrop: "patrol_token", lore: "หน่วยสอดแนมริมกำแพงศิลาแลงสมัยพ่อขุน" },
+      { id: "sk_tiger", name: "เสือโคร่งป่าศรีสัชนาลัย", maxHp: 56, atk: 9, gold: 30, xp: 34, drop: "ancient_shard", altDrop: "wild_herb", lore: "สัตว์ป่านักล่าบริเวณแนวเขาเตาทุเรียง" }
+    ],
+    ayutthaya: [
+      { id: "ay_pirate", name: "โจรสลัดอ่าวไทย", maxHp: 64, atk: 10, gold: 38, xp: 42, drop: "iron_ore", altDrop: "ancient_shard", lore: "กองเรือสลัดที่ดักปล้นเรือสำเภาค้าขายปากน้ำเจ้าพระยา" },
+      { id: "ay_vanguard", name: "กองสอดแนมค่ายข้าศึก", maxHp: 76, atk: 12, gold: 46, xp: 50, drop: "patrol_token", altDrop: "herb_balm", lore: "หน่วยลาดตระเวนนอกเกาะเมืองกรุงศรีอยุธยา" },
+      { id: "ay_croc", name: "จระเข้แม่น้ำเจ้าพระยา", maxHp: 56, atk: 9, gold: 32, xp: 36, drop: "fish_tapian", altDrop: "wild_herb", lore: "สัตว์น้ำดุร้ายใกล้คุ้งน้ำท่าน้ำค้าขาย" }
+    ],
+    thonburi: [
+      { id: "tb_raider", name: "กองโจรค่ายโพธิ์สามต้น", maxHp: 72, atk: 11, gold: 44, xp: 48, drop: "iron_ore", altDrop: "herb_balm", lore: "กองกำลังที่คอยซุ่มโจมตีขบวนเสบียงยามกู้ชาติ" },
+      { id: "tb_spy", name: "สายลับริมป้อมวิไชย", maxHp: 66, atk: 10, gold: 40, xp: 44, drop: "bamboo_stalk", altDrop: "patrol_token", lore: "ผู้แฝงตัวสอดแนมแนวป้องกันปากแม่น้ำธนบุรี" },
+      { id: "tb_river_thief", name: "โจรปล้นเรือข้าวธนบุรี", maxHp: 60, atk: 9, gold: 36, xp: 40, drop: "wild_herb", altDrop: "ancient_shard", lore: "โจรน้ำที่ดักปล้นเรือเสบียงช่วงตั้งกรุงธนบุรี" }
+    ],
+    rattanakosin: [
+      { id: "rt_gang", name: "กลุ่มอั้งยี่ท่าเรือสำเพ็ง", maxHp: 74, atk: 11, gold: 46, xp: 50, drop: "iron_ore", altDrop: "ancient_shard", lore: "กลุ่มนักเลงคุมท่าเรือค้าขายย่านการค้าบางกอก" },
+      { id: "rt_looter", name: "โจรขโมยโบราณวัตถุ", maxHp: 70, atk: 11, gold: 48, xp: 52, drop: "ancient_shard", altDrop: "mystery_chest", lore: "มิจฉาชีพลักลอบขุดค้นของเก่าในเขตพระนคร" },
+      { id: "rt_smuggler", name: "แก๊งปล้นเรือสินค้าคลองบางกอก", maxHp: 64, atk: 10, gold: 42, xp: 46, drop: "herb_balm", altDrop: "wild_herb", lore: "โจรดักปล้นเรือสินค้าตามลำคลองเชื่อมต่อเจ้าพระยา" }
+    ]
+  };
+
+  var ERA_SPECIAL_SKILL_NAME = {
+    sukhothai: "ดาบพระร่วงผ่าศิลา",
+    ayutthaya: "เพลงดาบสองมือกรุงเก่า",
+    thonburi: "ทวนกู้ชาติตากสิน",
+    rattanakosin: "กระบี่พิทักษ์พระนคร"
+  };
+
+  var combatRuntime = {
+    skill2Until: 0,
+    skill3Until: 0,
+    gatherUntil: 0,
+    guardActive: false,
+    defeatedCount: 0
+  };
+
+  function getEraGroupKey(eraId) {
+    var raw = String(eraId || state.eraId || "sukhothai").toLowerCase();
+    if (raw.indexOf("sukhothai") === 0) return "sukhothai";
+    if (raw.indexOf("ayutthaya") === 0) return "ayutthaya";
+    if (raw.indexOf("thonburi") === 0) return "thonburi";
+    return "rattanakosin";
+  }
+
+  function ensureFieldEnemies(forceRespawn) {
+    if (!Array.isArray(state.fieldEnemies)) state.fieldEnemies = [];
+    var cityId = state.cityId || "sukhothai_city";
+    var valid = state.fieldEnemies.filter(function (e) { return e && e.hp > 0 && e.cityId === cityId; });
+    if (!forceRespawn && valid.length >= 2) {
+      state.fieldEnemies = valid;
+      return state.fieldEnemies;
+    }
+    var sz = getCurrentMapSize();
+    var group = getEraGroupKey(state.eraId);
+    var roster = HISTORICAL_ENEMIES_BY_ERA[group] || HISTORICAL_ENEMIES_BY_ERA.sukhothai;
+    var offsets = [
+      { dx: 5, dy: -3 },
+      { dx: -9, dy: 6 },
+      { dx: 14, dy: 9 },
+      { dx: -14, dy: -11 }
+    ];
+    var list = forceRespawn ? [] : valid.slice();
+    var now = Date.now();
+    for (var i = list.length; i < 4; i++) {
+      var tpl = roster[i % roster.length];
+      var off = offsets[i % offsets.length];
+      var ex = Math.max(3, Math.min(sz - 4, Math.round((Number(state.posX) || Math.floor(sz / 2)) + off.dx)));
+      var ey = Math.max(3, Math.min(sz - 4, Math.round((Number(state.posY) || Math.floor(sz / 2)) + off.dy)));
+      var lvlScale = 1 + Math.max(0, (Number(state.level) || 1) - 1) * 0.08;
+      var maxHp = Math.round(tpl.maxHp * lvlScale);
+      list.push({
+        uid: "fe_" + tpl.id + "_" + now + "_" + i,
+        id: tpl.id,
+        kind: "enemy",
+        name: tpl.name,
+        lore: tpl.lore,
+        cityId: cityId,
+        eraGroup: group,
+        x: ex,
+        y: ey,
+        hp: maxHp,
+        maxHp: maxHp,
+        atk: Math.round(tpl.atk * lvlScale),
+        gold: tpl.gold,
+        xp: tpl.xp,
+        drop: tpl.drop,
+        altDrop: tpl.altDrop
+      });
+    }
+    state.fieldEnemies = list;
+    return state.fieldEnemies;
+  }
+
+  function getFieldEnemies() {
+    var list = ensureFieldEnemies(false);
+    return list.map(function (e) { return Object.assign({}, e); });
+  }
+
+  function notifyVisualCombatEffects(dmg, opts, celebText) {
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVisualStage) {
+        if (dmg != null && typeof window.ThaiHistoryVisualStage.triggerDamageNumber === "function") {
+          window.ThaiHistoryVisualStage.triggerDamageNumber(dmg, opts || {});
+        }
+        if (celebText && typeof window.ThaiHistoryVisualStage.triggerCelebration === "function") {
+          window.ThaiHistoryVisualStage.triggerCelebration("combat", celebText);
+        }
+        if (typeof window.ThaiHistoryVisualStage.refreshNow === "function") {
+          window.ThaiHistoryVisualStage.refreshNow();
+        }
+      }
+    } catch (_) {}
+  }
+
+  function huntOrAttackNearest(skillSlot) {
+    var slot = Number(skillSlot) === 2 ? 2 : 1;
+    if (typeof state.hp !== "number" || isNaN(state.hp)) state.hp = 100;
+    if (typeof state.maxHp !== "number" || isNaN(state.maxHp)) state.maxHp = 100;
+    var now = Date.now();
+    var group = getEraGroupKey(state.eraId);
+    var specialName = ERA_SPECIAL_SKILL_NAME[group] || "เพลงดาบพิทักษ์แผ่นดิน";
+
+    if (slot === 2) {
+      if (now < combatRuntime.skill2Until) {
+        var rem2 = Math.ceil((combatRuntime.skill2Until - now) / 1000);
+        var cdMsg = "ท่าไม้ตาย " + specialName + " กำลังคูลดาวน์อีก " + rem2 + " วินาที (กด 1 หรือ F โจมตีปกติได้เลย)";
+        announce(cdMsg, "polite");
+        updateWalkHudOnly(cdMsg);
+        return { ok: false, cooldown: rem2, message: cdMsg };
+      }
+      if (state.energy < 8) {
+        var lowEnMsg = "แรงกายไม่พอใช้ท่าไม้ตาย (ต้องการ 8 เหลือ " + state.energy + ") กด 3 ฟื้นพลัง หรือกด 4 ดื่มยา";
+        announce(lowEnMsg, "assertive");
+        updateWalkHudOnly(lowEnMsg);
+        return { ok: false, message: lowEnMsg };
+      }
+    }
+
+    // 1. If connected to VPS and a live room enemy is nearby, strike VPS room entity first!
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVpsClient && window.ThaiHistoryVpsClient.isConnected() && window.ThaiHistoryAudioMMO && typeof window.ThaiHistoryAudioMMO.strikeNearestRoomEntity === "function") {
+        var vpsSt = window.ThaiHistoryVpsClient.getState();
+        var liveEnemies = (vpsSt && Array.isArray(vpsSt.roomEntities)) ? vpsSt.roomEntities.filter(function (ent) {
+          return ent && ent.kind !== "loot" && Number(ent.hp || 1) > 0;
+        }) : [];
+        if (liveEnemies.length > 0) {
+          var vpsRes = window.ThaiHistoryAudioMMO.strikeNearestRoomEntity();
+          if (vpsRes && vpsRes.ok) {
+            notifyVisualCombatEffects(vpsRes.damage || (slot === 2 ? 32 : 18), { isCrit: slot === 2 }, null);
+            return vpsRes;
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 2. Historical Field Combat on Live Stage
+    var enemies = ensureFieldEnemies(false);
+    if (!enemies.length) {
+      enemies = ensureFieldEnemies(true);
+    }
+    enemies.sort(function (a, b) {
+      return (Math.abs(a.x - state.posX) + Math.abs(a.y - state.posY)) - (Math.abs(b.x - state.posX) + Math.abs(b.y - state.posY));
+    });
+    var target = enemies[0];
+    var dirInfo = describeDirection(state.posX, state.posY, target.x, target.y);
+
+    // Smooth auto-dash if enemy is a bit far so pressing F / 1 / 2 feels crisp like an online RPG
+    var dashNote = "";
+    if (dirInfo.steps > 10) {
+      state.posX = Math.max(1, Math.min(getCurrentMapSize() - 2, target.x + (state.posX >= target.x ? 2 : -2)));
+      state.posY = Math.max(1, Math.min(getCurrentMapSize() - 2, target.y + (state.posY >= target.y ? 2 : -2)));
+      dashNote = "พุ่งเข้าประชิด" + target.name + " และ";
+    }
+
+    var lvlBonus = Math.max(0, (Number(state.level) || 1) - 1) * 3;
+    var classBonus = (state.classId === "noble" || state.classId === "soldier") ? 4 : 1;
+    var gearBonus = (getItemCount("iron_ore") > 0 || getItemCount("patrol_token") > 0) ? 4 : 0;
+    var baseDmg = 14 + lvlBonus + classBonus + gearBonus + Math.floor(Math.random() * 6);
+    var isCrit = (slot === 2) || (Math.random() < 0.22);
+    var dmg = slot === 2 ? Math.round(baseDmg * 1.75) : (isCrit ? Math.round(baseDmg * 1.35) : baseDmg);
+
+    if (slot === 2) {
+      state.energy = Math.max(0, state.energy - 8);
+      combatRuntime.skill2Until = now + 4000;
+    } else {
+      state.energy = Math.max(0, state.energy - 2);
+    }
+
+    target.hp = Math.max(0, target.hp - dmg);
+    state.trackedTarget = { type: "enemy", name: target.name, x: target.x, y: target.y };
+
+    try {
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
+        window.THRealAudio.playRealSfx(slot === 2 ? "combat_crit" : "combat_hit", { pan: dirInfo.pan, volume: 0.85 });
+      } else {
+        playWorldSfx("hit", dirInfo.pan);
+      }
+    } catch (_) {
+      playWorldSfx("hit", dirInfo.pan);
+    }
+
+    var msg = "";
+    var defeated = false;
+    var droppedItemName = "";
+
+    if (target.hp <= 0) {
+      defeated = true;
+      combatRuntime.defeatedCount += 1;
+      state.gold = (Number(state.gold) || 0) + target.gold;
+      var oldLvl = Number(state.level) || 1;
+      addXp(target.xp);
+      var leveledUp = (Number(state.level) || 1) > oldLvl;
+
+      var dropId = Math.random() < 0.72 ? target.drop : target.altDrop;
+      if (!ITEMS[dropId]) dropId = "wild_herb";
+      addItem(dropId, 1);
+      droppedItemName = ITEMS[dropId] ? ITEMS[dropId].name : dropId;
+
+      var bonusChest = "";
+      if (Math.random() < 0.22) {
+        addItem("mystery_chest", 1);
+        bonusChest = " และหีบสมบัติโบราณ 1 กล่อง!";
+      }
+
+      state.fieldEnemies = state.fieldEnemies.filter(function (e) { return e.uid !== target.uid; });
+      if (state.fieldEnemies.length < 2) ensureFieldEnemies(false);
+      state.trackedTarget = null;
+
+      msg = dashNote + (slot === 2 ? ("ใช้ท่าไม้ตาย " + specialName + " ") : "โจมตี") + target.name + " แรง " + dmg + (isCrit ? " (คริติคอล!)" : "") +
+        " ปราบสำเร็จ! รับ " + target.gold + " เหรียญ, +" + target.xp + " EXP และได้ " + droppedItemName + " 1 ชิ้น" + bonusChest +
+        (leveledUp ? (" อัปเลเวลเป็น Lv." + state.level + "!") : "");
+
+      playWorldSfx("success", 0);
+      notifyVisualCombatEffects(dmg, { isCrit: true }, leveledUp ? ("อัปเลเวล Lv." + state.level + "!") : ("ปราบ " + target.name + " สำเร็จ!"));
+    } else {
+      var rawCounter = Math.max(3, target.atk - Math.floor((Number(state.level) || 1) / 3) + Math.floor(Math.random() * 3));
+      var counterDmg = combatRuntime.guardActive ? Math.max(1, Math.floor(rawCounter / 2)) : rawCounter;
+      var guardNote = combatRuntime.guardActive ? " (ตั้งรับลดดาเมจครึ่งหนึ่ง)" : "";
+      combatRuntime.guardActive = false;
+      state.hp = Math.max(0, state.hp - counterDmg);
+
+      if (state.hp <= 0) {
+        var temple = getDistrict("temple");
+        state.posX = temple.x;
+        state.posY = temple.y;
+        state.hp = Math.round(state.maxHp * 0.65);
+        state.energy = Math.max(state.energy, Math.round(state.maxEnergy * 0.5));
+        msg = "คุณบาดเจ็บหนักจากการปะทะกับ " + target.name + " จึงถอยมาตั้งหลักที่ศาลาวัด พลังชีวิตฟื้นเป็น " + state.hp + "/" + state.maxHp + " ไม่เสียไอเทมในกระเป๋า";
+        playWorldSfx("warn", 0);
+        notifyVisualCombatEffects("-" + counterDmg, { color: "#f87171" }, null);
+      } else {
+        msg = dashNote + (slot === 2 ? ("ใช้ท่าไม้ตาย " + specialName + " ") : "ฟัน") + target.name + " แรง " + dmg + (isCrit ? " (คริติคอล!)" : "") +
+          " (ศัตรูเหลือเลือด " + target.hp + "/" + target.maxHp + ") โดนสวน -" + counterDmg + " HP" + guardNote +
+          " | เลือดคุณ " + state.hp + "/" + state.maxHp;
+        notifyVisualCombatEffects(dmg, { isCrit: isCrit }, null);
+      }
+    }
+
+    saveState();
+    publishWorldState("city", defeated ? "combat_victory" : "combat_hit");
+    announce(msg, defeated ? "assertive" : "polite");
+    updateWalkHudOnly(msg);
+    renderModal();
+    return {
+      ok: true,
+      defeated: defeated,
+      damage: dmg,
+      isCrit: isCrit,
+      enemyName: target.name,
+      enemyHp: target.hp,
+      enemyMaxHp: target.maxHp,
+      droppedItem: droppedItemName,
+      playerHp: state.hp,
+      message: msg
+    };
+  }
+
+  function gatherResourceHere() {
+    var now = Date.now();
+    // 1. Pick up ground item within 4 steps immediately
+    var nearGround = getGroundItemsHere(4);
+    if (nearGround.length > 0) {
+      var pickRes = pickUpGroundItem();
+      notifyVisualCombatEffects("เก็บของ!", { color: "#4ade80" }, null);
+      return pickRes;
+    }
+
+    if (now < combatRuntime.gatherUntil) {
+      var rem = Math.ceil((combatRuntime.gatherUntil - now) / 1000);
+      var waitMsg = "กำลังพักมือเก็บเกี่ยว รออีก " + rem + " วินาที";
+      announce(waitMsg, "polite");
+      updateWalkHudOnly(waitMsg);
+      return { ok: false, cooldown: rem, message: waitMsg };
+    }
+    if (state.energy < 3) {
+      var enMsg = "แรงกายไม่พอเก็บเกี่ยว (เหลือ " + state.energy + ") กด 3 ฟื้นพลัง หรือกด 4 กินอาหาร";
+      announce(enMsg, "assertive");
+      updateWalkHudOnly(enMsg);
+      return { ok: false, message: enMsg };
+    }
+
+    state.energy = Math.max(0, state.energy - 3);
+    combatRuntime.gatherUntil = now + 2200;
+
+    var terrain = getTerrainAt(state.posX, state.posY);
+    var pool = ["wild_herb", "bamboo_stalk", "iron_ore", "ancient_shard"];
+    if (terrain === "water" || terrain === "mud") {
+      pool = ["fish_tapian", "earthworm_bait", "wild_herb"];
+    } else if (terrain === "stone" || terrain === "ruins" || terrain === "temple") {
+      pool = ["ancient_shard", "iron_ore", "wild_herb"];
+    } else if (terrain === "grass" || terrain === "dirt") {
+      pool = ["wild_herb", "bamboo_stalk", "iron_ore"];
+    }
+    var itemId = (Math.random() < 0.12) ? "mystery_chest" : pool[Math.floor(Math.random() * pool.length)];
+    if (!ITEMS[itemId]) itemId = "wild_herb";
+    addItem(itemId, 1);
+    var goldGain = 8 + Math.floor(Math.random() * 8);
+    var xpGain = 12;
+    state.gold = (Number(state.gold) || 0) + goldGain;
+    addXp(xpGain);
+
+    var itemName = ITEMS[itemId] ? ITEMS[itemId].name : itemId;
+    var terrainLabel = getTerrainLabel(terrain);
+    var msg = "เก็บเกี่ยวบริเวณ" + terrainLabel + " ได้ " + itemName + " 1 ชิ้น, +" + goldGain + " เหรียญ, +" + xpGain + " EXP (ในกระเป๋ามี " + getItemCount(itemId) + " ชิ้น)";
+
+    try {
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
+        window.THRealAudio.playRealSfx("item_pickup", { volume: 0.85 });
+      } else {
+        playWorldSfx("pickup", 0);
+      }
+    } catch (_) {
+      playWorldSfx("pickup", 0);
+    }
+
+    saveState();
+    publishWorldState("city", "gather");
+    announce(msg, "polite");
+    updateWalkHudOnly(msg);
+    notifyVisualCombatEffects("+" + itemName, { color: "#4ade80" }, null);
+    renderModal();
+    return { ok: true, itemId: itemId, itemName: itemName, goldGain: goldGain, xpGain: xpGain, message: msg };
+  }
+
+  function useCombatSkill(slotNum) {
+    var slot = Number(slotNum) || 1;
+    if (typeof state.hp !== "number" || isNaN(state.hp)) state.hp = 100;
+    if (typeof state.maxHp !== "number" || isNaN(state.maxHp)) state.maxHp = 100;
+
+    if (slot === 1) return huntOrAttackNearest(1);
+    if (slot === 2) return huntOrAttackNearest(2);
+    if (slot === 3) {
+      var now = Date.now();
+      if (now < combatRuntime.skill3Until) {
+        var rem3 = Math.ceil((combatRuntime.skill3Until - now) / 1000);
+        var cd3 = "สกิลตั้งรับและฟื้นพลัง กำลังคูลดาวน์อีก " + rem3 + " วินาที";
+        announce(cd3, "polite");
+        updateWalkHudOnly(cd3);
+        return { ok: false, cooldown: rem3, message: cd3 };
+      }
+      combatRuntime.skill3Until = now + 5000;
+      combatRuntime.guardActive = true;
+      var hpBefore = state.hp;
+      var enBefore = state.energy;
+      state.hp = Math.min(state.maxHp, state.hp + 22);
+      state.energy = Math.min(state.maxEnergy, state.energy + 14);
+      var msg3 = "ตั้งรับพร้อมลมปราณไทย! ฟื้นเลือด +" + (state.hp - hpBefore) + " (เป็น " + state.hp + "/" + state.maxHp + ") แรงกาย +" + (state.energy - enBefore) + " และการโจมตีครั้งถัดไปจะลดความเสียหายครึ่งหนึ่ง";
+      playWorldSfx("success", 0);
+      saveState();
+      announce(msg3, "polite");
+      updateWalkHudOnly(msg3);
+      notifyVisualCombatEffects("+22 HP", { color: "#38bdf8" }, null);
+      renderModal();
+      return { ok: true, slot: 3, hp: state.hp, energy: state.energy, guardActive: true, message: msg3 };
+    }
+    if (slot === 4) {
+      var inv = state.inventory || {};
+      var priority = ["herbal_elixir", "herb_balm", "rice_pack", "grilled_fish", "coconut_water", "wild_herb"];
+      var chosen = priority.find(function (k) { return (inv[k] || 0) > 0 && ITEMS[k]; });
+      if (!chosen) {
+        chosen = Object.keys(inv).find(function (k) { return inv[k] > 0 && ITEMS[k] && (ITEMS[k].energyRestore || ITEMS[k].hungerRestore); });
+      }
+      if (chosen && ITEMS[chosen] && (ITEMS[chosen].energyRestore || ITEMS[chosen].hungerRestore)) {
+        var cRes = useConsumable(chosen);
+        state.hp = Math.min(state.maxHp, state.hp + 28);
+        saveState();
+        var msg4 = (cRes && cRes.message ? cRes.message : ("ใช้ " + ITEMS[chosen].name)) + " และฟื้นเลือดเป็น " + state.hp + "/" + state.maxHp;
+        announce(msg4, "polite");
+        updateWalkHudOnly(msg4);
+        notifyVisualCombatEffects("+28 HP", { color: "#4ade80" }, null);
+        return { ok: true, slot: 4, itemId: chosen, hp: state.hp, message: msg4 };
+      }
+      if (chosen === "wild_herb" && (inv.wild_herb || 0) > 0) {
+        state.inventory.wild_herb -= 1;
+        state.hp = Math.min(state.maxHp, state.hp + 20);
+        state.energy = Math.min(state.maxEnergy, state.energy + 10);
+        saveState();
+        var herbMsg = "บดสมุนไพรป่าประคบแผล ฟื้นเลือดเป็น " + state.hp + "/" + state.maxHp + " แรงกาย " + state.energy + "/" + state.maxEnergy;
+        playWorldSfx("success", 0);
+        announce(herbMsg, "polite");
+        updateWalkHudOnly(herbMsg);
+        notifyVisualCombatEffects("+20 HP", { color: "#4ade80" }, null);
+        return { ok: true, slot: 4, itemId: "wild_herb", hp: state.hp, message: herbMsg };
+      }
+      state.hp = Math.min(state.maxHp, state.hp + 10);
+      saveState();
+      var noPotMsg = "ไม่มียาหรือเสบียงในกระเป๋า พักหายใจฟื้นเลือด +10 (เป็น " + state.hp + "/" + state.maxHp + ") กด E เก็บสมุนไพรหรือซื้อที่ตลาดได้";
+      announce(noPotMsg, "polite");
+      updateWalkHudOnly(noPotMsg);
+      return { ok: true, slot: 4, fallback: true, hp: state.hp, message: noPotMsg };
+    }
+    if (slot === 5) return gatherResourceHere();
+    return huntOrAttackNearest(1);
   }
 
   function spawnCityGroundItems() {
@@ -856,6 +1275,7 @@
         qty: 1
       };
     });
+    ensureFieldEnemies(true);
   }
 
   function loadState() {
@@ -878,6 +1298,8 @@
           if (typeof parsed.gold === "number") state.gold = parsed.gold;
           if (typeof parsed.xp === "number") state.xp = parsed.xp;
           if (typeof parsed.level === "number") state.level = parsed.level;
+          if (typeof parsed.hp === "number") state.hp = parsed.hp;
+          if (typeof parsed.maxHp === "number") state.maxHp = parsed.maxHp;
           if (typeof parsed.energy === "number") state.energy = parsed.energy;
           if (typeof parsed.maxEnergy === "number") state.maxEnergy = parsed.maxEnergy;
           if (typeof parsed.hunger === "number") state.hunger = parsed.hunger;
@@ -1442,6 +1864,9 @@
         targets.push({ type: "player", name: "ผู้เล่น " + (p.alias || "ออนไลน์"), x: Number(p.x || 0), y: Number(p.y || 0) });
       }
     });
+    (ensureFieldEnemies(false) || []).forEach(function (fe) {
+      targets.push({ type: "enemy", name: "ศัตรู " + fe.name + " (เลือด " + fe.hp + "/" + fe.maxHp + ")", x: fe.x, y: fe.y });
+    });
     (state.groundItems || []).forEach(function (g) {
       targets.push({ type: "item", name: g.name, x: g.x, y: g.y });
     });
@@ -1894,6 +2319,16 @@
     var curLm = getDistrictAt(state.posX, state.posY, 2);
     lines.push("เรดาร์เสียง" + city.name + " (" + sz + "x" + sz + ") พิกัด (" + state.posX + ", " + state.posY + ") " + (state.indoorRoom ? "อยู่ในอาคาร" + getDistrict(state.indoorRoom).name : (curLm ? "หน้า" + curLm.name : getTerrainLabel(getTerrainAt(state.posX, state.posY)))));
 
+    var nearestEnemy = null;
+    var bestEnemySteps = 999999;
+    (ensureFieldEnemies(false) || []).forEach(function (fe) {
+      var eInfo = describeDirection(state.posX, state.posY, fe.x, fe.y);
+      if (eInfo.steps < bestEnemySteps) { bestEnemySteps = eInfo.steps; nearestEnemy = { enemy: fe, info: eInfo }; }
+    });
+    if (nearestEnemy) {
+      lines.push("ศัตรูใกล้สุด: " + nearestEnemy.enemy.name + " (เลือด " + nearestEnemy.enemy.hp + "/" + nearestEnemy.enemy.maxHp + ") อยู่ทาง" + nearestEnemy.info.dirText + " กด F โจมตี");
+    }
+
     var nearestItem = null;
     var bestItemSteps = 999999;
     (state.groundItems || []).forEach(function (g) {
@@ -1903,9 +2338,9 @@
 
     if (nearestItem) {
       playWorldSfx("radar", nearestItem.info.pan);
-      lines.push("ของบนพื้นใกล้สุด: " + nearestItem.item.name + " อยู่ทาง" + nearestItem.info.dirText + " (พิกัด " + nearestItem.item.x + ", " + nearestItem.item.y + ")");
+      lines.push("ของบนพื้นใกล้สุด: " + nearestItem.item.name + " อยู่ทาง" + nearestItem.info.dirText + " (พิกัด " + nearestItem.item.x + ", " + nearestItem.item.y + ") กด E เก็บ");
     } else {
-      lines.push("เก็บของบนพื้นครบแล้ว กดสำรวจพื้นที่เพื่อหาของรอบใหม่");
+      lines.push("กด E เพื่อเก็บเกี่ยวสมุนไพรและวัตถุดิบในพื้นที่นี้ได้ทันที");
     }
 
     var sortedLandmarks = getCityLandmarks().map(function (d) {
@@ -2969,17 +3404,22 @@
       if (NPCS[state.indoorRoom]) return talkToDistrictNpc();
       return readPosition();
     }
-    var hereItems = getGroundItemsHere(2);
+    var hereItems = getGroundItemsHere(4);
     if (hereItems.length > 0) return pickUpGroundItem();
+    var fieldEnemies = ensureFieldEnemies(false);
+    var closeEnemy = fieldEnemies.find(function (fe) {
+      return (Math.abs(fe.x - state.posX) + Math.abs(fe.y - state.posY)) <= 8;
+    });
+    if (closeEnemy) return huntOrAttackNearest(1);
     var curLm = getDistrictAt(state.posX, state.posY, 3);
-    if (!curLm) return scanRadar();
+    if (!curLm) return gatherResourceHere();
     if (curLm.hasDoor) return enterBuilding(curLm.id);
     if (curLm.id === "river") {
       if (state.fishing.phase === "idle") return castFishingLine(false);
       return reelFishingLine();
     }
     if (NPCS[curLm.id]) return talkToDistrictNpc();
-    return scanRadar();
+    return gatherResourceHere();
   }
 
   // === ACCESSIBLE UI MODAL ===
@@ -3907,12 +4347,18 @@
     state.posY = mid;
     state.indoorRoom = null;
     state.defense.active = false;
+    spawnCityGroundItems();
     state.lastLog = "เดินทางมาถึง" + targetCity.name + " (" + targetEra.name + ") พิกัด (" + state.posX + ", " + state.posY + ") เรียบร้อยแล้วครับ";
     saveState();
     publishWorldState("city", "travel");
     syncVpsZoneNow();
     if (modalEl && modalEl.style.display === "block") renderModal();
     announce(state.lastLog, "polite");
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryVisualStage && typeof window.ThaiHistoryVisualStage.refreshNow === "function") {
+        window.ThaiHistoryVisualStage.refreshNow();
+      }
+    } catch (_) {}
     return { ok: true, eraId: state.eraId, cityId: state.cityId, cityName: targetCity.name, eraName: targetEra.name };
   }
 
@@ -4208,6 +4654,9 @@
   var _lwSubscribed = false;
   function initLivingWorld() {
     loadState();
+    if (typeof state.hp !== "number" || isNaN(state.hp)) state.hp = 100;
+    if (typeof state.maxHp !== "number" || isNaN(state.maxHp)) state.maxHp = 100;
+    ensureFieldEnemies(false);
     publishWorldState("init", "idle");
     ensureWorldSubscriptions();
     if (typeof document !== "undefined") {
@@ -4306,6 +4755,11 @@
     stepTowardTarget: stepTowardTarget,
     scanRadar: scanRadar,
     interactHere: interactHere,
+    getFieldEnemies: getFieldEnemies,
+    ensureFieldEnemies: ensureFieldEnemies,
+    huntOrAttackNearest: huntOrAttackNearest,
+    gatherResourceHere: gatherResourceHere,
+    useCombatSkill: useCombatSkill,
     walkToDistrict: walkToDistrict,
     claimFestivalGift: claimFestivalGift,
     buyOrEquipVehicle: buyOrEquipVehicle,
@@ -4580,13 +5034,17 @@
       }
       return true;
     }
-    if (low === "/admin" || low === "/แอดมิน" || low === "/gm") {
-      closeWorld();
-      if (typeof window.ThaiHistoryOpenAdmin === "function") {
-        window.ThaiHistoryOpenAdmin();
-      } else if (window.ThaiHistoryNav && typeof window.ThaiHistoryNav.openHubSubPanel === "function") {
-        window.ThaiHistoryNav.openHubSubPanel("hub-sub-staff");
-      }
+    if (low === "/hunt" || low === "/attack" || low === "/ล่า") {
+      huntOrAttackNearest(1);
+      return true;
+    }
+    if (low === "/gather" || low === "/collect" || low === "/เก็บ") {
+      gatherResourceHere();
+      return true;
+    }
+    if (low.indexOf("/skill") === 0) {
+      var sNum = Number(val.slice(6).trim()) || 2;
+      useCombatSkill(sNum);
       return true;
     }
     if (low === "/admin" || low === "/แอดมิน" || low === "/gm") {

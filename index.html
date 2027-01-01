@@ -1863,7 +1863,7 @@
 
             <!-- 2) พื้นที่เล่นเกมหลัก + แถบปุ่มเดินและปุ่มลัดจำเป็น + ปุ่มเปิดเมนูหลัก (F2) -->
             <section id="town-live-stage" class="scene-box th-live-stage" aria-label="พื้นที่ควบคุมเกมหลัก">
-              <p id="town-stage-last-event" class="th-stage-feed">พร้อมสำรวจ · เดินด้วยลูกศร 4 ทิศ หรือกด F2 เปิดเมนูหลัก</p>
+              <p id="town-stage-last-event" class="th-stage-feed">พร้อมผจญภัย · ลูกศรเดิน · F ล่าศัตรู · E เก็บของ · 1-5 สกิล · F2 เปิดเมนู 8 หมวด</p>
 
               <div class="th-dpad-row" role="group" aria-label="ปุ่มเดิน 4 ทิศทาง">
                 <button id="btn-town-move-north" type="button" class="btn" data-town-move="north" aria-label="เดินทิศเหนือ">เหนือ</button>
@@ -1873,16 +1873,18 @@
               </div>
 
               <div class="th-shortcut-row" role="group" aria-label="ปุ่มลัดจำเป็น">
-                <button id="btn-town-who" type="button" class="btn" aria-label="ดูคนออนไลน์ คีย์ลัด W">คนออนไลน์ (W)</button>
-                <button id="btn-town-interact" type="button" class="btn" aria-label="โต้ตอบหรือโจมตี คีย์ลัด A">โต้ตอบ (A)</button>
+                <button id="btn-town-hunt" type="button" class="btn btn-primary" aria-label="ล่าศัตรูหรือโจมตี คีย์ลัด F หรือเลข 1">ล่าศัตรู (F)</button>
+                <button id="btn-town-gather" type="button" class="btn" aria-label="เก็บของหรือเก็บเกี่ยววัตถุดิบ คีย์ลัด E หรือเลข 5">เก็บของ/ขุดแร่ (E)</button>
+                <button id="btn-town-interact" type="button" class="btn" aria-label="โต้ตอบหรือเข้าอาคาร คีย์ลัด A">โต้ตอบ (A)</button>
                 <button id="btn-town-scan" type="button" class="btn" aria-label="สแกนรอบตัว คีย์ลัด S">สแกน (S)</button>
-                <button id="btn-town-bag" type="button" class="btn" aria-label="เปิดกระเป๋าไอเทม คีย์ลัด D">กระเป๋า (D)</button>
+                <button id="btn-town-bag" type="button" class="btn" aria-label="เปิดกระเป๋าไอเทม คีย์ลัด D หรือ I">กระเป๋า (D)</button>
+                <button id="btn-town-who" type="button" class="btn" aria-label="ดูคนออนไลน์ คีย์ลัด W">คนออนไลน์ (W)</button>
                 <button id="btn-town-world-time" type="button" class="btn" aria-label="ฟังเวลาและอากาศ คีย์ลัด T">เวลา/อากาศ (T)</button>
                 <button id="btn-town-social-encyclopedia" type="button" class="btn" aria-label="เปิดคลังความรู้ คีย์ลัด K">คลังความรู้ (K)</button>
                 <button id="btn-town-era-news" type="button" class="btn" aria-label="ฟังข่าวประจำยุค คีย์ลัด N">ข่าว (N)</button>
               </div>
 
-              <button id="btn-town-open-f2" type="button" class="btn btn-primary th-f2-master-btn" aria-label="เปิดเมนูหลักเกม รวมทุกระบบ คีย์ลัด F2">เปิดเมนูหลักเกม (F2)</button>
+              <button id="btn-town-open-f2" type="button" class="btn btn-primary th-f2-master-btn" aria-label="เปิดเมนูหลักเกม 8 หมวด คีย์ลัด F2 หรือ M">เปิดเมนูหลักเกม (F2)</button>
             </section>
 
             <!-- 3) ช่องแชตสดแบบเรียบง่าย -->

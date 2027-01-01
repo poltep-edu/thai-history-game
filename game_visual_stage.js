@@ -350,12 +350,16 @@
       (global.gameState && global.gameState.currentEra) ||
       "sukhothai";
 
-    var hp = (rpgState && typeof rpgState.hp === "number")
-      ? rpgState.hp
-      : (global.gameState && typeof global.gameState.hp === "number" ? global.gameState.hp : 100);
-    var maxHp = (rpgDerived && typeof rpgDerived.maxHp === "number")
-      ? rpgDerived.maxHp
-      : (global.gameState && typeof global.gameState.maxHp === "number" ? global.gameState.maxHp : 100);
+    var hp = (lwState && typeof lwState.hp === "number")
+      ? lwState.hp
+      : ((rpgState && typeof rpgState.hp === "number")
+        ? rpgState.hp
+        : (global.gameState && typeof global.gameState.hp === "number" ? global.gameState.hp : 100));
+    var maxHp = (lwState && typeof lwState.maxHp === "number")
+      ? lwState.maxHp
+      : ((rpgDerived && typeof rpgDerived.maxHp === "number")
+        ? rpgDerived.maxHp
+        : (global.gameState && typeof global.gameState.maxHp === "number" ? global.gameState.maxHp : 100));
     maxHp = Math.max(1, maxHp);
     hp = Math.max(0, Math.min(maxHp, hp));
 
@@ -370,7 +374,14 @@
     var posX = (lwState && typeof lwState.posX === "number") ? lwState.posX : Math.round(mapSize / 2);
     var posY = (lwState && typeof lwState.posY === "number") ? lwState.posY : Math.round(mapSize / 2);
 
-    var roomEntities = (vpsState && Array.isArray(vpsState.roomEntities)) ? vpsState.roomEntities : [];
+    var vpsEntities = (vpsState && Array.isArray(vpsState.roomEntities)) ? vpsState.roomEntities : [];
+    var fieldEnemies = [];
+    try {
+      if (global.ThaiHistoryLivingWorld && typeof global.ThaiHistoryLivingWorld.getFieldEnemies === "function") {
+        fieldEnemies = global.ThaiHistoryLivingWorld.getFieldEnemies() || [];
+      }
+    } catch (_) {}
+    var roomEntities = vpsEntities.concat(fieldEnemies);
     var roomPlayers = (vpsState && Array.isArray(vpsState.roomPlayers)) ? vpsState.roomPlayers : [];
     var boss = (vpsState && vpsState.boss) ? vpsState.boss : null;
     var bossTelegraph = (vpsState && vpsState.bossTelegraph) ? vpsState.bossTelegraph : stageState.bossTelegraph;
@@ -1026,9 +1037,12 @@
 
   function triggerDamageNumber(amount, opts) {
     var o = opts || {};
-    var dmg = Math.max(1, Math.round(Number(amount) || 0));
-    var isCrit = Boolean(o.crit || dmg >= 40);
-    var label = o.label ? String(o.label) : (isCrit ? ("CRIT -" + dmg + "!") : ("-" + dmg));
+    var isTextLabel = typeof amount === "string" && isNaN(Number(amount));
+    var dmg = isTextLabel ? 0 : Math.max(1, Math.round(Number(amount) || 0));
+    var isCrit = Boolean(o.crit || o.isCrit || dmg >= 40);
+    var label = o.label
+      ? String(o.label)
+      : (isTextLabel ? String(amount) : (isCrit ? ("CRIT -" + dmg + "!") : ("-" + dmg)));
     stageState.floatingTexts.push({
       text: label,
       color: o.color || (o.incoming ? "#f87171" : (isCrit ? "#fde047" : "#fb923c")),
@@ -1152,10 +1166,41 @@
     });
     if (stageState.tapRipples.length > 5) stageState.tapRipples.shift();
 
-    // If tapping very close to own character, trigger interact/scan; otherwise step toward tapped direction
+    // Clicking directly on an enemy marker attacks it; clicking near a ground item gathers it!
+    var clickedEnemy = (snap.roomEntities || []).find(function (ent) {
+      if (!ent || ent.kind === "loot") return false;
+      var ex = pad + ((Number(ent.x) || 0) / snap.mapSize) * mapW;
+      var ey = pad + ((Number(ent.y) || 0) / snap.mapSize) * mapH;
+      return Math.hypot(clickX - ex, clickY - ey) <= 18;
+    });
+    if (clickedEnemy && global.ThaiHistoryLivingWorld && typeof global.ThaiHistoryLivingWorld.huntOrAttackNearest === "function") {
+      var atkRes = global.ThaiHistoryLivingWorld.huntOrAttackNearest(1);
+      var feedEl1 = document.getElementById("town-stage-last-event");
+      if (feedEl1 && atkRes && atkRes.message) feedEl1.textContent = atkRes.message;
+      requestRender();
+      return;
+    }
+
+    var clickedItem = (snap.groundItems || []).find(function (gi) {
+      if (!gi) return false;
+      var gx = pad + ((Number(gi.x) || 0) / snap.mapSize) * mapW;
+      var gy = pad + ((Number(gi.y) || 0) / snap.mapSize) * mapH;
+      return Math.hypot(clickX - gx, clickY - gy) <= 16;
+    });
+    if (clickedItem && global.ThaiHistoryLivingWorld && typeof global.ThaiHistoryLivingWorld.gatherResourceHere === "function") {
+      var gatRes = global.ThaiHistoryLivingWorld.gatherResourceHere();
+      var feedEl2 = document.getElementById("town-stage-last-event");
+      if (feedEl2 && gatRes && gatRes.message) feedEl2.textContent = gatRes.message;
+      requestRender();
+      return;
+    }
+
+    // If tapping very close to own character, trigger interact/gather; otherwise step toward tapped direction
     if (Math.hypot(dx, dy) < 16) {
       if (global.ThaiHistoryLivingWorld && typeof global.ThaiHistoryLivingWorld.interactHere === "function") {
-        global.ThaiHistoryLivingWorld.interactHere();
+        var intRes = global.ThaiHistoryLivingWorld.interactHere();
+        var feedEl3 = document.getElementById("town-stage-last-event");
+        if (feedEl3 && intRes && intRes.message) feedEl3.textContent = intRes.message;
       }
       requestRender();
       return;

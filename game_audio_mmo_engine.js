@@ -4099,82 +4099,154 @@
     var vpsLive = isVpsLive();
     var fallbackConfirmed = isVpsConfirmedFallback();
     var bossStatusTag = vpsLive ? "ออนไลน์" : (fallbackConfirmed ? "ระบบสำรอง" : "ออนไลน์");
+    var pvpStatusTag = fallbackConfirmed ? "ระบบสำรอง" : "ออนไลน์";
+    var vps = getVpsClient();
+    var unreadMail = (vps && typeof vps.getUnreadMailCount === "function") ? Number(vps.getUnreadMailCount() || 0) : 0;
+    return {
+      title: "เมนูหลักเกม (v" + VERSION + " · 8 หมวดหลัก กด 1-8 หรือลูกศรขึ้นลง ขวาเข้า ซ้ายกลับ)",
+      items: [
+        {
+          label: "การต่อสู้และล่าศัตรู — ศัตรูในพื้นที่และกิจกรรมโลก · บอสโลก" + bossStatusTag + " · ศึกประวัติศาสตร์ Co-op · PvP " + pvpStatusTag,
+          run: function () { openCombatHubSubmenu(); }
+        },
+        {
+          label: "กระเป๋า เก็บเกี่ยว แลกเปลี่ยนปลอดภัย 2 ขั้นตอน และตลาดสด (" + rt.marketListings.length + " รายการ)",
+          run: function () { openGatherCraftHubSubmenu(); }
+        },
+        {
+          label: "เดินทางและผจญภัย — ข้ามยุค 4 ยุค 21 เมือง · โลกมีชีวิต · โหมดเนื้อเรื่อง",
+          run: function () { openTravelWorldHubSubmenu(); }
+        },
+        {
+          label: "สังคมออนไลน์ — ผู้เล่น (" + Math.max(1, rt.players.length) + ") · เพื่อน · ปาร์ตี้ · กิลด์ออนไลน์ · กล่องจดหมายข้ามเครื่อง" + (unreadMail > 0 ? (" (ใหม่ " + unreadMail + ")") : ""),
+          run: function () { openSocialCommunityHubSubmenu(); }
+        },
+        {
+          label: "อันดับและรางวัล — กระดานอันดับผู้เล่นเรียลไทม์ · แลกโค้ดกิจกรรม · คลังฉายา และของขวัญปีใหม่",
+          run: function () { openRankingsRewardsHubSubmenu(); }
+        },
+        {
+          label: "ศูนย์การเรียนรู้ประวัติศาสตร์ — สนามประลองข้อสอบ · ท้าทายประวัติศาสตร์รายวัน · พิพิธภัณฑ์เสียง",
+          run: function () { openV34AcademySubmenu(); }
+        },
+        {
+          label: "ห้องเรียนและคู่หู — ภารกิจคู่หูต่างสาย · ห้องเรียนสดสำหรับครู · เกียรติบัตรดิจิทัล",
+          run: function () { openCoopClassroomHubSubmenu(); }
+        },
+        {
+          label: "ตั้งค่าและคู่มือ — ฟังคู่มือ 60 วินาที · Universal Design (/ud) · เกี่ยวกับเกมและผู้พัฒนา · ระบบและแอดมิน",
+          run: function () { openSettingsAndGuideSubmenu(); }
+        }
+      ]
+    };
+  }
+
+  function openCombatHubSubmenu() {
+    var vpsLive = isVpsLive();
+    var fallbackConfirmed = isVpsConfirmedFallback();
+    var bossStatusTag = vpsLive ? "ออนไลน์" : (fallbackConfirmed ? "ระบบสำรอง" : "ออนไลน์");
+    var pvpStatusTag = fallbackConfirmed ? "ระบบสำรอง" : "ออนไลน์";
+    var vps = getVpsClient();
+    var roomEnts = (vps && typeof vps.getRoomEntities === "function") ? vps.getRoomEntities() : [];
+    var liveEvt = (vps && typeof vps.getActiveWorldEvent === "function") ? vps.getActiveWorldEvent() : null;
+    var activeRaid = (vps && typeof vps.getActiveRaid === "function") ? vps.getActiveRaid() : null;
     var bossLabel = rt.worldBoss
       ? ("บอสโลก" + bossStatusTag + ": " + rt.worldBoss.name + " (" + rt.worldBoss.hp + "/" + rt.worldBoss.maxHp + ")")
       : ("บอสโลก" + bossStatusTag);
-    var pvpStatusTag = fallbackConfirmed ? "ระบบสำรอง" : "ออนไลน์";
-    var pvpLabel = "ลานประลอง PvP " + pvpStatusTag + " (" + rt.duels.length + " ห้อง)";
-    var partyLabel = rt.myPartyCode ? ("ปาร์ตี้และภารกิจร่วมทีม (สมาชิก " + getPartyMembers().length + " คน)") : ("ปาร์ตี้และภารกิจร่วมทีม (" + rt.parties.length + " ทีมเปิดรับ)");
-    var reqBadge = rt.incomingFriendRequests.length + rt.incomingMeetInvites.length;
-    var friendLabel = "เพื่อนออนไลน์และคำขอเป็นเพื่อน (" + friendList.length + " คน" + (reqBadge ? (", รอตอบรับ " + reqBadge) : "") + ")";
+    var raidLabel = activeRaid
+      ? ("ศึกประวัติศาสตร์ Co-op (กำลังรบเวฟ " + Number(activeRaid.wave || 1) + "/" + Number(activeRaid.maxWaves || 3) + ")")
+      : "ศึกประวัติศาสตร์ Co-op ปาร์ตี้ (3 สมรภูมิ)";
+    pushSubmenu("หมวด 1: การต่อสู้และล่าศัตรู (กด 1-8)", [
+      { label: "ล่าศัตรูประวัติศาสตร์ใกล้ตัวทันที (ปุ่ม F หรือเลข 1)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.huntOrAttackNearest === "function") window.ThaiHistoryLivingWorld.huntOrAttackNearest(1); } },
+      { label: "ใช้ท่าไม้ตายประจำยุค โจมตีรุนแรง (ปุ่มเลข 2)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.useCombatSkill === "function") window.ThaiHistoryLivingWorld.useCombatSkill(2); } },
+      { label: "ตั้งรับและฟื้นพลังชีวิต +22 HP (ปุ่มเลข 3)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.useCombatSkill === "function") window.ThaiHistoryLivingWorld.useCombatSkill(3); } },
+      { label: "ดื่มยาหรือกินเสบียงฟื้นเลือดด่วน (ปุ่มเลข 4)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.useCombatSkill === "function") window.ThaiHistoryLivingWorld.useCombatSkill(4); } },
+      { label: "ศัตรูในพื้นที่และกิจกรรมโลก (" + roomEnts.length + " ตัว" + (liveEvt ? (" · กิจกรรม: " + sanitizeInput(liveEvt.title || "กำลังเปิด", 32)) : "") + ")", run: function () { openLivingWorldCombatSubmenu(); } },
+      { label: bossLabel, run: function () { openWorldBossSubmenu(); } },
+      { label: raidLabel, run: function () { openCoopRaidSubmenu(); } },
+      { label: "ลานประลอง PvP " + pvpStatusTag + " (" + rt.duels.length + " ห้อง)", run: function () { openPvpSubmenu(); } }
+    ]);
+  }
+
+  function openGatherCraftHubSubmenu() {
     var vps = getVpsClient();
+    var activeTrade = (vps && typeof vps.getActiveTrade === "function") ? vps.getActiveTrade() : null;
+    pushSubmenu("หมวด 2: กระเป๋า เก็บเกี่ยว แลกเปลี่ยน และเศรษฐกิจ", [
+      { label: "เก็บเกี่ยววัตถุดิบและเก็บของบริเวณนี้ทันที (ปุ่ม E หรือเลข 5)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld && typeof window.ThaiHistoryLivingWorld.gatherResourceHere === "function") window.ThaiHistoryLivingWorld.gatherResourceHere(); } },
+      { label: "เปิดกระเป๋าไอเทมและอุปกรณ์ (ปุ่ม D หรือ I)", run: function () { closeAudioMenu(true); var bagBtn = (typeof document !== "undefined") ? document.getElementById("btn-town-bag") : null; if (bagBtn) bagBtn.click(); else if (window.ThaiHistoryLivingWorld) window.ThaiHistoryLivingWorld.openWorld(); } },
+      { label: activeTrade ? "แลกเปลี่ยนปลอดภัย 2 ขั้นตอน (กำลังดำเนินการ)" : "แลกเปลี่ยนปลอดภัย 2 ขั้นตอน (Escrow Trade)", run: function () { openEscrowTradeSubmenu(); } },
+      { label: "ตลาดประมูลสดข้ามผู้เล่น (" + rt.marketListings.length + " รายการ)", run: function () { openMarketSubmenu(); } },
+      { label: "บ้าน ที่ดิน ฟาร์มเกษตร และความหิว (Shift+F)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryHomestead) window.ThaiHistoryHomestead.openPanel(); } },
+      { label: "ตกปลาลุ่มน้ำประวัติศาสตร์และสมุดสะสมปลา (Shift+L)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryFishing) window.ThaiHistoryFishing.openPanel(); } },
+      { label: "บ้านเมือง เศรษฐกิจ คลังหลวง และชีวิตประจำวัน", run: function () { openRoyalEconomySubmenu(); } }
+    ]);
+  }
+
+  function openTravelWorldHubSubmenu() {
+    pushSubmenu("หมวด 3: เดินทาง ข้ามยุค และผจญภัย", [
+      { label: "เดินทางเปลี่ยนเมืองและยุคสมัย (4 ยุค 21 เมือง)", run: function () { openTownDrawerFromMenu("town-sec-travel"); } },
+      { label: "โลกมีชีวิตเต็มรูปแบบ (แผนที่ ภารกิจ NPC กระเป๋า - Alt+J)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld) window.ThaiHistoryLivingWorld.openWorld(); } },
+      { label: "โลกเกมออนไลน์ RPG แฟนตาซี (ครู NPC แต่งงาน ทายาท - Alt+O)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryOnlineRPG) window.ThaiHistoryOnlineRPG.openPanel(); } },
+      { label: "สำนักประวัติศาสตร์ 4 ยุค", run: function () { openEraGuildSubmenu(); } },
+      { label: "โหมดเนื้อเรื่อง ด่านต่อสู้ มินิเกม และคลังความรู้ 5 สาระ", run: function () { openQuickModesSubmenu(); } }
+    ]);
+  }
+
+  function openSocialCommunityHubSubmenu() {
+    var vps = getVpsClient();
+    var reqBadge = rt.incomingFriendRequests.length + rt.incomingMeetInvites.length;
     var myGuildNow = (vps && typeof vps.getGuild === "function") ? vps.getGuild() : (rt.myGuild || null);
     var guildsListNow = (vps && typeof vps.getGuildsList === "function") ? vps.getGuildsList() : (rt.guildsList || []);
     var onlineGuildLabel = myGuildNow
       ? ("กิลด์ออนไลน์: " + sanitizeInput(myGuildNow.name || "กิลด์", 40) + " [" + sanitizeInput(myGuildNow.tag || "GLD", 8) + "] สมาชิก " + Number(myGuildNow.memberCount || (Array.isArray(myGuildNow.members) ? myGuildNow.members.length : 1)) + " คน")
       : ("กิลด์ออนไลน์ (" + guildsListNow.length + " กิลด์เปิดรับ)");
     var unreadMail = (vps && typeof vps.getUnreadMailCount === "function") ? Number(vps.getUnreadMailCount() || 0) : 0;
-    var mailLabel = "กล่องจดหมายข้ามเครื่อง" + (unreadMail > 0 ? (" (ใหม่ " + unreadMail + " ฉบับ)") : "");
+    var partyLabel = rt.myPartyCode ? ("ปาร์ตี้และภารกิจร่วมทีม (สมาชิก " + getPartyMembers().length + " คน)") : ("ปาร์ตี้และภารกิจร่วมทีม (" + rt.parties.length + " ทีมเปิดรับ)");
+    pushSubmenu("หมวด 4: สังคมออนไลน์ กิลด์ ปาร์ตี้ และจดหมาย", [
+      { label: "ผู้เล่นออนไลน์และส่องโปรไฟล์ (" + Math.max(1, rt.players.length) + " คน)", run: function () { openOnlinePlayersSubmenu(); } },
+      { label: "เพื่อนออนไลน์และคำขอเป็นเพื่อน (" + friendList.length + " คน" + (reqBadge ? (", รอตอบรับ " + reqBadge) : "") + ")", run: function () { openFriendsSubmenu(); } },
+      { label: partyLabel, run: function () { openPartySubmenu(); } },
+      { label: onlineGuildLabel, run: function () { openOnlineGuildSubmenu(); } },
+      { label: "กล่องจดหมายข้ามเครื่อง" + (unreadMail > 0 ? (" (ใหม่ " + unreadMail + " ฉบับ)") : ""), run: function () { openPlayerMailSubmenu(); } },
+      { label: "สลับช่องแชต 4 ช่อง (ตอนนี้: " + getChannelLabel() + ")", run: function () {
+        var order = ["world", "city", "party", "whisper"];
+        var nextIdx = (order.indexOf(rt.activeChannel) + 1) % order.length;
+        api.setChannel(order[nextIdx]);
+        sfx.menuSelect();
+        speak("ช่องแชต" + getChannelLabel(), "polite");
+        if (menuStack.length > 1) menuStack.pop();
+        openSocialCommunityHubSubmenu();
+      } },
+      { label: "หน้าต่างชุมชน กิลด์ จดหมาย และแลกโค้ดแบบเต็ม", run: function () { openTownDrawerFromMenu("town-sec-v311"); } }
+    ]);
+  }
+
+  function openRankingsRewardsHubSubmenu() {
     var wd = getRedeemedCollection();
-    var redeemLabel = "แลกโค้ดกิจกรรมและคลังฉายา (" + wd.items.length + " ชิ้น" + (wd.equippedTitle ? (" · สวมใส่: " + wd.equippedTitle) : "") + ")";
-    var roomEnts = (vps && typeof vps.getRoomEntities === "function") ? vps.getRoomEntities() : [];
-    var liveEvt = (vps && typeof vps.getActiveWorldEvent === "function") ? vps.getActiveWorldEvent() : null;
-    var activeRaid = (vps && typeof vps.getActiveRaid === "function") ? vps.getActiveRaid() : null;
-    var activeTrade = (vps && typeof vps.getActiveTrade === "function") ? vps.getActiveTrade() : null;
-    var livingLabel = "ศัตรูในพื้นที่และกิจกรรมโลก (" + roomEnts.length + " ตัว" + (liveEvt ? (" · กิจกรรม: " + sanitizeInput(liveEvt.title || "กำลังเปิด", 32)) : "") + ")";
-    var raidLabel = activeRaid
-      ? ("ศึกประวัติศาสตร์ Co-op (กำลังรบเวฟ " + Number(activeRaid.wave || 1) + "/" + Number(activeRaid.maxWaves || 3) + ")")
-      : "ศึกประวัติศาสตร์ Co-op ปาร์ตี้ (3 สมรภูมิ)";
-    var tradeLabel = activeTrade ? "แลกเปลี่ยนปลอดภัย 2 ขั้นตอน (กำลังดำเนินการ)" : "แลกเปลี่ยนปลอดภัย 2 ขั้นตอน (Escrow Trade)";
-    return {
-      title: "เมนูหลักเกม (v" + VERSION + " · ใช้ลูกศรขึ้นลง ขวาเข้า ซ้ายกลับ Home/End/1-9)",
-      items: [
-        { label: "ศูนย์การเรียนรู้และคลังข้อสอบ v34 (รวมครบ 8 ระบบในหมวดเดียว)", run: function () { openV34AcademySubmenu(); } },
-        { label: "ผู้เล่นออนไลน์และส่องโปรไฟล์ (" + Math.max(1, rt.players.length) + " คน)", run: function () { openOnlinePlayersSubmenu(); } },
-        { label: livingLabel, run: function () { openLivingWorldCombatSubmenu(); } },
-        { label: bossLabel, run: function () { openWorldBossSubmenu(); } },
-        { label: raidLabel, run: function () { openCoopRaidSubmenu(); } },
-        { label: tradeLabel, run: function () { openEscrowTradeSubmenu(); } },
-        { label: "เดินทางเปลี่ยนเมืองและยุคสมัย (4 ยุค 21 เมือง)", run: function () { openTownDrawerFromMenu("town-sec-travel"); } },
-        { label: "ตลาดประมูลสดข้ามผู้เล่น (" + rt.marketListings.length + " รายการ)", run: function () { openMarketSubmenu(); } },
-        { label: pvpLabel, run: function () { openPvpSubmenu(); } },
-        { label: friendLabel, run: function () { openFriendsSubmenu(); } },
-        { label: partyLabel, run: function () { openPartySubmenu(); } },
-        { label: onlineGuildLabel, run: function () { openOnlineGuildSubmenu(); } },
-        { label: mailLabel, run: function () { openPlayerMailSubmenu(); } },
-        { label: "กระดานอันดับผู้เล่นเรียลไทม์", run: function () { openLeaderboardSubmenu(); } },
-        { label: redeemLabel, run: function () { openRedeemWardrobeSubmenu(); } },
-        { label: "หน้าต่างชุมชน กิลด์ จดหมาย และแลกโค้ดแบบเต็ม", run: function () { openTownDrawerFromMenu("town-sec-v311"); } },
-        { label: "โลกมีชีวิตเต็มรูปแบบ (แผนที่ ภารกิจ NPC กระเป๋า - Alt+J)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryLivingWorld) window.ThaiHistoryLivingWorld.openWorld(); } },
-        { label: "บ้าน ที่ดิน ฟาร์มเกษตร และความหิว (Shift+F)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryHomestead) window.ThaiHistoryHomestead.openPanel(); } },
-        { label: "ตกปลาลุ่มน้ำประวัติศาสตร์และสมุดสะสมปลา (Shift+L)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryFishing) window.ThaiHistoryFishing.openPanel(); } },
-        { label: "โลกเกมออนไลน์ RPG แฟนตาซี (ครู NPC แต่งงาน ทายาท - Alt+O)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryOnlineRPG) window.ThaiHistoryOnlineRPG.openPanel(); } },
-        { label: "สำนักประวัติศาสตร์ 4 ยุค", run: function () { openEraGuildSubmenu(); } },
-        { label: "บ้านเมือง เศรษฐกิจ คลังหลวง และชีวิตประจำวัน", run: function () { openRoyalEconomySubmenu(); } },
-        { label: "โหมดเนื้อเรื่อง ด่านต่อสู้ มินิเกม และคลังความรู้ 5 สาระ", run: function () { openQuickModesSubmenu(); } },
-        { label: "สนามประลองข้อสอบสังคมศึกษาและประวัติศาสตร์ (6 สนามสอบ 96 ข้อ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openExamArenaDrawer(lastMenuTriggerEl); } },
-        { label: "ภารกิจท้าทายประวัติศาสตร์รายวัน (Daily Challenge 5 ข้อ/วัน)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openDailyChallengeDrawer(lastMenuTriggerEl); } },
-        { label: "พิพิธภัณฑ์เสียงประวัติศาสตร์ไทย 3 มิติ (4 ยุค 12 โบราณวัตถุ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAudioMuseumDrawer(lastMenuTriggerEl); } },
-        { label: "ภารกิจคู่หูต่างสาย ตาบอดและตาดีเล่นด้วยกัน (Co-op Chronicle)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCoopChronicleDrawer(lastMenuTriggerEl); } },
-        { label: "ห้องเรียนสดสำหรับครู รหัส 6 หลักและส่งออกคะแนน CSV", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openClassroomDrawer(lastMenuTriggerEl); } },
-        { label: "คลังเกียรติบัตรดิจิทัล (ดาวน์โหลดภาพ PNG และคัดลอกข้อความ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCertificatesDrawer(lastMenuTriggerEl); } },
-        { label: "ฟังคู่มือเล่นเกม 60 วินาที (เสียงบรรยาย + ข้อความเต็ม)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openOnboardingGuideDrawer(lastMenuTriggerEl); } },
-        { label: "ของขวัญปีใหม่: ระฆังพรข้ามกาลเวลาและคำอวยพรจากปราชญ์ไทย (/blessing)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openBlessingDrawer(lastMenuTriggerEl); } },
-        { label: "ของขวัญปีใหม่: สมุดบันทึกเกียรติยศการเดินทางของฉัน (/chronicle)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openChronicleDrawer(lastMenuTriggerEl); } },
-        { label: "เกี่ยวกับเกมและผู้พัฒนา (โปรไฟล์ผู้สร้าง มาตรฐาน WCAG 2.2 AA และลิขสิทธิ์เสียง)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } },
-        { label: "สลับช่องแชต 4 ช่อง (ตอนนี้: " + getChannelLabel() + ")", run: function () {
-            var order = ["world", "city", "party", "whisper"];
-            var nextIdx = (order.indexOf(rt.activeChannel) + 1) % order.length;
-            api.setChannel(order[nextIdx]);
-            sfx.menuSelect();
-            speak("ช่องแชต" + getChannelLabel(), "polite");
-            menuStack[menuStack.length - 1] = buildRootMenu();
-            renderAudioMenu();
-        } },
-        { label: "ศูนย์ตั้งค่า Universal Design (สี 7:1 · อักษร 200% · คำบรรยายเสียงสด · แถบสัมผัส /ud)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openUniversalDesignDrawer === "function") window.ThaiHistoryV34Academy.openUniversalDesignDrawer(lastMenuTriggerEl); } },
-        { label: "ตั้งค่าเสียง คู่มือปุ่มลัด ทำเนียบทีมงาน และผู้ดูแลระบบ", run: function () { openSystemSubmenu(); } }
-      ]
-    };
+    pushSubmenu("หมวด 5: อันดับ ฉายา และของขวัญปีใหม่", [
+      { label: "กระดานอันดับผู้เล่นเรียลไทม์", run: function () { openLeaderboardSubmenu(); } },
+      { label: "แลกโค้ดกิจกรรมและคลังฉายา (" + wd.items.length + " ชิ้น" + (wd.equippedTitle ? (" · สวมใส่: " + wd.equippedTitle) : "") + ")", run: function () { openRedeemWardrobeSubmenu(); } },
+      { label: "ของขวัญปีใหม่: ระฆังพรข้ามกาลเวลาและคำอวยพรจากปราชญ์ไทย (/blessing)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openBlessingDrawer(lastMenuTriggerEl); } },
+      { label: "ของขวัญปีใหม่: สมุดบันทึกเกียรติยศการเดินทางของฉัน (/chronicle)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openChronicleDrawer(lastMenuTriggerEl); } }
+    ]);
+  }
+
+  function openCoopClassroomHubSubmenu() {
+    pushSubmenu("หมวด 7: ห้องเรียนสด คู่หูต่างสาย และเกียรติบัตร", [
+      { label: "ภารกิจคู่หูต่างสาย ตาบอดและตาดีเล่นด้วยกัน (Co-op Chronicle)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCoopChronicleDrawer(lastMenuTriggerEl); } },
+      { label: "ห้องเรียนสดสำหรับครู รหัส 6 หลักและส่งออกคะแนน CSV", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openClassroomDrawer(lastMenuTriggerEl); } },
+      { label: "คลังเกียรติบัตรดิจิทัล (ดาวน์โหลดภาพ PNG และคัดลอกข้อความ)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openCertificatesDrawer(lastMenuTriggerEl); } },
+      { label: "ศูนย์การเรียนรู้และคลังข้อสอบ v34 ครบชุด", run: function () { openV34AcademySubmenu(); } }
+    ]);
+  }
+
+  function openSettingsAndGuideSubmenu() {
+    pushSubmenu("หมวด 8: ตั้งค่า คู่มือ และระบบแอดมิน", [
+      { label: "ฟังคู่มือเล่นเกม 60 วินาที (เสียงบรรยาย + ข้อความเต็ม)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openOnboardingGuideDrawer(lastMenuTriggerEl); } },
+      { label: "ศูนย์ตั้งค่า Universal Design (สี 7:1 · อักษร 200% · คำบรรยายเสียงสด · ฉากภาพ 2 มิติ /ud)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy && typeof window.ThaiHistoryV34Academy.openUniversalDesignDrawer === "function") window.ThaiHistoryV34Academy.openUniversalDesignDrawer(lastMenuTriggerEl); } },
+      { label: "เกี่ยวกับเกมและผู้พัฒนา (โปรไฟล์ผู้สร้าง · WCAG 2.2 AA · ลิขสิทธิ์เสียง)", run: function () { closeAudioMenu(true); if (window.ThaiHistoryV34Academy) window.ThaiHistoryV34Academy.openAboutCreatorDrawer(lastMenuTriggerEl); } },
+      { label: "ตั้งค่าเสียง คู่มือปุ่มลัด ทำเนียบทีมงาน และผู้ดูแลระบบ", run: function () { openSystemSubmenu(); } }
+    ]);
   }
 
   function openV34AcademySubmenu() {
@@ -4865,15 +4937,19 @@
     var el = ensureMenuEl();
     if (!el || !menuStack.length) return;
     var cur = menuStack[menuStack.length - 1];
+    var depthNote = menuStack.length > 1
+      ? ("เมนูหลัก › ชั้นที่ " + menuStack.length + " (" + cur.items.length + " รายการ · ลูกศรซ้ายหรือ Esc ย้อนกลับ)")
+      : ("เมนูหลัก 8 หมวด · กดเลข 1-" + cur.items.length + " หรือลูกศรขึ้นลง ขวาเข้า ซ้ายกลับ");
     var rows = cur.items.map(function (it, idx) {
       var act = idx === menuIndex;
-      return '<button type="button" data-am-idx="' + idx + '" style="display:block;width:100%;text-align:left;min-height:48px;margin-bottom:6px;padding:10px 14px;border-radius:10px;border:2px solid ' + (act ? "#f59e0b" : "#334155") + ';background:' + (act ? "#451a03" : "#0f172a") + ';color:#f8fafc;font-size:1rem;font-weight:' + (act ? "700" : "500") + ';cursor:pointer;">' + (idx + 1) + ". " + escHtml(it.label) + "</button>";
+      return '<button type="button" data-am-idx="' + idx + '" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:48px;margin-bottom:8px;padding:10px 14px;border-radius:10px;border:2px solid ' + (act ? "#d4af37" : "rgba(212,175,55,0.28)") + ';background:' + (act ? "linear-gradient(90deg, rgba(212,175,55,0.24), rgba(15,35,66,0.96))" : "rgba(10,22,40,0.92)") + ';color:#f8fafc;font-size:1rem;font-weight:' + (act ? "700" : "500") + ';cursor:pointer;box-shadow:' + (act ? "0 0 0 2px rgba(244,211,94,0.3)" : "none") + ';"><span style="display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:6px;background:' + (act ? "#d4af37" : "rgba(212,175,55,0.16)") + ';color:' + (act ? "#0a1628" : "#f4d35e") + ';font-weight:800;font-size:0.9rem;">' + (idx + 1) + '</span><span>' + escHtml(it.label) + "</span></button>";
     }).join("");
     el.innerHTML =
-      '<div style="max-width:640px;margin:0 auto;">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
-      '<h2 style="margin:0;color:#fbbf24;font-size:1.25rem;">' + escHtml(cur.title) + "</h2>" +
-      '<button type="button" id="th-am-back" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#7f1d1d;color:#fff;border:none;font-weight:700;cursor:pointer;">ย้อนกลับ (Esc)</button>' +
+      '<div style="max-width:680px;margin:0 auto;padding:14px;border-radius:16px;border:2px solid #d4af37;background:linear-gradient(180deg,#0f2342,#0a1628);box-shadow:0 16px 40px rgba(0,0,0,0.55);">' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;border-bottom:1px solid rgba(212,175,55,0.3);padding-bottom:10px;">' +
+      '<div><h2 style="margin:0 0 4px 0;color:#f4d35e;font-size:1.2rem;">' + escHtml(cur.title) + '</h2>' +
+      '<p style="margin:0;color:#cbd5e1;font-size:0.86rem;">' + escHtml(depthNote) + "</p></div>" +
+      '<button type="button" id="th-am-back" style="min-height:44px;padding:6px 14px;border-radius:8px;background:#7f1d1d;color:#fff;border:1px solid #f87171;font-weight:700;cursor:pointer;white-space:nowrap;">' + (menuStack.length > 1 ? "ย้อนกลับ (ซ้าย/Esc)" : "ปิดเมนู (Esc)") + "</button>" +
       "</div>" +
       '<div role="menu">' + rows + "</div>" +
       "</div>";

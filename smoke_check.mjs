@@ -4786,6 +4786,132 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       drawOps.some((op) => op.includes("ไปวัดมหาธาตุด้วยกันไหม"))
     );
   }
+
+  // ===== 24. v34.3.0 DARK HORIZON-INSPIRED MMORPG CONTROLS, 8-CATEGORY MENU, HISTORICAL COMBAT & GATHERING =====
+  console.log("\n=== 24. v34.3.0 DARK HORIZON-INSPIRED MMORPG CONTROLS, 8-CATEGORY MENU, HISTORICAL COMBAT & GATHERING ===");
+  {
+    const lwSrc343 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+    const mmoSrc343 = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+    const onlSrc343 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+    const vsSrc343 = fs.readFileSync(path.join(ROOT, "game_visual_stage.js"), "utf8");
+
+    // 24.1 Behavioral test: Historical Field Enemies, Combat Loop, Skills 1-5, Defeat Loot & Resource Gathering
+    const lwMem343 = {};
+    const lwCtx343 = {
+      console, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Error,
+      setTimeout, clearTimeout,
+      setInterval: () => 1,
+      clearInterval: () => {},
+      localStorage: {
+        getItem: (k) => (k in lwMem343 ? lwMem343[k] : null),
+        setItem: (k, v) => { lwMem343[k] = String(v); },
+        removeItem: (k) => { delete lwMem343[k]; }
+      },
+      document: {
+        readyState: "complete",
+        body: { appendChild() {}, contains() { return false; } },
+        createElement() { return { style: {}, setAttribute() {}, addEventListener() {}, appendChild() {} }; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        getElementById() { return null; },
+        addEventListener() {}
+      }
+    };
+    lwCtx343.window = lwCtx343;
+    vm.createContext(lwCtx343);
+    vm.runInContext(lwSrc343, lwCtx343, { filename: "game_living_world.js" });
+    const LW343 = lwCtx343.ThaiHistoryLivingWorld;
+
+    const sktEnemies = LW343.getFieldEnemies();
+    const goldBefore = LW343.getState().gold;
+    const xpBefore = LW343.getState().xp;
+    const strike1 = LW343.huntOrAttackNearest(1);
+    const guard3 = LW343.useCombatSkill(3);
+    const pot4 = LW343.useCombatSkill(4);
+    const gather5 = LW343.useCombatSkill(5);
+    let defeatedRes = strike1 && strike1.defeated ? strike1 : null;
+    for (let turn = 0; turn < 10 && !defeatedRes; turn++) {
+      const r = LW343.huntOrAttackNearest(1);
+      if (r && r.defeated) defeatedRes = r;
+    }
+    const stateAfterCombat = LW343.getState();
+    LW343.selectEra("ayutthaya_early");
+    const aytEnemies = LW343.getFieldEnemies();
+
+    check("v34.3.0 [1] Era-authentic Historical Field Combat, Skills 1-5, Defeat Gold/EXP/Loot Drops & Resource Gathering work cleanly across eras",
+      Array.isArray(sktEnemies) && sktEnemies.length >= 2 &&
+      sktEnemies.every((e) => e.eraGroup === "sukhothai" && e.hp > 0) &&
+      strike1 && strike1.ok === true && strike1.damage > 0 &&
+      guard3 && guard3.ok === true && guard3.guardActive === true &&
+      pot4 && pot4.ok === true &&
+      gather5 && gather5.ok === true &&
+      defeatedRes && defeatedRes.defeated === true && Boolean(defeatedRes.droppedItem) &&
+      (stateAfterCombat.gold > goldBefore || stateAfterCombat.xp > xpBefore || stateAfterCombat.level > 1) &&
+      Array.isArray(aytEnemies) && aytEnemies.length >= 2 &&
+      aytEnemies.every((e) => e.eraGroup === "ayutthaya")
+    );
+
+    // 24.2 Behavioral test: F2 Master Menu consolidated from 36 chaotic items down to 8 clean Dark Horizon categories
+    const mmoCtx343 = {
+      console, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Error,
+      setTimeout, clearTimeout,
+      setInterval: () => 1,
+      clearInterval: () => {},
+      localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+      document: {
+        readyState: "complete",
+        body: { appendChild() {}, contains() { return false; } },
+        createElement() { return { style: {}, setAttribute() {}, addEventListener() {}, appendChild() {} }; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        getElementById() { return null; },
+        addEventListener() {}
+      }
+    };
+    mmoCtx343.window = mmoCtx343;
+    vm.createContext(mmoCtx343);
+    vm.runInContext(mmoSrc343, mmoCtx343, { filename: "game_audio_mmo_engine.js" });
+    const root343 = mmoCtx343.ThaiHistoryAudioMMO.buildRootMenu();
+    const uniqueLabels343 = new Set((root343.items || []).map((x) => x.label));
+
+    check("v34.3.0 [2] F2 Master Menu consolidated into strictly 8 clean Dark Horizon hierarchical categories with zero duplicates",
+      root343 && Array.isArray(root343.items) &&
+      root343.items.length === 8 &&
+      uniqueLabels343.size === 8 &&
+      mmoSrc343.includes("function openCombatHubSubmenu") &&
+      mmoSrc343.includes("function openGatherCraftHubSubmenu") &&
+      mmoSrc343.includes("function openTravelWorldHubSubmenu") &&
+      mmoSrc343.includes("function openSocialCommunityHubSubmenu") &&
+      mmoSrc343.includes("function openRankingsRewardsHubSubmenu") &&
+      mmoSrc343.includes("function openCoopClassroomHubSubmenu") &&
+      mmoSrc343.includes("function openSettingsAndGuideSubmenu")
+    );
+
+    // 24.3 Live Stage bug fixes (Thai keyboard normalization, Backspace building exit, interactHere result display, <= 20 buttons, 2D enemy sync, no duplicate /admin)
+    const hubStartIdx = html.indexOf('<section id="post-login-hub"');
+    const drawerStartIdx = html.indexOf('id="town-drawers-host"', hubStartIdx);
+    const liveStageHtml343 = (hubStartIdx !== -1 && drawerStartIdx !== -1) ? html.slice(hubStartIdx, drawerStartIdx) : "";
+    const liveBtnCount343 = (liveStageHtml343.match(/<button\b/g) || []).length;
+    const adminSlashMatches = (lwSrc343.match(/low === "\/admin"/g) || []).length;
+
+    check("v34.3.0 [3] Live Stage bug fixes verified: Hunt/Gather buttons (<=20 total), Thai keyboard resolveLiveStageKey, Backspace exitBuilding, real interactHere message, 2D enemy sync & single /admin handler",
+      html.includes('id="btn-town-hunt"') &&
+      html.includes('id="btn-town-gather"') &&
+      liveBtnCount343 <= 20 &&
+      onlSrc343.includes("function resolveLiveStageKey") &&
+      onlSrc343.includes('k === "Backspace"') &&
+      onlSrc343.includes("exitBuilding") &&
+      onlSrc343.includes("useCombatSkill") &&
+      onlSrc343.includes("huntOrAttackNearest") &&
+      onlSrc343.includes("gatherResourceHere") &&
+      onlSrc343.includes("iRes && iRes.message") &&
+      onlSrc343.includes("interRes && interRes.message") &&
+      vsSrc343.includes("getFieldEnemies") &&
+      vsSrc343.includes("clickedEnemy") &&
+      adminSlashMatches === 1 &&
+      !fs.existsSync(path.join(ROOT, "server.js"))
+    );
+  }
 }
 
 console.log('=== FINAL TOTALS: PASSED=' + passed + ' FAILED=' + failed + ' ===');
