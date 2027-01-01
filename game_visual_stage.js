@@ -1270,19 +1270,27 @@
     }
     if (typeof document.addEventListener === "function") {
       document.addEventListener("visibilitychange", function () {
-        if (!document.hidden) requestRender();
+        if (document.hidden) {
+          if (stageState.rafId && typeof global.cancelAnimationFrame === "function") {
+            global.cancelAnimationFrame(stageState.rafId);
+            stageState.rafId = null;
+          }
+          return;
+        }
+        requestRender();
       });
     }
 
-    // Gentle 1.5s sync timer to reflect era/city/HP/VPS changes without heavy battery drain
+    // Battery-friendly 2.5s sync timer (sleeps completely when tab hidden or Visual Stage OFF)
     if (typeof setInterval === "function") {
       stageState.pollTimer = setInterval(function () {
+        if ((typeof document !== "undefined" && document.hidden) || !isVisualStageEnabled()) return;
         bindVpsEventsOnce();
         bindCanvasPointerWalkOnce();
         if (shouldAnimateLoop()) {
           renderFrame(Date.now());
         }
-      }, 1500);
+      }, 2500);
     }
   }
 

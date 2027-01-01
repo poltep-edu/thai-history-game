@@ -599,7 +599,10 @@
     stopSpatialAmbience();
     if (!ambienceState.enabled) return;
     if (typeof setInterval === "function") {
-      ambienceState.timer = setInterval(emitZoneAmbiencePulse, 4200);
+      ambienceState.timer = setInterval(function () {
+        if (typeof document !== "undefined" && document.hidden) return;
+        emitZoneAmbiencePulse();
+      }, 4200);
     }
   }
 
@@ -774,15 +777,31 @@
       speak("หมวด" + c.label + "ยังไม่มีข้อความ", "polite");
       return { ok: false };
     }
-    var cur = historyState.cursorByCat[c.id];
-    if (typeof cur !== "number" || cur < 0 || cur >= list.length) cur = list.length - 1;
-    else cur = Math.max(0, Math.min(list.length - 1, cur + (delta || 0)));
+    var prev = historyState.cursorByCat[c.id];
+    var cur = prev;
+    var hitEdge = false;
+    if (typeof cur !== "number" || cur < 0 || cur >= list.length) {
+      cur = list.length - 1;
+    } else {
+      var targetIdx = cur + (delta || 0);
+      if (targetIdx < 0) {
+        cur = 0;
+        hitEdge = (prev === 0);
+      } else if (targetIdx >= list.length) {
+        cur = list.length - 1;
+        hitEdge = (prev === list.length - 1);
+      } else {
+        cur = targetIdx;
+      }
+    }
     historyState.cursorByCat[c.id] = cur;
     var item = list[cur];
-    sfx.menuTick(delta < 0 ? -0.25 : 0.25);
-    var out = item.text + " (" + formatAgo(item.ts) + ")";
+    if (hitEdge) sfx.menuEdge();
+    else sfx.menuTick(delta < 0 ? -0.25 : 0.25);
+    var edgePrefix = hitEdge ? (cur === 0 ? "ต้นสุดแล้ว: " : "ล่าสุดแล้ว: ") : "";
+    var out = edgePrefix + item.text + " (" + formatAgo(item.ts) + ")";
     speak(out, "polite");
-    return { ok: true, index: cur, total: list.length, message: out };
+    return { ok: true, index: cur, total: list.length, hitEdge: hitEdge, message: out };
   }
 
   function copyCurrentHistory() {
@@ -5139,6 +5158,27 @@
       var chosen = cur.items[menuIndex];
       if (chosen && typeof chosen.run === "function") chosen.run();
       return;
+    }
+    // NVGT / BGT Dynamic Menu First-Letter Jump (Thai & English characters)
+    var rawChar = String(ev.key || "");
+    if (!ev.ctrlKey && !ev.altKey && !ev.metaKey && rawChar.length === 1 && /[\u0E00-\u0E7FA-Za-z]/.test(rawChar)) {
+      var needle = rawChar.toLowerCase();
+      var totalItems = cur.items.length;
+      for (var step = 1; step <= totalItems; step++) {
+        var idx = (menuIndex + step) % totalItems;
+        var lbl = String((cur.items[idx] && cur.items[idx].label) || "").trim().toLowerCase();
+        // Strip leading numbering like "1. " or "หมวด 1: " so letter jump matches the meaningful title cleanly
+        var stripped = lbl.replace(/^(?:หมวด\s*\d+\s*[:.]?\s*|\d+\s*[.)]\s*)/, "");
+        if (lbl.indexOf(needle) === 0 || stripped.indexOf(needle) === 0) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          menuIndex = idx;
+          sfx.menuTick(0.12);
+          renderAudioMenu(false);
+          announceCurrentMenuItem(false);
+          return;
+        }
+      }
     }
   }
 

@@ -155,6 +155,7 @@
     var step = 0;
     var playPulse = function () {
       if (!ctx || currentEra === "off") return;
+      if (typeof document !== "undefined" && document.hidden) return;
       var note = cfg.notes[step % cfg.notes.length];
       step += 1;
       playSoftChime(audioCtx, note, 2.2, 0.28);

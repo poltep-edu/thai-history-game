@@ -747,20 +747,32 @@
     boss: [120, 45, 120, 45, 150],
     bell: [45, 35, 75, 35, 100],
     warn: [65, 45, 65],
+    crit: [45, 25, 95],
+    rare: [30, 30, 45, 30, 70],
     tap: 18
   };
 
   function safeVibrate(kindOrPattern) {
     if (!udPrefs.haptics) return false;
+    var kind = typeof kindOrPattern === "string" ? kindOrPattern : "tap";
     try {
-      if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return false;
-      var pat = Array.isArray(kindOrPattern) || typeof kindOrPattern === "number"
-        ? kindOrPattern
-        : (HAPTIC_PATTERNS[kindOrPattern] || HAPTIC_PATTERNS.tap);
-      return Boolean(navigator.vibrate(pat));
-    } catch (_) {
-      return false;
-    }
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        var pat = Array.isArray(kindOrPattern) || typeof kindOrPattern === "number"
+          ? kindOrPattern
+          : (HAPTIC_PATTERNS[kindOrPattern] || HAPTIC_PATTERNS.tap);
+        if (navigator.vibrate(pat)) return true;
+      }
+    } catch (_) {}
+    // iOS Safari & desktop fallback: short low-bass tactile thump via Web Audio API
+    try {
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.playHapticBass === "function") {
+        return Boolean(window.THRealAudio.playHapticBass(kind));
+      }
+      if (typeof window !== "undefined" && window.AudioEngine && typeof window.AudioEngine.playHapticBass === "function") {
+        return Boolean(window.AudioEngine.playHapticBass(kind));
+      }
+    } catch (_) {}
+    return false;
   }
 
   function showSoundCaption(tag, text, level) {
@@ -859,6 +871,11 @@
     if (statusEl) {
       statusEl.textContent = "ขนาดอักษร " + udPrefs.fontScale + "% · ภาพ 2 มิติ " + (udPrefs.visualStage ? "เปิด" : "ปิด") + " · สี 7:1 " + (udPrefs.ultraContrast ? "เปิด" : "ปิด") + " · คำบรรยายเสียงสด " + (udPrefs.liveCaptions ? "เปิด" : "ปิด") + " · สั่น " + (udPrefs.haptics ? "เปิด" : "ปิด");
     }
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryDevicePermissions && typeof window.ThaiHistoryDevicePermissions.renderUdControls === "function") {
+        window.ThaiHistoryDevicePermissions.renderUdControls();
+      }
+    } catch (_) {}
   }
 
   function applyUdPrefs(announceMsg) {

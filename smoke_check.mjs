@@ -5114,7 +5114,353 @@ console.log("\n--- v30.0.0 Cross-Platform & Cross-Browser Matrix Verification --
       nativeDialogHits.length ? `nativeDialogs=${nativeDialogHits.join(",")}` : ""
     );
   }
+
+  // =========================================================================
+  // 27. v34.5.0 BGT/NVGT ZERO-LATENCY AUDIO POOL, 3D PANNER, DEVICE PERMISSIONS & ZERO DYNAMIC ARIA-LIVE AUDIT
+  // =========================================================================
+  {
+    const realAudio345 = fs.readFileSync(path.join(ROOT, "game_real_audio.js"), "utf8");
+    const audio345 = fs.readFileSync(path.join(ROOT, "game_audio.js"), "utf8");
+    const perms345 = fs.readFileSync(path.join(ROOT, "game_device_permissions.js"), "utf8");
+    const uiShell345 = fs.readFileSync(path.join(ROOT, "game_ui_shell.js"), "utf8");
+    const online345 = fs.readFileSync(path.join(ROOT, "game_online.js"), "utf8");
+    const lw345 = fs.readFileSync(path.join(ROOT, "game_living_world.js"), "utf8");
+    const mmo345 = fs.readFileSync(path.join(ROOT, "game_audio_mmo_engine.js"), "utf8");
+    const geo345 = fs.readFileSync(path.join(ROOT, "game_geo_explorer.js"), "utf8");
+
+    // 27.1 Zero-Latency Web Audio Buffer Pool, 3D Panner & iOS Haptic Bass Runtime Check
+    let panner3dCreated = 0;
+    let bufferSourcesStarted = 0;
+    let createdBuffers = 0;
+    let ctxResumed = 0;
+    const raStore = {};
+    const raCtx = {
+      console, Date, Math, JSON, Object, Array, Number, String, Boolean, Error, Promise, Float32Array,
+      setTimeout: (fn) => { if (typeof fn === "function") fn(); return 1; },
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      localStorage: {
+        getItem: (k) => (k in raStore ? raStore[k] : null),
+        setItem: (k, v) => { raStore[k] = String(v); },
+        removeItem: (k) => { delete raStore[k]; }
+      },
+      window: {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        AudioContext: function MockZeroLatencyAC() {
+          this.sampleRate = 44100;
+          this.currentTime = 0.5;
+          this.state = "suspended";
+          this.destination = { id: "dest" };
+          this.resume = () => { this.state = "running"; ctxResumed++; return Promise.resolve(); };
+          this.createBuffer = (ch, len, sr) => {
+            createdBuffers++;
+            const data = new Float32Array(len);
+            return { numberOfChannels: ch, length: len, sampleRate: sr, getChannelData: () => data };
+          };
+          this.createBufferSource = () => ({
+            buffer: null,
+            playbackRate: { value: 1 },
+            connect: () => {},
+            start: () => { bufferSourcesStarted++; }
+          });
+          this.createGain = () => ({
+            gain: { value: 1, setValueAtTime: () => {}, linearRampToValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} },
+            connect: () => {}
+          });
+          this.createPanner = () => {
+            panner3dCreated++;
+            return {
+              panningModel: "",
+              distanceModel: "",
+              refDistance: 1,
+              maxDistance: 50,
+              rolloffFactor: 1,
+              positionX: { setValueAtTime: () => {} },
+              positionY: { setValueAtTime: () => {} },
+              positionZ: { setValueAtTime: () => {} },
+              connect: () => {}
+            };
+          };
+          this.createStereoPanner = () => ({ pan: { setValueAtTime: () => {} }, connect: () => {} });
+        }
+      },
+      document: { addEventListener: () => {} }
+    };
+    raCtx.window.window = raCtx.window;
+    vm.runInNewContext(realAudio345, raCtx);
+    const unlockedOk = raCtx.window.THRealAudio.unlockAudioNow();
+    const tickOk = raCtx.window.THRealAudio.playRealSfx("menu_tick", { volume: 0.5 });
+    const sfx3dOk = raCtx.window.THRealAudio.play3DSfx("radar_beacon", { x: 18, y: 12, listenerX: 10, listenerY: 10 }, { maxDistance: 30 });
+    const hapticBassOk = raCtx.window.THRealAudio.playHapticBass("crit");
+    const poolStats = raCtx.window.THRealAudio.getBufferPoolStats();
+
+    check("v34.5.0 [1] Zero-Latency Web Audio Buffer Pool, 3D PannerNode & iOS Haptic Bass verified in game_real_audio.js and game_audio.js",
+      unlockedOk === true &&
+      ctxResumed >= 1 &&
+      createdBuffers >= 10 &&
+      tickOk === true &&
+      sfx3dOk === true &&
+      hapticBassOk === true &&
+      panner3dCreated >= 1 &&
+      bufferSourcesStarted >= 3 &&
+      poolStats.synthPoolCount >= 10 &&
+      poolStats.supports3DPanner === true &&
+      audio345.includes("mp3BufferCache") &&
+      audio345.includes("createBufferSource") &&
+      audio345.includes("play3DSpatial") &&
+      audio345.includes("playHapticBass") &&
+      audio345.includes("unlockNow") &&
+      uiShell345.includes("playHapticBass") &&
+      uiShell345.includes("crit:") &&
+      uiShell345.includes("rare:")
+    );
+
+    // 27.2 BGT/NVGT Key-Hold Walk Loop, DOM textContent diffing, document.hidden pause & PageUp/PageDown history
+    check("v34.5.0 [2] BGT/NVGT steady held-arrow walk loop, diffed DOM textContent, document.hidden timer pause & PageUp/PageDown history nav verified",
+      online345.includes("heldWalkState") &&
+      online345.includes("scheduleNextHeldWalkStep") &&
+      online345.includes("stopHeldWalkLoop") &&
+      online345.includes("setTextIfChanged") &&
+      online345.includes("playersSig") &&
+      online345.includes('k === "PageUp" || k === "PageDown"') &&
+      online345.includes("if (typeof document !== \"undefined\" && document.hidden) return;") &&
+      online345.includes("onEnterGameGesture") &&
+      online345.includes("onLeaveGame") &&
+      online345.includes("notifyBackgroundEvent") &&
+      lw345.includes("lwHeldWalk") &&
+      lw345.includes("startLwHeldWalkLoop") &&
+      lw345.includes("handleKeyup") &&
+      lw345.includes('ev.key === "PageUp"') &&
+      lw345.includes('ev.key === "PageDown"') &&
+      lw345.includes('vibrate("crit")') &&
+      lw345.includes('vibrate(roll >= 78 ? "rare" : "correct")') &&
+      lw345.includes("if (typeof document !== \"undefined\" && document.hidden) return;") &&
+      mmo345.includes("if (typeof document !== \"undefined\" && document.hidden) return;")
+    );
+
+    // 27.3 Cross-Platform Device Permissions, Tilt Deadzone, Shake Radar, Wake Lock & Explicit-Only Mic VM Test
+    let wakeRequests = 0;
+    let wakeReleases = 0;
+    let micCalls = 0;
+    let micTracksStopped = 0;
+    let tiltSteps = [];
+    let radarScans = 0;
+    let notifSent = [];
+    let audioUnlocked = 0;
+    const permStore = {};
+    const permDoc = {
+      readyState: "complete",
+      hidden: false,
+      activeElement: null,
+      addEventListener: () => {},
+      getElementById: () => null
+    };
+    function MockNotification(title, opts) {
+      notifSent.push({ title, body: opts && opts.body, tag: opts && opts.tag });
+      this.addEventListener = () => {};
+      this.close = () => {};
+    }
+    MockNotification.permission = "default";
+    MockNotification.requestPermission = () => {
+      MockNotification.permission = "granted";
+      return Promise.resolve("granted");
+    };
+    const permWin = {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      DeviceOrientationEvent: { requestPermission: () => Promise.resolve("granted") },
+      DeviceMotionEvent: { requestPermission: () => Promise.resolve("granted") },
+      Notification: MockNotification,
+      THRealAudio: { unlockAudioNow: () => { audioUnlocked++; return true; }, playRealSfx: () => true },
+      AudioEngine: { unlockNow: () => true },
+      ThaiHistoryOnline: { walkDirection: (d) => { tiltSteps.push(d); } },
+      ThaiHistoryLivingWorld: { scanRadar: () => { radarScans++; } },
+      ThaiHistoryAnnouncer: { announce: () => {} }
+    };
+    permWin.window = permWin;
+    const permNav = {
+      wakeLock: {
+        request: () => {
+          wakeRequests++;
+          const sent = {
+            released: false,
+            addEventListener: () => {},
+            release: () => { sent.released = true; wakeReleases++; return Promise.resolve(); }
+          };
+          return Promise.resolve(sent);
+        }
+      },
+      mediaDevices: {
+        getUserMedia: () => {
+          micCalls++;
+          return Promise.resolve({ getTracks: () => [{ stop: () => { micTracksStopped++; } }] });
+        }
+      }
+    };
+    const permCtx = {
+      console, Date, Math, JSON, Object, Array, Number, String, Boolean, Error, Promise, parseInt, isFinite,
+      localStorage: {
+        getItem: (k) => (k in permStore ? permStore[k] : null),
+        setItem: (k, v) => { permStore[k] = String(v); },
+        removeItem: (k) => { delete permStore[k]; }
+      },
+      window: permWin,
+      document: permDoc,
+      navigator: permNav
+    };
+    vm.runInNewContext(perms345, permCtx);
+    const dp = permWin.ThaiHistoryDevicePermissions;
+
+    // Entering game must unlock audio & acquire Wake Lock, and MUST NEVER auto-request microphone!
+    dp.onEnterGameGesture();
+    await new Promise((r) => setTimeout(r, 10));
+    const micZeroOnEnter = micCalls === 0;
+    const wakeAcquiredOnEnter = wakeRequests === 1 && dp.isWakeLockActive() === true;
+
+    // Visibility hidden -> visible must automatically re-acquire Wake Lock
+    permDoc.hidden = true;
+    dp._handleVisibilityChange();
+    permDoc.hidden = false;
+    dp._handleVisibilityChange();
+    await new Promise((r) => setTimeout(r, 10));
+    const wakeReacquired = wakeRequests === 2 && dp.isWakeLockActive() === true;
+
+    // Tilt permission + deadzone guard + sensitivity + shake radar
+    const tiltEnableRes = await dp.setTiltEnabled(true);
+    dp.setTiltSensitivity(3);
+    dp._handleOrientationSample({ beta: 45, gamma: 0 }); // neutral calibration
+    dp._handleOrientationSample({ beta: 46, gamma: 5 }); // inside deadzone -> ignored!
+    const deadzoneBlocked = tiltSteps.length === 0;
+    dp._handleOrientationSample({ beta: 45, gamma: 35 }); // right tilt -> east!
+    const tiltWalkedEast = tiltSteps.length === 1 && tiltSteps[0] === "east";
+
+    const shakeEnableRes = await dp.setShakeRadarEnabled(true);
+    dp._handleMotionSample({ accelerationIncludingGravity: { x: 20, y: 15, z: 10 } });
+    const shakeTriggeredRadar = radarScans === 1;
+
+    // Background Notification: skipped when visible, fires when document.hidden === true
+    const notifEnableRes = await dp.setNotifyEnabled(true);
+    permDoc.hidden = false;
+    const skippedWhileVisible = dp.notifyBackgroundEvent("Boss", "Visible skip", "boss") === false;
+    permDoc.hidden = true;
+    const sentWhileHidden = dp.notifyBackgroundEvent("เตือนบอสโลก", "บอสกำลังโจมตี", "boss") === true;
+    permDoc.hidden = false;
+
+    // Explicit mic check stops stream tracks cleanly
+    const micRes = await dp.requestMicrophonePermission();
+    dp.onLeaveGame();
+    await new Promise((r) => setTimeout(r, 10));
+
+    check("v34.5.0 [3] Cross-Platform Device Permissions Center (iOS/Chrome/Edge/Firefox): Wake Lock + visibilitychange re-acquire, Tilt deadzone, Shake radar, Hidden Notifications, Explicit-only Mic & /ud controls",
+      Boolean(dp) &&
+      audioUnlocked >= 1 &&
+      micZeroOnEnter &&
+      wakeAcquiredOnEnter &&
+      wakeReacquired &&
+      wakeReleases >= 1 &&
+      tiltEnableRes.ok === true &&
+      deadzoneBlocked &&
+      tiltWalkedEast &&
+      shakeEnableRes.ok === true &&
+      shakeTriggeredRadar &&
+      notifEnableRes.ok === true &&
+      skippedWhileVisible &&
+      sentWhileHidden &&
+      notifSent.length === 1 &&
+      micRes.ok === true &&
+      micCalls === 1 &&
+      micTracksStopped === 1 &&
+      html.includes('id="ud-device-permissions-panel"') &&
+      html.includes('id="btn-perm-tilt"') &&
+      html.includes('id="ud-tilt-sensitivity"') &&
+      html.includes('id="btn-perm-shake-radar"') &&
+      html.includes('id="btn-perm-notify"') &&
+      html.includes('id="btn-perm-wakelock"') &&
+      html.includes('id="btn-perm-mic"') &&
+      html.includes(`game_device_permissions.js?v=${APP_VERSION}`) &&
+      swMandatoryBlock.includes(`./game_device_permissions.js?v=${APP_VERSION}`)
+    );
+
+    // 27.4 Zero dynamic aria-live in game_geo_explorer.js & game_device_permissions.js
+    const geoHasAriaLive = /aria-live/i.test(geo345);
+    const permsHasAriaLive = /aria-live/i.test(perms345);
+    check("v34.5.0 [4] Zero dynamic aria-live in game_geo_explorer.js and game_device_permissions.js (strictly 2 static aria-live in index.html)",
+      !geoHasAriaLive &&
+      !permsHasAriaLive &&
+      geo345.includes("ThaiHistoryAnnouncer.announce") &&
+      (html.match(/aria-live\s*=/gi) || []).length === 2
+    );
+
+    // 27.5 v34.5.1 STW & NVGT/BGT Audio-Game Feel (V 3D Auto-Beacon, L Look Around, B Survival Needs, F2 First-Letter Jump, History Edge-Bump & Battery Sleep)
+    const vis3451 = fs.readFileSync(path.join(ROOT, "game_visual_stage.js"), "utf8");
+    const sc3451 = fs.readFileSync(path.join(ROOT, "game_soundscapes.js"), "utf8");
+    const wt3451 = fs.readFileSync(path.join(ROOT, "game_thailand_world_time.js"), "utf8");
+
+    // Runtime VM check for lookAroundHere, readSurvivalNeeds & toggleAutoBeacon
+    let ping3dCalls = 0;
+    const lwStwStore = {};
+    const lwStwCtx = {
+      console, Date, Math, JSON, Object, Array, Number, String, Boolean, Error, Promise,
+      setTimeout: () => 99,
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      localStorage: {
+        getItem: (k) => (k in lwStwStore ? lwStwStore[k] : null),
+        setItem: (k, v) => { lwStwStore[k] = String(v); },
+        removeItem: (k) => { delete lwStwStore[k]; }
+      },
+      window: {
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        THRealAudio: {
+          playRealSfx: () => true,
+          play3DSfx: () => { ping3dCalls++; return true; },
+          playSurfaceStep: () => true
+        },
+        ThaiHistoryAnnouncer: { announce: () => {} }
+      },
+      document: {
+        readyState: "complete",
+        hidden: false,
+        addEventListener: () => {},
+        getElementById: () => null,
+        createElement: () => ({ setAttribute: () => {}, style: {} }),
+        body: { appendChild: () => {} }
+      }
+    };
+    lwStwCtx.window.window = lwStwCtx.window;
+    vm.runInNewContext(lw345, lwStwCtx);
+    const lwStwApi = lwStwCtx.window.ThaiHistoryLivingWorld;
+    const lookRes = lwStwApi.lookAroundHere();
+    const needsRes = lwStwApi.readSurvivalNeeds();
+    const beaconOn = lwStwApi.toggleAutoBeacon();
+    const beaconWasActive = lwStwApi.isAutoBeaconActive() === true;
+    const beaconOff = lwStwApi.toggleAutoBeacon();
+
+    check("v34.5.1 [5] STW/NVGT/BGT Feel (3D Auto-Beacon V, Look L, Survival Needs B, F2 First-Letter Jump, History Edge-Bump) & Full Battery-Saver Background Sleep verified",
+      Boolean(lookRes && lookRes.ok && lookRes.message.includes("พิกัด")) &&
+      Boolean(needsRes && needsRes.ok && needsRes.message.includes("แรงกาย") && needsRes.message.includes("อิ่ม")) &&
+      Boolean(beaconOn && beaconOn.ok && beaconOn.active === true) &&
+      beaconWasActive &&
+      Boolean(beaconOff && beaconOff.active === false && lwStwApi.isAutoBeaconActive() === false) &&
+      ping3dCalls >= 1 &&
+      online345.includes('kl === "l"') &&
+      online345.includes('kl === "b"') &&
+      online345.includes('kl === "v"') &&
+      mmo345.includes("ต้นสุดแล้ว: ") &&
+      mmo345.includes("ล่าสุดแล้ว: ") &&
+      mmo345.includes("NVGT / BGT Dynamic Menu First-Letter Jump") &&
+      vis3451.includes("cancelAnimationFrame(stageState.rafId)") &&
+      vis3451.includes("!isVisualStageEnabled()") &&
+      sc3451.includes("if (typeof document !== \"undefined\" && document.hidden) return;") &&
+      wt3451.includes("if (typeof document !== \"undefined\" && document.hidden) return;")
+    );
+  }
 }
 
 console.log('=== FINAL TOTALS: PASSED=' + passed + ' FAILED=' + failed + ' ===');
 process.exit(failed === 0 ? 0 : 1);
+

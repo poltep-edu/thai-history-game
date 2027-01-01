@@ -1395,11 +1395,19 @@
     renderEnvironmentPanels(initSnap);
     bindSettingsUi();
 
-    // Update smoothly every 10 seconds (zero network traffic, pure local deterministic clock)
+    // Update smoothly every 10 seconds while visible (sleeps in background to save battery, catches up immediately on return)
     if (typeof setInterval === "function") {
       runtime.timerId = setInterval(function () {
+        if (typeof document !== "undefined" && document.hidden) return;
         try { tick(); } catch (_) {}
       }, 10000);
+    }
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+          try { tick(); } catch (_) {}
+        }
+      });
     }
   }
 

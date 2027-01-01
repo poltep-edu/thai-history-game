@@ -1071,6 +1071,11 @@
         (leveledUp ? (" อัปเลเวลเป็น Lv." + state.level + "!") : "");
 
       playWorldSfx("success", 0);
+      try {
+        if (typeof window !== "undefined" && window.ThaiHistoryUD && typeof window.ThaiHistoryUD.vibrate === "function") {
+          window.ThaiHistoryUD.vibrate(bonusChest ? "rare" : "crit");
+        }
+      } catch (_) {}
       notifyVisualCombatEffects(dmg, { isCrit: true }, leveledUp ? ("อัปเลเวล Lv." + state.level + "!") : ("ปราบ " + target.name + " สำเร็จ!"));
     } else {
       var rawCounter = Math.max(3, target.atk - Math.floor((Number(state.level) || 1) / 3) + Math.floor(Math.random() * 3));
@@ -1092,6 +1097,13 @@
         msg = dashNote + (slot === 2 ? ("ใช้ท่าไม้ตาย " + specialName + " ") : "ฟัน") + target.name + " แรง " + dmg + (isCrit ? " (คริติคอล!)" : "") +
           " (ศัตรูเหลือเลือด " + target.hp + "/" + target.maxHp + ") โดนสวน -" + counterDmg + " HP" + guardNote +
           " | เลือดคุณ " + state.hp + "/" + state.maxHp;
+        if (isCrit) {
+          try {
+            if (typeof window !== "undefined" && window.ThaiHistoryUD && typeof window.ThaiHistoryUD.vibrate === "function") {
+              window.ThaiHistoryUD.vibrate("crit");
+            }
+          } catch (_) {}
+        }
         notifyVisualCombatEffects(dmg, { isCrit: isCrit }, null);
       }
     }
@@ -1856,6 +1868,198 @@
     return { ok: true, message: msg };
   }
 
+  var autoBeaconState = { active: false, timer: null };
+
+  function emitTarget3DPing(targetObj, info) {
+    if (!targetObj || !info) return;
+    var played3D = false;
+    try {
+      if (typeof window !== "undefined" && window.THRealAudio && typeof window.THRealAudio.play3DSfx === "function") {
+        played3D = Boolean(window.THRealAudio.play3DSfx("radar_beacon", {
+          x: Number(targetObj.x || 0),
+          y: Number(targetObj.y || 0),
+          listenerX: Number(state.posX || 0),
+          listenerY: Number(state.posY || 0),
+          maxDistance: 45
+        }, { volume: 0.72 }));
+      }
+    } catch (_) {}
+    if (!played3D) {
+      if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO && window.ThaiHistoryAudioMMO.sfx) {
+        window.ThaiHistoryAudioMMO.sfx.beaconPing(info.pan, info.steps);
+      } else {
+        playWorldSfx("radar", info.pan);
+      }
+    }
+  }
+
+  function stopAutoBeacon(silent) {
+    var wasActive = autoBeaconState.active;
+    autoBeaconState.active = false;
+    if (autoBeaconState.timer) {
+      clearTimeout(autoBeaconState.timer);
+      autoBeaconState.timer = null;
+    }
+    if (wasActive && !silent) {
+      announce("ปิดเสียงนำทาง 3 มิติอัตโนมัติแล้ว", "polite");
+    }
+    return { ok: true, active: false };
+  }
+
+  function scheduleNextAutoBeaconPulse() {
+    if (!autoBeaconState.active) return;
+    if (!state.trackedTarget) {
+      stopAutoBeacon(true);
+      return;
+    }
+    var info = describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y);
+    if (info.steps <= 1) {
+      var arrivedName = state.trackedTarget.name;
+      stopAutoBeacon(true);
+      playWorldSfx("pickup", 0);
+      announce("ถึงเป้าหมาย " + arrivedName + " แล้ว ปิดเสียงนำทางอัตโนมัติ", "polite");
+      return;
+    }
+    // Faster sonar pulse as player gets closer (classic STW/BGT tracker feel: 1100ms..2400ms)
+    var delayMs = Math.max(1100, Math.min(2400, 950 + info.steps * 45));
+    autoBeaconState.timer = setTimeout(function () {
+      autoBeaconState.timer = null;
+      if (!autoBeaconState.active || !state.trackedTarget) return;
+      if (typeof document !== "undefined" && document.hidden) {
+        // Sleep cleanly while tab is hidden to save battery, resume automatically later
+        autoBeaconState.timer = setTimeout(scheduleNextAutoBeaconPulse, 2500);
+        return;
+      }
+      var curInfo = describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y);
+      if (curInfo.steps <= 1) {
+        var doneName = state.trackedTarget.name;
+        stopAutoBeacon(true);
+        playWorldSfx("pickup", 0);
+        announce("ถึงเป้าหมาย " + doneName + " แล้ว ปิดเสียงนำทางอัตโนมัติ", "polite");
+        return;
+      }
+      emitTarget3DPing(state.trackedTarget, curInfo);
+      scheduleNextAutoBeaconPulse();
+    }, delayMs);
+  }
+
+  function toggleAutoBeacon() {
+    if (autoBeaconState.active) {
+      return stopAutoBeacon(false);
+    }
+    if (!state.trackedTarget || describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y).steps <= 1) {
+      for (var tries = 0; tries < 6; tries++) {
+        cycleNearbyTargetStereo();
+        if (state.trackedTarget && describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y).steps > 1) {
+          break;
+        }
+      }
+    }
+    if (!state.trackedTarget) {
+      var noT = "ยังไม่มีเป้าหมายใกล้ตัวสำหรับเปิดเสียงนำทางอัตโนมัติ";
+      announce(noT, "polite");
+      return { ok: false, active: false, message: noT };
+    }
+    autoBeaconState.active = true;
+    var info = describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y);
+    emitTarget3DPing(state.trackedTarget, info);
+    scheduleNextAutoBeaconPulse();
+    var msg = "เปิดเสียงนำทาง 3 มิติอัตโนมัติไปยัง " + state.trackedTarget.name + " (" + info.dirText + ") กด V อีกครั้งเพื่อปิด";
+    announce(msg, "polite");
+    updateWalkHudOnly(msg);
+    return { ok: true, active: true, target: state.trackedTarget, message: msg };
+  }
+
+  function lookAroundHere() {
+    var city = getCity();
+    var terrain = getTerrainAt(state.posX, state.posY);
+    var lmHere = getDistrictAt(state.posX, state.posY, 2);
+    var spot = state.indoorRoom
+      ? ("อยู่ใน" + getDistrict(state.indoorRoom).name)
+      : (lmHere ? ("หน้า" + lmHere.name) : ("พื้น" + getTerrainLabel(terrain)));
+    var parts = [spot + " " + city.name + " พิกัด " + state.posX + ", " + state.posY];
+
+    var itemsHere = (state.groundItems || []).filter(function (g) {
+      return Math.abs(g.x - state.posX) <= 2 && Math.abs(g.y - state.posY) <= 2;
+    });
+    if (itemsHere.length) {
+      parts.push("บนพื้นมี " + itemsHere.slice(0, 3).map(function (i) { return i.name; }).join(", "));
+    }
+
+    var enemies = ensureFieldEnemies(false) || [];
+    if (enemies.length) {
+      var bestE = null;
+      var bestED = 99999;
+      enemies.forEach(function (fe) {
+        var d = Math.abs(fe.x - state.posX) + Math.abs(fe.y - state.posY);
+        if (d < bestED) { bestED = d; bestE = fe; }
+      });
+      if (bestE) {
+        var eInfo = describeDirection(state.posX, state.posY, bestE.x, bestE.y);
+        parts.push("ศัตรูใกล้สุด " + bestE.name + " " + eInfo.dirText);
+      }
+    }
+
+    var auth = getLiveAuth();
+    var samePlayers = (liveOnline.players || []).filter(function (p) {
+      return p && p.uid !== auth.uid && p.cityId === state.cityId;
+    });
+    if (samePlayers.length) {
+      var p0 = samePlayers[0];
+      var pInfo = describeDirection(state.posX, state.posY, Number(p0.x || 0), Number(p0.y || 0));
+      parts.push("ผู้เล่นใกล้สุด " + (p0.alias || "นักเดินทาง") + " " + pInfo.dirText);
+    }
+
+    var nearestLm = null;
+    var bestLD = 99999;
+    getCityLandmarks().forEach(function (lm) {
+      var d = Math.abs(lm.x - state.posX) + Math.abs(lm.y - state.posY);
+      if (d > 2 && d < bestLD) { bestLD = d; nearestLm = lm; }
+    });
+    if (nearestLm) {
+      var lInfo = describeDirection(state.posX, state.posY, nearestLm.x, nearestLm.y);
+      parts.push("สถานที่ใกล้สุด " + nearestLm.name + " " + lInfo.dirText);
+    }
+
+    var msg = parts.join(" | ");
+    if (window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
+      window.THRealAudio.playRealSfx("menu_tick", { volume: 0.42 });
+    }
+    announce(msg, "polite");
+    updateWalkHudOnly(msg);
+    return { ok: true, message: msg };
+  }
+
+  function readSurvivalNeeds() {
+    var hp = Math.max(0, Math.round(Number(state.hp) || 0));
+    var maxHp = Math.max(1, Math.round(Number(state.maxHp) || 100));
+    var en = Math.max(0, Math.round(Number(state.energy) || 0));
+    var maxEn = Math.max(1, Math.round(Number(state.maxEnergy) || 100));
+    var hunger = Math.max(0, Math.round(Number(state.hunger) || 0));
+    var gold = Math.max(0, Math.round(Number(state.gold) || 0));
+    var lv = Math.max(1, Math.round(Number(state.level) || 1));
+    var timeNote = "";
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryWorldTime && typeof window.ThaiHistoryWorldTime.getSnapshot === "function") {
+        var snap = window.ThaiHistoryWorldTime.getSnapshot();
+        if (snap && snap.gameTime && snap.weather) {
+          timeNote = " | เวลา " + (snap.gameTime.clockText || "") + " " + (snap.weather.label || "");
+        }
+      }
+    } catch (_) {}
+    var warn = "";
+    if (hp <= Math.round(maxHp * 0.3)) warn += " เตือนเลือดต่ำ";
+    if (hunger <= 25) warn += " เตือนกำลังหิว";
+    if (en <= 20) warn += " เตือนอ่อนแรง";
+    var msg = "เลือด " + hp + "/" + maxHp + " | แรงกาย " + en + "/" + maxEn + " | อิ่ม " + hunger + "/100 | เงิน " + gold + " เหรียญ | เลเวล " + lv + timeNote + warn;
+    if (window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") {
+      window.THRealAudio.playRealSfx("menu_tick", { volume: 0.4 });
+    }
+    announce(msg, "polite");
+    updateWalkHudOnly(msg);
+    return { ok: true, hp: hp, maxHp: maxHp, energy: en, hunger: hunger, gold: gold, level: lv, message: msg };
+  }
+
   function cycleNearbyTargetStereo() {
     var auth = getLiveAuth();
     var targets = [];
@@ -1881,11 +2085,7 @@
     var t = targets[liveOnline.targetCycleIdx];
     state.trackedTarget = { type: t.type, name: t.name, x: t.x, y: t.y };
     var info = describeDirection(state.posX, state.posY, t.x, t.y);
-    if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO && window.ThaiHistoryAudioMMO.sfx) {
-      window.ThaiHistoryAudioMMO.sfx.beaconPing(info.pan, info.steps);
-    } else {
-      playWorldSfx("radar", info.pan);
-    }
+    emitTarget3DPing(t, info);
     var msg = t.name + " " + info.dirText;
     announce(msg, "polite");
     updateWalkHudOnly(msg);
@@ -1895,11 +2095,7 @@
   function pingLockedBeacon() {
     if (!state.trackedTarget) { announce("ยังไม่ได้ล็อกเป้า กด J เพื่อวนหาเป้าใกล้ตัว", "polite"); return; }
     var info = describeDirection(state.posX, state.posY, state.trackedTarget.x, state.trackedTarget.y);
-    if (typeof window !== "undefined" && window.ThaiHistoryAudioMMO && window.ThaiHistoryAudioMMO.sfx) {
-      window.ThaiHistoryAudioMMO.sfx.beaconPing(info.pan, info.steps);
-    } else {
-      playWorldSfx("radar", info.pan);
-    }
+    emitTarget3DPing(state.trackedTarget, info);
     announce(state.trackedTarget.name + " " + info.dirText, "polite");
   }
 
@@ -1924,6 +2120,7 @@
     pollLiveWorldState();
     if (typeof setInterval === "function") {
       liveOnline.timer = setInterval(function () {
+        if (typeof document !== "undefined" && document.hidden) return;
         if (!modalEl || modalEl.style.display !== "block") { stopLiveOnlineSync(); return; }
         pushLivePresence();
         pollLiveWorldState();
@@ -2919,6 +3116,11 @@
     }
     addXp(25);
     playWorldSfx("chest", 0);
+    try {
+      if (typeof window !== "undefined" && window.ThaiHistoryUD && typeof window.ThaiHistoryUD.vibrate === "function") {
+        window.ThaiHistoryUD.vibrate(roll >= 78 ? "rare" : "correct");
+      }
+    } catch (_) {}
     saveState();
     var msg = "เปิดหีบปริศนาโบราณแล้ว! ข้างในมี " + lootDesc + " และรับ 25 XP";
     announce(msg, "polite");
@@ -4518,14 +4720,24 @@
     if (ev.shiftKey && k === "a") { ev.preventDefault(); trackTarget("nearest_item"); return; }
     if (ev.shiftKey && k === "n") { ev.preventDefault(); stepTowardTarget(); return; }
     if (ev.key === "F2") { ev.preventDefault(); if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.openAudioMenu(); return; }
-    if (ev.key === "F6" || (ev.shiftKey && (ev.key === "<" || ev.key === ">" || ev.key === "," || ev.key === "."))) {
+    if (ev.key === "F6" || (ev.shiftKey && (ev.key === "<" || ev.key === ">" || ev.key === "," || ev.key === "." || ev.key === "PageUp" || ev.key === "PageDown"))) {
       ev.preventDefault();
-      if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.switchHistoryCategory((ev.key === "<" || ev.key === ",") ? -1 : 1);
+      if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.switchHistoryCategory((ev.key === "<" || ev.key === "," || ev.key === "PageUp") ? -1 : 1);
       return;
     }
     if (ev.shiftKey && k === "y") { ev.preventDefault(); if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.copyCurrentHistory(); return; }
-    if (k === "[" || k === "," || ev.key === ",") { ev.preventDefault(); if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.stepHistory(-1); else reviewLog(-1); return; }
-    if (k === "]" || k === "." || ev.key === ".") { ev.preventDefault(); if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.stepHistory(1); else reviewLog(1); return; }
+    if (ev.key === "PageUp" || k === "[" || k === "," || ev.key === ",") {
+      ev.preventDefault();
+      if (window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") window.THRealAudio.playRealSfx("menu_tick", { volume: 0.4 });
+      if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.stepHistory(-1); else reviewLog(-1);
+      return;
+    }
+    if (ev.key === "PageDown" || k === "]" || k === "." || ev.key === ".") {
+      ev.preventDefault();
+      if (window.THRealAudio && typeof window.THRealAudio.playRealSfx === "function") window.THRealAudio.playRealSfx("menu_tick", { volume: 0.4 });
+      if (window.ThaiHistoryAudioMMO) window.ThaiHistoryAudioMMO.stepHistory(1); else reviewLog(1);
+      return;
+    }
     if (k === "j" && !ev.altKey) { ev.preventDefault(); cycleNearbyTargetStereo(); return; }
     if (k === "z") { ev.preventDefault(); pingLockedBeacon(); return; }
     if (ev.shiftKey && k === "w") { ev.preventDefault(); announceWhosOnline(); return; }
@@ -4541,7 +4753,7 @@
     // Unified Dark Horizon / STW-aligned keymap (100% matching Main Live Stage in game_online.js)
     if (ev.key === "?" || k === "?" || (ev.code === "Slash" && ev.shiftKey)) {
       ev.preventDefault();
-      announce("คีย์ลัดหลัก: ปุ่มลูกศรเดิน 4 ทิศ (Shift ค้างวิ่ง), F ล่าศัตรู, E เก็บของหรือขุดแร่, เลข 1 ถึง 5 สกิลและยา, A โต้ตอบ, Backspace ออกอาคาร, S สแกนรอบตัว, J วนล็อกเป้า 3 มิติ, Z ส่งเสียงเป้า, H สถานะ, C พิกัด, D หรือ I กระเป๋า (Shift+Enter ฟังคำอธิบายไอเทม), W คนออนไลน์, R ทวนเหตุการณ์ล่าสุด, T เวลาและอากาศ, K คลังความรู้ 5 สาระ, N ข่าวบ้านเมือง, G หลบสกิลบอสโลก, F2 เมนูหลัก v34 แบบ 8 หมวด (หรือกด M), ทับ (/) แชต, Control หยุดเสียงพูดทันที, ลบและบวกปรับเสียง, Shift+G ระบบเสริม, Esc กลับแผนที่, Shift+Esc ออก", "assertive");
+      announce("คีย์ลัดหลัก: ปุ่มลูกศรเดิน 4 ทิศ (Shift ค้างวิ่ง), F ล่าศัตรู, E เก็บของหรือขุดแร่, เลข 1 ถึง 5 สกิลและยา, A โต้ตอบ, Backspace ออกอาคาร, S สแกนรอบตัว, L สำรวจรอบจุดยืน, B ตรวจความหิวและแรงกาย, J วนล็อกเป้า 3 มิติ, Z ส่งเสียงเป้า, V เปิดปิดเสียงนำทางอัตโนมัติ, H สถานะ, C พิกัด, D หรือ I กระเป๋า (Shift+Enter ฟังคำอธิบายไอเทม), W คนออนไลน์, R ทวนเหตุการณ์ล่าสุด, T เวลาและอากาศ, K คลังความรู้ 5 สาระ, N ข่าวบ้านเมือง, G หลบสกิลบอสโลก, F2 เมนูหลัก v34 แบบ 8 หมวด (หรือกด M), ทับ (/) แชต, Control หยุดเสียงพูดทันที, ลบและบวกปรับเสียง, Shift+G ระบบเสริม, Esc กลับแผนที่, Shift+Esc ออก", "assertive");
       return;
     }
     if ((ev.key === "/" || k === "/" || ev.code === "Slash") && !ev.shiftKey) {
@@ -4590,6 +4802,9 @@
     }
     if (k === "h") { ev.preventDefault(); readQuickStatus(); return; }
     if (k === "c") { ev.preventDefault(); readPosition(); return; }
+    if (k === "l" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) { ev.preventDefault(); lookAroundHere(); return; }
+    if (k === "b" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) { ev.preventDefault(); readSurvivalNeeds(); return; }
+    if (k === "v" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) { ev.preventDefault(); toggleAutoBeacon(); return; }
     if (k === "i") { ev.preventDefault(); state.activeTab = "bag"; renderModal(); var hBag = modalEl.querySelector("section h3"); if (hBag) { hBag.setAttribute("tabindex", "-1"); try { hBag.focus(); } catch (_) {} } announce("กระเป๋า", "polite"); return; }
     if (k === "g" && ev.shiftKey) { ev.preventDefault(); if (window.ThaiHistoryDHSystems && typeof window.ThaiHistoryDHSystems.openDHModal === "function") window.ThaiHistoryDHSystems.openDHModal(); return; }
     if (k === "k" && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
@@ -4637,25 +4852,65 @@
       }
     }
 
-    // Arrow-keys-ONLY walking: ArrowUp=เดินหน้า, ArrowDown=ถอยหลัง, ArrowLeft=ซ้าย, ArrowRight=ขวา
+    // Arrow-keys-ONLY walking: ArrowUp=เดินหน้า, ArrowDown=ถอยหลัง, ArrowLeft=ซ้าย, ArrowRight=ขวา (BGT/NVGT steady key-hold cadence)
     var isWalkKey = (ev.key === "ArrowUp" || ev.key === "ArrowDown" || ev.key === "ArrowLeft" || ev.key === "ArrowRight");
     if (isWalkKey) {
       ev.preventDefault();
       var nowWalk = Date.now();
       var minWalkGap = ev.shiftKey ? 110 : 180;
       if (ev.repeat && (nowWalk - liveOnline.lastWalkTs) < minWalkGap) return;
+      if (ev.repeat && lwHeldWalk.key === ev.key && lwHeldWalk.timer) return;
       liveOnline.lastWalkTs = nowWalk;
       var runSteps = ev.shiftKey ? 5 : undefined;
       state.activeTab = "map";
+      var dirNow = ev.key === "ArrowUp" ? "north" : (ev.key === "ArrowDown" ? "south" : (ev.key === "ArrowLeft" ? "west" : "east"));
+      lwHeldWalk.key = ev.key;
+      lwHeldWalk.dir = dirNow;
+      lwHeldWalk.shift = !!ev.shiftKey;
       if (ev.key === "ArrowUp") moveStep("north", runSteps);
       else if (ev.key === "ArrowDown") moveStep("south", runSteps);
       else if (ev.key === "ArrowLeft") moveStep("west", runSteps);
       else if (ev.key === "ArrowRight") moveStep("east", runSteps);
+      startLwHeldWalkLoop();
       return;
     }
     if (state.activeTab === "map") {
       if ((ev.key === " " || ev.key === "Enter") && tag !== "BUTTON") { ev.preventDefault(); interactHere(); return; }
     }
+  }
+
+  var lwHeldWalk = { key: "", dir: "", shift: false, timer: null };
+  function stopLwHeldWalkLoop() {
+    lwHeldWalk.key = "";
+    lwHeldWalk.dir = "";
+    lwHeldWalk.shift = false;
+    if (lwHeldWalk.timer) {
+      clearTimeout(lwHeldWalk.timer);
+      lwHeldWalk.timer = null;
+    }
+  }
+  function startLwHeldWalkLoop() {
+    if (lwHeldWalk.timer) {
+      clearTimeout(lwHeldWalk.timer);
+      lwHeldWalk.timer = null;
+    }
+    if (!lwHeldWalk.dir) return;
+    var gap = lwHeldWalk.shift ? 115 : 195;
+    lwHeldWalk.timer = setTimeout(function () {
+      lwHeldWalk.timer = null;
+      if (!lwHeldWalk.dir || !modalEl || modalEl.style.display !== "block" || (typeof document !== "undefined" && document.hidden)) {
+        stopLwHeldWalkLoop();
+        return;
+      }
+      liveOnline.lastWalkTs = Date.now();
+      moveStep(lwHeldWalk.dir, lwHeldWalk.shift ? 5 : undefined);
+      startLwHeldWalkLoop();
+    }, gap);
+  }
+  function handleKeyup(ev) {
+    if (!ev) return;
+    if (ev.key === "Shift") { lwHeldWalk.shift = false; return; }
+    if (ev.key && ev.key === lwHeldWalk.key) stopLwHeldWalkLoop();
   }
 
   function injectEntryButton() {
@@ -4684,7 +4939,14 @@
     ensureWorldSubscriptions();
     if (typeof document !== "undefined") {
       injectEntryButton();
-      document.addEventListener("keydown", handleKeydown);
+      if (typeof document.addEventListener === "function") {
+        document.addEventListener("keydown", handleKeydown);
+        document.addEventListener("keyup", handleKeyup);
+        document.addEventListener("visibilitychange", function () { if (document.hidden) stopLwHeldWalkLoop(); });
+      }
+    }
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("blur", stopLwHeldWalkLoop);
     }
   }
 
@@ -4768,6 +5030,11 @@
     cycleChatChannel: cycleChatChannel,
     cycleNearbyTargetStereo: cycleNearbyTargetStereo,
     pingLockedBeacon: pingLockedBeacon,
+    toggleAutoBeacon: toggleAutoBeacon,
+    stopAutoBeacon: stopAutoBeacon,
+    isAutoBeaconActive: function () { return !!autoBeaconState.active; },
+    lookAroundHere: lookAroundHere,
+    readSurvivalNeeds: readSurvivalNeeds,
     announceWorldBossAndOnline: announceWorldBossAndOnline,
     closeWorld: closeWorld,
     reviewLog: reviewLog,

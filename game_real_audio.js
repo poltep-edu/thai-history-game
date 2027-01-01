@@ -188,6 +188,96 @@
     return Object.assign({}, currentAcoustic);
   }
 
+  var synthBufferPool = {};
+  var synthPoolSampleRate = 0;
+
+  function buildSynthBufferPool(ctx) {
+    if (!ctx || typeof ctx.createBuffer !== "function") return;
+    var sr = ctx.sampleRate || 44100;
+    if (synthPoolSampleRate === sr && synthBufferPool.menu_tick) return;
+    synthPoolSampleRate = sr;
+
+    function makeBuf(durSec, fillFn) {
+      var len = Math.max(64, Math.floor(sr * durSec));
+      var buf = ctx.createBuffer(1, len, sr);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) {
+        var t = i / sr;
+        var norm = i / len;
+        ch[i] = fillFn(t, norm, durSec);
+      }
+      return buf;
+    }
+
+    // Crisp BGT/NVGT <25ms menu tick
+    synthBufferPool.menu_tick = makeBuf(0.028, function (t, n) {
+      var env = Math.pow(1 - n, 2.6);
+      return Math.sin(2 * Math.PI * (1180 - 320 * n) * t) * env * 0.42;
+    });
+    // Solid low thud for wall bump
+    synthBufferPool.wall_bump = makeBuf(0.085, function (t, n) {
+      var env = Math.pow(1 - n, 2.0);
+      var thud = Math.sin(2 * Math.PI * (118 - 55 * n) * t);
+      var grit = (Math.random() * 2 - 1) * 0.16 * (1 - n);
+      return (thud * 0.65 + grit) * env;
+    });
+    // Radar sonar ping
+    synthBufferPool.radar_beacon = makeBuf(0.11, function (t, n) {
+      var env = Math.sin(Math.min(1, n * 6) * Math.PI * 0.5) * Math.pow(1 - n, 1.8);
+      return (Math.sin(2 * Math.PI * 880 * t) * 0.5 + Math.sin(2 * Math.PI * 1320 * t) * 0.22) * env;
+    });
+    // Crisp weapon / combat hit
+    synthBufferPool.attack_hit = makeBuf(0.095, function (t, n) {
+      var env = Math.pow(1 - n, 2.2);
+      var punch = Math.sin(2 * Math.PI * (240 - 150 * n) * t) * 0.55;
+      var slash = (Math.random() * 2 - 1) * 0.35 * Math.pow(1 - n, 3.0);
+      return (punch + slash) * env;
+    });
+    // Bright coin/item pickup chime
+    synthBufferPool.item_pickup = makeBuf(0.13, function (t, n) {
+      var env = Math.pow(1 - n, 1.6);
+      var freq = n < 0.42 ? 1046.5 : 1567.98;
+      return Math.sin(2 * Math.PI * freq * t) * env * 0.45;
+    });
+    // Sub-bass haptic thumps for iOS Safari where navigator.vibrate is absent
+    synthBufferPool.haptic_bass = makeBuf(0.065, function (t, n) {
+      var env = Math.sin(Math.min(1, n * 5) * Math.PI * 0.5) * Math.pow(1 - n, 1.7);
+      return Math.sin(2 * Math.PI * (68 - 18 * n) * t) * env * 0.72;
+    });
+    synthBufferPool.haptic_crit = makeBuf(0.11, function (t, n) {
+      var env = Math.pow(1 - n, 1.4);
+      var pulse = (n < 0.45 || n > 0.58) ? 1.0 : 0.2;
+      return Math.sin(2 * Math.PI * (76 - 20 * n) * t) * env * pulse * 0.8;
+    });
+    synthBufferPool.haptic_rare = makeBuf(0.14, function (t, n) {
+      var env = Math.pow(1 - n, 1.5);
+      var low = Math.sin(2 * Math.PI * 64 * t) * 0.55;
+      var shimmer = Math.sin(2 * Math.PI * (n < 0.5 ? 987 : 1318) * t) * 0.28;
+      return (low + shimmer) * env;
+    });
+    // Instant surface footsteps (used seamlessly while MP3 buffers finish decoding)
+    synthBufferPool.footstep_dirt = makeBuf(0.065, function (t, n) {
+      var env = Math.pow(1 - n, 2.3);
+      return ((Math.random() * 2 - 1) * 0.32 + Math.sin(2 * Math.PI * (125 - 45 * n) * t) * 0.4) * env;
+    });
+    synthBufferPool.footstep_stone = makeBuf(0.055, function (t, n) {
+      var env = Math.pow(1 - n, 2.8);
+      return (Math.sin(2 * Math.PI * (340 - 120 * n) * t) * 0.45 + (Math.random() * 2 - 1) * 0.22) * env;
+    });
+    synthBufferPool.footstep_wood = makeBuf(0.072, function (t, n) {
+      var env = Math.pow(1 - n, 2.1);
+      return (Math.sin(2 * Math.PI * (175 - 40 * n) * t) * 0.5 + Math.sin(2 * Math.PI * 330 * t) * 0.16) * env;
+    });
+    synthBufferPool.footstep_water = makeBuf(0.09, function (t, n) {
+      var env = Math.sin(Math.min(1, n * 4) * Math.PI * 0.5) * Math.pow(1 - n, 1.6);
+      return ((Math.random() * 2 - 1) * 0.35 + Math.sin(2 * Math.PI * (420 + 180 * n) * t) * 0.22) * env;
+    });
+    synthBufferPool.footstep_grass = makeBuf(0.07, function (t, n) {
+      var env = Math.pow(1 - n, 2.0);
+      return ((Math.random() * 2 - 1) * 0.28 + Math.sin(2 * Math.PI * 160 * t) * 0.22) * env;
+    });
+  }
+
   function ensureContext() {
     if (typeof window === "undefined") return null;
     var AC = window.AudioContext || window.webkitAudioContext;
@@ -203,7 +293,22 @@
     if (audioCtx && (audioCtx.state === "suspended" || audioCtx.state === "interrupted")) {
       try { audioCtx.resume(); } catch (e2) {}
     }
+    if (audioCtx) {
+      try { buildSynthBufferPool(audioCtx); } catch (e3) {}
+    }
     return audioCtx;
+  }
+
+  function unlockAudioNow() {
+    var ctx = ensureContext();
+    if (ctx && typeof ctx.resume === "function" && ctx.state !== "running") {
+      try {
+        var r = ctx.resume();
+        if (r && typeof r.catch === "function") r.catch(function () {});
+      } catch (e) {}
+    }
+    preloadCoreBank();
+    return !!ctx;
   }
 
   function fetchArrayBufferWithCache(url) {
@@ -333,14 +438,72 @@
     } catch (e) {}
   }
 
+  function playAudioBufferNode(ctx, buffer, opts) {
+    if (!ctx || !buffer) return false;
+    opts = opts || {};
+    var src = ctx.createBufferSource();
+    src.buffer = buffer;
+    if (opts.pitchJitter) {
+      src.playbackRate.value = 1 + ((Math.random() * 2 - 1) * opts.pitchJitter);
+    } else if (typeof opts.playbackRate === "number" && isFinite(opts.playbackRate)) {
+      src.playbackRate.value = Math.max(0.5, Math.min(2.0, opts.playbackRate));
+    }
+    var gain = ctx.createGain();
+    var vol = Math.max(0.005, Math.min(1.2, typeof opts.volume === "number" ? opts.volume : 0.85));
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+
+    var use3D = (typeof opts.dx === "number" && typeof opts.dy === "number" && typeof ctx.createPanner === "function");
+    if (use3D) {
+      try {
+        var p3d = ctx.createPanner();
+        p3d.panningModel = "HRTF";
+        p3d.distanceModel = "inverse";
+        p3d.refDistance = Math.max(1, Number(opts.refDistance) || 2);
+        p3d.maxDistance = Math.max(10, Number(opts.maxDistance) || 60);
+        p3d.rolloffFactor = typeof opts.rolloff === "number" ? opts.rolloff : 1.1;
+        var px = Math.max(-40, Math.min(40, opts.dx));
+        var pz = Math.max(-40, Math.min(40, -opts.dy));
+        var py = typeof opts.dz === "number" ? opts.dz : 0;
+        if (p3d.positionX && typeof p3d.positionX.setValueAtTime === "function") {
+          p3d.positionX.setValueAtTime(px, ctx.currentTime);
+          p3d.positionY.setValueAtTime(py, ctx.currentTime);
+          p3d.positionZ.setValueAtTime(pz, ctx.currentTime);
+        } else if (typeof p3d.setPosition === "function") {
+          p3d.setPosition(px, py, pz);
+        }
+        src.connect(gain);
+        gain.connect(p3d);
+        p3d.connect(ctx.destination);
+        src.start(0);
+        return true;
+      } catch (e3d) {
+        // Fall through to StereoPannerNode
+      }
+    }
+
+    var finalPan = typeof opts.pan === "number" ? Math.max(-1, Math.min(1, opts.pan)) : 0;
+    if (typeof ctx.createStereoPanner === "function") {
+      var panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(finalPan, ctx.currentTime);
+      src.connect(panner);
+      panner.connect(gain);
+    } else {
+      src.connect(gain);
+    }
+    gain.connect(ctx.destination);
+    src.start(0);
+    return true;
+  }
+
   function playRealSfx(id, pan, vol, pitchJitter) {
     if (!settings.enabled) return false;
 
+    var optsObj = null;
     if (pan && typeof pan === "object") {
-      var opts = pan;
-      pan = typeof opts.pan === "number" ? opts.pan : 0;
-      vol = typeof opts.volume === "number" ? opts.volume : (typeof opts.vol === "number" ? opts.vol : 0.85);
-      pitchJitter = typeof opts.pitchJitter === "number" ? opts.pitchJitter : pitchJitter;
+      optsObj = pan;
+      pan = typeof optsObj.pan === "number" ? optsObj.pan : 0;
+      vol = typeof optsObj.volume === "number" ? optsObj.volume : (typeof optsObj.vol === "number" ? optsObj.vol : 0.85);
+      pitchJitter = typeof optsObj.pitchJitter === "number" ? optsObj.pitchJitter : pitchJitter;
     }
     var finalPan = typeof pan === "number" ? Math.max(-1, Math.min(1, pan)) : 0;
     var finalVol = (typeof vol === "number" ? vol : 0.85) * settings.masterVolume;
@@ -348,36 +511,40 @@
 
     if (ctx && bufferCache[id]) {
       try {
-        var src = ctx.createBufferSource();
-        src.buffer = bufferCache[id];
-        if (pitchJitter) {
-          src.playbackRate.value = 1 + ((Math.random() * 2 - 1) * pitchJitter);
-        }
-        var gain = ctx.createGain();
-        gain.gain.setValueAtTime(Math.max(0.01, Math.min(1.2, finalVol)), ctx.currentTime);
-        if (typeof ctx.createStereoPanner === "function") {
-          var panner = ctx.createStereoPanner();
-          panner.pan.setValueAtTime(finalPan, ctx.currentTime);
-          src.connect(panner);
-          panner.connect(gain);
-        } else {
-          src.connect(gain);
-        }
-        gain.connect(ctx.destination);
-        src.start(0);
-        return true;
+        return playAudioBufferNode(ctx, bufferCache[id], {
+          pan: finalPan,
+          volume: finalVol,
+          pitchJitter: pitchJitter,
+          dx: optsObj && typeof optsObj.dx === "number" ? optsObj.dx : undefined,
+          dy: optsObj && typeof optsObj.dy === "number" ? optsObj.dy : undefined,
+          maxDistance: optsObj && optsObj.maxDistance
+        });
       } catch (e) {
         playSynthFallback(id, finalPan);
         return false;
       }
     }
 
-    // Preload Web Audio buffer asynchronously for future low-latency stereo playback
+    // Preload Web Audio buffer asynchronously into RAM pool for zero-latency stereo/3D playback
     if (ctx && SOUND_MANIFEST[id]) {
       loadBuffer(id).then(function () {}).catch(function () {});
     }
 
-    // Play real MP3 file immediately when buffer is not yet decoded; fallback to synth ONLY if Audio fails
+    // Zero-latency in-RAM synth AudioBuffer pool (prevents spawning new Audio() on rapid footsteps/ticks/wall bumps)
+    if (ctx && synthBufferPool[id]) {
+      try {
+        return playAudioBufferNode(ctx, synthBufferPool[id], {
+          pan: finalPan,
+          volume: finalVol,
+          pitchJitter: pitchJitter,
+          dx: optsObj && typeof optsObj.dx === "number" ? optsObj.dx : undefined,
+          dy: optsObj && typeof optsObj.dy === "number" ? optsObj.dy : undefined,
+          maxDistance: optsObj && optsObj.maxDistance
+        });
+      } catch (ePool) {}
+    }
+
+    // Play real MP3 file once when buffer is not yet decoded and not in synth pool; fallback to synth ONLY if Audio fails
     if (SOUND_MANIFEST[id] && typeof Audio !== "undefined") {
       try {
         var directAudio = new Audio(BASE_PATH + SOUND_MANIFEST[id]);
@@ -403,6 +570,55 @@
     if (!ctx) return false;
     playSynthFallback(id, finalPan);
     return true;
+  }
+
+  function play3DSfx(id, coords, opts) {
+    if (!settings.enabled) return false;
+    coords = coords || {};
+    opts = opts || {};
+    var lx = Number(coords.listenerX || 0);
+    var ly = Number(coords.listenerY || 0);
+    var tx = Number(coords.x || 0);
+    var ty = Number(coords.y || 0);
+    var dx = tx - lx;
+    var dy = ty - ly;
+    var maxDist = Math.max(8, Number(opts.maxDistance || coords.maxDistance || 40));
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var pan = Math.max(-1, Math.min(1, dx / Math.max(4, maxDist * 0.45)));
+    var atten = Math.max(0.14, 1 - Math.min(1, dist / maxDist) * 0.82);
+    var baseVol = typeof opts.volume === "number" ? opts.volume : 0.85;
+    return playRealSfx(id, {
+      pan: pan,
+      dx: dx,
+      dy: dy,
+      maxDistance: maxDist,
+      volume: baseVol * atten,
+      pitchJitter: opts.pitchJitter
+    });
+  }
+
+  function playHapticBass(kind) {
+    if (!settings.enabled) return false;
+    var ctx = ensureContext();
+    if (!ctx) return false;
+    var key = kind === "crit" ? "haptic_crit" : (kind === "rare" ? "haptic_rare" : "haptic_bass");
+    var buf = synthBufferPool[key] || synthBufferPool.haptic_bass;
+    if (!buf) return false;
+    var vol = (kind === "boss" || kind === "crit" ? 0.58 : kind === "wall" ? 0.44 : 0.36) * settings.masterVolume;
+    try {
+      return playAudioBufferNode(ctx, buf, { pan: 0, volume: vol });
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getBufferPoolStats() {
+    return {
+      decodedCount: Object.keys(bufferCache).length,
+      synthPoolCount: Object.keys(synthBufferPool).length,
+      contextState: audioCtx ? audioCtx.state : "uninitialized",
+      supports3DPanner: !!(audioCtx && typeof audioCtx.createPanner === "function")
+    };
   }
 
   function inferSurface(contextInfo) {
@@ -769,9 +985,13 @@
     setVolume: function (v) { settings.masterVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); return settings.masterVolume; },
     setAmbienceVolume: function (v) { settings.ambienceVolume = Math.max(0, Math.min(1, Number(v) || 0)); saveSettings(); },
     preloadCoreBank: preloadCoreBank,
+    unlockAudioNow: unlockAudioNow,
+    getBufferPoolStats: getBufferPoolStats,
     inferSurface: inferSurface,
     playSurfaceStep: playSurfaceStep,
     playRealSfx: playRealSfx,
+    play3DSfx: play3DSfx,
+    playHapticBass: playHapticBass,
     play: function (id, pan, vol, pitchJitter) { return playRealSfx(id, pan, vol, pitchJitter); },
     setAmbienceLayer: setAmbienceLayer,
     stopAllAmbience: stopAllAmbience,

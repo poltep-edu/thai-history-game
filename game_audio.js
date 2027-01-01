@@ -180,15 +180,83 @@
           activeAudioEls = [];
         }
 
-        function playMp3File(trackPath, vol, onFallback) {
+        var mp3BufferCache = {};
+        var mp3Inflight = {};
+
+        function loadMp3Buffer(trackPath) {
+          if (mp3BufferCache[trackPath]) return Promise.resolve(mp3BufferCache[trackPath]);
+          if (mp3Inflight[trackPath]) return mp3Inflight[trackPath];
+          var c = ensureContext();
+          if (!c || typeof fetch !== "function" || typeof c.decodeAudioData !== "function") {
+            return Promise.reject(new Error("web-audio-fetch-unavailable"));
+          }
+          var p = fetch(trackPath).then(function (resp) {
+            if (!resp || !resp.ok) throw new Error("HTTP_" + (resp ? resp.status : 0));
+            return resp.arrayBuffer();
+          }).then(function (buf) {
+            return new Promise(function (resolve, reject) {
+              try {
+                var copy = buf.slice(0);
+                var dec = c.decodeAudioData(copy, function (decoded) {
+                  mp3BufferCache[trackPath] = decoded;
+                  delete mp3Inflight[trackPath];
+                  resolve(decoded);
+                }, function (err) {
+                  delete mp3Inflight[trackPath];
+                  reject(err || new Error("decode_failed"));
+                });
+                if (dec && typeof dec.then === "function") {
+                  dec.then(function (decoded) {
+                    mp3BufferCache[trackPath] = decoded;
+                    delete mp3Inflight[trackPath];
+                    resolve(decoded);
+                  }).catch(function (err) {
+                    delete mp3Inflight[trackPath];
+                    reject(err);
+                  });
+                }
+              } catch (e) {
+                delete mp3Inflight[trackPath];
+                reject(e);
+              }
+            });
+          }).catch(function (err) {
+            delete mp3Inflight[trackPath];
+            throw err;
+          });
+          mp3Inflight[trackPath] = p;
+          return p;
+        }
+
+        function playMp3File(trackPath, vol, onFallback, panValue) {
           if (muted) return false;
           if (!canUseMp3(trackPath)) {
             if (typeof onFallback === "function") onFallback();
             return false;
           }
+          var c = ensureContext();
+          var targetVol = Math.max(0.01, Math.min(1, vol || sfxVol));
+          // Zero-latency Web Audio RAM BufferSourceNode path (no new Audio() spawning)
+          if (c && mp3BufferCache[trackPath] && typeof c.createBufferSource === "function") {
+            try {
+              var src = c.createBufferSource();
+              src.buffer = mp3BufferCache[trackPath];
+              var g = c.createGain();
+              g.gain.setValueAtTime(targetVol, c.currentTime);
+              src.connect(g);
+              connectPan(g, typeof panValue === "number" ? panValue : 0, false);
+              src.start(0);
+              trackNode(src);
+              return true;
+            } catch (eBuf) {}
+          }
+          // Warm RAM cache asynchronously for instant subsequent replays
+          if (c && typeof fetch === "function") {
+            loadMp3Buffer(trackPath).catch(function () {});
+          }
           try {
             var audio = new Audio(trackPath);
-            audio.volume = Math.max(0, Math.min(1, vol || sfxVol));
+            audio.volume = targetVol;
             audio.preload = "none";
             var fellBack = false;
             function triggerFallback() {
@@ -887,6 +955,47 @@
               return true;
             } catch (_) { return false; }
           },
+          unlockNow: function () {
+            var c = ensureContext();
+            if (c && typeof c.resume === "function" && c.state !== "running") {
+              try {
+                var p = c.resume();
+                if (p && typeof p.catch === "function") p.catch(function () {});
+              } catch (_) {}
+            }
+            return !!c;
+          },
+          playHapticBass: function (kind) {
+            if (muted) return false;
+            if (window.THRealAudio && typeof window.THRealAudio.playHapticBass === "function") {
+              if (window.THRealAudio.playHapticBass(kind)) return true;
+            }
+            var c = ensureContext();
+            if (!c) return false;
+            try {
+              var now = c.currentTime;
+              var osc = c.createOscillator();
+              var g = c.createGain();
+              var dur = kind === "crit" ? 0.11 : (kind === "rare" ? 0.13 : 0.065);
+              osc.type = "sine";
+              osc.frequency.setValueAtTime(kind === "crit" ? 78 : 64, now);
+              osc.frequency.exponentialRampToValueAtTime(42, now + dur);
+              g.gain.setValueAtTime(0.0001, now);
+              g.gain.linearRampToValueAtTime(Math.min(0.42, (sfxVol || 0.7) * 0.52), now + 0.01);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+              osc.connect(g);
+              g.connect(masterGain || c.destination);
+              osc.start(now);
+              osc.stop(now + dur + 0.015);
+              return true;
+            } catch (_) { return false; }
+          },
+          getBufferPoolInfo: function () {
+            return {
+              cachedTracks: Object.keys(mp3BufferCache).length,
+              contextState: ctx ? ctx.state : "uninitialized"
+            };
+          },
           isSfxOnly: function () { return sfxOnly; }
         };
       })();
@@ -955,8 +1064,76 @@
       return false;
     }
   }
+  function play3DSpatial(opts) {
+    opts = opts || {};
+    var lx = Number(opts.listenerX || 0);
+    var ly = Number(opts.listenerY || 0);
+    var tx = Number(opts.x || 0);
+    var ty = Number(opts.y || 0);
+    var dx = tx - lx;
+    var dy = ty - ly;
+    var maxDist = Math.max(8, Number(opts.maxDistance || 40));
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var normDist = clampNum((dist / maxDist) * 100, 0, 100);
+    var pan = clampNum(dx / Math.max(4, maxDist * 0.45), -1, 1);
+
+    if (opts.sfxId && window.THRealAudio && typeof window.THRealAudio.play3DSfx === "function") {
+      return window.THRealAudio.play3DSfx(opts.sfxId, { x: tx, y: ty, listenerX: lx, listenerY: ly, maxDistance: maxDist }, opts);
+    }
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      var ctx = window.__thSpatialCtx || new AudioCtx();
+      window.__thSpatialCtx = ctx;
+      if ((ctx.state === "suspended" || ctx.state === "interrupted") && typeof ctx.resume === "function") {
+        ctx.resume().catch(function () {});
+      }
+      if (typeof ctx.createPanner === "function") {
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        var p3d = ctx.createPanner();
+        p3d.panningModel = "HRTF";
+        p3d.distanceModel = "inverse";
+        p3d.refDistance = 2;
+        p3d.maxDistance = maxDist;
+        var px = clampNum(dx, -40, 40);
+        var pz = clampNum(-dy, -40, 40);
+        if (p3d.positionX && typeof p3d.positionX.setValueAtTime === "function") {
+          p3d.positionX.setValueAtTime(px, now);
+          p3d.positionY.setValueAtTime(0, now);
+          p3d.positionZ.setValueAtTime(pz, now);
+        } else if (typeof p3d.setPosition === "function") {
+          p3d.setPosition(px, 0, pz);
+        }
+        var vol = clampNum(opts.volume == null ? 0.14 : opts.volume, 0.01, 0.4) * distanceToGain(normDist);
+        var dur = clampNum(opts.duration == null ? 0.14 : opts.duration, 0.04, 0.6);
+        osc.type = opts.type || "sine";
+        osc.frequency.setValueAtTime(clampNum(opts.freq || 560, 120, 2200), now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(p3d);
+        p3d.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+        return true;
+      }
+    } catch (_) {}
+    return playSpatialTone({
+      pan: pan,
+      distance: normDist,
+      freq: opts.freq || 560,
+      duration: opts.duration || 0.14,
+      volume: opts.volume == null ? 0.14 : opts.volume,
+      type: opts.type || "sine"
+    });
+  }
+
   window.TH_SPATIAL = {
     distanceToGain: distanceToGain,
-    playSpatialTone: playSpatialTone
+    playSpatialTone: playSpatialTone,
+    play3DSpatial: play3DSpatial
   };
 })();

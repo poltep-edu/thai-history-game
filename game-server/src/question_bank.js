@@ -1,5 +1,5 @@
 // ============================================================================
-// THAI HISTORY – LIFE THROUGH TIME (v34.4.0)
+// THAI HISTORY – LIFE THROUGH TIME (v34.5.1)
 // Server-Authoritative Canonical Question Bank (game-server/src/question_bank.js)
 // Auto-synced 1:1 with canonical 96 questions from game_exam_bank.js.
 // Edit questions ONLY in game_exam_bank.js and run: npm run sync:all

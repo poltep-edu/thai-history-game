@@ -114,29 +114,22 @@
     } catch (_) {}
   }
 
-  // Dual-Buffer Live Region Announcer (City Audio Explorer technique: alternating live-a / live-b prevents VoiceOver/NVDA speech drops)
-  var liveToggle = false;
+  // Central Live Region Announcer (routes strictly through index.html's 2 static live regions via ThaiHistoryAnnouncer)
   function announceDualBuffer(msg, prio) {
-    var text = String(msg || "");
+    var text = String(msg || "").trim();
     state.lastLog = text;
+    if (!text) return;
     try {
-      if (typeof document !== "undefined" && document.body) {
-        var id = liveToggle ? "th-geo-live-a" : "th-geo-live-b";
-        liveToggle = !liveToggle;
-        var el = document.getElementById(id);
-        if (!el) {
-          el = document.createElement("div");
-          el.id = id;
-          el.setAttribute("aria-live", prio === "assertive" ? "assertive" : "polite");
-          el.setAttribute("aria-atomic", "true");
-          el.style.cssText = "position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;";
-          document.body.appendChild(el);
-        }
-        el.textContent = "";
-        el.textContent = text;
-      }
       if (typeof window !== "undefined" && window.ThaiHistoryAnnouncer && typeof window.ThaiHistoryAnnouncer.announce === "function") {
-        window.ThaiHistoryAnnouncer.announce(text, prio || "polite");
+        window.ThaiHistoryAnnouncer.announce(text, prio === "assertive" ? "assertive" : "polite");
+        return;
+      }
+      if (typeof document !== "undefined") {
+        var staticEl = document.getElementById(prio === "assertive" ? "sr-live-assertive" : "sr-live");
+        if (staticEl) {
+          staticEl.textContent = "";
+          staticEl.textContent = text;
+        }
       }
     } catch (_) {}
   }
